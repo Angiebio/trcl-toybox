@@ -49,7 +49,7 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="pounce"
   goal="teach Siggy to pounce on the toys, and leave everything else alone."
-  lead="On the way you'll build one artificial neuron, the small decision-maker that neural networks are made of, and watch the math light her up."
+  lead="On the way you'll build one artificial neuron, the small decision-maker that neural networks are made of. No math needed to start: just sliders and a kitten."
   description="A free toy about one artificial neuron: teach Siggy the lab kitten when to pounce, and watch the weighted sum and the sigmoid light her up.">
   <div slot="goal" class="goal-card label" aria-label="The goal: pounce on the toy mouse and the feather wand; leave the robot vacuum, the sock and the dog alone">
         <div class="goal-group"><b>POUNCE ON</b>
@@ -110,9 +110,9 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
             <span class="goal-mini">
               <span class="k">Goal</span>
               {THINGS.map((t) => (
-                <span class="gm" data-goal={t.key} data-should={String(t.pounce)} role="img" aria-label={t.name}>
+                <button type="button" class="gm" data-goal={t.key} data-load-thing={t.key} data-should={String(t.pounce)} aria-label={`Put ${t.name} in the grass`}>
                   <img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt="" /><i aria-hidden="true"></i>
-                </span>
+                </button>
               ))}
               <b id="goal-count">0 of 5</b>
             </span>

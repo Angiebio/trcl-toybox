@@ -243,7 +243,7 @@ function render({ sparkle = false } = {}) {
   verdicts.forEach((v) => {
     const g = need(`[data-goal="${v.key}"]`);
     g.dataset.right = String(v.right);
-    g.setAttribute("aria-label", `${v.name}: ${v.right ? "right" : "not yet"}`);
+    g.setAttribute("aria-label", `Put ${v.name} in the grass (${v.right ? "right" : "not yet"})`);
   });
   need("#goal-count").textContent = `${nRight} of ${THINGS.length}`;
   const bee = neuron(SURPRISE.clues, state.pull, state.mood, state.activation);
@@ -302,7 +302,8 @@ $$("[data-load-thing]").forEach((b) => b.addEventListener("click", () => {
   state.clues = [...t.clues];
   if (tour.mode === "tour" && tour.step.id !== "challenge") tour.leave();
   tour.draw({ sparkle: true });
-  need("[data-bench]").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+  // From the challenge list below, bring the bench into view; the tracker is already on it.
+  if (!b.closest("[data-bench]")) need("[data-bench]").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
 }));
 const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
 tour.start();
