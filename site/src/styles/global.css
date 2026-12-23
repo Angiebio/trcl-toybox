@@ -373,3 +373,25 @@ html.instructor .goal-card, html.instructor .together { display: none; }
 .helper__links { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 15px; }
 .helper__links .btn { padding: 8px 14px; font-size: 14.5px; }
 @media (max-width: 960px) { .helper { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- v0.3: where you are in the book, and the way to the next toy ---------- */
+.crumbs a { color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px; }
+.crumbs a:hover { color: var(--purple); }
+.chapter-nav { padding: 40px 0 56px; }
+.prevnext { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.pn { display: grid; gap: 4px; padding: 16px 18px; background: #fff; border: 1.5px solid var(--purple); text-decoration: none; box-shadow: 3px 3px 0 rgba(74, 8, 115, 0.12); }
+.pn b { color: var(--purple); font-size: 19px; font-weight: 850; letter-spacing: -0.015em; }
+.pn:hover b { text-decoration: underline; }
+.pn.next { text-align: right; }
+.ch-list { list-style: none; margin: 10px 0 0; padding: 0; border-top: 2px solid var(--purple); max-width: 760px; }
+.ch-list li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--hair); align-items: baseline; }
+.ch-list .n { font: 700 13.5px var(--mono); color: var(--purple); }
+.ch-list a { font-weight: 750; }
+.ch-list .planned span:nth-child(2) { color: var(--ink-soft); }
+.ch-list .here span:nth-child(2) { font-weight: 850; color: var(--purple); }
+.ch-list .st { font: 400 12.5px var(--mono); color: var(--ink-soft); }
+.ch-jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.ch-jump a { font: 700 13px var(--mono); color: var(--purple); text-decoration: none; border: 1.5px solid var(--purple); padding: 6px 10px; background: #fff; }
+.ch-jump a:hover, .ch-jump a.has-live { background: var(--purple); color: #fff; }
+.chapter { scroll-margin-top: 16px; }
+@media (max-width: 560px) { .prevnext { grid-template-columns: minmax(0, 1fr); } .pn.next { text-align: left; } }

@@ -1,35 +1,249 @@
-// registry.js · every toy in the series, built or planned.
-// v0.1 · 23DEC2026 · Flame Johnson
+// registry.js · every toy in the box, built or planned, chapter by chapter.
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2: the whole map, following the chapters of Aggarwal's Neural Networks and Deep Learning
+//   (2nd ed.), from Angie's photos of its contents: "illustrating different topics, sorta like the
+//   book progresses in chapters". Each toy names its book sections and the widget that powers it.
+// v0.1: three seasons of nine toys.
 //
-// Practical: the home page reads this list. A toy goes live when its `status` is "live" and its
-// page exists at /<slug>/. Seasons follow PLAN.md and Aggarwal's chapters.
-// Philosophical: a table of contents written before the book. Planned toys are listed honestly
-// as planned, so learners can see where the series is going and come back.
+// Practical: the home page, each toy's chapter nav, prev/next, /llms.txt and the README table all
+// read this list. A toy is live when `status` is "live" and its page exists at /<slug>/.
+// Numbers are chapter.toy ("1.1"). `em` is the part of the title set in the light green voice.
+// Philosophical: a table of contents written before the book. Planned toys are listed honestly as
+// planned, so learners can see where the series is going and come back.
 
-export const SEASONS = [
-  { n: 1, title: "One neuron", book: "Aggarwal, ch. 1" },
-  { n: 2, title: "How networks learn", book: "Aggarwal, ch. 2–3" },
-  { n: 3, title: "When learning goes wrong", book: "Aggarwal, ch. 3–4" },
+export const CHAPTERS = [
+  { n: 1, title: "An Introduction to Neural Networks", plain: "One neuron, then a few" },
+  { n: 2, title: "The Backpropagation Algorithm", plain: "How a network finds who to blame" },
+  { n: 3, title: "Machine Learning with Shallow Neural Networks", plain: "Lines, classes, squeezes and words" },
+  { n: 4, title: "Deep Learning: Principles and Training Algorithms", plain: "Why deep is hard, and the fixes" },
+  { n: 5, title: "Teaching Deep Learners to Generalize", plain: "Learning the lesson, not the answers" },
+  { n: 6, title: "Radial Basis Function Networks", plain: "Bumps that bend space" },
+  { n: 7, title: "Restricted Boltzmann Machines", plain: "Networks that remember and dream" },
+  { n: 8, title: "Recurrent Neural Networks", plain: "Networks with a memory" },
+  { n: 9, title: "Convolutional Neural Networks", plain: "Networks that see" },
+  { n: 10, title: "Graph Neural Networks", plain: "Networks of friends" },
+  { n: 11, title: "Deep Reinforcement Learning", plain: "Learning from treats" },
+  { n: 12, title: "Advanced Topics in Deep Learning", plain: "Attention, forgers and maps" },
 ];
 
+// widget: which reusable engine powers the toy (see src/widgets/). minutes: a rough play time.
 export const TOYS = [
-  { n: 1, season: 1, slug: "pounce", status: "live", title: "To Pounce or Not to Pounce",
-    blurb: "Teach Siggy when to pounce: set how hard each clue pulls her, watch her whiskers, tail and toe beans light up, and meet the sigmoid.",
-    minutes: 10 },
-  { n: 2, season: 1, slug: "perceptron", status: "planned", title: "Siggy's Perceptron",
-    blurb: "Drop red and blue dots and watch a line learn, one mistake at a time." },
-  { n: 3, season: 1, slug: "xor", status: "planned", title: "The XOR Heartbreak",
-    blurb: "The puzzle one straight line can't solve, and why a second layer can." },
-  { n: 4, season: 1, slug: "softmax", status: "planned", title: "Softmax & Loss Lab",
-    blurb: "Turn scores into chances, and see how a model is told how wrong it was." },
-  { n: 5, season: 2, slug: "blame", status: "planned", title: "Pass the Blame",
-    blurb: "Backpropagation as a relay: who gets how much of the blame for a mistake?" },
-  { n: 6, season: 2, slug: "hill", status: "planned", title: "The Loss Hill",
-    blurb: "Gradient descent: walk downhill in the fog, one careful step at a time." },
-  { n: 7, season: 3, slug: "optimizers", status: "planned", title: "The Optimizer Race",
-    blurb: "Four ways down the same hill, racing side by side." },
-  { n: 8, season: 3, slug: "fading", status: "planned", title: "The Fading Signal",
-    blurb: "Why deep networks once stopped learning, and the fixes that saved them." },
-  { n: 9, season: 3, slug: "too-good", status: "planned", title: "Too Good to Be True",
-    blurb: "Overfitting: the model that memorized the answers and failed the test." },
+  // ---- Chapter 1 ----
+  { n: "1.1", chapter: 1, slug: "pounce", status: "live", widget: "neuron", minutes: 10, book: "§1.2–1.3",
+    title: "To Pounce or Not to Pounce", em: "or Not to Pounce",
+    blurb: "Teach Siggy when to pounce: set how hard each clue pulls her, watch her whiskers, tail and toe beans light up, and meet the sigmoid." },
+  { n: "1.2", chapter: 1, slug: "perceptron", status: "planned", widget: "plane", book: "§1.2, 1.2.2",
+    title: "Siggy's Perceptron", em: "Perceptron",
+    blurb: "Drop toys and not-toys on a map and watch a line learn to split them, one mistake at a time." },
+  { n: "1.3", chapter: 1, slug: "bias", status: "planned", widget: "plane", book: "§1.2.1",
+    title: "Why Bias?", em: "Bias?",
+    blurb: "A line pinned to the middle can't always do the job. Let it go, and see what a bias is for." },
+  { n: "1.4", chapter: 1, slug: "activations", status: "planned", widget: "curves", book: "§1.3.1",
+    title: "Pick Your Activation", em: "Activation",
+    blurb: "Step, sigmoid, tanh, ReLU and friends, side by side: their shapes, their slopes, their flat spots." },
+  { n: "1.5", chapter: 1, slug: "softmax", status: "planned", widget: "bars", book: "§1.3.2",
+    title: "Sharing Out the Certainty", em: "the Certainty",
+    blurb: "Three toys, one kitten: turn scores into shares with softmax, and turn the temperature up and down." },
+  { n: "1.6", chapter: 1, slug: "loss", status: "planned", widget: "curves", book: "§1.3.3",
+    title: "The Ouch Meter", em: "Ouch Meter",
+    blurb: "How wrong was she? Squared, hinge and log loss each say 'ouch' differently." },
+  { n: "1.7", chapter: 1, slug: "layers", status: "planned", widget: "net", book: "§1.4",
+    title: "Layers of Whiskers", em: "of Whiskers",
+    blurb: "Stack neurons into layers and watch clues flow forward through a small network." },
+  { n: "1.8", chapter: 1, slug: "xor", status: "planned", widget: "plane", book: "§1.5",
+    title: "The XOR Heartbreak", em: "Heartbreak",
+    blurb: "The puzzle no single line can solve, and why a hidden layer with a bend in it can." },
+  { n: "1.9", chapter: 1, slug: "digits", status: "planned", widget: "pixels", book: "§1.7.1",
+    title: "Draw a Digit", em: "a Digit",
+    blurb: "Draw a number and watch a tiny network read it, the way the famous MNIST benchmark began." },
+
+  // ---- Chapter 2 ----
+  { n: "2.1", chapter: 2, slug: "blame", status: "planned", widget: "graph", book: "§2.2–2.3",
+    title: "Pass the Blame", em: "the Blame",
+    blurb: "A relay of tiny calculations: nudge one, see who feels it, and meet the chain rule." },
+  { n: "2.2", chapter: 2, slug: "backprop", status: "planned", widget: "net", book: "§2.4",
+    title: "Backprop by Hand", em: "by Hand",
+    blurb: "Walk a mistake backward through a small network, one weight at a time." },
+  { n: "2.3", chapter: 2, slug: "downhill", status: "planned", widget: "landscape", book: "§2.6",
+    title: "Downhill in the Fog", em: "in the Fog",
+    blurb: "Gradient descent: feel the slope under your paws and take a step. How big a step?" },
+  { n: "2.4", chapter: 2, slug: "minibatch", status: "planned", widget: "landscape", book: "§2.6.1–2.6.2",
+    title: "A Few at a Time", em: "at a Time",
+    blurb: "Mini-batches and a shrinking step size: noisier steps that still find the bottom." },
+  { n: "2.5", chapter: 2, slug: "gradcheck", status: "planned", widget: "graph", book: "§2.6.3",
+    title: "Check Your Homework", em: "Your Homework",
+    blurb: "Is the slope right? Wiggle the input a tiny bit and compare." },
+  { n: "2.6", chapter: 2, slug: "scaling", status: "planned", widget: "landscape", book: "§2.7.2",
+    title: "Squash the Valley", em: "the Valley",
+    blurb: "Feature scaling turns a long thin valley into a round bowl, and descent gets easy." },
+  { n: "2.7", chapter: 2, slug: "init", status: "planned", widget: "net", book: "§2.7.3",
+    title: "Don't Start as Twins", em: "as Twins",
+    blurb: "Start every weight the same and the hidden neurons never learn to differ." },
+
+  // ---- Chapter 3 ----
+  { n: "3.1", chapter: 3, slug: "four-lines", status: "planned", widget: "plane", book: "§3.2",
+    title: "Four Ways to Draw a Line", em: "to Draw a Line",
+    blurb: "Perceptron, least squares, SVM and logistic regression on the same dots, and an outlier that tests them." },
+  { n: "3.2", chapter: 3, slug: "multiclass", status: "planned", widget: "plane", book: "§3.3",
+    title: "More Than Two Kinds", em: "Two Kinds",
+    blurb: "Mice, feathers and lasers: a softmax classifier carves the map into regions." },
+  { n: "3.3", chapter: 3, slug: "autoencoder", status: "planned", widget: "plane", book: "§3.4",
+    title: "Squeeze and Rebuild", em: "and Rebuild",
+    blurb: "An autoencoder squeezes data through a narrow gap; what it can't rebuild is often the odd one out." },
+  { n: "3.4", chapter: 3, slug: "recommend", status: "planned", widget: "matrix", book: "§3.5",
+    title: "Recommend Me a Toy", em: "a Toy",
+    blurb: "Which toy will this cat like? Fill in the blanks of a ratings grid from hidden tastes." },
+  { n: "3.5", chapter: 3, slug: "word2vec", status: "planned", widget: "words", book: "§3.6",
+    title: "Words Near Words", em: "Near Words",
+    blurb: "Train word2vec on a tiny cat story and watch words that keep the same company drift together." },
+
+  // ---- Chapter 4 ----
+  { n: "4.1", chapter: 4, slug: "depth", status: "planned", widget: "pixels", book: "§4.2",
+    title: "Why Go Deep?", em: "Go Deep?",
+    blurb: "Edges make shapes, shapes make whiskers: features built on features." },
+  { n: "4.2", chapter: 4, slug: "fading", status: "planned", widget: "graph", book: "§4.3.1",
+    title: "The Fading Signal", em: "Fading Signal",
+    blurb: "Pass a learning signal back through many layers and watch it fade away, or explode." },
+  { n: "4.3", chapter: 4, slug: "cliffs", status: "planned", widget: "landscape", book: "§4.3.2, 4.5.6",
+    title: "Cliffs and Valleys", em: "and Valleys",
+    blurb: "A sudden cliff flings the learner off the map; gradient clipping holds the leash." },
+  { n: "4.4", chapter: 4, slug: "dying-relu", status: "planned", widget: "curves", book: "§4.4.1–4.4.2",
+    title: "Dying ReLUs", em: "ReLUs",
+    blurb: "A neuron stuck on zero stops learning for good. Leaky ReLU leaves the door ajar." },
+  { n: "4.5", chapter: 4, slug: "skip", status: "planned", widget: "graph", book: "§4.4.3",
+    title: "Skip the Queue", em: "the Queue",
+    blurb: "Skip connections give the signal a shortcut through a deep network." },
+  { n: "4.6", chapter: 4, slug: "optimizers", status: "planned", widget: "landscape", book: "§4.5",
+    title: "The Optimizer Race", em: "Optimizer Race",
+    blurb: "Plain descent, momentum, Nesterov, AdaGrad, RMSProp and Adam race down the same hill." },
+  { n: "4.7", chapter: 4, slug: "newton", status: "planned", widget: "landscape", book: "§4.6",
+    title: "Newton's Shortcut", em: "Shortcut",
+    blurb: "Use the curve of the hill, not just its slope, and watch saddle points play tricks." },
+  { n: "4.8", chapter: 4, slug: "batchnorm", status: "planned", widget: "bars", book: "§4.8",
+    title: "Keep It Steady", em: "It Steady",
+    blurb: "Batch normalization keeps each layer's numbers in a comfortable range as training shifts them." },
+
+  // ---- Chapter 5 ----
+  { n: "5.1", chapter: 5, slug: "too-good", status: "planned", widget: "fit", book: "§5.1–5.2",
+    title: "Too Good to Be True", em: "to Be True",
+    blurb: "A wiggly curve that passes through every dot, and fails on the next one: overfitting, bias and variance." },
+  { n: "5.2", chapter: 5, slug: "holdout", status: "planned", widget: "fit", book: "§5.3",
+    title: "Hide Some Answers", em: "Some Answers",
+    blurb: "Hold-out and cross-validation: test on what the model never saw." },
+  { n: "5.3", chapter: 5, slug: "judging", status: "planned", widget: "judge", book: "§5.3",
+    title: "Judging a Model", em: "a Model",
+    blurb: "Accuracy can lie. Base rates, sensitivity, specificity, ROC curves and calibration, on a synthetic health check." },
+  { n: "5.4", chapter: 5, slug: "shrink", status: "planned", widget: "fit", book: "§5.4",
+    title: "Shrink the Weights", em: "the Weights",
+    blurb: "L2 and L1 regularization: a gentle leash, and a leash that drops whole clues." },
+  { n: "5.5", chapter: 5, slug: "dropout", status: "planned", widget: "net", book: "§5.5.4",
+    title: "Practice with Missing Whiskers", em: "Missing Whiskers",
+    blurb: "Dropout switches neurons off at random in practice, so none of them gets lazy." },
+  { n: "5.6", chapter: 5, slug: "ensembles", status: "planned", widget: "plane", book: "§5.5.1–5.5.3",
+    title: "Ask the Whole Litter", em: "the Whole Litter",
+    blurb: "Bagging and ensembles: many rough guesses, averaged, beat one confident one." },
+  { n: "5.7", chapter: 5, slug: "early-stop", status: "planned", widget: "fit", book: "§5.6",
+    title: "Know When to Stop", em: "When to Stop",
+    blurb: "Watch the practice score and the test score part ways, and stop at the right moment." },
+  { n: "5.8", chapter: 5, slug: "denoise", status: "planned", widget: "pixels", book: "§5.10.2",
+    title: "Clean Up the Picture", em: "the Picture",
+    blurb: "A denoising autoencoder learns what a clean picture looks like by fixing smudged ones." },
+
+  // ---- Chapter 6 ----
+  { n: "6.1", chapter: 6, slug: "bumps", status: "planned", widget: "plane", book: "§6.2–6.3",
+    title: "Bumps That Bend Space", em: "Bend Space",
+    blurb: "Radial basis functions: place a few bumps and a circle becomes something a line can split." },
+  { n: "6.2", chapter: 6, slug: "interpolate", status: "planned", widget: "fit", book: "§6.3.4",
+    title: "Connect the Bumps", em: "the Bumps",
+    blurb: "Fit a smooth curve through points with bumps; make them wide or narrow and see what changes." },
+
+  // ---- Chapter 7 ----
+  { n: "7.1", chapter: 7, slug: "hopfield", status: "planned", widget: "pixels", book: "§7.2",
+    title: "Siggy Remembers", em: "Remembers",
+    blurb: "A Hopfield network stores pictures and rebuilds them from a smudged scrap." },
+  { n: "7.2", chapter: 7, slug: "rbm", status: "planned", widget: "pixels", book: "§7.3–7.4",
+    title: "Dream a Little Dream", em: "a Little Dream",
+    blurb: "A restricted Boltzmann machine learns patterns, then dreams up new ones." },
+
+  // ---- Chapter 8 ----
+  { n: "8.1", chapter: 8, slug: "rnn", status: "planned", widget: "tape", book: "§8.2",
+    title: "Remember the Last Squeak", em: "the Last Squeak",
+    blurb: "A recurrent network reads one thing at a time and carries a memory forward." },
+  { n: "8.2", chapter: 8, slug: "next-letter", status: "planned", widget: "tape", book: "§8.2.1",
+    title: "Guess the Next Letter", em: "the Next Letter",
+    blurb: "A tiny language model trained on cat stories guesses what comes next." },
+  { n: "8.3", chapter: 8, slug: "forgetting", status: "planned", widget: "tape", book: "§8.3",
+    title: "The Forgetting Problem", em: "Forgetting Problem",
+    blurb: "Over a long sequence, the early clues fade. Watch the memory wash out." },
+  { n: "8.4", chapter: 8, slug: "lstm", status: "planned", widget: "tape", book: "§8.5–8.6",
+    title: "Gates for Remembering", em: "for Remembering",
+    blurb: "An LSTM's forget, input and output gates, as dials you can turn." },
+
+  // ---- Chapter 9 ----
+  { n: "9.1", chapter: 9, slug: "convolution", status: "planned", widget: "pixels", book: "§9.1–9.2",
+    title: "Sliding Filters", em: "Filters",
+    blurb: "Slide a small filter across a picture and find edges, the way the cat's own visual cortex does." },
+  { n: "9.2", chapter: 9, slug: "stride", status: "planned", widget: "pixels", book: "§9.2.1–9.2.2",
+    title: "Padding and Strides", em: "and Strides",
+    blurb: "What happens at the edges, and how big a step the filter takes." },
+  { n: "9.3", chapter: 9, slug: "pooling", status: "planned", widget: "pixels", book: "§9.2.4",
+    title: "Pool It Down", em: "It Down",
+    blurb: "Pooling keeps the strongest signal in each patch and makes the picture smaller." },
+  { n: "9.4", chapter: 9, slug: "augment", status: "planned", widget: "pixels", book: "§9.3.4",
+    title: "Same Cat, New Angle", em: "New Angle",
+    blurb: "Data augmentation: flip, shift and turn the pictures so the network learns the cat, not the pose." },
+  { n: "9.5", chapter: 9, slug: "feature-maps", status: "planned", widget: "pixels", book: "§9.5",
+    title: "What the Filters Saw", em: "the Filters Saw",
+    blurb: "Look inside a small trained network and see what each filter lights up for." },
+
+  // ---- Chapter 10 ----
+  { n: "10.1", chapter: 10, slug: "message-passing", status: "planned", widget: "graphnet", book: "§10.3",
+    title: "Who Knows Whom", em: "Whom",
+    blurb: "Each cat listens to its friends: message passing on a small graph, one round at a time." },
+  { n: "10.2", chapter: 10, slug: "graph-conv", status: "planned", widget: "graphnet", book: "§10.3.2–10.3.3",
+    title: "Neighborhood Watch", em: "Watch",
+    blurb: "Graph convolution and GraphSAGE: how far can news travel, and how much should it count?" },
+
+  // ---- Chapter 11 ----
+  { n: "11.1", chapter: 11, slug: "bandits", status: "planned", widget: "rl", book: "§11.2",
+    title: "Which Treat Jar?", em: "Treat Jar?",
+    blurb: "Multi-armed bandits: keep going back to the best jar, or try a new one?" },
+  { n: "11.2", chapter: 11, slug: "maze", status: "planned", widget: "rl", book: "§11.3–11.5",
+    title: "Siggy's Maze", em: "Maze",
+    blurb: "Q-learning: Siggy learns her way to the treats and away from the vacuum, by trying." },
+  { n: "11.3", chapter: 11, slug: "policy", status: "planned", widget: "rl", book: "§11.6",
+    title: "Learn the Habit", em: "the Habit",
+    blurb: "Policy gradients: nudge the odds of the moves that went well." },
+  { n: "11.4", chapter: 11, slug: "loophole", status: "planned", widget: "rl", book: "§11.10",
+    title: "The Loophole", em: "Loophole",
+    blurb: "Reward the wrong thing and a clever learner finds the shortcut you didn't mean." },
+
+  // ---- Chapter 12 ----
+  { n: "12.1", chapter: 12, slug: "attention", status: "planned", widget: "attention", book: "§12.2",
+    title: "Where to Look", em: "to Look",
+    blurb: "Attention: for each word, how much should it look at every other word?" },
+  { n: "12.2", chapter: 12, slug: "self-attention", status: "planned", widget: "attention", book: "§12.2.5",
+    title: "Queries, Keys and Values", em: "Keys and Values",
+    blurb: "Inside self-attention, with positions and more than one head." },
+  { n: "12.3", chapter: 12, slug: "temperature", status: "planned", widget: "bars", book: "§12.2.6",
+    title: "Next Word, Please", em: "Please",
+    blurb: "How a language model picks its next word, and what the temperature dial really does." },
+  { n: "12.4", chapter: 12, slug: "adversarial", status: "planned", widget: "pixels", book: "§12.4",
+    title: "Fool the Reader", em: "the Reader",
+    blurb: "A few careful pixel changes and the digit reader is sure of the wrong answer." },
+  { n: "12.5", chapter: 12, slug: "gan", status: "planned", widget: "gan", book: "§12.5",
+    title: "Forger and Detective", em: "and Detective",
+    blurb: "A generative adversarial network: one learns to fake, one learns to catch, both get better." },
+  { n: "12.6", chapter: 12, slug: "som", status: "planned", widget: "som", book: "§12.6",
+    title: "A Map That Sorts Itself", em: "Sorts Itself",
+    blurb: "A self-organizing map arranges colors so that similar ones end up neighbors." },
 ];
+
+export const chapterOf = (toy) => CHAPTERS.find((c) => c.n === toy.chapter);
+export const liveToys = () => TOYS.filter((t) => t.status === "live");
+/** The live toys before and after this one, in book order. */
+export function neighbors(slug) {
+  const live = liveToys();
+  const i = live.findIndex((t) => t.slug === slug);
+  return { prev: i > 0 ? live[i - 1] : null, next: i >= 0 && i < live.length - 1 ? live[i + 1] : null };
+}

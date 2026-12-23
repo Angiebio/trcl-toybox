@@ -1,0 +1,90 @@
+---
+// ToyShell.astro · the frame every toy page shares: where you are in the book, the goal first, the
+// toy itself (the slot), a guide for your AI helper, and the way to the next toy.
+// v0.1 · 23DEC2026 · Flame Johnson
+//
+// Practical: a toy page passes its slug, its goal (one sentence a newcomer can act on) and a lead,
+// and optionally a picture of the goal (slot "goal"). Everything else comes from registry.js.
+// Philosophical: Angie found Toy 1 easy to play but had to work out what it was for; two naive
+// readers said the same. So the shell makes every toy say its goal first, the same way.
+import Base from "../layouts/Base.astro";
+import { CHAPTERS, TOYS, chapterOf, neighbors } from "../toys/registry.js";
+import { SITE, sourceUrl } from "../lib/agents.js";
+
+interface Props { slug: string; goal: string; lead: string; description: string }
+const { slug, goal, lead, description } = Astro.props;
+const toy = TOYS.find((t) => t.slug === slug);
+if (!toy) throw new Error(`WIRING FAILURE: no toy "${slug}" in registry.js`);
+const ch = chapterOf(toy);
+const { prev, next } = neighbors(slug);
+const siblings = TOYS.filter((t) => t.chapter === toy.chapter);
+const [before, after] = toy.em && toy.title.includes(toy.em) ? toy.title.split(toy.em) : [toy.title, ""];
+---
+<Base title={`${toy.title} · Siggy's Toy Box`} path={`/${slug}/`} instructor description={description}>
+  <section class="toy-head paper">
+    <div class="wrap toy-head__in">
+      <div>
+        <nav class="crumbs k" aria-label="Where you are"><a href="/">All toys</a> › <a href={`/#ch${ch.n}`}>Chapter {ch.n}: {ch.plain}</a></nav>
+        <p class="k" style="margin-top:6px"><b>Toy {toy.n}</b>{toy.minutes ? ` · about ${toy.minutes} minutes` : ""} · Aggarwal {toy.book}</p>
+        <h1 class="h1" style="margin-top:8px">{before}{toy.em && <em>{toy.em}</em>}{after}</h1>
+        <p class="goal-line"><b>Your goal:</b> {goal}</p>
+        <p class="lead">{lead}</p>
+        <p style="margin-top:16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap"><a class="btn orange" href="#play">Start</a>
+          <span class="together">Playing together? One of you predicts what Siggy will do; the other moves the slider.</span></p>
+      </div>
+      <slot name="goal" />
+    </div>
+  </section>
+
+  <slot />
+
+  <div class="below">
+    <section class="band helper-band" aria-labelledby="helper-h">
+      <div class="wrap helper">
+        <div>
+          <p class="k"><b>Using an AI helper?</b></p>
+          <h2 id="helper-h" class="helper__h">Give it this toy's guide.</h2>
+          <p>Lots of people learn with an AI assistant beside them. This guide tells it what you're trying to do, the exact code and the science, and asks it to help you find the answer rather than hand it over.</p>
+        </div>
+        <div class="helper__box label">
+          <span class="k">Paste this link into your assistant</span>
+          <code id="guide-url">{`${SITE}/${slug}/agents.md`}</code>
+          <p class="helper__links"><button class="btn" type="button" id="copy-guide">Copy the link</button>
+            <a href={`/${slug}/agents.md`}>Read the guide</a> · <a href={sourceUrl(slug)}>Source on GitHub</a></p>
+          <span class="sr" id="copy-status" aria-live="polite"></span>
+        </div>
+      </div>
+    </section>
+
+    <nav class="band alt chapter-nav" aria-label={`Chapter ${ch.n} toys`}>
+      <div class="wrap">
+        <div class="prevnext">
+          {prev ? <a class="pn prev" href={`/${prev.slug}/`}><span class="k">← Previous · Toy {prev.n}</span><b>{prev.title}</b></a> : <span />}
+          {next ? <a class="pn next" href={`/${next.slug}/`}><span class="k">Next · Toy {next.n} →</span><b>{next.title}</b></a> : <a class="pn next" href="/"><span class="k">That's the newest toy</span><b>Back to all toys</b></a>}
+        </div>
+        <p class="k" style="margin-top:28px"><b>Chapter {ch.n}</b> · {ch.title}</p>
+        <ol class="ch-list">
+          {siblings.map((t) => (
+            <li class={t.slug === slug ? "here" : t.status}>
+              <span class="n">{t.n}</span>
+              {t.status === "live" && t.slug !== slug ? <a href={`/${t.slug}/`}>{t.title}</a> : <span>{t.title}</span>}
+              <span class="st">{t.slug === slug ? "you're here" : t.status === "live" ? "" : "coming"}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </nav>
+  </div>
+</Base>
+
+<script>
+  // Copy the helper guide's link. Clipboard access can be refused (some browsers, embedded
+  // frames); the link stays on screen to copy by hand, so a refusal is only reported.
+  const btn = document.getElementById("copy-guide");
+  btn?.addEventListener("click", async () => {
+    const url = document.getElementById("guide-url")?.textContent ?? "";
+    const status = document.getElementById("copy-status");
+    try { await navigator.clipboard.writeText(url); btn.textContent = "Copied"; if (status) status.textContent = "Link copied."; }
+    catch { btn.textContent = "Select the link above to copy"; }
+  });
+</script>

@@ -1,5 +1,7 @@
 // toy.js · the bench for "To Pounce or Not to Pounce": sliders in, Siggy's glow out.
-// v0.2 · 23DEC2026 · Flame Johnson
+// v0.3 · 23DEC2026 · Flame Johnson
+//   v0.3: the tour (steps, card, dots, keys, progress, instructor view) moved to lib/tour.js, shared
+//   by every toy; this file keeps Siggy's world and how she's drawn.
 //   v0.2: "pull" for weights; a live goal tracker under Siggy; the decision rule named for each
 //   activation; credit only for settings the learner made; the bumblebee after a solve; ReLU's
 //   overflow and corner said out loud (GPT's and the naive readers' reviews, Angie's UX note).
@@ -19,6 +21,7 @@
 import { neuron } from "./neuron.js";
 import { CLUES, THINGS, SURPRISE } from "./things.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
+import { createTour } from "../../lib/tour.js";
 
 const KEY = "trcl-toys:pounce";
 const WARM = "#ffa63d";
@@ -39,19 +42,9 @@ const state = {
   pull: [1, 1, 1],
   mood: 0,
   activation: "sigmoid",
-  mode: "tour",   // "tour" walks the steps; "free" shows everything
-  step: 0,
   touched: false, // has the learner moved a pull or her mood since the last tour preset?
 };
 
-// Progress lives on this device only (no accounts yet). Storage can be switched off in private
-// browsing; losing the bookmark is fine, so a storage error must not break the toy.
-function load() {
-  try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; }
-}
-function save(extra = {}) {
-  try { localStorage.setItem(KEY, JSON.stringify({ ...load(), step: state.step, mode: state.mode, ...extra })); } catch { /* see load() */ }
-}
 
 // ---------- the bench's pieces ----------
 const bench = need("[data-bench]");
@@ -134,14 +127,13 @@ function judge() {
 // ---------- render ----------
 let lastDecision = null;
 function render({ sparkle = false } = {}) {
-  const step = STEPS[state.step];
-  const show = state.mode === "free" ? SHOW_ALL : step.show;
+  const step = tour.step;
+  const show = tour.mode === "free" ? SHOW_ALL : step.show;
   const r = neuron(state.clues, state.pull, state.mood, state.activation);
   const deciding = show.includes("decide");
 
   // which groups are on the bench right now
   $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
-  bench.dataset.mode = state.mode;
 
   // sliders and their read-outs
   CLUES.forEach((c, i) => {
@@ -228,7 +220,7 @@ function render({ sparkle = false } = {}) {
   need("#curve-name").textContent = { step: "step", sigmoid: "sigmoid", tanh: "tanh", relu: "ReLU" }[state.activation];
 
   // the thing in the grass (a mystery until the tour's last step)
-  const mystery = state.mode === "tour" && step.id !== "challenge";
+  const mystery = tour.mode === "tour" && step.id !== "challenge";
   const thing = mystery ? null : matchThing(state.clues);
   need("#thing-img").src = `/art/thing-${thing ? thing.key : "grass"}.webp`;
   need("#thing-img").alt = thing ? thing.name : "a tuft of grass with something hidden in it";
@@ -255,70 +247,44 @@ function render({ sparkle = false } = {}) {
   });
   need("#goal-count").textContent = `${nRight} of ${THINGS.length}`;
   const bee = neuron(SURPRISE.clues, state.pull, state.mood, state.activation);
-  need("#surprise").hidden = !solved && !load().solved;
+  need("#surprise").hidden = !solved && !tour.load().solved;
   need("#bee-does").textContent = bee.pounce ? "POUNCE" : "stay put";
   need("#bee-total").textContent = fmt(bee.total);
   need("#challenge-status").textContent = solved
     ? "All five right. Siggy is delighted: you just tuned a neuron by hand."
     : `${nRight} of 5 right so far.`;
   bench.dataset.solved = String(solved);
-  if (solved && !load().solved) save({ solved: true });
+  if (solved && !tour.load().solved) tour.save({ solved: true });
 
-  // Siggy's face and words
-  let face = step.face;
-  if (state.mode === "free" || step.id === "challenge") {
-    // What's in the grass right now decides first: about to make a mistake (even after a solve,
-    // as with the bee) is puzzled; then a solved challenge is a blep; otherwise happy.
-    const wrongNow = thing && neuron(thing.clues, state.pull, state.mood, state.activation).pounce !== thing.pounce;
-    face = wrongNow ? "puzzled" : solved ? "blep" : "happy";
-  }
-  need("#tour-face").src = `/art/siggy-face-${face}.webp`;
-  need("#tour-step").textContent = state.mode === "free" ? "Free play · Siggy says" : `Step ${state.step + 1} of ${STEPS.length} · Siggy says`;
-  need("#tour-title").textContent = state.mode === "free" ? "Everything's on the bench" : step.title;
-  need("#tour-say").textContent = state.mode === "free"
-    ? (solved ? "Every thing in the grass, handled. Try a different activation and see what my tail does." : "All the knobs are yours. Pick a thing from the grass, or invent your own.")
-    : step.say;
-  need("#tour-task").textContent = state.mode === "free" ? "" : step.task;
-  need("#tour-note").textContent = state.mode === "free" ? "" : step.note || "";
-  need("#tour-note").hidden = !(state.mode === "tour" && step.note);
-  need("#tour-back").disabled = state.mode === "tour" && state.step === 0;
-  need("#tour-next").hidden = state.mode === "free";
-  need("#tour-next").textContent = state.step === STEPS.length - 1 ? "Free play" : "Next";
-  need("#tour-back").textContent = state.mode === "free" ? "Back to the tour" : "Back";
-  $$("[data-dot]").forEach((d, i) => { d.dataset.on = String(state.mode === "tour" && i === state.step); });
+  // what the card should say beyond the step's own words (lib/tour.js asks via card())
+  const wrongNow = thing && neuron(thing.clues, state.pull, state.mood, state.activation).pounce !== thing.pounce;
+  cardNow = { wrongNow: Boolean(wrongNow), solved };
 }
 
-// ---------- moving through the tour ----------
-// On a phone Siggy is pinned to the top, and a new step's words can land underneath her.
-// Bring the tour card into view just below her when that happens.
-function revealTour() {
-  if (!matchMedia("(max-width: 960px)").matches) return;
-  const tour = need(".tour"), stage = need(".stage-col");
-  const under = stage.getBoundingClientRect().bottom;
-  if (tour.getBoundingClientRect().top < under) {
-    tour.style.scrollMarginTop = `${stage.offsetHeight + 8}px`;
-    tour.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
-  }
+// Siggy's face and words, where they depend on the world. In free play and the challenge, what's in
+// the grass decides first: about to make a mistake (even after a solve, as with the bee) is
+// puzzled; then a solved challenge is a blep; otherwise happy.
+let cardNow = { wrongNow: false, solved: false };
+function card({ mode, step }) {
+  if (mode !== "free" && step.id !== "challenge") return {};
+  const face = cardNow.wrongNow ? "puzzled" : cardNow.solved ? "blep" : "happy";
+  if (mode !== "free") return { face };
+  return {
+    face,
+    say: cardNow.solved
+      ? "Every thing in the grass, handled. Try a different activation and see what my tail does."
+      : "All the knobs are yours. Pick a thing from the grass, or invent your own.",
+  };
 }
 
-function goto(i, { user = false } = {}) {
-  state.mode = "tour";
-  state.step = Math.max(0, Math.min(STEPS.length - 1, i));
-  const set = STEPS[state.step].set || {};
+// a tour step's presets, applied to Siggy's world
+function apply(step) {
+  const set = step.set || {};
   if (set.clues) state.clues = [...set.clues];
   if (set.pull) state.pull = [...set.pull];
   if (set.mood !== undefined) state.mood = set.mood;
   if (set.activation) state.activation = set.activation;
   if (set.pull || set.mood !== undefined) state.touched = false;
-  save();
-  render();
-  if (user) revealTour();
-}
-function free({ user = false } = {}) {
-  state.mode = "free";
-  save();
-  render();
-  if (user) revealTour();
 }
 
 // ---------- wiring ----------
@@ -329,43 +295,14 @@ bench.addEventListener("input", (e) => {
   else if (t.dataset.mood !== undefined) { state.mood = +t.value; state.touched = true; }
   else if (t.name === "activation") state.activation = t.value;
   else return;
-  render({ sparkle: true });
+  tour.draw({ sparkle: true });
 });
-const user = { user: true };
-need("#tour-next").addEventListener("click", () => (state.step === STEPS.length - 1 ? free(user) : goto(state.step + 1, user)));
-need("#tour-back").addEventListener("click", () => (state.mode === "free" ? goto(STEPS.length - 1, user) : goto(state.step - 1, user)));
-need("#tour-free").addEventListener("click", () => free(user));
-$$("[data-dot]").forEach((d, i) => d.addEventListener("click", () => goto(i, user)));
 $$("[data-load-thing]").forEach((b) => b.addEventListener("click", () => {
   const t = [...THINGS, SURPRISE].find((x) => x.key === b.dataset.loadThing);
   state.clues = [...t.clues];
-  if (state.mode === "tour" && STEPS[state.step].id !== "challenge") state.mode = "free";
-  render({ sparkle: true });
+  if (tour.mode === "tour" && tour.step.id !== "challenge") tour.leave();
+  tour.draw({ sparkle: true });
   need("[data-bench]").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
 }));
-need("#reset").addEventListener("click", () => goto(0, user));
-
-// instructor view: the same page, big, for a projector
-const root = document.documentElement;
-function setInstructor(on) {
-  root.classList.toggle("instructor", on);
-  need("#instructor-toggle").setAttribute("aria-pressed", String(on));
-  need("#instructor-toggle").textContent = on ? "Reading view" : "Instructor view";
-  // The ?view=instructor address lets a teacher bookmark the big view. Some embedded frames
-  // refuse history changes; the view still works without the bookmark, so that's not an error.
-  const u = new URL(location.href);
-  if (on) u.searchParams.set("view", "instructor"); else u.searchParams.delete("view");
-  try { history.replaceState(null, "", u); } catch { /* bookmark unavailable here */ }
-}
-need("#instructor-toggle").addEventListener("click", () => setInstructor(!root.classList.contains("instructor")));
-document.addEventListener("keydown", (e) => {
-  if (!root.classList.contains("instructor") || e.target.matches("input, button, select, textarea")) return;
-  if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); state.mode === "free" ? null : state.step === STEPS.length - 1 ? free() : goto(state.step + 1); }
-  if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); state.mode === "free" ? goto(STEPS.length - 1) : goto(state.step - 1); }
-});
-
-// start where they left off
-const saved = load();
-setInstructor(new URL(location.href).searchParams.get("view") === "instructor");
-if (saved.mode === "free") { goto(STEPS.length - 1); free(); } else goto(Number.isInteger(saved.step) ? saved.step : 0);
-bench.dataset.ready = "true";
+const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
+tour.start();

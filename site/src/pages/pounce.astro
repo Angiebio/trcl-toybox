@@ -13,14 +13,14 @@
 //
 // Philosophical: the code a learner reads in "peek at the code" is imported from the very file
 // the toy runs. If the page and the program ever disagree, the program wins, visibly.
-import Base from "../layouts/Base.astro";
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
 import rig from "../toys/pounce/rig.json";
 import sit from "../toys/siggy-sit.json";
 import { STEPS } from "../toys/pounce/steps.js";
 import { CLUES, THINGS, RANGES, SURPRISE } from "../toys/pounce/things.js";
 import neuronSrc from "../toys/pounce/neuron.js?raw";
 import { search } from "../toys/pounce/search.js";
-import { SITE, sourceUrl } from "../lib/agents.js";
 
 // Every slider setting, tried at build time, so the bee's paragraph states what's true.
 const found = search();
@@ -47,20 +47,11 @@ const vb = sit.viewBox.join(" ");
 const tail = smooth(rig.tailPts as P[]);
 const codeLines = neuronSrc.trimEnd().split("\n").length;
 ---
-<Base title="To Pounce or Not to Pounce · Siggy's Toy Box" path="/pounce/" instructor
-  description="A free toy about one artificial neuron: help Siggy the lab kitten decide whether to pounce, and watch the weighted sum and the sigmoid light her up.">
-
-  <section class="toy-head paper">
-    <div class="wrap toy-head__in">
-      <div>
-        <p class="k"><b>Toy No. 1</b> · Season 1 · One neuron · about 10 minutes</p>
-        <h1 class="h1" style="margin-top:8px">To Pounce <em>or Not to Pounce</em></h1>
-        <p class="goal-line"><b>Your goal:</b> teach Siggy to pounce on the toys, and leave everything else alone.</p>
-        <p class="lead">On the way you'll build one artificial neuron, the small decision-maker that neural networks are made of, and watch the math light her up.</p>
-        <p style="margin-top:16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap"><a class="btn orange" href="#play">Start</a>
-          <span class="together">Playing together? One of you predicts what Siggy will do; the other moves the slider.</span></p>
-      </div>
-      <div class="goal-card label" aria-label="The goal: pounce on the toy mouse and the feather wand; leave the robot vacuum, the sock and the dog alone">
+<ToyShell slug="pounce"
+  goal="teach Siggy to pounce on the toys, and leave everything else alone."
+  lead="On the way you'll build one artificial neuron, the small decision-maker that neural networks are made of, and watch the math light her up."
+  description="A free toy about one artificial neuron: teach Siggy the lab kitten when to pounce, and watch the weighted sum and the sigmoid light her up.">
+  <div slot="goal" class="goal-card label" aria-label="The goal: pounce on the toy mouse and the feather wand; leave the robot vacuum, the sock and the dog alone">
         <div class="goal-group"><b>POUNCE ON</b>
           <div class="goal-pics">{THINGS.filter((t) => t.pounce).map((t) => <figure><img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt="" /><figcaption>{t.key}</figcaption></figure>)}</div>
         </div>
@@ -68,8 +59,6 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
           <div class="goal-pics">{THINGS.filter((t) => !t.pounce).map((t) => <figure><img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt="" /><figcaption>{t.key}</figcaption></figure>)}</div>
         </div>
       </div>
-    </div>
-  </section>
 
   <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
     <div class="bench__in">
@@ -134,25 +123,7 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
       </div>
 
       <div class="panel">
-        <article class="tour" aria-live="polite" aria-atomic="false">
-          <p class="k" id="tour-step">Step 1 of {STEPS.length}</p>
-          <h2 class="tour__title" id="tour-title">{STEPS[0].title}</h2>
-          <div class="tour__say">
-            <img id="tour-face" src={`/art/siggy-face-${STEPS[0].face}.webp`} width="240" height="240" alt="" />
-            <p id="tour-say">{STEPS[0].say}</p>
-          </div>
-          <p class="tour__task" id="tour-task">{STEPS[0].task}</p>
-          <p class="tour__note" id="tour-note" hidden></p>
-          <div class="tour__nav">
-            <button class="btn" id="tour-back" type="button">Back</button>
-            <div class="dots" role="group" aria-label="Tour steps">
-              {STEPS.map((s, i) => <button type="button" data-dot aria-label={`Step ${i + 1}: ${s.title}`} />)}
-            </div>
-            <span class="spacer"></span>
-            <button class="link-btn" id="tour-free" type="button">Skip to free play</button>
-            <button class="btn orange" id="tour-next" type="button">Next</button>
-          </div>
-        </article>
+        <TourCard steps={STEPS} />
 
         <div class="controls">
           <fieldset class="group" data-group="clues">
@@ -353,23 +324,6 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
       </div>
     </section>
 
-    <section class="band helper-band" aria-labelledby="helper-h">
-      <div class="wrap helper">
-        <div>
-          <p class="k"><b>Using an AI helper?</b></p>
-          <h2 id="helper-h" class="helper__h">Give it this toy's guide.</h2>
-          <p>Lots of people learn with an AI assistant beside them. This guide tells it what you're trying to do, the exact code and the science, and asks it to help you find the answer rather than hand it over.</p>
-        </div>
-        <div class="helper__box label">
-          <span class="k">Paste this link into your assistant</span>
-          <code id="guide-url">{`${SITE}/pounce/agents.md`}</code>
-          <p class="helper__links"><button class="btn" type="button" id="copy-guide">Copy the link</button>
-            <a href="/pounce/agents.md">Read the guide</a> · <a href={sourceUrl("pounce")}>Source on GitHub</a></p>
-          <span class="sr" id="copy-status" aria-live="polite"></span>
-        </div>
-      </div>
-    </section>
-
     <section class="band alt" aria-labelledby="drawer-h">
       <div class="wrap drawer">
         <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
@@ -382,17 +336,8 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
       </div>
     </section>
   </div>
-</Base>
+</ToyShell>
 
 <script>
   import "../toys/pounce/toy.js";
-  // Copy the helper guide's link. Clipboard access can be refused (some browsers, embedded
-  // frames); the link stays on screen to copy by hand, so a refusal is only reported.
-  const btn = document.getElementById("copy-guide");
-  btn?.addEventListener("click", async () => {
-    const url = document.getElementById("guide-url")?.textContent ?? "";
-    const status = document.getElementById("copy-status");
-    try { await navigator.clipboard.writeText(url); btn.textContent = "Copied"; if (status) status.textContent = "Link copied."; }
-    catch { btn.textContent = "Select the link above to copy"; }
-  });
 </script>

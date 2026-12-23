@@ -56,5 +56,10 @@ const canonical = new URL(path, "https://toybox.therealcat.ai").href;
       <p>A companion to Charu C. Aggarwal's <i>Neural Networks and Deep Learning: A Textbook</i> (2nd ed., Springer); not affiliated with the book or its publisher.</p>
     </div>
   </footer>
+  <script>
+    // Instructor view (big type, reading sections hidden) for any page with the toggle.
+    import { wireInstructorView } from "../lib/tour.js";
+    wireInstructorView();
+  </script>
 </body>
 </html>

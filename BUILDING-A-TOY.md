@@ -1,0 +1,127 @@
+# Building a toy
+
+*v1.0 · 23 Dec 2026 · Flame Johnson. The guide every toy in Siggy's Toy Box is built from, by us,
+by agents we brief, and by anyone who'd like to contribute. Toy 1.1, To Pounce or Not to Pounce
+(`site/src/pages/pounce.astro`, `site/src/toys/pounce/`), is the reference: when in doubt, do
+what it does.*
+
+## Who it's for, and the bar
+
+Students outside computer science (nursing, pharmacy, medicine, law, policy, business), teens and
+undergrads in a nonprofit lab's seminars, families. The test: a grandpa and his teen have fun
+doing it together, and a nursing undergrad says "that wasn't as scary as CS made it seem". The
+science is underneath, sourced, for anyone who wants it.
+
+Quality over quantity, always. A toy is done when it's lovely, true and clear, not when it exists.
+
+## The shape of every toy page
+
+1. **The goal, first.** One sentence a newcomer can act on, in the first screen, with a picture of
+   it where that helps (`ToyShell`'s `goal` prop and `goal` slot). Angie found Toy 1 easy to play
+   but had to work out what it was for; two naive readers said the same. Don't repeat that.
+2. **Siggy's guided tour** (`TourCard` + `lib/tour.js`), 5 to 8 steps, as data in `steps.js`.
+   Siggy learns alongside the reader: she notices, guesses, gets surprised. She never lectures.
+   Each step says one idea, has a "Try it" the learner does with their own hands, and sets any
+   presets it needs. A step's `show` list reveals controls a few at a time.
+3. **Free play**: everything on the bench.
+4. **Try this**: a challenge that checks itself where the topic allows (Toy 1: five things, a tracker
+   under Siggy, "n of 5"), plus a short "More to try" list. No tour preset may solve the challenge
+   for the learner; a test checks.
+5. **What just happened**: a plain-words recap, then a small table from the toy's words to the
+   textbook's words.
+6. **The science below** (optional, folded `<details>`): formulas, numbers, history, the limits of
+   the analogy, and "Read more" with DOIs. Opens with "You don't need any of this to play."
+7. **Peek at the code**: the exact file the toy runs, imported with `?raw`, folded away.
+8. **Rummage's history drawer** when there's a good true story (a sourced one).
+9. **Instructor view** comes free with `ToyShell`.
+
+`ToyShell` adds the AI-helper box, prev/next and the chapter's list. Don't rebuild those.
+
+## Files for a toy called `<slug>`
+
+```
+site/src/toys/<slug>/
+  <model>.js      the math, short plain JavaScript, lines under ~72 characters, no libraries.
+                  The page shows this file as it runs. Comments a learner can read.
+  world.js        the toy's little world (things, data points, presets), if it has one
+  steps.js        the tour: { id, title, face, say, task, note?, show, set }
+  toy.js          the bench: state, render(), apply(step), card(); ends with
+                  createTour({ steps, storageKey: "trcl-toys:<slug>", apply, render, card }).start()
+  guide.js        the AI-helper guide's content (see toys/pounce/guide.js)
+site/src/pages/<slug>.astro          the page, wrapped in <ToyShell slug="<slug>" ...>
+site/src/pages/<slug>/agents.md.ts   serves agentsMd(guide) (copy pounce's, change the imports)
+site/src/styles/widgets/<widget>.css styles for a widget, imported by its pages
+site/tests/<slug>.test.js            vitest: the math and every claim the page makes
+site/tests/e2e/play_<slug>.py        a Playwright play-through (copy play_pounce.py's shape)
+research/toy-<n>-facts.md            the fact packet
+```
+
+Widgets are reusable engines (a dot plane, a loss landscape, a pixel grid). Put a widget's
+reusable code in `site/src/widgets/<widget>/` so later toys can share it, with its own tests.
+
+## The tour engine (`site/src/lib/tour.js`)
+
+`createTour({ steps, storageKey, apply, render, card })` returns `{ mode, step, index, goto,
+free, draw, load, save, start, leave }`.
+- `apply(step)` sets your state from `step.set` (and resets "touched" flags for credit).
+- `render(opts)` draws the toy from state. Call `tour.draw(opts)` after any input; it renders,
+  then repaints Siggy's card.
+- `card({ mode, step, index })` may return `{ face, say, title, task, note }` to override the card
+  (faces: `happy`, `puzzled`, `blep`, `amazed`).
+- Progress: `tour.load()` / `tour.save({ solved: true })` (the home page shows "Solved ✓").
+- Markup it needs: `TourCard`, a `[data-bench]` element, `.stage-col` for the pinned stage on
+  phones, `#reset` (optional).
+
+## The look
+
+The lab notebook from therealcat.ai. Read `projects/trcl-site/.claude/skills/trcl-design-system/SKILL.md`
+(in Angie's workspace; the essentials are in `site/src/styles/global.css`). Inter, the purple bar,
+cream, graph paper (`.paper`) under big moments only, specimen labels (`.label`), numbered figures
+(`.fig` + `figcaption b`), green annotations. No card grids, no emoji as icons, no rounded icon
+chips, no left-edge callout boxes, no rotation. Reuse the classes in `global.css`: `.bench`,
+`.bench__in`, `.stage-col`, `.stage`, `.group` fieldsets with Courier legends, `.row` slider rows,
+`.acts` segmented choices, `.sum`, `.curve-fig`, `.challenge`/`.trow`, `.status`, `.more`, `.map`,
+`details.deep`, `.code`, `.drawer`.
+
+Phones matter most (her students play on phones): check 360, 390, 768, 1440 and 1920 widths, zero
+horizontal overflow, and keep the thing being changed in view while the learner drags (the pinned
+`.stage-col` pattern).
+
+## Words
+
+- Plain, warm, short. American spelling ("math"). Light on em-dashes and colons.
+- The goal sentence is the most important sentence on the page.
+- Siggy's voice: curious, funny, a little dramatic, never condescending.
+- Friendly words first, textbook words beside them: "pull (weight, w)", "mood (bias, b)".
+- Don't overclaim. A sigmoid output is a score, not a probability. Biology is "mostly", not "always".
+  History says what the source says. If you're not sure a fact is true, it doesn't go on the page.
+- Every number the page states is either computed by the toy or checked by a test.
+
+## Truth
+
+1. **A fact packet first** (`research/toy-<n>-facts.md`): each fact with its primary source (DOI or
+   stable URL), a quote when the source is online, a confidence note, and a "commonly misstated"
+   list the copy avoids. `research/toy-01-facts.md` is the model.
+2. **Tests for every promise.** "There's more than one right answer", "the slope is at most 0.25",
+   "no setting can do it": each is a test, and where possible the page computes the number at
+   build time (Toy 1's `search.js`).
+3. **Outside eyes** after it's built: `python tools/model-review.py <slug> <tag>` (GPT via Codex,
+   Gemini via Antigravity, and a naive reader who must name the goal from the first screen).
+
+## Pictures
+
+- Siggy's faces (`/art/siggy-face-{happy,puzzled,blep,amazed}.webp`) and poses (`siggy-sit`,
+  `siggy-wave`, `siggy-think`) are ready to use. Rummage: `/art/rummage-read.webp`.
+- New drawings go through `tools/art.py` (cast style, receipts, the lab's art key), at most a few per
+  toy, `google/gemini-nano-banana-2.1` unless Siggy herself is in it (then `gemini-3-pro-image`
+  with the canonical sheet as a reference). No text inside images. Look at every drawing before
+  using it. Cut out with the helpers in `tools/prep-art.py`.
+
+## Checks before a toy is called done
+
+- `pnpm test` green; `pnpm build` clean.
+- The play-through script runs every tour step, solves the challenge, and reports no page errors.
+- Accessibility: `python qa/a11y.py http://127.0.0.1:<port> /<slug>/` from `projects/angelanjohnson-com/`
+  (0 serious); all controls labelled; the glow or animation has a text equivalent.
+- Screenshots at 390 and 1440 that a person (or you) has actually looked at.
+- `prefers-reduced-motion` respected.

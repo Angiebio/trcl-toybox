@@ -5,7 +5,7 @@
 // as planned. A toy page marks itself solved in localStorage, and the small script below shows it.
 // Philosophical: the contents page of a notebook that's still being written, said plainly.
 import Base from "../layouts/Base.astro";
-import { SEASONS, TOYS } from "../toys/registry.js";
+import { CHAPTERS, TOYS } from "../toys/registry.js";
 ---
 <Base title="Siggy's Toy Box · The Real Cat Labs" path="/"
   description="Free, playful toys that show how neural networks learn, for students outside computer science, families and anyone curious. Guided by Siggy, the lab kitten.">
@@ -28,20 +28,25 @@ import { SEASONS, TOYS } from "../toys/registry.js";
 
   <section class="band">
     <div class="wrap">
-      <p class="k"><b>Contents</b></p>
-      <h2 class="h2" style="margin-top:6px">The toys, <em>season by season.</em></h2>
-      {SEASONS.map((s) => (
-        <div class="season-head">
-          <p class="k"><b>Season {s.n}</b> · {s.title} · {s.book}</p>
+      <p class="k"><b>Contents</b> · following the chapters of Aggarwal's <i>Neural Networks and Deep Learning</i></p>
+      <h2 class="h2" style="margin-top:6px">The toys, <em>chapter by chapter.</em></h2>
+      <p style="margin-top:10px;max-width:44rem">{(() => { const n = TOYS.filter((t) => t.status === "live").length; return `${n} ${n === 1 ? "toy" : "toys"} to play so far, ${TOYS.length - n} more planned.`; })()} New ones arrive in batches; each is checked by two other labs' models and a pretend first-timer before it lands.</p>
+      <nav class="ch-jump" aria-label="Jump to a chapter">
+        {CHAPTERS.map((c) => <a href={`#ch${c.n}`} class={TOYS.some((t) => t.chapter === c.n && t.status === "live") ? "has-live" : ""}>Ch. {c.n}</a>)}
+      </nav>
+      {CHAPTERS.map((c) => (
+        <div class="season-head chapter" id={`ch${c.n}`}>
+          <p class="k"><b>Chapter {c.n}</b> · {c.title}</p>
+          <h3 style="font-size:22px;font-weight:850;letter-spacing:-0.015em;margin-top:2px">{c.plain}</h3>
           <ol class="toc">
-            {TOYS.filter((t) => t.season === s.n).map((t) => (
+            {TOYS.filter((t) => t.chapter === c.n).map((t) => (
               <li class={t.status}>
-                <span class="n">Toy No. {t.n}</span>
+                <span class="n">Toy {t.n}</span>
                 <div>
                   <h3>{t.status === "live" ? <a href={`/${t.slug}/`}>{t.title}</a> : t.title}</h3>
                   <p>{t.blurb}</p>
                 </div>
-                <span class="st" data-solved-slug={t.slug}>{t.status === "live" ? `Play · ${t.minutes} min` : "In the works"}</span>
+                <span class="st" data-solved-slug={t.slug}>{t.status === "live" ? `Play${t.minutes ? ` · ${t.minutes} min` : ""}` : "Coming"}</span>
               </li>
             ))}
           </ol>

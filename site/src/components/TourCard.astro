@@ -1,0 +1,26 @@
+---
+// TourCard.astro · Siggy's card: the guided tour's words, her face, Back/Next and the step dots.
+// lib/tour.js drives it; the first step is rendered here so the page reads well before scripts run.
+interface Props { steps: { title: string; say: string; task?: string; face?: string }[] }
+const { steps } = Astro.props;
+const first = steps[0];
+---
+<article class="tour" aria-live="polite" aria-atomic="false">
+  <p class="k" id="tour-step">Step 1 of {steps.length} · Siggy says</p>
+  <h2 class="tour__title" id="tour-title">{first.title}</h2>
+  <div class="tour__say">
+    <img id="tour-face" src={`/art/siggy-face-${first.face || "happy"}.webp`} width="240" height="240" alt="" />
+    <p id="tour-say">{first.say}</p>
+  </div>
+  <p class="tour__task" id="tour-task">{first.task}</p>
+  <p class="tour__note" id="tour-note" hidden></p>
+  <div class="tour__nav">
+    <button class="btn" id="tour-back" type="button">Back</button>
+    <div class="dots" role="group" aria-label="Tour steps">
+      {steps.map((s, i) => <button type="button" data-dot aria-label={`Step ${i + 1}: ${s.title}`} />)}
+    </div>
+    <span class="spacer"></span>
+    <button class="link-btn" id="tour-free" type="button">Skip to free play</button>
+    <button class="btn orange" id="tour-next" type="button">Next</button>
+  </div>
+</article>
