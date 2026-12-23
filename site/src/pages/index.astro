@@ -1,0 +1,75 @@
+---
+// index.astro · Siggy's Toy Box, the home page: who it's for, Siggy, and the contents.
+// v0.1 · 23DEC2026 · Flame Johnson
+// Practical: the contents come from src/toys/registry.js. Live toys link; planned toys are listed
+// as planned. A toy page marks itself solved in localStorage, and the small script below shows it.
+// Philosophical: the contents page of a notebook that's still being written, said plainly.
+import Base from "../layouts/Base.astro";
+import { SEASONS, TOYS } from "../toys/registry.js";
+---
+<Base title="Siggy's Toy Box · The Real Cat Labs" path="/"
+  description="Free, playful toys that show how neural networks learn, for students outside computer science, families and anyone curious. Guided by Siggy, the lab kitten.">
+
+  <section class="home-hero paper">
+    <div class="wrap home-hero__in">
+      <div>
+        <p class="k"><b>Siggy's Toy Box</b> · free, from The Real Cat Labs</p>
+        <h1 class="h1" style="margin-top:10px">Play first. <em>Math second.</em></h1>
+        <p class="lead">Small toys that show how neural networks learn, for students outside computer science, families, and anyone curious. Move a slider, watch something happen, then find out why. The science sits underneath for anyone who wants to click deeper.</p>
+        <p class="lead">Your guide is <b>Siggy</b>, a black lab kitten whose tail curls into an S, like the sigmoid curve, and whose toe beans glow when she's thinking. She's learning too.</p>
+        <p style="margin-top:22px;display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+          <a class="btn orange" href="/pounce/">Start Toy 1</a>
+          <a class="link-btn" href="#instructors">For instructors</a>
+        </p>
+      </div>
+      <img src="/art/siggy-wave.webp" width="480" height="629" alt="Siggy, a black kitten with lab goggles and a pencil behind her ear, waving hello. A little white flame marks her chest and the tip of her tail glows." />
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <p class="k"><b>Contents</b></p>
+      <h2 class="h2" style="margin-top:6px">The toys, <em>season by season.</em></h2>
+      {SEASONS.map((s) => (
+        <div class="season-head">
+          <p class="k"><b>Season {s.n}</b> · {s.title} · {s.book}</p>
+          <ol class="toc">
+            {TOYS.filter((t) => t.season === s.n).map((t) => (
+              <li class={t.status}>
+                <span class="n">Toy No. {t.n}</span>
+                <div>
+                  <h3>{t.status === "live" ? <a href={`/${t.slug}/`}>{t.title}</a> : t.title}</h3>
+                  <p>{t.blurb}</p>
+                </div>
+                <span class="st" data-solved-slug={t.slug}>{t.status === "live" ? `Play · ${t.minutes} min` : "In the works"}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="band alt" id="instructors">
+    <div class="wrap drawer">
+      <img src="/art/siggy-think.webp" width="480" height="589" alt="Siggy sitting with a clipboard, the tip of her tongue out in concentration, her toe beans and whisker tips glowing orange." />
+      <div class="prose">
+        <p class="k"><b>For instructors</b></p>
+        <h2 class="h2" style="margin-top:6px">Made for a classroom, <em>or a kitchen table.</em></h2>
+        <p style="margin-top:14px">Every toy has an <b>instructor view</b> for a projector (the button at the top right of a toy). It makes everything bigger, hides the reading sections, and the arrow keys step through the tour.</p>
+        <p>There's nothing to install and no account. Progress stays on the learner's own device. Each toy shows the plain code that runs it, and the science section points to the textbook chapter it goes with: Charu C. Aggarwal's <i>Neural Networks and Deep Learning</i>, 2nd edition.</p>
+        <p>Siggy's Toy Box is free and comes from The Real Cat Labs, a nonprofit research lab. If you use it with a class, we'd love to hear how it went.</p>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  // Mark solved toys. Storage can be switched off in private browsing; then nothing is marked.
+  document.querySelectorAll<HTMLElement>("[data-solved-slug]").forEach((el) => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(`trcl-toys:${el.dataset.solvedSlug}`) || "{}");
+      if (saved.solved) el.textContent = "Solved \u2713";
+    } catch { /* nothing to mark */ }
+  });
+</script>

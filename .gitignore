@@ -1,0 +1,8 @@
+# Raw generated candidates are big; their JSON receipts stay. Picks live in design/art/chosen/.
+design/art/raw/*.png
+# The artifact preview is rebuilt from site/dist by tools/make-preview.py.
+design/preview/
+site/node_modules/
+site/dist/
+site/.astro/
+__pycache__/

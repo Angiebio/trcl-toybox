@@ -1,0 +1,19 @@
+{
+  "job": "siggy-d",
+  "model": "google/gemini-nano-banana-2.1",
+  "prompt": "A character design sheet. Siggy is an original cartoon character: a small, sleek BLACK kitten, the friendly guide of a playful science website for children and adults. Use the photos only as a likeness reference for a real black kitten's shape, ears and fur, and draw her in the cartoon style of the illustrated characters. Big, round, warm yellow-green kitten eyes with bright catchlights, friendly and curious. On her chest, a small white locket of fur shaped like a little flame. Her tail always curls into one clear, smooth S shape, like a sigmoid curve, and the very tip of the tail glows softly with a tiny warm orange ember, like a candle flame. Cozy, warm, daytime, sweet and funny. Not spooky, not Halloween, nothing witchy, no moon, no bats, eyes not menacing, no slit pupils. She keeps a pencil tucked behind one ear. Show Siggy three times side by side at the same scale, as a character sheet: facing front and waving with one paw; sitting and concentrating on a small clipboard with the tip of her pink tongue poking out (a 'blep'); and walking in side view so her S-shaped tail with its glowing tip is clearly visible. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image.",
+  "references": [
+    "child1-card.png",
+    "potato-card.png",
+    "governance-card.png",
+    "a7f98945-image.jpg",
+    "01c88819-image.jpg",
+    "9eb61fd1-image.jpg"
+  ],
+  "style": "cast",
+  "aspect": "16:9",
+  "made": "2026-12-23T21:14:39+00:00",
+  "cost_usd": 0.044193,
+  "seconds": 10.4,
+  "made_by": "Flame Johnson, via OpenRouter"
+}

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toys site plan</title>
+<meta name="claude:search" content="A planning page for a website of interactive toys that teach how neural networks learn, guided by a cartoon lab kitten. It shows three drawn versions of the kitten to choose from, the shape every toy page will take, the planned series of toys, how the site is built and the next steps. Styled like an illustrated lab notebook in purple, cream and orange.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fafaf5,#1d0b26);--paper:light-dark(#fffdf8,#26102f);--ink:light-dark(#2a1238,#f1eaf6);--soft:light-dark(#5d4a6b,#cbb9d8);
+  --purple:light-dark(#4a0873,#cfa6ef);--bar:#4a0873;--orange:#f5841f;--green:light-dark(#3a7d2a,#8fd27a);--rule:light-dark(#e7deee,#3b2347);--grid:light-dark(rgba(155,125,173,.18),rgba(155,125,173,.14))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:var(--purple)}
+img{max-width:100%;height:auto;display:block}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1080px;margin:0 auto}
+header{background:var(--bar);color:#fafaf5;padding:12px max(5vw,16px);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px}
+header b{color:var(--orange)}
+.hero{background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;letter-spacing:-.03em;font-weight:850;color:var(--purple);margin:0 0 14px}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.02em;font-weight:800;color:var(--purple);margin:0 0 12px}
+h3{font-size:18px;margin:0 0 4px;color:var(--ink)}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:clamp(17px,1.8vw,19px);color:var(--ink)}
+.picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.pick{background:var(--paper);border:2px solid var(--rule);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.pick img{background:#fff}
+.pick div{padding:12px 16px 16px}
+.pick.mine{border-color:var(--orange)}
+.pick .who{font-weight:800;color:var(--purple);font-size:18px}
+.pick p{font-size:15px;color:var(--soft);margin:4px 0 0}
+.tag{display:inline-block;background:var(--orange);color:#1d0b26;font-weight:750;font-size:13px;border-radius:999px;padding:2px 10px;margin-left:6px;vertical-align:2px}
+@media(max-width:860px){.picks{grid-template-columns:minmax(0,1fr)}}
+.ask{margin-top:18px;background:var(--paper);border:2px solid var(--purple);border-radius:14px;padding:14px 18px;max-width:760px}
+.ask b{color:var(--purple)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.alt{background:var(--paper);border-block:1px solid var(--rule)}
+.steps{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:10px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start;background:var(--bg);border:1px solid var(--rule);border-radius:12px;padding:12px 14px}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--purple);color:var(--bg);font-weight:800;font-size:15px}
+.steps p{margin:0;font-size:15.5px;color:var(--soft)}
+.season{margin-top:18px}
+.season h3{font-size:20px;color:var(--purple)}
+.season .note{font-size:14.5px;color:var(--soft);margin-bottom:8px}
+.toy{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:4px 18px;padding:10px 0;border-top:1px solid var(--rule)}
+.toy b{color:var(--ink)}
+.toy span{color:var(--soft);font-size:15.5px}
+@media(max-width:600px){.toy{grid-template-columns:minmax(0,1fr)}}
+.first{border-left:4px solid var(--orange);padding-left:12px}
+ul.plain{padding-left:1.2em;margin:6px 0 0}
+ul.plain li{margin-bottom:6px}
+.phase{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
+.phase div{background:var(--bg);border:1px solid var(--rule);border-radius:12px;padding:12px 14px}
+.phase .now{border:2px solid var(--orange)}
+.phase b{display:block;color:var(--purple);margin-bottom:4px}
+.phase p{font-size:15px;color:var(--soft);margin:0}
+@media(max-width:860px){.phase{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:480px){.phase{grid-template-columns:minmax(0,1fr)}}
+footer{font-size:14px;color:var(--soft)}
+</style>
+</head>
+<body>
+<header><span>The Real Cat Labs · <b>toys.therealcat.ai</b></span><span>Plan v0.2 · 23 Dec 2026</span></header>
+
+<section class="band hero">
+  <div class="in">
+    <h1>Pick Siggy, then we build toy one.</h1>
+    <p class="lead">Free, playful toys that teach how neural networks learn, for your grad students outside CS, the lab's teen and undergrad seminars, and anyone's grandpa. Play first, math second, with the science underneath for anyone who wants to click deeper. Our guide is a little black lab kitten whose tail curls into an S, like a sigmoid curve, and whose toe beans glow when she's thinking, a warm nod to the flame in the TRCL logo.</p>
+    <div class="picks">
+      <figure class="pick" style="margin:0"><img src="siggy-d.webp" width="1200" height="550" alt="Siggy as a black kitten with a white flame-shaped chest locket and a pencil behind her ear: waving, concentrating on a clipboard with her tongue out, and walking, with a tiny candle-like flame at the tip of her S-shaped tail."><div><span class="who">D · Little flame</span><p>A pencil behind her ear and a tiny flame riding the tip of her tail. The most literal tie to the logo.</p></div></figure>
+      <figure class="pick mine" style="margin:0"><img src="siggy-e.webp" width="1200" height="550" alt="Siggy as a black kitten with a white flame-shaped chest locket and a pencil behind her ear: waving, concentrating on a clipboard with her tongue out while her toe beans and whisker tips glow warm orange, and walking with the tip of her S-shaped tail glowing like an ember."><div><span class="who">E · She glows when she thinks <span class="tag">Flame's pick</span></span><p>When she's working something out, her toe beans and whisker tips light up warm orange. In the toys that's the neuron firing: we can light Siggy up whenever the activation does, so the flame does teaching work. Blep included.</p></div></figure>
+      <figure class="pick" style="margin:0"><img src="siggy-f.webp" width="1200" height="550" alt="Siggy as a black kitten with a white flame-shaped chest locket and round lab goggles on her head: waving, concentrating on a clipboard with her tongue out while her toe beans glow, and walking with her S-shaped tail glowing at the tip."><div><span class="who">F · Goggles and glow</span><p>E's glow with lab goggles instead of the pencil. More "lab", and a matched pair with Rummage's goggles.</p></div></figure>
+    </div>
+    <p class="ask"><b>Your call:</b> D, E or F, or a mix ("E with F's goggles"). All three keep what your cats gave her: the black coat, warm yellow-green eyes, the white chest locket (drawn as a little flame), the tail and the blep. Nothing witchy, no moon, no slit pupils.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in two">
+    <div>
+      <h2>Siggy learns alongside you.</h2>
+      <p>She isn't a professor. She guesses, gets it wrong, overfits, gets dramatic about vanishing gradients, and gets better across the series. If the guide is allowed to be confused, so is a nursing student meeting calculus again, or a teen meeting it for the first time.</p>
+      <p>She's a cat with her own goals, like every cat the lab is named for. Rummage drops in with a <b>history drawer</b> in each toy, the old machine behind the idea, which ties the toys to jawas.ai and the museum.</p>
+    </div>
+    <div>
+      <h2>Open by design.</h2>
+      <p>Every toy shows the 20 to 40 lines of plain code that run it, with no ML libraries, so the code is the explanation. Every fact in the science section is checked against a primary source, and every textbook reference points to the book rather than copying it.</p>
+      <p>It's the lab's open-science stance made concrete: the fundamentals, free, and nobody needs permission to understand how a neuron learns.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="in">
+    <h2>Every toy page has the same shape.</h2>
+    <p>Learners learn the format once, then just play. The instructor view turns the same page into your projector and YouTube view.</p>
+    <ol class="steps">
+      <li><div><h3>Siggy's question</h3><p>The hook, in plain words.</p></div></li>
+      <li><div><h3>Guided tutorial</h3><p>Siggy walks through it, one idea per step.</p></div></li>
+      <li><div><h3>Free play</h3><p>The toy itself, big and touchable on a phone, iPad or laptop.</p></div></li>
+      <li><div><h3>Try this</h3><p>Three small challenges, like "make it fail" or "find the weight that flips it".</p></div></li>
+      <li><div><h3>What just happened</h3><p>The idea in plain language.</p></div></li>
+      <li><div><h3>The science below</h3><p>The math folded open, the textbook sections, the original papers and open courses to click out to.</p></div></li>
+      <li><div><h3>Peek at the code</h3><p>The real lines running the toy.</p></div></li>
+      <li><div><h3>Rummage's history drawer</h3><p>The machine or paper that came first.</p></div></li>
+      <li><div><h3>Instructor view</h3><p>Big type, steps on a keyboard or clicker, no clutter. It doubles as the recording view.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2>The series follows the book, gently.</h2>
+    <div class="season first">
+      <h3>Season 1 · One neuron</h3>
+      <p class="note">Goes with chapter 1. We start here.</p>
+      <div class="toy"><b>To Pounce or Not to Pounce</b><span>A neuron is a decision. Whiskers are inputs, trust is the weights, mood is the bias, and a threshold says pounce or don't. Swap the activation and meet the sigmoid: look at Siggy's tail. When the neuron fires, her toe beans light up.</span></div>
+      <div class="toy"><b>Siggy's Perceptron</b><span>Drop red and blue dots and watch the line learn, one mistake at a time, and see why bias lets the line leave the origin.</span></div>
+      <div class="toy"><b>The XOR Heartbreak</b><span>One neuron can't do it. Add a hidden layer and watch the space fold until it can. The case for depth in one toy.</span></div>
+      <div class="toy"><b>Softmax &amp; Loss Lab</b><span>Drag a guess around and watch squared, hinge and cross-entropy loss each react differently.</span></div>
+    </div>
+    <div class="season">
+      <h3>Season 2 · Learning</h3>
+      <p class="note">Chapter 2.</p>
+      <div class="toy"><b>Pass the Blame</b><span>Backprop on a tiny graph: values flow forward, blame flows back, one step at a time.</span></div>
+      <div class="toy"><b>The Loss Hill</b><span>Gradient descent with a learning-rate slider. Too big and it bounces out, too small and it crawls.</span></div>
+    </div>
+    <div class="season">
+      <h3>Season 3 · Training for real</h3>
+      <p class="note">Chapters 4 and 5.</p>
+      <div class="toy"><b>The Optimizer Race</b><span>SGD, momentum, RMSProp and Adam race across one tricky surface.</span></div>
+      <div class="toy"><b>The Fading Signal</b><span>Stack layers and watch the gradient vanish, sigmoid against ReLU.</span></div>
+      <div class="toy"><b>Too Good to Be True</b><span>Overfitting, with a polynomial-degree slider and a dropout switch.</span></div>
+    </div>
+    <div class="season">
+      <h3>Later · Ideas we love</h3>
+      <div class="toy"><b>Be the Neuron</b><span>Class mode: every student's phone is one neuron and the room is the network. Forward pass live, then backprop by passing blame across the room.</span></div>
+      <div class="toy"><b>Toys with stakes</b><span>Synthetic, clearly labelled clinical data, where moving the boundary shows what a false negative costs.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="in two">
+    <div>
+      <h2>Built so toys slot in.</h2>
+      <ul class="plain">
+        <li>A static site on Fly at toys.therealcat.ai, like bedtime.therealcat.ai.</li>
+        <li>One folder per toy: a manifest (season, level, minutes, prerequisites, textbook sections, references), tutorial steps as data, the toy, and its tests. Toy 12 doesn't touch toys 1 to 11.</li>
+        <li>Shared pieces: Siggy's speech bubble, the tutorial stepper, the try-this card, the science panel, the code viewer, instructor mode.</li>
+        <li>The math is unit-tested, because a toy that teaches a wrong gradient is worse than none.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Accounts come later.</h2>
+      <ul class="plain">
+        <li>At first, progress is saved on the learner's own device, with no login.</li>
+        <li>Logins, notes and class progress come later, with the seam designed in from day one. With teens in the audience, that's a privacy design question first, and yours to steer.</li>
+        <li>Works everywhere: thumb-sized controls, keyboard play, screen-reader text, reduced motion.</li>
+        <li>The look is TRCL's illustrated notebook and its cast.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2>Four steps to Season 1.</h2>
+    <div class="phase">
+      <div class="now"><b>Now</b><p>You pick Siggy. We confirm the subdomain and the Fly app name, trcl-toys.</p></div>
+      <div><b>The template</b><p>Toy 1, To Pounce or Not to Pounce, built with every layer. You poke it on your phone and we shape the format together.</p></div>
+      <div><b>Season 1</b><p>Toys 2 to 4, a fact-check of every science section, then launch with your DNS step.</p></div>
+      <div><b>Seasons 2 and 3</b><p>One toy at a time, at our pace, each with a YouTube run-of-show.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer class="band"><div class="in">Plan v0.2 by Flame Johnson with Angie, The Real Cat Labs. Source: projects/trcl-toys/PLAN.md. Drawings of Siggy by Flame Johnson with Google's Gemini, in the TRCL cast style.</div></footer>
+</body>
+</html>

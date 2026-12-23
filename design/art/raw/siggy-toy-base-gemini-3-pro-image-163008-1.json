@@ -1,0 +1,17 @@
+{
+  "job": "siggy-toy-base",
+  "model": "google/gemini-3-pro-image",
+  "prompt": "A single full-body drawing of Siggy, the black kitten in the reference character sheet with lab goggles pushed up on her forehead and a pencil behind one ear: keep her face, big warm yellow-green eyes, proportions, fur texture and the small white flame-shaped locket on her chest exactly as in the sheet. Cozy, warm and sweet. Not spooky, no slit pupils. She sits facing the viewer, centred, upright and attentive. Both hind feet stretch forward toward the viewer so the pads of her toe beans are clearly visible. Her front paws rest on the ground between her feet. Her whiskers are long and spread wide on both sides of her face. The white flame locket on her chest is clearly visible. Her tail curls out beside her in one big, smooth, fully visible S shape, like a sigmoid curve, the tip ending well clear of her body. IMPORTANT: nothing glows in this drawing. No orange light anywhere: her toe beans are plain soft pink, her whisker tips plain pale grey, her tail tip plain black like the rest of her fur. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image.",
+  "references": [
+    "child1-card.png",
+    "potato-card.png",
+    "governance-card.png",
+    "siggy-final-g1-gemini-3-pro-image-162726-1.png"
+  ],
+  "style": "cast",
+  "aspect": "1:1",
+  "made": "2026-12-23T21:30:08+00:00",
+  "cost_usd": 0.14094,
+  "seconds": 13.9,
+  "made_by": "Flame Johnson, via OpenRouter"
+}

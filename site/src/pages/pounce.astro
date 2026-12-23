@@ -1,0 +1,321 @@
+---
+// pounce.astro · Toy 1, "To Pounce or Not to Pounce": one neuron, and a kitten who lights up.
+// v0.1 · 23DEC2026 · Flame Johnson with Angie (brief), Ying (the glow table), the fact desk (science below)
+//
+// Practical: the page is the nine-part anatomy from PLAN.md: Siggy's question, guided tour,
+// free play, try this, what just happened, the science below, the code, Rummage's history
+// drawer, and the instructor view. toy.js wires the bench; this file only lays it out.
+// The glow overlay is drawn in the source drawing's 1024-px coordinates (rig.json) and the
+// SVG's viewBox is the crop prep-art.py made (siggy-sit.json), so the two always agree.
+//
+// Philosophical: the code a learner reads in "peek at the code" is imported from the very file
+// the toy runs. If the page and the program ever disagree, the program wins, visibly.
+import Base from "../layouts/Base.astro";
+import rig from "../toys/pounce/rig.json";
+import sit from "../toys/siggy-sit.json";
+import { STEPS } from "../toys/pounce/steps.js";
+import { CLUES, THINGS, RANGES } from "../toys/pounce/things.js";
+import neuronSrc from "../toys/pounce/neuron.js?raw";
+
+type P = [number, number];
+// A smooth path through the tail's centre points (Catmull-Rom, written as cubic Béziers).
+function smooth(pts: P[]): string {
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0]} ${p2[1]}`;
+  }
+  return d;
+}
+// A whisker: root, a point it passes through, and the tip.
+const whisker = ([r, m, t]: P[]) =>
+  `M${r[0]} ${r[1]} Q${2 * m[0] - (r[0] + t[0]) / 2} ${2 * m[1] - (r[1] + t[1]) / 2} ${t[0]} ${t[1]}`;
+const vb = sit.viewBox.join(" ");
+const tail = smooth(rig.tailPts as P[]);
+const codeLines = neuronSrc.trimEnd().split("\n").length;
+---
+<Base title="To Pounce or Not to Pounce · Siggy's Toy Box" path="/pounce/" instructor
+  description="A free toy about one artificial neuron: help Siggy the lab kitten decide whether to pounce, and watch the weighted sum and the sigmoid light her up.">
+
+  <section class="toy-head paper">
+    <div class="wrap toy-head__in">
+      <div>
+        <p class="k"><b>Toy No. 1</b> · Season 1 · One neuron · about 10 minutes</p>
+        <h1 class="h1" style="margin-top:8px">To Pounce <em>or Not to Pounce</em></h1>
+        <p class="lead">A neuron is a decision. Help Siggy decide whether to pounce on the thing in the grass, and watch the math light her up: whiskers, chest, tail and toe beans.</p>
+      </div>
+      <p class="label"><b>YOU'LL MEET</b><span>inputs · weights · bias</span><span>the weighted sum</span><span>step and sigmoid</span><span>saturation, the flat ends</span></p>
+    </div>
+  </section>
+
+  <section class="bench wrap" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig">
+          <div class="siggy">
+            <div class="aura" id="aura"></div>
+            <img src="/art/siggy-sit.webp" width="760" height="817"
+              alt="Siggy, a small black kitten with lab goggles pushed up and a pencil behind one ear, sitting and facing you. Her whiskers spread wide, her tail curls in an S, and the pads of her feet show. Parts of her glow when the neuron's numbers rise." />
+            {/* Two glow layers. "lit" is screen-blended: over her dark fur it glows, over her white
+                flame it leaves the white alone. Whiskers reach past her onto the paper, where screen
+                would wash out, so they glow on a normal layer above. */}
+            <svg class="glow lit" viewBox={vb} aria-hidden="true">
+              <defs>
+                <filter id="bloom" x="-60%" y="-60%" width="220%" height="220%">
+                  <feGaussianBlur stdDeviation="9" result="wide" />
+                  <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="near" />
+                  <feMerge><feMergeNode in="wide" /><feMergeNode in="wide" /><feMergeNode in="near" /></feMerge>
+                </filter>
+                <filter id="haze" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="14" /></filter>
+                <filter id="soft" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="5" /></filter>
+              </defs>
+              <path class="tail" id="tail-glow" d={tail} pathLength="1" filter="url(#bloom)" style="stroke-dashoffset:1" />
+              <circle class="chest" id="chest-glow" cx={rig.chest[0]} cy={rig.chest[1]} r={rig.chest[2]} filter="url(#haze)" style="opacity:0" />
+              {(rig.beans as number[][][]).flat().map(([x, y, r]) => (
+                <circle class="bean" data-bean cx={x} cy={y} r={r} filter="url(#soft)" style="opacity:0" />
+              ))}
+              <g id="sparks"></g>
+            </svg>
+            <svg class="glow" viewBox={vb} aria-hidden="true">
+              {(["left", "right"] as const).map((side) => (rig.whiskers[side] as P[][]).map((w, i) => (
+                <g>
+                  <path class="w" data-whisker={i} d={whisker(w)} filter="url(#bloom)" style="opacity:0" />
+                  <circle class="tip" data-whisker={i} cx={w[2][0]} cy={w[2][1]} r="11" filter="url(#bloom)" style="opacity:0" />
+                </g>
+              )))}
+              {(rig.whiskers.left as P[][]).map((w, i) => <circle data-root={i} cx={w[0][0]} cy={w[0][1]} r="0" />)}
+            </svg>
+          </div>
+          <figcaption class="stage__foot">
+            <span class="thing">
+              <img id="thing-img" src="/art/thing-grass.webp" width="220" height="220" alt="a tuft of grass with something hidden in it" />
+              <span><span class="k">In the grass:</span><b id="thing-name">something</b></span>
+            </span>
+            <span class="decision" aria-live="off">
+              <strong id="decision">Thinking…</strong>
+              <span id="answer-readout"></span>
+            </span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <article class="tour" aria-live="polite" aria-atomic="false">
+          <p class="k" id="tour-step">Step 1 of {STEPS.length}</p>
+          <h2 class="tour__title" id="tour-title">{STEPS[0].title}</h2>
+          <div class="tour__say">
+            <img id="tour-face" src={`/art/siggy-face-${STEPS[0].face}.webp`} width="240" height="240" alt="" />
+            <p id="tour-say">{STEPS[0].say}</p>
+          </div>
+          <p class="tour__task" id="tour-task">{STEPS[0].task}</p>
+          <p class="tour__note" id="tour-note" hidden></p>
+          <div class="tour__nav">
+            <button class="btn" id="tour-back" type="button">Back</button>
+            <div class="dots" role="group" aria-label="Tour steps">
+              {STEPS.map((s, i) => <button type="button" data-dot aria-label={`Step ${i + 1}: ${s.title}`} />)}
+            </div>
+            <span class="spacer"></span>
+            <button class="link-btn" id="tour-free" type="button">Skip to free play</button>
+            <button class="btn orange" id="tour-next" type="button">Next</button>
+          </div>
+        </article>
+
+        <div class="controls">
+          <fieldset class="group" data-group="clues">
+            <legend>Clues <span>· what she notices (inputs, x)</span></legend>
+            {CLUES.map((c, i) => (
+              <div class="row">
+                <label for={`clue-${i}`}>{c.label}</label>
+                <input id={`clue-${i}`} type="range" data-clue={i} min={RANGES.clue.min} max={RANGES.clue.max} step={RANGES.clue.step} value="0" />
+                <output data-out={`clue-${i}`} for={`clue-${i}`}>0.00</output>
+              </div>
+            ))}
+          </fieldset>
+          <fieldset class="group signed" data-group="trust">
+            <legend>Trust <span>· how much each clue counts (weights, w)</span></legend>
+            {CLUES.map((c, i) => (
+              <div class="row">
+                <label for={`trust-${i}`}>{c.label}</label>
+                <input id={`trust-${i}`} type="range" data-trust={i} min={RANGES.trust.min} max={RANGES.trust.max} step={RANGES.trust.step} value="1" />
+                <output data-out={`trust-${i}`} for={`trust-${i}`}>1.0</output>
+              </div>
+            ))}
+            <p class="ends" aria-hidden="true"><span>holds her back</span><span>pushes her on</span></p>
+          </fieldset>
+          <fieldset class="group" data-group="sum">
+            <legend>The sum <span>· clues times trust, plus mood (z)</span></legend>
+            <p class="sum" id="sum-line" aria-live="off"></p>
+          </fieldset>
+          <fieldset class="group signed" data-group="mood">
+            <legend>Mood <span>· added no matter what (bias, b)</span></legend>
+            <div class="row">
+              <label for="mood">Mood</label>
+              <input id="mood" type="range" data-mood min={RANGES.mood.min} max={RANGES.mood.max} step={RANGES.mood.step} value="0" />
+              <output data-out="mood" for="mood">0.0</output>
+            </div>
+            <p class="ends" aria-hidden="true"><span>sleepy</span><span>zoomies</span></p>
+          </fieldset>
+          <fieldset class="group" data-group="decide">
+            <legend>Decide <span>· the activation, a = f(z)</span></legend>
+            <div class="acts">
+              {[["step", "Step"], ["sigmoid", "Sigmoid"], ["tanh", "tanh"], ["relu", "ReLU"]].map(([v, t]) => (
+                <label><input type="radio" name="activation" value={v} /><span>{t}</span></label>
+              ))}
+            </div>
+          </fieldset>
+          <figure class="group fig curve-fig" data-group="curve">
+            <svg viewBox="0 0 320 180" role="img" aria-labelledby="curve-cap">
+              <line class="axis" x1="18" x2="302" y1="162" y2="162" id="curve-zero" />
+              <line class="axis" x1="160" x2="160" y1="10" y2="170" />
+              <text x="296" y="176" text-anchor="end">total z →</text>
+              <text x="164" y="14">answer</text>
+              <text x="20" y="176">−8</text><text x="296" y="152" text-anchor="end">8</text>
+              <path class="curve" id="curve-path" d="" />
+              <line class="tangent" id="curve-tangent" />
+              <circle class="dot" id="curve-dot" r="7" cx="160" cy="90" />
+            </svg>
+            <figcaption id="curve-cap"><b>Fig. 1.</b> Siggy's answer on the <span id="curve-name">sigmoid</span> curve. The orange dot is her total right now; the green dash is the slope there: <span id="slope-readout"></span>.</figcaption>
+          </figure>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Pounce on the right things <em>only.</em></h2>
+        <p class="lead">Set Siggy's trust and mood on the bench so she pounces on the mouse and the feather, and leaves the vacuum, the sock and the dog alone. Each row checks itself as you move the sliders.</p>
+        <div class="challenge" role="list">
+          {THINGS.map((t) => (
+            <div class="trow" role="listitem" data-thing-row={t.key}>
+              <img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt="" />
+              <div>
+                <p class="name">{t.name[0].toUpperCase() + t.name.slice(1)}</p>
+                <p class="clues">{CLUES.map((c, i) => `${c.key} ${t.clues[i].toFixed(2)}`).join(" · ")}</p>
+                <button class="link-btn" type="button" data-load-thing={t.key}>Put it in the grass</button>
+              </div>
+              <p class="verdict">Siggy <b data-does>…</b><small>total <span data-total>…</span> · should {t.pounce ? "pounce" : "stay put"}</small></p>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Find two different settings that both solve the challenge. There's more than one right answer, which is a big idea in Toy 2.</li>
+          <li>Set every trust to zero. Now what decides whether she pounces?</li>
+          <li>Make her pounce on the big dog next door. What did you have to change? Would you trust a kitten with those settings?</li>
+          <li>In free play, switch to tanh, then ReLU. What happens to her tail when the total goes below zero?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You built an artificial neuron.</h2>
+        <p style="margin-top:14px">Siggy took three clues, multiplied each by how much she trusts it, added her mood, and turned the total into an answer. That is the whole unit. The big networks behind image recognition and chatbots are made of a great many of these, wired together, with each one's answer becoming the next one's clue.</p>
+        <p>When you hunted for trust and mood settings that got all five things right, you were doing by hand what training does by machine: adjusting weights and a bias until the answers come out right. Toy 2 lets the machine do the adjusting.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a clue</td><td>x</td><td>an input (a feature)</td></tr>
+            <tr><td>trust</td><td>w</td><td>a weight</td></tr>
+            <tr><td>mood</td><td>b</td><td>the bias</td></tr>
+            <tr><td>the sum</td><td>z = w·x + b</td><td>the weighted sum (pre-activation)</td></tr>
+            <tr><td>her answer</td><td>a = f(z)</td><td>the activation (the neuron's output)</td></tr>
+            <tr><td>pounce or not</td><td>z &gt; 0</td><td>the decision, or predicted class</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · for anyone who wants to click deeper</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">How it works, <em>properly.</em></h2>
+        <details class="deep">
+          <summary>The formula</summary>
+          <p>With clues x₁, x₂, x₃, weights w₁, w₂, w₃ and bias b, the neuron computes a weighted sum and passes it through an activation function f:</p>
+          <p class="math">z = w₁x₁ + w₂x₂ + w₃x₃ + b<br />a = f(z)</p>
+          <p>Siggy pounces when z &gt; 0. With the step function, the answer is 1 above zero and 0 otherwise. That's the decision rule of the classic perceptron.</p>
+        </details>
+        <details class="deep">
+          <summary>Why an S? The sigmoid</summary>
+          <p class="math">σ(z) = 1 / (1 + e<sup>−z</sup>)</p>
+          <p>The sigmoid squeezes any total into the range 0 to 1 without ever quite reaching either end, and it passes 0.5 exactly when z = 0. Unlike the step, it changes smoothly, so a small change in a weight makes a small change in the answer. That smoothness is what lets a network learn by nudging its weights, which is where Season 2 goes.</p>
+          <p>The S is older than computers. Pierre-François Verhulst introduced it in 1838 to describe a population growing toward a ceiling, and named it the <i>logistique</i>, the logistic curve, in a memoir printed in 1845.</p>
+          <p>tanh is the same S stretched to run from −1 to 1 (tanh z = 2σ(2z) − 1). ReLU, max(0, z), is a straight line above zero, so it doesn't flatten out there, one reason deep networks adopted it around 2010 to 2012. It's completely flat below zero, though, which brings troubles of its own.</p>
+        </details>
+        <details class="deep">
+          <summary>The flat ends: saturation</summary>
+          <p>The slope of the sigmoid is σ(z)(1 − σ(z)). It's largest, 0.25, at z = 0. By z = 5 it has fallen to about 0.0066, under 3% of the peak. Moving the total from 0 to 1 raises Siggy's answer by 0.231; moving it from 4 to 5 raises it by only 0.011, about twenty times less. Out there the neuron is “saturated”: turning a clue up barely changes the answer.</p>
+          <p>That matters because learning follows the slope. A saturated neuron gets almost no signal about how to change, so it learns very slowly. In deep networks this is part of the vanishing-gradient problem, which Toy 8 takes on.</p>
+        </details>
+        <details class="deep">
+          <summary>Real neurons are not like this</summary>
+          <p>An artificial neuron borrows one idea from biology: many inputs, some exciting and some inhibiting, combined into one output. Aggarwal's preface puts it plainly: neural networks “have a much simpler and mundane mathematical basis than a complex biological system.” Three differences worth knowing:</p>
+          <ul class="refs">
+            <li><b>Real neurons speak in spikes.</b> They send brief, all-or-none electrical pulses, typically 1 to 2 milliseconds long. Every spike looks alike, so the message is in how many spikes there are and when they come. Siggy's smooth answer is closest to a firing rate.</li>
+            <li><b>Their branches compute.</b> Dendrites, the input branches, aren't passive wires into one sum. In human cortical tissue studied after surgery, single neurons' dendrites could sort inputs in a way no single straight line can: the kind of problem Toy 3 is about.</li>
+            <li><b>Exciting or inhibiting depends mostly on who's sending.</b> Whether a connection excites or inhibits depends mostly on the type of cell it comes from. Most cortical neurons are excitatory; inhibitory interneurons are a minority (about 10 to 15% in rodents). Even that rule has exceptions: some neurons excite some targets and inhibit others.</li>
+          </ul>
+        </details>
+        <details class="deep">
+          <summary>About those whiskers</summary>
+          <p>Siggy's glowing whiskers are our display, not biology. Real cat whiskers are touch hairs set in follicles packed with nerves. They pick up contact and vibration, and in one study they mattered for finding the way through a maze only in the dark. She'd hear the squeak with her ears.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. The perceptron is §1.2, bias §1.2.1, choosing an activation §1.3.1, the slopes of activations §2.4.1, and vanishing gradients §4.3.2. (The 1st edition numbers these differently.)</li>
+            <li>Warren S. McCulloch and Walter Pitts, “A logical calculus of the ideas immanent in nervous activity,” <i>Bulletin of Mathematical Biophysics</i> 5 (1943): 115–133, <a href="https://doi.org/10.1007/BF02478259">doi:10.1007/BF02478259</a>.</li>
+            <li>Gualtiero Piccinini, “The first computational theory of mind and brain,” <i>Synthese</i> 141 (2004): 175–215, <a href="https://doi.org/10.1023/B:SYNT.0000043018.52445.3e">doi:10.1023/B:SYNT.0000043018.52445.3e</a>. A careful look at what the 1943 paper did and didn't claim.</li>
+            <li>Frank Rosenblatt, “The perceptron: a probabilistic model for information storage and organization in the brain,” <i>Psychological Review</i> 65, no. 6 (1958): 386–408, <a href="https://doi.org/10.1037/h0042519">doi:10.1037/h0042519</a>.</li>
+            <li>Pierre-François Verhulst, “Recherches mathématiques sur la loi d'accroissement de la population,” <i>Nouveaux Mémoires de l'Académie Royale des Sciences et Belles-Lettres de Bruxelles</i> 18 (1845), <a href="https://doi.org/10.3406/marb.1845.3438">doi:10.3406/marb.1845.3438</a>. Where the logistic curve gets its name.</li>
+            <li>Xavier Glorot and Yoshua Bengio, “Understanding the difficulty of training deep feedforward neural networks,” AISTATS 2010, <a href="https://proceedings.mlr.press/v9/glorot10a/glorot10a.pdf">PMLR 9:249–256</a>. Saturated sigmoid units in deep networks.</li>
+            <li>Xavier Glorot, Antoine Bordes and Yoshua Bengio, “Deep sparse rectifier neural networks,” AISTATS 2011, <a href="https://proceedings.mlr.press/v15/glorot11a.html">PMLR 15:315–323</a>. Why ReLU helped.</li>
+            <li>Wulfram Gerstner, Werner M. Kistler, Richard Naud and Liam Paninski, <i>Neuronal Dynamics</i> (Cambridge, 2014), <a href="https://neuronaldynamics.epfl.ch/online/Ch1.S1.html">free online, §1.1</a>. Spikes and timing.</li>
+            <li>Albert Gidon and colleagues, “Dendritic action potentials and computation in human layer 2/3 cortical neurons,” <i>Science</i> 367 (2020): 83–87, <a href="https://doi.org/10.1126/science.aax6239">doi:10.1126/science.aax6239</a>.</li>
+            <li>Robin Tremblay, Soohyun Lee and Bernardo Rudy, “GABAergic interneurons in the neocortex,” <i>Neuron</i> 91 (2016): 260–292, <a href="https://doi.org/10.1016/j.neuron.2016.06.033">doi:10.1016/j.neuron.2016.06.033</a>; and Gabrielle J. Gutierrez, Natasha Baas-Thomas and Eve Marder, “What Dale never said,” <i>Journal of Neurophysiology</i> 136 (2026): 702–708, <a href="https://doi.org/10.1152/jn.00196.2026">doi:10.1152/jn.00196.2026</a>.</li>
+            <li>Jacques Crémieux, Claude Veraart and Marie-Chantal Wanet-Defalque, “Effects of deprivation of vision and vibrissae on goal-directed locomotion in cats,” <i>Experimental Brain Research</i> 65 (1986): 229–234, <a href="https://doi.org/10.1007/BF00243847">doi:10.1007/BF00243847</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The whole neuron, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library. It's plain JavaScript, and you can read it top to bottom.</p>
+        <figure class="fig">
+          <pre class="code" tabindex="0" aria-label="neuron.js, the code the toy runs"><code>{neuronSrc}</code></pre>
+          <figcaption><b>Fig. 2.</b> <code>neuron.js</code>, imported into this page from the same file the bench uses.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1943</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The first artificial neurons were drawn on paper.</h2>
+          <p style="margin-top:8px">In 1943 Warren McCulloch, a neurophysiologist and psychiatrist, and Walter Pitts, a 20-year-old self-taught logician, described neurons as little logic units. Each one was all-or-nothing, like Siggy with the step function: it fired when enough of its exciting inputs were active at once, and a single inhibiting input could veto it outright.</p>
+          <p>There were no trust dials. Every exciting input counted the same, the wiring never changed, and there was no rule for learning. The tidy weighted sum you've been playing with is a later idea. A neuron that learned its own weights, Frank Rosenblatt's perceptron, arrived in 1958, first as a program on an IBM 704 computer. That one's in Toy 2.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import "../toys/pounce/toy.js";
+</script>

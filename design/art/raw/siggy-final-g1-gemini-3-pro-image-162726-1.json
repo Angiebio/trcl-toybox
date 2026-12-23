@@ -1,0 +1,19 @@
+{
+  "job": "siggy-final-g1",
+  "model": "google/gemini-3-pro-image",
+  "prompt": "A final character model sheet for Siggy, an original cartoon black kitten, the guide of a playful science website. Keep her design exactly as in the reference of the black kitten with glowing toe beans: her proportions, big round warm yellow-green eyes, the small white flame-shaped locket on her chest, her S-shaped tail with a softly glowing ember tip, and toe beans and whisker tips that glow warm orange when she thinks. Draw her fur with the finer pencil texture and the clearer muzzle shape of the reference kitten with the little flame on her tail. She wears the round brass-and-leather lab goggles from the reference kitten in goggles. Cozy, warm, daytime, sweet and funny. Not spooky, not Halloween, nothing witchy, no moon, no bats, no slit pupils. The goggles rest pushed up on her forehead, and a pencil is tucked behind one ear. Show Siggy four times side by side at the same scale: standing and waving with a soft resting glow; sitting with a clipboard, the tip of her pink tongue poking out, toe beans and whisker tips glowing bright because she is thinking hard; looking down at her clipboard, puzzled, glow dimmed; and with the goggles pulled down over her eyes, ready for an experiment, tail high in its S shape. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image.",
+  "references": [
+    "child1-card.png",
+    "potato-card.png",
+    "governance-card.png",
+    "siggy-e-gemini-3-pro-image-161448-1.png",
+    "siggy-f-gemini-3-pro-image-161443-1.png",
+    "siggy-d-gemini-3-pro-image-161451-1.png"
+  ],
+  "style": "cast",
+  "aspect": "16:9",
+  "made": "2026-12-23T21:27:27+00:00",
+  "cost_usd": 0.1448524,
+  "seconds": 22.6,
+  "made_by": "Flame Johnson, via OpenRouter"
+}

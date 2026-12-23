@@ -1,0 +1,16 @@
+{
+  "job": "siggy-a",
+  "model": "google/gemini-3-pro-image",
+  "prompt": "A character design sheet. Siggy is a small, curious lab kitten, an original character, the guide for a playful science website. Her signature: her tail always curls into one clear, smooth S shape, like a sigmoid curve. Big expressive eyes, a friendly, slightly mischievous face, small and round like a kitten. She does not resemble any famous cartoon cat. She is a ginger orange tabby with cream stripes and a white muzzle, wearing oversized round lab safety goggles pushed up on her head and a tiny green lanyard with a blank badge. Show Siggy three times side by side at the same scale: facing front and waving with one paw, in three-quarter view holding a pencil and a small clipboard, and in side view walking so her S-shaped tail is clearly visible. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image.",
+  "references": [
+    "child1-card.png",
+    "potato-card.png",
+    "governance-card.png"
+  ],
+  "style": "cast",
+  "aspect": "16:9",
+  "made": "2026-12-23T17:29:00+00:00",
+  "cost_usd": 0.13891,
+  "seconds": 12.7,
+  "made_by": "Flame Johnson, via OpenRouter"
+}

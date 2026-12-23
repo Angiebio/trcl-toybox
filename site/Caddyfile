@@ -1,0 +1,19 @@
+# Serve Siggy's Toy Box on :8080 (matches fly.toml internal_port). Same shape as bedtime:
+# no blanket fallback, so a missing page is an honest 404 (Astro's 404.html).
+:8080 {
+	root * /srv
+	encode gzip zstd
+	file_server
+	handle_errors {
+		rewrite * /404.html
+		file_server
+	}
+	header {
+		Cache-Control "public, max-age=300"
+		X-Content-Type-Options "nosniff"
+	}
+	header /_astro/* Cache-Control "public, max-age=31536000, immutable"
+	# The fly.dev address stays out of search results; toys.therealcat.ai is the real home.
+	@flydev host trcl-toys.fly.dev
+	header @flydev X-Robots-Tag "noindex"
+}
