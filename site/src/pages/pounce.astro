@@ -1,6 +1,9 @@
 ---
 // pounce.astro · Toy 1, "To Pounce or Not to Pounce": one neuron, and a kitten who lights up.
-// v0.1 · 23DEC2026 · Flame Johnson with Angie (brief), Ying (the glow table), the fact desk (science below)
+// v0.2 · 23DEC2026 · Flame Johnson with Angie (brief), Ying (the glow table), the fact desk (science below)
+//   v0.2: the goal first and always in sight (Angie's UX note; both naive readers); "pull" for
+//   weights; the answer panel names the decision rule; the bumblebee; framing fixes from GPT's
+//   and Gemini's reviews (reviews/pounce-v0.1/).
 //
 // Practical: the page is the nine-part anatomy from PLAN.md: Siggy's question, guided tour,
 // free play, try this, what just happened, the science below, the code, Rummage's history
@@ -14,8 +17,16 @@ import Base from "../layouts/Base.astro";
 import rig from "../toys/pounce/rig.json";
 import sit from "../toys/siggy-sit.json";
 import { STEPS } from "../toys/pounce/steps.js";
-import { CLUES, THINGS, RANGES } from "../toys/pounce/things.js";
+import { CLUES, THINGS, RANGES, SURPRISE } from "../toys/pounce/things.js";
 import neuronSrc from "../toys/pounce/neuron.js?raw";
+import { search } from "../toys/pounce/search.js";
+import { SITE, sourceUrl } from "../lib/agents.js";
+
+// Every slider setting, tried at build time, so the bee's paragraph states what's true.
+const found = search();
+if (found.beeLeftAlone !== 0 || found.withoutMood !== 0) {
+  throw new Error(`WIRING FAILURE: the page's challenge claims no longer hold: ${JSON.stringify(found)}`);
+}
 
 type P = [number, number];
 // A smooth path through the tail's centre points (Catmull-Rom, written as cubic Béziers).
@@ -44,13 +55,23 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
       <div>
         <p class="k"><b>Toy No. 1</b> · Season 1 · One neuron · about 10 minutes</p>
         <h1 class="h1" style="margin-top:8px">To Pounce <em>or Not to Pounce</em></h1>
-        <p class="lead">A neuron is a decision. Help Siggy decide whether to pounce on the thing in the grass, and watch the math light her up: whiskers, chest, tail and toe beans.</p>
+        <p class="goal-line"><b>Your goal:</b> teach Siggy to pounce on the toys, and leave everything else alone.</p>
+        <p class="lead">On the way you'll build one artificial neuron, the small decision-maker that neural networks are made of, and watch the math light her up.</p>
+        <p style="margin-top:16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap"><a class="btn orange" href="#play">Start</a>
+          <span class="together">Playing together? One of you predicts what Siggy will do; the other moves the slider.</span></p>
       </div>
-      <p class="label"><b>YOU'LL MEET</b><span>inputs · weights · bias</span><span>the weighted sum</span><span>step and sigmoid</span><span>saturation, the flat ends</span></p>
+      <div class="goal-card label" aria-label="The goal: pounce on the toy mouse and the feather wand; leave the robot vacuum, the sock and the dog alone">
+        <div class="goal-group"><b>POUNCE ON</b>
+          <div class="goal-pics">{THINGS.filter((t) => t.pounce).map((t) => <figure><img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt="" /><figcaption>{t.key}</figcaption></figure>)}</div>
+        </div>
+        <div class="goal-group"><b>LEAVE ALONE</b>
+          <div class="goal-pics">{THINGS.filter((t) => !t.pounce).map((t) => <figure><img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt="" /><figcaption>{t.key}</figcaption></figure>)}</div>
+        </div>
+      </div>
     </div>
   </section>
 
-  <section class="bench wrap" data-bench data-mode="tour" aria-label="The toy">
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
     <div class="bench__in">
       <div class="stage-col">
         <figure class="stage paper fig">
@@ -97,6 +118,16 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
               <strong id="decision">Thinking…</strong>
               <span id="answer-readout"></span>
             </span>
+            <span class="goal-mini">
+              <span class="k">Goal</span>
+              {THINGS.map((t) => (
+                <span class="gm" data-goal={t.key} data-should={String(t.pounce)} role="img" aria-label={t.name}>
+                  <img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt="" /><i aria-hidden="true"></i>
+                </span>
+              ))}
+              <b id="goal-count">0 of 5</b>
+            </span>
+            <span class="legend">Whiskers: what each clue adds · Aura: mood · Chest: total · Tail and beans: answer</span>
           </figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
@@ -134,23 +165,19 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
               </div>
             ))}
           </fieldset>
-          <fieldset class="group signed" data-group="trust">
-            <legend>Trust <span>· how much each clue counts (weights, w)</span></legend>
+          <fieldset class="group signed" data-group="pull">
+            <legend>Pull <span>· how hard each clue tugs her toward pouncing, or away (weights, w)</span></legend>
             {CLUES.map((c, i) => (
               <div class="row">
-                <label for={`trust-${i}`}>{c.label}</label>
-                <input id={`trust-${i}`} type="range" data-trust={i} min={RANGES.trust.min} max={RANGES.trust.max} step={RANGES.trust.step} value="1" />
-                <output data-out={`trust-${i}`} for={`trust-${i}`}>1.0</output>
+                <label for={`pull-${i}`}>{c.label}</label>
+                <input id={`pull-${i}`} type="range" data-pull={i} min={RANGES.pull.min} max={RANGES.pull.max} step={RANGES.pull.step} value="1" />
+                <output data-out={`pull-${i}`} for={`pull-${i}`}>1.0</output>
               </div>
             ))}
-            <p class="ends" aria-hidden="true"><span>holds her back</span><span>pushes her on</span></p>
-          </fieldset>
-          <fieldset class="group" data-group="sum">
-            <legend>The sum <span>· clues times trust, plus mood (z)</span></legend>
-            <p class="sum" id="sum-line" aria-live="off"></p>
+            <p class="ends" aria-hidden="true"><span>pulls her away</span><span>pulls her in</span></p>
           </fieldset>
           <fieldset class="group signed" data-group="mood">
-            <legend>Mood <span>· added no matter what (bias, b)</span></legend>
+            <legend>Mood <span>· her starting score, the same for every thing (bias, b)</span></legend>
             <div class="row">
               <label for="mood">Mood</label>
               <input id="mood" type="range" data-mood min={RANGES.mood.min} max={RANGES.mood.max} step={RANGES.mood.step} value="0" />
@@ -158,13 +185,18 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
             </div>
             <p class="ends" aria-hidden="true"><span>sleepy</span><span>zoomies</span></p>
           </fieldset>
+          <fieldset class="group" data-group="sum">
+            <legend>The sum <span>· each clue times its pull, plus mood (z)</span></legend>
+            <p class="sum" id="sum-line" aria-live="off"></p>
+          </fieldset>
           <fieldset class="group" data-group="decide">
-            <legend>Decide <span>· the activation, a = f(z)</span></legend>
+            <legend>Answer <span>· the activation, a = f(z)</span></legend>
             <div class="acts">
               {[["step", "Step"], ["sigmoid", "Sigmoid"], ["tanh", "tanh"], ["relu", "ReLU"]].map(([v, t]) => (
                 <label><input type="radio" name="activation" value={v} /><span>{t}</span></label>
               ))}
             </div>
+            <p class="rule">Whichever you pick, she pounces when her total is above zero. The activation changes how her answer looks, not what she decides.</p>
           </fieldset>
           <figure class="group fig curve-fig" data-group="curve">
             <svg viewBox="0 0 320 180" role="img" aria-labelledby="curve-cap">
@@ -177,7 +209,7 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
               <line class="tangent" id="curve-tangent" />
               <circle class="dot" id="curve-dot" r="7" cx="160" cy="90" />
             </svg>
-            <figcaption id="curve-cap"><b>Fig. 1.</b> Siggy's answer on the <span id="curve-name">sigmoid</span> curve. The orange dot is her total right now; the green dash is the slope there: <span id="slope-readout"></span>.</figcaption>
+            <figcaption id="curve-cap"><b>Fig. 1.</b> Siggy on the <span id="curve-name">sigmoid</span> curve. The orange dot is where she is now: her total across, her answer up. The green dash is the slope, how much a small nudge to her total changes her answer: <span id="slope-readout"></span>.</figcaption>
           </figure>
           <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
         </div>
@@ -190,7 +222,7 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Pounce on the right things <em>only.</em></h2>
-        <p class="lead">Set Siggy's trust and mood on the bench so she pounces on the mouse and the feather, and leaves the vacuum, the sock and the dog alone. Each row checks itself as you move the sliders.</p>
+        <p class="lead">Use the pull and mood sliders next to Siggy so she pounces on the mouse and the feather, and leaves the vacuum, the sock and the dog alone. Each row checks itself as you move the sliders, and so does the tracker under Siggy.</p>
         <div class="challenge" role="list">
           {THINGS.map((t) => (
             <div class="trow" role="listitem" data-thing-row={t.key}>
@@ -206,12 +238,26 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
           ))}
         </div>
         <p class="status" id="challenge-status" aria-live="polite"></p>
+        <div class="surprise label" id="surprise" hidden>
+          <img src={`/art/thing-${SURPRISE.key}.webp`} width="220" height="220" alt="A fuzzy bumblebee buzzing low over the grass, stinger and all." />
+          <div>
+            <p class="k"><b>Something new lands</b></p>
+            <h3>A bumblebee.</h3>
+            <p>It wiggles, it buzzes, it's tiny. Your settings say: <b id="bee-does">…</b> (total <span id="bee-total">…</span>). Ouch.</p>
+            <p>Can you change the sliders so she leaves the bee alone and still gets the other five right? <button class="link-btn" type="button" data-load-thing={SURPRISE.key}>Put the bee in the grass</button></p>
+            <details class="deep">
+              <summary>What we found</summary>
+              <p>We tried every setting of the sliders, all {found.settings.toLocaleString("en-US")} of them. {found.solutions.toLocaleString("en-US")} get the five right, and not one of those leaves the bee alone. To her three clues, a bee looks like a busy little toy: nothing in them says “stings”. A neuron only knows what its clues can tell it, and five examples can't warn it about a sixth. Toy 9, Too Good to Be True, picks this up.</p>
+            </details>
+          </div>
+        </div>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Find two different settings that both solve the challenge. There's more than one right answer, which is a big idea in Toy 2.</li>
-          <li>Set every trust to zero. Now what decides whether she pounces?</li>
+          <li>Set every pull to zero. Now what decides whether she pounces?</li>
           <li>Make her pounce on the big dog next door. What did you have to change? Would you trust a kitten with those settings?</li>
           <li>In free play, switch to tanh, then ReLU. What happens to her tail when the total goes below zero?</li>
+          <li>Double every pull and her mood. Do any of her decisions change? What happens to her answer?</li>
         </ul>
       </div>
     </section>
@@ -220,17 +266,17 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You built an artificial neuron.</h2>
-        <p style="margin-top:14px">Siggy took three clues, multiplied each by how much she trusts it, added her mood, and turned the total into an answer. That is the whole unit. The big networks behind image recognition and chatbots are made of a great many of these, wired together, with each one's answer becoming the next one's clue.</p>
-        <p>When you hunted for trust and mood settings that got all five things right, you were doing by hand what training does by machine: adjusting weights and a bias until the answers come out right. Toy 2 lets the machine do the adjusting.</p>
+        <p style="margin-top:14px">Siggy took three clues, multiplied each by how hard it pulls her, added her mood, and turned the total into an answer. That is the whole unit. The big networks behind image recognition and chatbots are made of a great many of these, wired together, with each one's answer becoming the next one's clue.</p>
+        <p>When you hunted for pull and mood settings that got all five things right, you were doing by hand what training does by machine: adjusting weights and a bias to make fewer mistakes on the examples. Toy 2 lets the machine do the adjusting. And the bumblebee is why good examples matter: settings that fit five things can still be wrong about a sixth.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>a clue</td><td>x</td><td>an input (a feature)</td></tr>
-            <tr><td>trust</td><td>w</td><td>a weight</td></tr>
+            <tr><td>pull</td><td>w</td><td>a weight</td></tr>
             <tr><td>mood</td><td>b</td><td>the bias</td></tr>
-            <tr><td>the sum</td><td>z = w·x + b</td><td>the weighted sum (pre-activation)</td></tr>
+            <tr><td>the sum</td><td>z = w₁x₁ + w₂x₂ + w₃x₃ + b</td><td>the weighted sum (pre-activation)</td></tr>
             <tr><td>her answer</td><td>a = f(z)</td><td>the activation (the neuron's output)</td></tr>
-            <tr><td>pounce or not</td><td>z &gt; 0</td><td>the decision, or predicted class</td></tr>
+            <tr><td>pounce or not</td><td>z &gt; 0</td><td>the decision rule (a threshold on the total)</td></tr>
           </tbody>
         </table>
       </div>
@@ -238,8 +284,9 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
 
     <section class="band alt" aria-labelledby="science-h">
       <div class="wrap prose">
-        <p class="k"><b>The science below</b> · for anyone who wants to click deeper</p>
-        <h2 class="h2" id="science-h" style="margin-top:6px">How it works, <em>properly.</em></h2>
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.</p>
         <details class="deep">
           <summary>The formula</summary>
           <p>With clues x₁, x₂, x₃, weights w₁, w₂, w₃ and bias b, the neuron computes a weighted sum and passes it through an activation function f:</p>
@@ -250,26 +297,27 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
           <summary>Why an S? The sigmoid</summary>
           <p class="math">σ(z) = 1 / (1 + e<sup>−z</sup>)</p>
           <p>The sigmoid squeezes any total into the range 0 to 1 without ever quite reaching either end, and it passes 0.5 exactly when z = 0. Unlike the step, it changes smoothly, so a small change in a weight makes a small change in the answer. That smoothness is what lets a network learn by nudging its weights, which is where Season 2 goes.</p>
+          <p>People often read a sigmoid's output as a probability. That's only fair when a model has been trained so its scores match how often it's right. Siggy's 0.91 is a score of how strongly the clues add up, not a 91% chance. Here's a way to see it: double every pull and her mood. Every decision stays the same, but a total of 2.3 (a score of 0.91) becomes 4.6 (0.99). Same evidence, a more confident-looking number.</p>
           <p>The S is older than computers. Pierre-François Verhulst introduced it in 1838 to describe a population growing toward a ceiling, and named it the <i>logistique</i>, the logistic curve, in a memoir printed in 1845.</p>
           <p>tanh is the same S stretched to run from −1 to 1 (tanh z = 2σ(2z) − 1). ReLU, max(0, z), is a straight line above zero, so it doesn't flatten out there, one reason deep networks adopted it around 2010 to 2012. It's completely flat below zero, though, which brings troubles of its own.</p>
         </details>
         <details class="deep">
           <summary>The flat ends: saturation</summary>
-          <p>The slope of the sigmoid is σ(z)(1 − σ(z)). It's largest, 0.25, at z = 0. By z = 5 it has fallen to about 0.0066, under 3% of the peak. Moving the total from 0 to 1 raises Siggy's answer by 0.231; moving it from 4 to 5 raises it by only 0.011, about twenty times less. Out there the neuron is “saturated”: turning a clue up barely changes the answer.</p>
-          <p>That matters because learning follows the slope. A saturated neuron gets almost no signal about how to change, so it learns very slowly. In deep networks this is part of the vanishing-gradient problem, which Toy 8 takes on.</p>
+          <p>The slope of the sigmoid is σ(z)(1 − σ(z)). It's largest, 0.25, at z = 0. By z = 5 it has fallen to about 0.0066, under 3% of the peak. Moving the total from 0 to 1 raises Siggy's answer by 0.231; moving it from 4 to 5 raises it by only 0.011, about twenty times less. Out there the neuron is “saturated”: turning a clue up barely changes the answer. The same thing happens at the bottom end, far below zero.</p>
+          <p>That matters for learning. Deep inside a network, a saturated unit passes back almost no signal about how to change, so learning there can crawl: part of the vanishing-gradient problem, which Toy 8 takes on. (At a network's very last step, the usual way of scoring mistakes, cross-entropy, cancels this flatness out, which is one reason it's used.)</p>
         </details>
         <details class="deep">
           <summary>Real neurons are not like this</summary>
           <p>An artificial neuron borrows one idea from biology: many inputs, some exciting and some inhibiting, combined into one output. Aggarwal's preface puts it plainly: neural networks “have a much simpler and mundane mathematical basis than a complex biological system.” Three differences worth knowing:</p>
           <ul class="refs">
-            <li><b>Real neurons speak in spikes.</b> They send brief, all-or-none electrical pulses, typically 1 to 2 milliseconds long. Every spike looks alike, so the message is in how many spikes there are and when they come. Siggy's smooth answer is closest to a firing rate.</li>
-            <li><b>Their branches compute.</b> Dendrites, the input branches, aren't passive wires into one sum. In human cortical tissue studied after surgery, single neurons' dendrites could sort inputs in a way no single straight line can: the kind of problem Toy 3 is about.</li>
-            <li><b>Exciting or inhibiting depends mostly on who's sending.</b> Whether a connection excites or inhibits depends mostly on the type of cell it comes from. Most cortical neurons are excitatory; inhibitory interneurons are a minority (about 10 to 15% in rodents). Even that rule has exceptions: some neurons excite some targets and inhibit others.</li>
+            <li><b>Real neurons speak in spikes.</b> They send brief, all-or-none electrical pulses, typically 1 to 2 milliseconds long. Many neurons send similar-looking spikes, and the timing and frequency of those spikes carry the information. Siggy's smooth answer is closest to a firing rate.</li>
+            <li><b>Their branches compute.</b> Dendrites, the input branches, aren't passive wires into one sum. Researchers recorded unusual electrical responses in the dendrites of human cortical neurons, in tissue removed during surgery. A computer model using those responses could solve a problem that defeats a single straight-line classifier, the kind of problem Toy 3 is about.</li>
+            <li><b>Exciting or inhibiting is chemistry, not a slider.</b> Whether a signal encourages or discourages firing depends on both sides of the connection: the chemical messenger the sending cell releases and the receptors of the cell receiving it. Most cortical neurons are excitatory; inhibitory interneurons are a minority (about 10 to 15% in rodents). And some neurons excite some targets while inhibiting others.</li>
           </ul>
         </details>
         <details class="deep">
           <summary>About those whiskers</summary>
-          <p>Siggy's glowing whiskers are our display, not biology. Real cat whiskers are touch hairs set in follicles packed with nerves. They pick up contact and vibration, and in one study they mattered for finding the way through a maze only in the dark. She'd hear the squeak with her ears.</p>
+          <p>Siggy's glowing whiskers are our display, not biology. Real cat whiskers are touch hairs set in follicles packed with nerves. They pick up contact and vibration. In one maze study, sighted cats ran more slowly without their whiskers, but only in the dark. She'd hear the squeak with her ears.</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>
@@ -294,11 +342,31 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
       <div class="wrap prose">
         <p class="k"><b>Peek at the code</b></p>
         <h2 class="h2" id="code-h" style="margin-top:6px">The whole neuron, <em>in {codeLines} lines.</em></h2>
-        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library. It's plain JavaScript, and you can read it top to bottom.</p>
-        <figure class="fig">
-          <pre class="code" tabindex="0" aria-label="neuron.js, the code the toy runs"><code>{neuronSrc}</code></pre>
-          <figcaption><b>Fig. 2.</b> <code>neuron.js</code>, imported into this page from the same file the bench uses.</figcaption>
-        </figure>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: plain JavaScript you can read top to bottom. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="neuron.js, the code the toy runs"><code>{neuronSrc}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>neuron.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band helper-band" aria-labelledby="helper-h">
+      <div class="wrap helper">
+        <div>
+          <p class="k"><b>Using an AI helper?</b></p>
+          <h2 id="helper-h" class="helper__h">Give it this toy's guide.</h2>
+          <p>Lots of people learn with an AI assistant beside them. This guide tells it what you're trying to do, the exact code and the science, and asks it to help you find the answer rather than hand it over.</p>
+        </div>
+        <div class="helper__box label">
+          <span class="k">Paste this link into your assistant</span>
+          <code id="guide-url">{`${SITE}/pounce/agents.md`}</code>
+          <p class="helper__links"><button class="btn" type="button" id="copy-guide">Copy the link</button>
+            <a href="/pounce/agents.md">Read the guide</a> · <a href={sourceUrl("pounce")}>Source on GitHub</a></p>
+          <span class="sr" id="copy-status" aria-live="polite"></span>
+        </div>
       </div>
     </section>
 
@@ -309,7 +377,7 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
           <p class="k"><b>From Rummage's history drawer</b> · 1943</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The first artificial neurons were drawn on paper.</h2>
           <p style="margin-top:8px">In 1943 Warren McCulloch, a neurophysiologist and psychiatrist, and Walter Pitts, a 20-year-old self-taught logician, described neurons as little logic units. Each one was all-or-nothing, like Siggy with the step function: it fired when enough of its exciting inputs were active at once, and a single inhibiting input could veto it outright.</p>
-          <p>There were no trust dials. Every exciting input counted the same, the wiring never changed, and there was no rule for learning. The tidy weighted sum you've been playing with is a later idea. A neuron that learned its own weights, Frank Rosenblatt's perceptron, arrived in 1958, first as a program on an IBM 704 computer. That one's in Toy 2.</p>
+          <p>There were no pull sliders. Each active exciting connection counted the same (though a cell could get several from one source), the wiring never changed, and there was no rule for learning. The tidy weighted sum you've been playing with is a later idea. A neuron that learned its own weights, Frank Rosenblatt's perceptron, came next: he described it in a 1957 report, and in 1958 it was shown running as a program on an IBM 704 computer. That one's in Toy 2.</p>
         </div>
       </div>
     </section>
@@ -318,4 +386,13 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
 
 <script>
   import "../toys/pounce/toy.js";
+  // Copy the helper guide's link. Clipboard access can be refused (some browsers, embedded
+  // frames); the link stays on screen to copy by hand, so a refusal is only reported.
+  const btn = document.getElementById("copy-guide");
+  btn?.addEventListener("click", async () => {
+    const url = document.getElementById("guide-url")?.textContent ?? "";
+    const status = document.getElementById("copy-status");
+    try { await navigator.clipboard.writeText(url); btn.textContent = "Copied"; if (status) status.textContent = "Link copied."; }
+    catch { btn.textContent = "Select the link above to copy"; }
+  });
 </script>

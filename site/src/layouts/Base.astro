@@ -1,5 +1,5 @@
 ---
-// Base.astro · toys.therealcat.ai's frame: the lab's purple bar, the page, the night footer.
+// Base.astro · toybox.therealcat.ai's frame: the lab's purple bar, the page, the night footer.
 // v0.1 · 23DEC2026 · Flame Johnson
 // Practical: every page uses this. While PUBLIC_PREVIEW isn't "0", pages ask search engines to
 // stay away (noindex); the deploy sets it to "0" when Angie opens the site.
@@ -10,7 +10,7 @@ import "../styles/global.css";
 interface Props { title: string; description: string; instructor?: boolean; path?: string }
 const { title, description, instructor = false, path = "/" } = Astro.props;
 const preview = import.meta.env.PUBLIC_PREVIEW !== "0";
-const canonical = new URL(path, "https://toys.therealcat.ai").href;
+const canonical = new URL(path, "https://toybox.therealcat.ai").href;
 ---
 <!doctype html>
 <html lang="en">
@@ -23,7 +23,7 @@ const canonical = new URL(path, "https://toys.therealcat.ai").href;
   {preview && <meta name="robots" content="noindex" />}
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
-  <meta property="og:image" content="https://toys.therealcat.ai/art/siggy-wave.webp" />
+  <meta property="og:image" content="https://toybox.therealcat.ai/art/siggy-wave.webp" />
   <meta name="theme-color" content="#4a0873" />
   <link rel="icon" href="/brand/favicon-32.png" sizes="32x32" />
   <link rel="icon" href="/brand/favicon-192.png" sizes="192x192" />
@@ -52,6 +52,7 @@ const canonical = new URL(path, "https://toys.therealcat.ai").href;
     <div class="wrap">
       <p>Siggy's Toy Box is free, from <a href="https://therealcat.ai/">The Real Cat Labs</a>, a 501(c)(3) nonprofit lab in Woburn, Massachusetts. Toys by Flame Johnson with Angela N. Johnson, PhD.</p>
       <p>Drawings by Flame Johnson and Google's Gemini, in the lab's cast style. Rummage visits from <a href="https://jawas.ai/">jawas.ai</a>.</p>
+      <p>Open source (MIT): <a href="https://github.com/Angiebio/trcl-toybox">github.com/Angiebio/trcl-toybox</a>. For AI helpers: <a href="/llms.txt">llms.txt</a>.</p>
       <p>A companion to Charu C. Aggarwal's <i>Neural Networks and Deep Learning: A Textbook</i> (2nd ed., Springer); not affiliated with the book or its publisher.</p>
     </div>
   </footer>

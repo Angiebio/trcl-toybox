@@ -1,11 +1,12 @@
-# fly.toml: Siggy's Toy Box (The Real Cat Labs), toys.therealcat.ai
+# fly.toml: Siggy's Toy Box (The Real Cat Labs), toybox.therealcat.ai
 # One static site behind Caddy, scale-to-zero, like trcl-bedtime.
-# NOT YET CREATED on Fly: the app, the subdomain's DNS and opening it to search engines all wait
-# for Angie's word. When she says go: pnpm build && flyctl apps create trcl-toys &&
-# flyctl deploy --remote-only --ha=false (from this folder). PUBLIC_PREVIEW=0 at build time
-# removes the noindex tag; leave it unset for a preview.
+# Angie's go, 23 Dec 2026: "create fly app", push to prod as v1 and iterate live, noindex until
+# at least a cursory review. Deploy from this folder after a build:
+#   pnpm build && flyctl deploy --remote-only --ha=false
+# The pages carry <meta name="robots" content="noindex"> unless PUBLIC_PREVIEW=0 at build time;
+# leave it unset until she has reviewed them.
 
-app = 'trcl-toys'
+app = 'trcl-toybox'
 primary_region = 'ewr'
 
 [build]

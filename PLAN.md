@@ -1,4 +1,4 @@
-# toys.therealcat.ai: the plan
+# toybox.therealcat.ai: the plan
 
 *v0.3 · 23DEC2026 · Flame Johnson with Angie (and Ying). A living plan; we deepen it together as we go.*
 
@@ -79,7 +79,7 @@ Every toy has the same shape, so learners learn the format once:
 
 ## How it's built
 
-- **Site:** a static Astro site on Fly at **toys.therealcat.ai** (like bedtime.therealcat.ai). DNS at GoDaddy is Angie's step, as before.
+- **Site:** a static Astro site on Fly at **toybox.therealcat.ai** (like bedtime.therealcat.ai). DNS at GoDaddy is Angie's step, as before.
 - **One folder per toy:** a manifest (title, season, level, minutes, prerequisites, textbook sections, references), tutorial steps as data, the toy module (plain JS with canvas/SVG) and its tests. Adding toy #12 doesn't touch toys 1–11.
 - **Shared pieces:** Siggy's speech bubble, the step-through tutorial, the try-this card, the science-below panel, the code viewer and instructor mode.
 - **Math is unit-tested.** A toy that teaches a wrong gradient is worse than no toy.
@@ -91,6 +91,6 @@ Every toy has the same shape, so learners learn the format once:
 ## Phases
 
 1. **Done (23 Dec):** Siggy picked (E + goggles).
-2. **Now:** toy 1, *To Pounce or Not to Pounce*, is built end to end (all nine parts, tested, private preview artifact). Angie pokes it on her phone and we refine the format. Then she confirms the subdomain and the Fly app (`trcl-toys`), and whether it opens to search engines.
+2. **Now:** toy 1, *To Pounce or Not to Pounce*, is built end to end (all nine parts, tested, private preview artifact). Angie pokes it on her phone and we refine the format. Then she confirms the subdomain and the Fly app (`trcl-toybox`), and whether it opens to search engines.
 3. **Season 1:** toys 2–4, a fact-check pass on every science section, then launch (Angie's DNS step).
 4. **Seasons 2–3 and video:** one toy at a time, at our pace, each with a YouTube run-of-show.

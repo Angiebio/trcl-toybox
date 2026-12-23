@@ -20,21 +20,25 @@ export const slopes = {
   step: () => 0,
   sigmoid: (z) => s(z) * (1 - s(z)),
   tanh: (z) => 1 - Math.tanh(z) ** 2,
-  relu: (z) => (z > 0 ? 1 : 0),
+  relu: (z) => (z > 0 ? 1 : 0), // at exactly 0 it's a corner: we say 0
 };
 
-// One neuron: multiply each clue by how much she trusts it,
+// One neuron: multiply each clue by how hard it pulls her,
 // add them up, add her mood (the bias), then put the total
 // through the activation.
-export function neuron(clues, trust, mood, activation = "sigmoid") {
+export function neuron(clues, pull, mood, activation = "sigmoid") {
   const act = activations[activation];
   if (!act) throw new Error(`No activation called "${activation}"`);
-  if (clues.length !== trust.length) {
-    throw new Error("Every clue needs a trust");
+  if (clues.length !== pull.length) {
+    throw new Error("Every clue needs a pull");
   }
 
-  const parts = clues.map((x, i) => trust[i] * x); // what each clue adds
-  const total = parts.reduce((sum, p) => sum + p, mood); // z
+  // what each clue adds: the clue times its pull
+  const parts = clues.map((x, i) => pull[i] * x);
+  const raw = parts.reduce((sum, p) => sum + p, mood);
+  // Computers add decimals with tiny errors (0.8 - 0.9 + 0.1 isn't
+  // exactly 0). Rounding them away keeps an exact tie a tie.
+  const total = Math.round(raw * 1e9) / 1e9; // z
   const answer = act(total); // a
 
   return {

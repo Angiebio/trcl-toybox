@@ -13,7 +13,7 @@
 		X-Content-Type-Options "nosniff"
 	}
 	header /_astro/* Cache-Control "public, max-age=31536000, immutable"
-	# The fly.dev address stays out of search results; toys.therealcat.ai is the real home.
-	@flydev host trcl-toys.fly.dev
+	# The fly.dev address stays out of search results; toybox.therealcat.ai is the real home.
+	@flydev host trcl-toybox.fly.dev
 	header @flydev X-Robots-Tag "noindex"
 }

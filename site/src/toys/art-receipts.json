@@ -61,5 +61,12 @@
     "date": null,
     "cost_usd": 0.041034,
     "prompt": "A single object drawing: a tuft of tall green grass with something hidden inside it, a couple of blades bent as if something just moved, nothing visible but grass. Friendly, simple, readable at small size. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image."
+  },
+  {
+    "file": "",
+    "model": "google/gemini-nano-banana-2.1",
+    "date": null,
+    "cost_usd": 0.0452085,
+    "prompt": "A single object drawing: a round, fuzzy cartoon bumblebee buzzing low over the grass with little motion lines, friendly but clearly a bee with a stinger. Friendly, simple, readable at small size. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image."
   }
 ]

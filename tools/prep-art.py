@@ -49,6 +49,7 @@ THINGS = {  # the things in the grass, one drawing each (nano-banana, cast style
     "sock": "thing-sock-gemini-nano-banana-2.1-163907-1",
     "dog": "thing-dog-gemini-nano-banana-2.1-163906-1",
     "grass": "thing-grass-gemini-nano-banana-2.1-163903-1",
+    "bee": "thing-bee-gemini-nano-banana-2.1-174530-1",   # the unseen test (v0.2, from GPT's review)
 }
 
 

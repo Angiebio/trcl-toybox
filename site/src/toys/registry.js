@@ -14,7 +14,7 @@ export const SEASONS = [
 
 export const TOYS = [
   { n: 1, season: 1, slug: "pounce", status: "live", title: "To Pounce or Not to Pounce",
-    blurb: "A neuron is a decision. Set Siggy's trust and mood, watch her whiskers, tail and toe beans light up, and meet the sigmoid.",
+    blurb: "Teach Siggy when to pounce: set how hard each clue pulls her, watch her whiskers, tail and toe beans light up, and meet the sigmoid.",
     minutes: 10 },
   { n: 2, season: 1, slug: "perceptron", status: "planned", title: "Siggy's Perceptron",
     blurb: "Drop red and blue dots and watch a line learn, one mistake at a time." },

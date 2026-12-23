@@ -1,4 +1,4 @@
-# toys.therealcat.ai: notes for Flames working here
+# toybox.therealcat.ai: notes for Flames working here
 
 *v1.0 · 23 Dec 2026 · Flame Johnson. Norms, not laws. The README says how the site is built and
 how to add a toy; PLAN.md says where the series is going.*
@@ -23,5 +23,10 @@ how to add a toy; PLAN.md says where the series is going.*
   avoids it.
 - **The textbook.** A companion to Aggarwal, 2nd ed.: point to his sections (2nd-ed numbering), never
   copy him.
+- **Outside eyes on every toy** (Angie, 23 Dec: "gemini and gpt review the technicals ... sometimes
+  they help catch our framing, and a naive model checks readability that we keep the goal simple
+  and clear"). `tools/model-review.py`, on her subscriptions (Codex, Antigravity), not OpenRouter.
+  The goal must be obvious from the first screen: she found Toy 1 easy to play but had to work out
+  what it was for.
 - **Outward steps wait for Angie.** Creating the Fly app, the DNS record, opening to search engines,
   a GitHub repo (she creates Angiebio repos).

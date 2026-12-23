@@ -19,17 +19,20 @@ with sync_playwright() as p:
     print("after last Next:", pg.inner_text("#tour-step"), "| next hidden:", pg.is_hidden("#tour-next"))
     # step 1 hides the decision; check from a fresh tour
     pg.click("#reset"); pg.wait_for_timeout(100)
-    print("step1 decision:", pg.inner_text("#decision"), "| trust group hidden:", pg.is_hidden('[data-group="trust"]'))
+    print("step1 decision:", pg.inner_text("#decision"), "| pull group hidden:", pg.is_hidden('[data-group="pull"]'))
     # saturation step numbers
     for _ in range(6): pg.click("#tour-next")
     print("step7:", pg.inner_text("#tour-title"), "|", pg.inner_text("#slope-readout"), "|", pg.inner_text("#answer-readout"))
     # challenge: unsolved at hand-over, then solve
     pg.click("#tour-next"); pg.wait_for_timeout(100)
     print("challenge start:", pg.inner_text("#challenge-status"))
-    for i, w in enumerate([3, 1, -6]): setv(pg, f"#trust-{i}", w)
+    for i, w in enumerate([3, 1, -6]): setv(pg, f"#pull-{i}", w)
     setv(pg, "#mood", -1); pg.wait_for_timeout(150)
     print("challenge solved:", pg.inner_text("#challenge-status"))
     print("face:", pg.get_attribute("#tour-face", "src"), "| stored:", pg.evaluate("localStorage.getItem('trcl-toys:pounce')"))
+    print("bee shown:", pg.is_visible("#surprise"), "| bee verdict:", pg.inner_text("#bee-does"), pg.inner_text("#bee-total"))
+    pg.click('#surprise [data-load-thing="bee"]'); pg.wait_for_timeout(200)
+    print("bee in grass:", pg.inner_text("#thing-name"), "|", pg.inner_text("#decision"), "| face:", pg.get_attribute("#tour-face", "src"))
     # put the dog in the grass: thing shows, she stays put
     pg.click('[data-load-thing="dog"]'); pg.wait_for_timeout(200)
     print("dog:", pg.inner_text("#thing-name"), "|", pg.inner_text("#decision"))

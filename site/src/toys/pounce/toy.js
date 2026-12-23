@@ -1,9 +1,12 @@
 // toy.js · the bench for "To Pounce or Not to Pounce": sliders in, Siggy's glow out.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2: "pull" for weights; a live goal tracker under Siggy; the decision rule named for each
+//   activation; credit only for settings the learner made; the bumblebee after a solve; ReLU's
+//   overflow and corner said out loud (GPT's and the naive readers' reviews, Angie's UX note).
 //
 // Practical: one state object, one render(). Every input writes state and calls render(); render
 // reads the neuron (neuron.js, the same code the page shows) and lights Siggy from its numbers:
-//   whisker row i  <- clue i times trust i (orange pushes toward pouncing, lilac holds back)
+//   whisker row i  <- clue i times pull i (orange pushes toward pouncing, lilac holds back)
 //   aura           <- mood (the bias)
 //   chest flame    <- the total
 //   tail, along S  <- the answer, filling from base to tip
@@ -11,10 +14,10 @@
 // That mapping is Ying's table (23 Dec 2026), the glow doing the teaching.
 //
 // Philosophical: the glow is never decoration. If Siggy lights up, a number made her do it, and
-// the number is on screen beside her. A learner should be able to trust what they see.
+// the number is on screen beside her. A learner should be able to believe what they see.
 
 import { neuron } from "./neuron.js";
-import { CLUES, THINGS } from "./things.js";
+import { CLUES, THINGS, SURPRISE } from "./things.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 
 const KEY = "trcl-toys:pounce";
@@ -33,11 +36,12 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const state = {
   clues: [0.8, 0.9, 0.05],
-  trust: [1, 1, 1],
+  pull: [1, 1, 1],
   mood: 0,
   activation: "sigmoid",
   mode: "tour",   // "tour" walks the steps; "free" shows everything
   step: 0,
+  touched: false, // has the learner moved a pull or her mood since the last tour preset?
 };
 
 // Progress lives on this device only (no accounts yet). Storage can be switched off in private
@@ -119,10 +123,10 @@ function spark(parts) {
 }
 
 // ---------- reading the world ----------
-const matchThing = (clues) => THINGS.find((t) => t.clues.every((v, i) => Math.abs(v - clues[i]) < 1e-9));
+const matchThing = (clues) => [...THINGS, SURPRISE].find((t) => t.clues.every((v, i) => Math.abs(v - clues[i]) < 1e-9));
 function judge() {
   return THINGS.map((t) => {
-    const r = neuron(t.clues, state.trust, state.mood, state.activation);
+    const r = neuron(t.clues, state.pull, state.mood, state.activation);
     return { ...t, total: r.total, does: r.pounce, right: r.pounce === t.pounce };
   });
 }
@@ -132,7 +136,7 @@ let lastDecision = null;
 function render({ sparkle = false } = {}) {
   const step = STEPS[state.step];
   const show = state.mode === "free" ? SHOW_ALL : step.show;
-  const r = neuron(state.clues, state.trust, state.mood, state.activation);
+  const r = neuron(state.clues, state.pull, state.mood, state.activation);
   const deciding = show.includes("decide");
 
   // which groups are on the bench right now
@@ -143,8 +147,8 @@ function render({ sparkle = false } = {}) {
   CLUES.forEach((c, i) => {
     need(`[data-clue="${i}"]`).value = state.clues[i];
     need(`[data-out="clue-${i}"]`).textContent = fmt(state.clues[i]);
-    need(`[data-trust="${i}"]`).value = state.trust[i];
-    need(`[data-out="trust-${i}"]`).textContent = fmt(state.trust[i], 1);
+    need(`[data-pull="${i}"]`).value = state.pull[i];
+    need(`[data-out="pull-${i}"]`).textContent = fmt(state.pull[i], 1);
   });
   need("[data-mood]").value = state.mood;
   need('[data-out="mood"]').textContent = fmt(state.mood, 1);
@@ -155,7 +159,7 @@ function render({ sparkle = false } = {}) {
     const k = clamp01(Math.abs(p) / 2.5);
     glow.rows[i].forEach((el) => {
       el.style.setProperty("--c", p >= 0 ? WARM : COOL);
-      el.style.opacity = String(show.includes("trust") ? k : clamp01(state.clues[i]));
+      el.style.opacity = String(show.includes("pull") ? k : clamp01(state.clues[i]));
     });
   });
   // aura: the mood
@@ -176,11 +180,14 @@ function render({ sparkle = false } = {}) {
   if (sparkle && show.includes("sum")) spark(r.parts);
 
   // the sum, written out
+  // Written as clue × pull, the order the legend says it; negatives in brackets; zero is neutral.
+  const sign = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "zero");
+  const paren = (v) => (v < 0 ? `(${fmt(v, 1)})` : fmt(v, 1));
   const terms = r.parts.map((p, i) =>
-    `<span class="term ${p >= 0 ? "pos" : "neg"}"><span class="sr">${CLUES[i].label}: </span>${fmt(state.trust[i], 1)} × ${fmt(state.clues[i])}</span>`);
+    `<span class="term ${sign(p)}"><span class="sr">${CLUES[i].label}: </span>${fmt(state.clues[i])} × ${paren(state.pull[i])}</span>`);
   need("#sum-line").innerHTML =
     terms.join('<span class="op">+</span>') +
-    `<span class="op">+</span><span class="term ${state.mood >= 0 ? "pos" : "neg"}">mood ${fmt(state.mood, 1)}</span>` +
+    `<span class="op">+</span><span class="term ${sign(state.mood)}">mood ${paren(state.mood)}</span>` +
     `<span class="op">=</span><b class="total ${r.total >= 0 ? "pos" : "neg"}">${fmt(r.total)}</b>`;
 
   // the decision
@@ -188,7 +195,10 @@ function render({ sparkle = false } = {}) {
   if (deciding) {
     decision.textContent = r.pounce ? "POUNCE!" : "Stays put.";
     decision.dataset.pounce = String(r.pounce);
-    need("#answer-readout").textContent = `answer ${fmt(r.answer)}`;
+    const rule = { step: "pounce at 1", sigmoid: "pounce above 0.5", tanh: "pounce above 0", relu: "pounce above 0" }[state.activation];
+    const over = state.activation === "relu" && r.answer > 6 ? " (tail full at 6; ReLU keeps going)" : "";
+    // The rule rides along on wide screens; on a phone it lives in the Answer panel instead.
+    need("#answer-readout").innerHTML = `answer ${fmt(r.answer)}<span class="wide-only"> · ${rule}${over}</span>`;
     if (lastDecision !== null && lastDecision !== r.pounce) need("#announce").textContent = r.pounce ? "Siggy pounces." : "Siggy stays put.";
     lastDecision = r.pounce;
   } else {
@@ -211,7 +221,10 @@ function render({ sparkle = false } = {}) {
   curve.tangent.setAttribute("x1", px(zc) - tx); curve.tangent.setAttribute("y1", py(r.answer, state.activation) + ty);
   curve.tangent.setAttribute("x2", px(zc) + tx); curve.tangent.setAttribute("y2", py(r.answer, state.activation) - ty);
   curve.tangent.style.display = state.activation === "step" ? "none" : "";
-  need("#slope-readout").textContent = state.activation === "step" ? "slope 0 (it's a cliff, not a hill)" : `slope ${fmt(r.slope, 3)}`;
+  need("#slope-readout").textContent =
+    state.activation === "step" ? (r.total === 0 ? "no slope right at the cliff" : "slope 0: flat, except the cliff at 0")
+    : state.activation === "relu" && r.total === 0 ? "no single slope at the corner"
+    : `slope ${fmt(r.slope, 3)}`;
   need("#curve-name").textContent = { step: "step", sigmoid: "sigmoid", tanh: "tanh", relu: "ReLU" }[state.activation];
 
   // the thing in the grass (a mystery until the tour's last step)
@@ -232,9 +245,21 @@ function render({ sparkle = false } = {}) {
     $("[data-check]", row).setAttribute("aria-label", v.right ? "right" : "not yet");
   });
   const nRight = verdicts.filter((v) => v.right).length;
-  const solved = nRight === THINGS.length;
+  // Credit only for settings the learner made: no tour preset solves it (a test checks), and
+  // this guard keeps it that way if a preset ever changes.
+  const solved = nRight === THINGS.length && state.touched;
+  verdicts.forEach((v) => {
+    const g = need(`[data-goal="${v.key}"]`);
+    g.dataset.right = String(v.right);
+    g.setAttribute("aria-label", `${v.name}: ${v.right ? "right" : "not yet"}`);
+  });
+  need("#goal-count").textContent = `${nRight} of ${THINGS.length}`;
+  const bee = neuron(SURPRISE.clues, state.pull, state.mood, state.activation);
+  need("#surprise").hidden = !solved && !load().solved;
+  need("#bee-does").textContent = bee.pounce ? "POUNCE" : "stay put";
+  need("#bee-total").textContent = fmt(bee.total);
   need("#challenge-status").textContent = solved
-    ? "All five right. Siggy is delighted, and you've just done a neuron's training by hand."
+    ? "All five right. Siggy is delighted: you just tuned a neuron by hand."
     : `${nRight} of 5 right so far.`;
   bench.dataset.solved = String(solved);
   if (solved && !load().solved) save({ solved: true });
@@ -242,10 +267,13 @@ function render({ sparkle = false } = {}) {
   // Siggy's face and words
   let face = step.face;
   if (state.mode === "free" || step.id === "challenge") {
-    face = solved ? "blep" : thing && !verdicts.find((v) => v.key === thing.key).right ? "puzzled" : "happy";
+    // What's in the grass right now decides first: about to make a mistake (even after a solve,
+    // as with the bee) is puzzled; then a solved challenge is a blep; otherwise happy.
+    const wrongNow = thing && neuron(thing.clues, state.pull, state.mood, state.activation).pounce !== thing.pounce;
+    face = wrongNow ? "puzzled" : solved ? "blep" : "happy";
   }
   need("#tour-face").src = `/art/siggy-face-${face}.webp`;
-  need("#tour-step").textContent = state.mode === "free" ? "Free play" : `Step ${state.step + 1} of ${STEPS.length}`;
+  need("#tour-step").textContent = state.mode === "free" ? "Free play · Siggy says" : `Step ${state.step + 1} of ${STEPS.length} · Siggy says`;
   need("#tour-title").textContent = state.mode === "free" ? "Everything's on the bench" : step.title;
   need("#tour-say").textContent = state.mode === "free"
     ? (solved ? "Every thing in the grass, handled. Try a different activation and see what my tail does." : "All the knobs are yours. Pick a thing from the grass, or invent your own.")
@@ -278,9 +306,10 @@ function goto(i, { user = false } = {}) {
   state.step = Math.max(0, Math.min(STEPS.length - 1, i));
   const set = STEPS[state.step].set || {};
   if (set.clues) state.clues = [...set.clues];
-  if (set.trust) state.trust = [...set.trust];
+  if (set.pull) state.pull = [...set.pull];
   if (set.mood !== undefined) state.mood = set.mood;
   if (set.activation) state.activation = set.activation;
+  if (set.pull || set.mood !== undefined) state.touched = false;
   save();
   render();
   if (user) revealTour();
@@ -296,8 +325,8 @@ function free({ user = false } = {}) {
 bench.addEventListener("input", (e) => {
   const t = e.target;
   if (t.dataset.clue !== undefined) state.clues[+t.dataset.clue] = +t.value;
-  else if (t.dataset.trust !== undefined) state.trust[+t.dataset.trust] = +t.value;
-  else if (t.dataset.mood !== undefined) state.mood = +t.value;
+  else if (t.dataset.pull !== undefined) { state.pull[+t.dataset.pull] = +t.value; state.touched = true; }
+  else if (t.dataset.mood !== undefined) { state.mood = +t.value; state.touched = true; }
   else if (t.name === "activation") state.activation = t.value;
   else return;
   render({ sparkle: true });
@@ -308,7 +337,7 @@ need("#tour-back").addEventListener("click", () => (state.mode === "free" ? goto
 need("#tour-free").addEventListener("click", () => free(user));
 $$("[data-dot]").forEach((d, i) => d.addEventListener("click", () => goto(i, user)));
 $$("[data-load-thing]").forEach((b) => b.addEventListener("click", () => {
-  const t = THINGS.find((x) => x.key === b.dataset.loadThing);
+  const t = [...THINGS, SURPRISE].find((x) => x.key === b.dataset.loadThing);
   state.clues = [...t.clues];
   if (state.mode === "tour" && STEPS[state.step].id !== "challenge") state.mode = "free";
   render({ sparkle: true });
