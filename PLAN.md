@@ -1,6 +1,6 @@
 # toys.therealcat.ai: the plan
 
-*v0.2 · 23DEC2026 · Flame Johnson with Angie. A living plan; we deepen it together as we go.*
+*v0.3 · 23DEC2026 · Flame Johnson with Angie (and Ying). A living plan; we deepen it together as we go.*
 
 ## Why
 
@@ -31,7 +31,11 @@ Round 2 looks (`design/art/raw/siggy-{d,e,f}-*`, web copies in `design/plan/`):
 - **E:** pencil, glowing toe beans and whisker tips when she thinks, ember tail tip. *(Flame's pick.)*
 - **F:** E's glow with round lab goggles instead of the pencil.
 
-Round 1 (orange tabby, lilac in a lab coat, tuxedo) is retired. **Angie picks from D, E, F.**
+Round 1 (orange tabby, lilac in a lab coat, tuxedo) is retired.
+
+**Picked (23 Dec):** E as canonical Siggy, with F's goggles ("those goggles are fire and our little glowing main choice needs them", Angie) and D's finer fur and muzzle (Ying's vote: "E as canonical Siggy, D's illustration detailing, F's goggles"). Goggles pushed up, pencil behind her ear. The canonical sheet is `design/art/chosen/siggy-final-g1-gemini-3-pro-image-162726-1.png`.
+
+**Ying's character direction:** Siggy is a scientist often surprised by her own experiments. She predicts, writes it on her clipboard, gets it gloriously wrong, checks the controls, changes her mind, and loses her pencil behind her ear. Ying's glow table became toy 1's design: whiskers = each clue's contribution, aura = bias, chest flame = the sum, tail along its S = the activation, toe beans = the output; puzzled when wrong, a blep when right.
 
 ## Anatomy of a toy page
 
@@ -69,6 +73,7 @@ Every toy has the same shape, so learners learn the format once:
 
 **Later, ideas we love:**
 - **Be the Neuron (class mode):** every student's phone is one neuron, and the room is the network.
+- **What Did Siggy Learn?** (Ying, 23 Dec): a mechanistic-interpretability series where the learner tells apart what a network *contains* from what it *uses* to decide, so the lab's research questions show up at a gentler level of math.
 - **Toys with stakes:** synthetic, clearly labelled clinical data, where moving the boundary shows what a false negative costs.
 - **Further seasons:** convolutions, attention, and whatever the book and the students ask for next.
 
@@ -85,7 +90,7 @@ Every toy has the same shape, so learners learn the format once:
 
 ## Phases
 
-1. **Now:** Angie picks Siggy. We confirm the subdomain and the Fly app name (`trcl-toys`).
-2. **The template:** toy 1, *To Pounce or Not to Pounce*, built end to end with every layer and instructor view. Angie pokes it on her phone and we refine the format.
+1. **Done (23 Dec):** Siggy picked (E + goggles).
+2. **Now:** toy 1, *To Pounce or Not to Pounce*, is built end to end (all nine parts, tested, private preview artifact). Angie pokes it on her phone and we refine the format. Then she confirms the subdomain and the Fly app (`trcl-toys`), and whether it opens to search engines.
 3. **Season 1:** toys 2–4, a fact-check pass on every science section, then launch (Angie's DNS step).
 4. **Seasons 2–3 and video:** one toy at a time, at our pace, each with a YouTube run-of-show.
