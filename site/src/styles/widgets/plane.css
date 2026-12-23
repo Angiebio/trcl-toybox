@@ -1,0 +1,133 @@
+/* src/styles/widgets/plane.css · the plane widget: a two-feature map on the bench.
+   v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+
+   Practical: imported by every page that uses src/widgets/plane/ (Plane.astro). The map is an SVG
+   (viewBox 400 × 410, the plot a 348-unit square at 44, 30: geometry.js) over a small canvas that
+   holds the wash for curved boundaries. Straight boundaries are SVG polygons.
+   Colours are the notebook's own: warm orange for "toy" (class 1), lilac for "not a toy" (class 0),
+   purple ink for the line, green for annotations (the hidden units' own lines). Shapes back up
+   the colours (circle = toy, square = not a toy; a dashed ring = on the wrong side).
+
+   Philosophical: watercolour on graph paper. The wash says what the model believes about every
+   spot on the map; the ink says where it changes its mind. */
+
+.plane-stage { padding: 14px 14px 12px; }
+.plane-box { position: relative; width: 100%; max-width: 560px; margin: 0 auto; aspect-ratio: 400 / 410; }
+/* the plot itself is plain paper, so the stage's graph paper doesn't double up with the map's grid */
+.plane-box::before { content: ""; position: absolute; left: 11%; top: 7.317%; width: 87%; height: 84.878%; background: var(--paper); }
+.plane-wash { position: absolute; left: 11%; top: 7.317%; width: 87%; height: 84.878%; image-rendering: auto; pointer-events: none; }
+.plane-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; touch-action: none; cursor: crosshair; -webkit-user-select: none; user-select: none; }
+.plane-svg:focus { outline: none; }
+.plane-svg:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+
+.pl-grid line { stroke: rgba(155, 125, 173, 0.28); stroke-width: 1; }
+.pl-grid line.mid { stroke: rgba(155, 125, 173, 0.5); }
+.pl-axes line { stroke: var(--purple); stroke-width: 2; }
+.pl-axes text { font: 400 14px var(--mono); fill: rgba(74, 8, 115, 0.78); }
+.pl-axes text.title { font: 700 14px var(--sans); fill: var(--purple); }
+.pl-axes text.zero { font-weight: 700; fill: var(--purple); }
+
+.wash.c1 { fill: rgba(255, 166, 61, 0.24); }
+.wash.c0 { fill: rgba(155, 125, 173, 0.22); }
+
+.edge { stroke: var(--purple); stroke-width: 3.5; stroke-linecap: round; fill: none; }
+.edge.curve { stroke-width: 3; }
+.ghost { stroke: var(--purple); stroke-width: 2; stroke-dasharray: 3 6; opacity: .45; stroke-linecap: round; }
+.hint { stroke: var(--green-ink); stroke-width: 2; stroke-dasharray: 7 5; opacity: .85; }
+.hint-label { font: 700 13px var(--mono); fill: var(--green-ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+.pin-head { fill: var(--orange-lg); stroke: var(--night); stroke-width: 1.5; }
+.pin-shine { fill: rgba(255, 255, 255, 0.7); }
+.arc { fill: none; stroke: var(--purple); stroke-width: 1.5; stroke-dasharray: 2 5; opacity: .5; }
+.knob { cursor: grab; }
+.knob-hit { fill: transparent; }
+.knob-dot { fill: #fff; stroke: var(--purple); stroke-width: 3; }
+.knob:hover .knob-dot { fill: var(--lilac-pale); }
+
+.pt.pos { fill: var(--orange); stroke: var(--night); stroke-width: 1.5; }
+.pt.neg { fill: var(--purple); stroke: var(--night); stroke-width: 1.5; }
+.pt-g { cursor: grab; }
+.pt-g .frame { fill: #fff; stroke-width: 2.5; }
+.pt-g.c1 .frame { stroke: var(--orange-lg); }
+.pt-g.c0 .frame { stroke: var(--purple); }
+.wrong-ring { fill: none; stroke: var(--orange-lg); stroke-width: 2.5; stroke-dasharray: 4 3; }
+.judge { fill: none; stroke-width: 3; }
+.judge.was-right { stroke: var(--green-lg); }
+.judge.was-wrong { stroke: var(--orange-lg); }
+.siggy-marker { pointer-events: none; }
+.kcursor { fill: none; stroke: var(--orange-lg); stroke-width: 2; }
+
+/* the training bar under the map */
+.train-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.train-bar .btn { padding: 8px 14px; font-size: 15px; }
+.train-bar .btn.ghosty { background: #fff; color: var(--purple); border: 1.5px solid var(--purple); padding: 6.5px 12.5px; }
+.train-bar .btn.ghosty:hover { background: var(--lilac-pale); }
+.train-bar .speed { margin-left: auto; }
+.train-bar select { font: 600 14.5px var(--sans); color: var(--purple); background: #fff; border: 1.5px solid var(--purple); padding: 6px 8px; border-radius: 0; }
+.hand-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin-top: 8px; font-size: 14.5px; }
+.hand-bar .k { font-size: 13px; }
+
+/* the caption's key */
+.pl-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 6px; font: 400 12.5px var(--mono); color: var(--ink-soft); }
+.sw { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; }
+.sw.pos { background: var(--orange); border-radius: 50%; border: 1.5px solid var(--night); }
+.sw.neg { background: var(--purple); border: 1.5px solid var(--night); }
+.sw.wrong { border: 2px dashed var(--orange-lg); border-radius: 50%; }
+
+/* the read-outs beside the map: numbers in Courier, like a lab notebook's table */
+.nums { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; margin: 4px 0 0; font-size: 15.5px; }
+.nums dt { color: var(--ink); }
+.nums dd { margin: 0; font: 700 15.5px var(--mono); color: var(--purple); text-align: right; }
+.plane-status { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--hair); }
+.plane-status strong { font-weight: 900; font-size: 19px; letter-spacing: -0.01em; color: var(--purple); }
+.plane-status strong[data-good="true"] { color: var(--green-ink); }
+.plane-status .k { font-size: 13px; }
+
+/* brushes and toggles reuse .acts; a little tighter here */
+.acts.tight span { padding: 7px 12px; font-size: 14.5px; }
+.points-acts { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 10px; font-size: 14.5px; }
+
+/* the challenge tracker under the map (like Toy 1's goal-mini) */
+.tracker { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 8px; font: 400 13px var(--mono); color: var(--ink-soft); }
+.tracker .k { font-weight: 700; color: var(--purple); }
+.tick { display: inline-flex; align-items: center; gap: 5px; }
+.tick i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--ink-soft); background: #fff; font: 900 12px/15px var(--sans); text-align: center; font-style: normal; color: var(--green-ink); }
+.tick[data-done="true"] i { border-color: var(--green-lg); }
+.tick[data-done="true"] i::after { content: "\2713"; }
+.tracker b { margin-left: auto; font: 700 14px var(--mono); color: var(--purple); }
+
+/* the challenge rows below the bench (Toy 1's .trow, with a number instead of a picture) */
+.trow.plane-row { grid-template-columns: 48px minmax(0, 1fr) 44px; }
+.trow .num { font: 900 30px var(--sans); color: var(--purple); text-align: center; }
+.trow .how { font-size: 15px; color: var(--ink); margin-top: 2px; }
+
+@media (max-width: 960px) {
+  /* the map stays in view while you work below it */
+  .stage.plane-stage { display: block; padding: 6px 8px 8px; }
+  .plane-box { width: auto; height: min(42vh, 340px); max-width: 100%; }
+  .train-bar { margin-top: 6px; gap: 6px; justify-content: center; }
+  .train-bar .btn { padding: 7px 12px; font-size: 14.5px; }
+  .train-bar .btn.ghosty { padding: 5.5px 10.5px; }
+  .train-bar .speed { margin-left: 0; }
+  .plane-stage figcaption, .plane-stage .hand-bar .k { display: none; }
+  .hand-bar { justify-content: center; margin-top: 4px; }
+  .plane-status { margin-top: 4px; padding-top: 4px; justify-content: center; }
+  .plane-status strong { font-size: 16px; }
+  .tracker { justify-content: center; margin-top: 4px; }
+  .tracker b { margin-left: 4px; }
+}
+@media (max-width: 560px) {
+  .plane-box { height: min(38vh, 300px); }
+  .plane-status .k { display: none; }
+  /* the map shrinks to ~0.75 of its viewBox here: bigger type keeps the axis words readable */
+  .pl-axes text { font-size: 18px; }
+  .pl-axes text.title { font-size: 17px; }
+  .tracker > .k { display: none; }
+  .tracker { gap: 4px 8px; }
+}
+
+html.instructor .plane-box { max-width: 720px; }
+html.instructor .train-bar .btn { font-size: 19px; padding: 10px 18px; }
+html.instructor .pl-axes text { font-size: 15px; }
+@media (prefers-reduced-motion: reduce) {
+  .plane-svg * { transition: none !important; }
+}
