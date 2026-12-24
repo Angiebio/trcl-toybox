@@ -116,7 +116,7 @@ with sync_playwright() as p:
     status_is(pg, lambda t: "doesn't count" in t and t.endswith("0 of 4 notes."), "on arrival the line says the tour's width doesn't count")
     # a near miss first: at 1.25 h the curve is off her rhythm by 0.126, and the hug needs under 0.1
     width(pg, 1.25)
-    status_is(pg, lambda t: t.startswith("Not yet: off her rhythm by 0.126 at 1.25 h; Hug the rhythm needs under 0.1") and t.endswith("0 of 4 notes."), "a near miss gets a not-yet with the number and the target")
+    status_is(pg, lambda t: t.startswith("Not yet: off her rhythm by 0.126; Hug the rhythm needs under 0.1") and t.endswith("0 of 4 notes."), "a near miss gets a not-yet with the number and the target")
     width(pg, 1.5)
     check(note(pg, "hug") == "true", "1.5 hours: hug the rhythm")
     status_is(pg, lambda t: t.startswith("\u2713 Hug the rhythm! 1 of 4 notes. Next: Picket fence"), "a partial: the note named, the count, and what's next")

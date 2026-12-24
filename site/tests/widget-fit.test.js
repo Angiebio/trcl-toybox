@@ -1,4 +1,5 @@
 // tests/widget-fit.test.js · the fit widget's math, checked against answers known another way.
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2, verdict fixer vC: news.js, the field notes in words)
 // v0.1 · 23DEC2026 · Flame Johnson
 // Philosophical: a toy about trusting curves had better trust its own arithmetic for a reason. Each
 // solver here is checked against a second, independent route to the same answer: the SVD against
@@ -12,6 +13,7 @@ import { lassoPath, onPath } from "../src/widgets/fit/path.js";
 import { seeded, gauss, shuffle } from "../src/widgets/fit/rng.js";
 import { LEASH, byDegree, byLeash, crossValidate, foldsOf, quizOf, argmin, expectedMiss, biasVariance, fitter, twoTerms } from "../src/widgets/fit/measure.js";
 import { RHYTHM, NOISE, DAY, SCORE, checks, GROUNDING } from "../src/toys/zoomies.js";
+import { andList, createNews, noteNews } from "../src/widgets/fit/news.js";
 
 const matmul = (A, B) => A.map((r) => B[0].map((_, j) => r.reduce((a, v, k) => a + v * B[k][j], 0)));
 const T = (A) => A[0].map((_, j) => A.map((r) => r[j]));
@@ -277,5 +279,40 @@ describe("the zoomies world", () => {
     expect(checks(PRACTICE, 5)).toEqual(checks(PRACTICE, 5));
     expect(checks(PRACTICE, 5)).not.toEqual(checks(PRACTICE, 6));
     expect(GROUNDING).toMatch(/^Synthetic/);
+  });
+});
+
+describe("news.js: the field notes, said in words after every attempt", () => {
+  const NOTES = [{ key: "a", name: "Too stiff" }, { key: "b", name: "Sweet spot" }, { key: "c", name: "Perfect practice" }];
+  const none = { a: false, b: false, c: false };
+  const win = "All three!";
+  it("lists like a person: a; a and b; a, b and c", () => {
+    expect(andList([])).toBe("");
+    expect(andList(["a"])).toBe("a");
+    expect(andList(["a", "b"])).toBe("a and b");
+    expect(andList(["a", "b", "c"])).toBe("a, b and c");
+  });
+  it("says each shape: just earned, not counted, under way, not yet, and the win", () => {
+    expect(noteNews({ NOTES, notes: { ...none, a: true }, fresh: ["a"], next: "the lowest hidden miss", win })).toBe("\u2713 Too stiff! 1 of 3 notes. Next: the lowest hidden miss.");
+    expect(noteNews({ NOTES, notes: none, counts: false, why: "The tour set wiggle 1, so it doesn't count.", miss: "x", win })).toBe("The tour set wiggle 1, so it doesn't count. 0 of 3 notes.");
+    expect(noteNews({ NOTES, notes: none, now: "Training\u2026", miss: "x", win })).toBe("Training\u2026 0 of 3 notes.");
+    expect(noteNews({ NOTES, notes: { ...none, b: true }, miss: "wiggle 4's hidden miss is 2.15", win })).toBe("Not yet: wiggle 4's hidden miss is 2.15. 1 of 3 notes.");
+    expect(noteNews({ NOTES, notes: { a: true, b: true, c: true }, fresh: ["c"], win })).toBe(win);
+    expect(noteNews({ NOTES, notes: { ...none, a: true, c: true }, fresh: ["a", "c"], win })).toBe("\u2713 Too stiff and Perfect practice! 2 of 3 notes.");
+  });
+  it("a note just earned wins over 'doesn't count' (the move that earned it counted), and fails loud without its inputs", () => {
+    expect(noteNews({ NOTES, notes: { ...none, a: true }, fresh: ["a"], counts: false, why: "no", win }).startsWith("\u2713")).toBe(true);
+    expect(() => noteNews({ NOTES: [], notes: none, win })).toThrow();
+    expect(() => noteNews({ NOTES, notes: none })).toThrow();
+  });
+  it("remembers what a move earned until the learner moves again", () => {
+    const n = createNews();
+    expect(n.fresh(1)).toEqual([]);
+    n.earned(["a"], 1);
+    expect(n.fresh(1)).toEqual(["a"]);
+    n.earned([], 1); // a second render of the same setting earns nothing new, and keeps the words
+    expect(n.fresh(1)).toEqual(["a"]);
+    expect(n.fresh(2)).toEqual([]); // the learner moved
+    expect(n.fresh(1)).toEqual([]); // and it's gone for good
   });
 });

@@ -173,7 +173,7 @@ function render() {
   // the answer to this move, in words (tour.js shows it in the pinned stage too)
   need("#challenge-status").textContent = noteNews({
     NOTES, notes: state.notes, fresh: news.fresh(state.moves), counts: state.touched,
-    why: "The tour set this width, so it doesn't count: move a slider yourself.",
+    why: "The tour set this width, so it doesn't count: move it yourself.",
     ...advice({ fit, sigma, exactEvery, bench, smoothing: Boolean(leash) || state.mode === "few" }),
     win: "All four field notes! Through exact dots, loose for wobbly ones, and wary of shaky weights.",
   });
@@ -199,7 +199,7 @@ function advice({ fit, sigma, exactEvery, bench, smoothing }) {
   let miss = "";
   if (!fit.ok) miss = "there's no curve I trust at this width";
   else if (state.data === "exact" && !exactEvery && exactLeft) miss = "those notes need a bump on every dot and no leash";
-  else if (state.data === "exact" && exactEvery && fit.status === "ok" && sag(fit.predict) >= RULES.picket && !n.hug) miss = `off her rhythm by ${fmt(offBy(fit.predict))} at ${sigma} h; Hug the rhythm needs under ${RULES.hug}`;
+  else if (state.data === "exact" && exactEvery && fit.status === "ok" && sag(fit.predict) >= RULES.picket && !n.hug) miss = `off her rhythm by ${fmt(offBy(fit.predict))}; Hug the rhythm needs under ${RULES.hug}`;
   else if (state.data === "day" && !n.smooth) {
     miss = !smoothing ? "a curve through every dot. Smoothing needs a leash or a few bumps"
       : bench ? `off by ${fmt(offBy(fit.predict))}; beat ${fmt(bench.off)}, the best through every dot today` : "";

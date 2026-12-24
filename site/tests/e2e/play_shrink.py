@@ -115,7 +115,7 @@ with sync_playwright() as p:
     status_is(pg, lambda t: "doesn't count" in t and t.endswith("0 of 4 notes."), "on arrival the line says the tour's leash doesn't count")
     # a wrong strength first: L2 at notch 15 is leashed but not at its best, and nothing on screen is green
     kind(pg, "l2"); slide(pg, "#strength", 15)
-    status_is(pg, lambda t: t.startswith("Not yet: L2 at") and "L2's best here is" in t and t.endswith("0 of 4 notes."), "a wrong strength gets a not-yet with its quiz miss and L2's best")
+    status_is(pg, lambda t: t.startswith("Not yet: quiz miss") and "with L2 at" in t and "L2's best here is" in t and t.endswith("0 of 4 notes."), "a wrong strength gets a not-yet with its quiz miss and L2's best")
     check(pg.inner_text("#fit-word") == "Leashed" and pg.get_attribute("#fit-word", "data-tone") == "", "the word says Leashed, not in green")
     slide(pg, "#strength", 5)
     check(note(pg, "tamed") == "true", f"L2 at 10⁻⁷: tamed (quiz {pg.inner_text('#r-quiz')})")

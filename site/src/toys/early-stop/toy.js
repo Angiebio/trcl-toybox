@@ -253,7 +253,7 @@ function advice() {
   } else if (s && by !== null && by > RULES.impatient && by < RULES.patient && !(n.impatient && n.patient)) {
     miss = `patience ${by} is neither ${RULES.impatient} or less nor ${RULES.patient} or more`;
   } else if (s && !state.opened && !n.honest) now = "Stopped. Now open the envelope to score the curve you kept.";
-  else if (!s && steps > 0 && steps < RULES.overSteps && !n.over) miss = `paused at step ${n0(steps)}; Overtrained needs ${n0(RULES.overSteps)}+. Press Play on`;
+  else if (!s && steps > 0 && steps < RULES.overSteps && !n.over) miss = `paused at ${n0(steps)} steps; Overtrained needs ${n0(RULES.overSteps)}+`;
   else if (!s && steps >= RULES.overSteps && !n.over) miss = `the quiz is ${fmt(last().quiz - state.overall.best)} above its best; Overtrained needs ${RULES.overBy.toFixed(2)}`;
   else miss = `nothing new yet. Next: ${next}`;
   return { miss, now, next };

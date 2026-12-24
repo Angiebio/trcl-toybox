@@ -187,7 +187,7 @@ function render() {
   // the answer to this move, in words (tour.js shows it in the pinned stage too)
   need("#challenge-status").textContent = noteNews({
     NOTES, notes: state.notes, fresh: news.fresh(state.moves), counts: state.touched,
-    why: "The tour set this leash, so it doesn't count: pick or slide one yourself.",
+    why: "The tour set this leash, so it doesn't count: set one yourself.",
     ...advice({ model, lam, qMiss, bestL2, two }),
     win: "All four field notes! L2 shrank every weight; L1 threw terms out. Read what we found below.",
   });
@@ -214,7 +214,7 @@ function advice({ model, lam, qMiss, bestL2, two }) {
   else if (model.status === "slow") miss = "the L1 fit couldn't settle here: nudge the strength";
   else if (state.kind === "none") miss = "no leash on. Pick L2 or L1";
   else if (!n.corner && state.last === "len") miss = state.kind === "l2" ? "L2's circle has no corners: pick L1 for that" : onCorner ? "" : "Fig. 4's dot isn't on a corner yet: shorten the leash more";
-  else if (state.kind === "l2" && !n.tamed) miss = `L2 at ${lamText(lam)}: quiz miss ${fmt(qMiss)}; L2's best here is ${fmt(bestL2)}`;
+  else if (state.kind === "l2" && !n.tamed) miss = `quiz miss ${fmt(qMiss)} with L2 at ${lamText(lam)}; L2's best here is ${fmt(bestL2)}`;
   else if (state.kind === "l1" && !n.few && model.used > RULES.few) miss = `L1 keeps ${terms(model.used)}; A few terms needs ${RULES.few} or fewer`;
   else if (state.kind === "l1" && !n.flat && model.used > 0) miss = `L1 keeps ${terms(model.used)}; Too tight needs none: a stronger leash`;
   if (!miss) miss = `nothing new here. Next: ${next}`;

@@ -132,7 +132,7 @@ with sync_playwright() as p:
     status_is(pg, lambda t: "the tour's runs don't count" in t and t.endswith("0 of 4 notes."), "on arrival the line says the tour's runs don't count")
     # a wrong try first: train a moment and pause (a teen's first press), far short of overtraining
     pg.click("#train-play"); wait_for(pg, lambda: steps(pg) > 0, 10); pg.click("#train-play")
-    status_is(pg, lambda t: t.startswith("Not yet: paused at step") and "Overtrained needs 20,000+" in t and t.endswith("0 of 4 notes."), "a short run gets a not-yet that says how far off")
+    status_is(pg, lambda t: t.startswith("Not yet: paused at ") and "steps; Overtrained needs 20,000+" in t and t.endswith("0 of 4 notes."), "a short run gets a not-yet that says how far off")
     pg.click("#restart")
     pg.check("#auto"); patience(pg, 1)
     pg.click("#train-play"); wait_for(pg, lambda: stopped(pg))
@@ -152,6 +152,9 @@ with sync_playwright() as p:
     check(note(pg, "over") == "true", "training on past 20,000 steps: overtrained")
     check(pg.inner_text("#notes-count") == "4 of 4", "all four field notes")
     check(pg.inner_text("#challenge-status").startswith("All four field notes!"), "the win line")
+    check(pg.is_visible("#found"), "'What we found' opens")
+    stored = pg.evaluate("localStorage.getItem('trcl-toys:early-stop')")
+    check('"solved":true' in stored, "progress saved as solved")
 
     # Stop here, then open: a stop by hand counts for the honest score (it used to earn nothing)
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
@@ -164,9 +167,6 @@ with sync_playwright() as p:
     pg.click("#open-env"); pg.wait_for_timeout(80)
     check(note(pg, "honest") == "true", "Stop here, then open the envelope: an honest score")
     status_is(pg, lambda t: t.startswith("\u2713 Honest score! 1 of 4 notes."), "and the line says so")
-    check(pg.is_visible("#found"), "'What we found' opens")
-    stored = pg.evaluate("localStorage.getItem('trcl-toys:early-stop')")
-    check('"solved":true' in stored, "progress saved as solved")
 
     # phone: the paper and the chart stay pinned above the controls
     ph = b.new_page(viewport={"width": 390, "height": 844})
