@@ -141,9 +141,10 @@ describe("chain.js: a deep stack and its signal", () => {
 
 describe("words.js: numbers in words", () => {
   it("says small sizes as 1 in N, never as a fake zero", () => {
-    expect(oneIn(3.48e-7)).toBe("1 in 2.9 million");
+    expect(oneIn(3.48e-7)).toBe("1 in 2.87 million");
+    expect(oneIn(0.25 ** 10)).toBe("1 in 1.05 million"); // just under a millionth, and it says so
     expect(oneIn(0.0061)).toBe("1 in 164");
-    expect(oneIn(3.75e-20)).toBe("1 in 27 quintillion");
+    expect(oneIn(3.75e-20)).toBe("1 in 26.7 quintillion");
     expect(sizeWords(0)).toBe("exactly 0");
     expect(sizeWords(0.2350037)).toBe("0.235");
     expect(sizeWords(1)).toBe("1");
@@ -157,13 +158,14 @@ describe("words.js: numbers in words", () => {
     expect(gapWords(0)).toBe("no gap at all");
     expect(gapWords(0.8)).toBe("off by 80%");
     expect(gapWords(0.017)).toBe("off by 1 part in 59");
-    expect(gapWords(3e-11)).toBe("off by 1 part in 33 billion");
+    expect(gapWords(3.04e-11)).toBe("off by 1 part in 32.9 billion");
+    expect(gapWords(3e-11)).toBe("off by 1 part in 33.3 billion");
   });
   it("names every nudge, and writes it out with the right number of zeros", () => {
     expect(Object.keys(NUDGE_WORDS)).toHaveLength(15);
     expect(nudgeDecimal(1)).toBe("0.1");
     expect(nudgeDecimal(6)).toBe("0.000001");
     for (let k = 1; k <= 15; k++) expect(Number(nudgeDecimal(k))).toBe(NUDGES[k - 1]);
-    expect(bigWords(1.07e9)).toBe("about 1.1 billion");
+    expect(bigWords(1.07e9)).toBe("about 1.07 billion");
   });
 });

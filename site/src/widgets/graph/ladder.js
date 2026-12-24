@@ -28,7 +28,7 @@ const el = (tag, attrs = {}, parent) => {
   return e;
 };
 // gridlines every three powers of ten, named the way a person would say them
-const LINES = [[6, "a million"], [3, "a thousand"], [0, "1"], [-3, "thousandth"], [-6, "millionth"], [-9, "billionth"],
+const LINES = [[6, "million"], [3, "thousand"], [0, "1"], [-3, "thousandth"], [-6, "millionth"], [-9, "billionth"],
   [-12, "trillionth"], [-15, "quadrillionth"], [-18, "quintillionth"], [-21, "sextillionth"]];
 
 export function createLadder(svg, opts = {}) {
@@ -107,7 +107,9 @@ export function createLadder(svg, opts = {}) {
       // the size that reaches the clue, said in words beside the first point
       const v0 = s.signal[0];
       const y0 = v0 === 0 ? S.y1 : yOf(v0);
-      const t = el("text", { x: xOf(0) + 8, y: y0 + (si === 0 ? -8 : 15), class: "ld-note" }, gNotes);
+      // beside the first point, on the side away from the line: below it if the line climbs, above if it falls
+      const climbs = s.signal.length > 1 && Math.abs(s.signal[1]) > Math.abs(v0);
+      const t = el("text", { x: xOf(0) + 8, y: y0 + (climbs ? 17 : -9), class: "ld-note" }, gNotes);
       t.textContent = Math.abs(v0) > top ? "off the chart" : sizeWords(v0);
     });
 

@@ -1,0 +1,224 @@
+---
+// fading.astro · Toy 4.2, "The Fading Signal": pass the learning signal down a tall stack and watch it fade,
+// or explode.
+// v0.1 · 23DEC2026 · Flame Johnson (facts from research/toy-2.5-4.2-4.5-facts.md)
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the graph widget: chain.js does the math (a
+// stack of one-neuron layers, forward up and the signal back down) and ladder.js draws it. The learner sets
+// the depth, the bend (S or ReLU), the pull, the mood and the clue, and reads what reaches the clue. Numbers
+// in the prose are computed here at build time from the same code the bench runs; the build fails loudly if
+// a claim stops holding.
+//
+// Philosophical: "vanishing gradients" sounds like a ghost story. It's arithmetic: a number less than 1,
+// multiplied by itself thirty times. The toy lets a learner do that multiplication with a slider, and then
+// find out how hard it is to make the number exactly 1.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/graph.css";
+import { STEPS, SAID } from "../toys/fading/steps.js";
+import { START, RANGES, MISSIONS, work } from "../toys/fading/world.js";
+import { sizeWords } from "../widgets/graph/words.js";
+import chainSrc from "../widgets/graph/chain.js?raw";
+
+const at = (s: object) => work({ ...START, ...s });
+const d3 = at({}), d10 = at({ depth: 10 }), d30 = at({ depth: 30 });
+// the S with a pull of 1 can never pass more than 0.25 per layer: checked here over every mood and clue
+let bestTen = 0;
+for (let mi = -12; mi <= 12; mi++) for (let ci = 0; ci <= 20; ci++) bestTen = Math.max(bestTen, Math.abs(at({ depth: 10, mood: mi / 2, clue: ci / 20 }).bottom));
+if (!(bestTen <= 0.25 ** 10 && bestTen < 1e-6 && at({ pull: 4, mood: -2, depth: 30 }).bottom === 1)) {
+  throw new Error(`WIRING FAILURE: Toy 4.2's claims no longer hold: ${JSON.stringify({ bestTen })}`);
+}
+const quarter10 = (0.25 ** 10).toExponential(2);
+const codeLines = chainSrc.trimEnd().split("\n").length;
+---
+<ToyShell slug="fading"
+  goal="send a learning signal down a tall stack of layers, see how much of it reaches the bottom, and find settings that keep it from fading away or blowing up."
+  lead="On the way you'll meet the vanishing and exploding gradient problems, the reason deep networks were so hard to train, and two partial fixes. A seven-step tour with Siggy, then four missions."
+  together="Playing together? One of you predicts how much signal reaches the bottom; the other drags the layers slider to check."
+  description="A free toy about vanishing and exploding gradients: pass a learning signal down a tall stack of Siggy's neurons and watch it fade, or explode.">
+  <div slot="goal" class="goal-card label fd-goal" aria-label={`The goal: the signal starts at 1 at the top of a stack of S layers. Through 3 layers, ${sizeWords(d3.bottom)} reaches the bottom; through 10, ${sizeWords(d10.bottom)}; through 30, ${sizeWords(d30.bottom)}. Keep it alive.`}>
+    <div class="goal-group"><b>THE SIGNAL STARTS AT 1 AT THE TOP</b>
+      <ul class="fd-goal__list">
+        <li><span>3 layers</span> <b>{sizeWords(d3.bottom)}</b></li>
+        <li><span>10 layers</span> <b>{sizeWords(d10.bottom)}</b></li>
+        <li><span>30 layers</span> <b>{sizeWords(d30.bottom)}</b></li>
+      </ul>
+    </div>
+    <div class="goal-group"><b>REACHES THE BOTTOM. KEEP IT ALIVE.</b></div>
+  </div>
+
+  <section class="bench wrap gr-bench fd-bench" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="gr-bench__in">
+      <div class="gr-card"><TourCard steps={STEPS} /></div>
+
+      <div class="gr-stage-col">
+        <figure class="stage paper fig gr-stage">
+          <div class="ld-box"><svg id="ladder" role="img" aria-label="A stack of layers and the signal at each one."></svg></div>
+          <p class="fd-key">The stack lies on its side: the clue on the left, the top on the right. Higher dots mean more signal; each gridline is a thousand times smaller than the one above.</p>
+          <div class="gr-inspect fd-panel">
+            <p class="fd-bottom" id="fd-bottom" aria-live="polite"></p>
+            <p class="gi-line fd-line" id="fd-line"></p>
+            <div class="row"><label for="fd-depth">Layers</label><input id="fd-depth" type="range" /><output id="fd-depth-out" for="fd-depth"></output></div>
+            <div class="row fd-bendrow" data-group="bend"><span class="fd-l" id="fd-bend-l">Bend</span>
+              <span class="acts" role="radiogroup" aria-labelledby="fd-bend-l">
+                <label><input type="radio" name="fd-bend" value="S" /><span>S curve</span></label>
+                <label><input type="radio" name="fd-bend" value="relu" /><span>ReLU</span></label>
+              </span></div>
+            <div class="row" data-group="pull"><label for="fd-pull">Pull (w)</label><input id="fd-pull" type="range" /><output id="fd-pull-out" for="fd-pull"></output></div>
+            <div class="row" data-group="mood"><label for="fd-mood">Mood (b)</label><input id="fd-mood" type="range" /><output id="fd-mood-out" for="fd-mood"></output></div>
+            <div class="row" data-group="clue"><label for="fd-clue">Clue (x)</label><input id="fd-clue" type="range" /><output id="fd-clue-out" for="fd-clue"></output></div>
+          </div>
+
+          <figcaption class="gr-foot">
+            <span class="tracker" id="tracker" role="group" aria-label="Missions">
+              <span class="k">Missions</span>
+              {MISSIONS.map((m, i) => <span class="tk" data-mission={m.key} aria-label={`${m.title}: not yet`}><span>{i + 1}</span><i aria-hidden="true"></i></span>)}
+              <b id="tracker-count">0 of 4</b>
+            </span>
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="controls gr-controls">
+        <div class="gr-inspect fd-layer" data-group="layer">
+          <p class="k"><b>One layer, up close</b></p>
+          <div class="row"><label for="fd-layer-k">Look at layer</label><input id="fd-layer-k" type="range" min="1" step="1" /><output id="fd-layer-out" for="fd-layer-k"></output></div>
+          <p class="fd-layer-say" id="fd-layer-say"></p>
+        </div>
+        <p class="hint gc-hint">Every layer has the same pull and the same mood, and each one is Siggy's neuron from Toy 1.1: pull × what comes in, plus mood, through the bend. Tap a bead to look at its layer.</p>
+        <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Four missions, <em>one multiplication.</em></h2>
+        <p class="lead">Each one checks itself as you change the stack, and stays ticked once you've done it. Anything you set yourself counts, during the tour or after it.</p>
+        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Take me to the missions</button></p>
+        <ol class="missions" role="list">
+          {MISSIONS.map((m, i) => (
+            <li class="mission" data-mission-row={m.key}>
+              <span class="n">{i + 1}</span>
+              <div>
+                <p class="name">{m.title}</p>
+                <p>{m.task}</p>
+                <details class="hint-d"><summary>A hint</summary><p>{m.hint}</p></details>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </li>
+          ))}
+        </ol>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:850">More to try</h3>
+        <ul class="more">
+          <li>With the S and a pull of 1, try every mood and clue you like. Can you get more than a millionth through ten layers? (A quarter, ten times over, is {quarter10}: just under a millionth.)</li>
+          <li>Find the knife edge with a pull of 8. How far can the clue move from 0.50 before the explosion fizzles out by layer 30?</li>
+          <li>Set ReLU, a pull of 1 and a mood of 0, then drop the clue to 0. Every total is exactly 0: ReLU's corner, where it has no slope at all. This toy uses 0 there. What happens to the signal?</li>
+          <li>Playing together? One of you sets the pull; the other has to find the mood that puts the stack on the knife edge.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You watched a gradient vanish, and explode.</h2>
+        <p style="margin-top:14px">Learning needs a signal from the top of a network back to every layer: how far the top would move if that layer changed a little. On the way down, each layer multiplies the signal by its pull times its bend's slope. Multiply by less than 1 again and again and the signal shrinks away: an S's slope is never more than a quarter, so with a pull of 1 or less it shrinks at least four times per layer. Multiply by more than 1 and it grows without limit. The bottom layers of a deep network hear almost nothing, or a roar.</p>
+        <p>A bigger pull doesn't rescue an S: it pushes the totals onto the flat ends, where the slope is nearly 0. ReLU removes the quarter (its slope is 1 when it's on), but the pull still multiplies, and a switched-off ReLU passes back nothing. Picking starting pulls so the signal keeps its size, on average, is what careful initialization does. Each is a partial fix. Toy 4.5, Skip the Queue, adds a shortcut that changes the multiplication itself.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>the signal at a layer</td><td>∂(top)/∂a<sub>k</sub></td><td>the backpropagated gradient</td></tr>
+            <tr><td>pull × slope</td><td>w · f′(z)</td><td>one layer's local derivative</td></tr>
+            <tr><td>the signal fades away</td><td>∏ |w f′(z)| → 0</td><td>the vanishing gradient problem</td></tr>
+            <tr><td>the signal blows up</td><td>∏ |w f′(z)| → ∞</td><td>the exploding gradient problem</td></tr>
+            <tr><td>the S's flat ends</td><td>f′(z) ≈ 0</td><td>saturation</td></tr>
+            <tr><td>a switched-off ReLU</td><td>z &lt; 0, f′(z) = 0</td><td>a dead (dying) ReLU</td></tr>
+            <tr><td>careful starting pulls</td><td>Var[w] = 2/(n<sub>in</sub> + n<sub>out</sub>), 2/n</td><td>Glorot (Xavier) and He initialization</td></tr>
+            <tr><td>the same pull in every layer</td><td></td><td>shared weights, as in a recurrent network</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.</p>
+        <details class="deep">
+          <summary>The multiplication, in symbols</summary>
+          <p>Layer k computes z<sub>k</sub> = w·a<sub>k−1</sub> + b and a<sub>k</sub> = f(z<sub>k</sub>), with a<sub>0</sub> the clue. By the chain rule (Toy 2.1), the signal at the clue is a product with one factor per layer:</p>
+          <p class="math">∂a<sub>N</sub>/∂a<sub>0</sub> = ∏<sub>k=1..N</sub> w · f′(z<sub>k</sub>)</p>
+          <p>For the S, f′(z) = σ(z)(1 − σ(z)), largest at z = 0 where it's exactly 0.25. So with |w| ≤ 1 every factor is at most a quarter, and ten layers pass at most 0.25¹⁰ = {quarter10}. Aggarwal's teaching slides make the same count: “For 10 layers, the activation function alone will multiply by less than 0.25¹⁰ ≈ 10⁻⁶”, and “Unless the values are exactly one, the partial derivatives will either continuously increase (explode) or decrease (vanish).”</p>
+        </details>
+        <details class="deep">
+          <summary>Why a bigger pull can't rescue the S</summary>
+          <p>A factor w·σ′(z) bigger than 1 needs |w| above 4 and a total near the S's middle. But a big pull usually pushes the total far from the middle. Hochreiter and Schmidhuber, in the 1997 paper that introduced LSTM: “In general, the use of larger initial weights will not help, though, as seen above, for |w| → ∞ the relevant derivative goes to zero ‘faster’ than the absolute weight can grow.”</p>
+          <p>The toy's knife edge is the exception that proves it: the mood cancels the pull exactly, so every total sits at 0. Move the clue a little and the totals drift to the flat ends within a few layers.</p>
+        </details>
+        <details class="deep">
+          <summary>ReLU and careful starts: partial fixes</summary>
+          <p>Glorot, Bordes and Bengio (2011) on ReLU: “gradients flow well on the active paths of neurons (there is no gradient vanishing effect due to activation non-linearities of sigmoid or tanh units)”. Note “on the active paths”: the pulls still multiply, and the deep learning textbook by Goodfellow, Bengio and Courville adds that rectified units “cannot learn via gradient-based methods on examples for which their activation is zero.”</p>
+          <p>Careful initialization picks the spread of starting pulls so the signal keeps its size from layer to layer, on average. Glorot and Bengio (2010) proposed a spread for S-like curves that are steepest at 0 with slope 1, such as tanh; He, Zhang, Ren and Sun (2015) derived one for ReLU, reasoning that “a proper initialization method should avoid reducing or magnifying the magnitudes of input signals exponentially.” They also warn that “a bad initialization can still hamper the learning.” Aggarwal's slides call all of these “only partial fixes”. For signals that explode, a common guard is to clip them (Pascanu, Mikolov and Bengio 2013; Toy 4.3, Cliffs and Valleys).</p>
+        </details>
+        <details class="deep">
+          <summary>How this toy simplifies</summary>
+          <p>Each layer here is a single neuron, and every layer shares one pull and one mood. A real network has many neurons per layer and its own pulls at every layer. Sharing one pull everywhere is exactly what a recurrent network does as it steps through time (Toy 8.3), and it's the hardest case: the textbook notes that “even very deep feedforward networks can largely avoid the vanishing and exploding gradient problem” when their pulls are carefully scaled.</p>
+          <p>A faded signal doesn't mean learning stops. The bottom layers' blames are tiny, so a step downhill barely moves them: learning there crawls. Glorot and Bengio also found that the shrinking they saw right after a standard start “is reversed very quickly during learning” in their networks.</p>
+        </details>
+        <details class="deep">
+          <summary>Where the idea comes from</summary>
+          <p>The problem was worked out first for recurrent networks, which loop their answers back in and so form a very long chain through time. Sepp Hochreiter's 1991 diploma thesis in Munich, written in German, and a 1994 paper by Yoshua Bengio, Patrice Simard and Paolo Frasconi each showed why the learning signal shrinks or grows exponentially as it travels back through many steps. The deep learning textbook says the problem “was independently discovered by separate researchers”. Glorot and Bengio's 2010 paper studied the same effect in deep feedforward networks.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>: §4.3.2 “The Vanishing and Exploding Gradient Problems”, §4.4.1 “Activation Function Choice”, §4.4.2 “Dying Neurons and ‘Brain Damage’”, §4.5.1 “Importance of Preprocessing and Initialization”. His first-edition slides: <a href="http://www.charuaggarwal.net/Chap3slides.pdf">charuaggarwal.net</a>.</li>
+            <li>Sepp Hochreiter and Jürgen Schmidhuber, “Long short-term memory,” <i>Neural Computation</i> 9, no. 8 (1997): 1735–1780, <a href="https://doi.org/10.1162/neco.1997.9.8.1735">doi:10.1162/neco.1997.9.8.1735</a>.</li>
+            <li>Yoshua Bengio, Patrice Simard and Paolo Frasconi, “Learning long-term dependencies with gradient descent is difficult,” <i>IEEE Transactions on Neural Networks</i> 5, no. 2 (1994): 157–166, <a href="https://doi.org/10.1109/72.279181">doi:10.1109/72.279181</a>.</li>
+            <li>Xavier Glorot and Yoshua Bengio, “Understanding the difficulty of training deep feedforward neural networks,” AISTATS 2010, <a href="https://proceedings.mlr.press/v9/glorot10a.html">proceedings.mlr.press</a>.</li>
+            <li>Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun, “Delving deep into rectifiers,” ICCV 2015, <a href="https://doi.org/10.1109/ICCV.2015.123">doi:10.1109/ICCV.2015.123</a>.</li>
+            <li>Xavier Glorot, Antoine Bordes and Yoshua Bengio, “Deep sparse rectifier neural networks,” AISTATS 2011, <a href="https://proceedings.mlr.press/v15/glorot11a.html">proceedings.mlr.press</a>.</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), §8.2.5 and §10.7, <a href="https://www.deeplearningbook.org">deeplearningbook.org</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The stack, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library. <code>stack</code> works the stack forward from the clue to the top, then hands the signal back down, times each layer's factor. (<code>skip</code> and <code>roadsByLength</code> are for Toy 4.5.) You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="chain.js, the code the toy runs"><code>{chainSrc}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>chain.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1991 to 1997</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A thesis in German, and a carousel.</h2>
+          <p style="margin-top:8px">In June 1991, Sepp Hochreiter, a student at the Technical University of Munich, finished his diploma thesis, written in German. It asked why networks that loop back on themselves find it so hard to learn from something that happened many steps earlier.</p>
+          <p>His answer was the one in this toy: the learning signal travelling back is multiplied by a long chain of factors, so it shrinks or grows exponentially, and starting with small pulls makes it tiny. In the same thesis he tried a fix: a unit with a fixed connection to itself, so the signal could pass back without shrinking.</p>
+          <p>In 1997, Hochreiter and Jürgen Schmidhuber, who had supervised the thesis, published LSTM. Its heart is the “constant error carousel”, a unit whose signal passes back through a slope of exactly 1, step after step. Yoshua Bengio, Patrice Simard and Paolo Frasconi published a closely related analysis in 1994, and the deep learning textbook says the problem “was independently discovered by separate researchers”. A slope of exactly 1 comes back in Toy 4.5.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/fading/toy.js";
+</script>

@@ -11,11 +11,9 @@
 
 const BIG = [[1e21, "sextillion"], [1e18, "quintillion"], [1e15, "quadrillion"], [1e12, "trillion"], [1e9, "billion"], [1e6, "million"], [1e3, "thousand"]];
 
-// 2.87 → "2.9", 27.3 → "27", 191.8 → "192": two or three digits, never trailing zeros
-const short = (v) => {
-  const s = v >= 100 ? Math.round(v).toString() : v >= 10 ? v.toFixed(0) : v.toFixed(1);
-  return s.replace(/\.0$/, "");
-};
+// 2.87 → "2.87", 1.048 → "1.05", 27.31 → "27.3", 191.8 → "192": three significant digits, so a number
+// just under a millionth never reads as exactly a millionth
+const short = (v) => (v >= 100 ? Math.round(v).toString() : Number(v.toPrecision(3)).toString());
 
 /** A big count in words: 1478 → "1,478"; 191751 → "about 192 thousand"; 1.07e9 → "about 1.1 billion". */
 export function bigWords(n) {
