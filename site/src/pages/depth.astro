@@ -282,10 +282,10 @@ const codeLines = foldSrc.trimEnd().split("\n").length;
         <details class="deep">
           <summary>The jiggle, and what real networks do</summary>
           <p>Boris Hanin and David Rolnick (2019) shook a zigzag network like this one, adding bell-curve noise with a spread of 0.1 to its weights and biases, and found that it “ruins this beautiful structure”. The toy repeats their experiment on its own stack. Here are 101 jiggles (nos. 1 to {SURVEY_N}) at every fold count, counted exactly:</p>
-          <table class="d1-survey">
+          <div class="d1-scroll" role="region" aria-label="101 jiggles at every fold count" tabindex="0"><table class="d1-survey">
             <thead><tr><th scope="col">Folds</th><th scope="col">Exact pieces</th><th scope="col">Median (the middle one)</th><th scope="col">Fewest</th><th scope="col">Most</th><th scope="col">As many pieces, or more</th></tr></thead>
             <tbody>{SURVEY.map((s) => <tr><td>{s.folds}</td><td>{n(s.full)}</td><td>{n(s.median)}</td><td>{n(s.fewest)}</td><td>{n(s.most)}</td><td>{s.keptAll} of {s.n}</td></tr>)}</tbody>
-          </table>
+          </table></div>
           <p>At one or two folds a jiggle often adds a corner (a first-layer neuron's bend slides onto the strip). With more folds the losses swamp that. And a count isn't a likeness: the one jiggle at 6 folds with 64 pieces or more has 65, lopsided, not the original 64. And look at jiggle no. 4: from 2 folds up it leaves a single straight piece. One early neuron goes quiet over the whole strip, and every layer after it has nothing left to fold.</p>
           <p>Their bigger finding is about ordinary networks: at the start of training, the average number of straight pieces along a line grows only in proportion to the number of neurons, “far below the exponential upper bound”, and their experiments found it stays far below after training too. Other work (Eran Malach and Shai Shalev-Shwartz, 2019) asks whether gradient descent can use depth's advantages at all, and shows cases where it can't. Depth's practical value may lie as much in making training work as in raw expressive power; that's still argued.</p>
         </details>

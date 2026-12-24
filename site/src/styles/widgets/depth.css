@@ -77,6 +77,8 @@
 .d1-bill tr[data-here="true"] td { background: var(--lilac-pale); font-weight: 700; color: var(--purple); }
 .d1-bill td.d1-win { color: var(--green-ink); font-weight: 700; }
 .d1-billwrap { overflow-x: auto; }
+.d1-scroll { overflow-x: auto; max-width: 100%; }
+.d1-scroll:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 
 /* the goal card's two little zigzags */
 .d1-goal-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }

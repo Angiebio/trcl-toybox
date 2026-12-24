@@ -736,3 +736,16 @@ arXiv 1402.1869v2 · Pascanu et al. arXiv 1312.6098v5 · Eldan & Shamir arXiv 15
 Zeiler & Fergus arXiv 1311.2901v3 · Cybenko scan (EPFL) · Hornik 1991 scan (NJIT) · Leshno et al. scan (Pinkus) ·
 Håstad (KTH) · Olah et al. distill.pub · Pomona Historical Society page via Wayback (2005) · GWR record and
 2025 feature · NPR via KBIA · Kuznetsov lecture notes (Utrecht).*
+
+---
+
+## Spot checks by the toy's builder (24 Dec 2026)
+
+- Telgarsky 2015 abstract (arXiv 1509.08101, abstract page): "a deep network with 2 nodes in each of 2k
+  layers achieves zero error" and "error at least 1/6": match F2.3.
+- Hanin & Rolnick 2019 abstract (arXiv 1901.09021): "the average number of regions along any
+  one-dimensional subspace grows linearly in the total number of neurons": matches F4.5.
+- The toy's own counts (pieces 2^k, teeth 2^(k−1), corners at j/2^k) are computed exactly by
+  `site/src/toys/depth/pieces.js` and tested for k = 0…10 in `site/tests/depth.test.js`, matching F2.5.
+- The jiggle uses Hanin & Rolnick's spread (SD 0.1); the toy's own counts over jiggles 1–101 are its own
+  measurements, not theirs, and the page says so.

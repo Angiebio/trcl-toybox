@@ -607,3 +607,20 @@ I did not survey how often each of these appears; each line says what the primar
 - **How our toy's model behaves**: every number above is from other models and datasets. Section 9's n = 64
   reasoning is an expectation to test, not a result.
 - **Prevalence of the misstatements** in the list above: not surveyed.
+
+---
+
+## Spot checks by the toy's builder (24 Dec 2026)
+
+- Goodfellow et al. 2015 abstract (arXiv 1412.6572): "Several machine learning models, including neural
+  networks, consistently misclassify adversarial examples" and "the primary cause of neural networks'
+  vulnerability ... is their linear nature": match G1, G4.
+- Szegedy et al. 2014, PDF v4 abstract: "a certain hardly perceptible perturbation" (matches S2). Note: the
+  arXiv abstract *page* (metadata) reads "a certain imperceptible perturbation"; the paper's own abstract
+  says "hardly perceptible". The page quotes the paper.
+- Lowd & Meek 2005 (author PDF): "spammers began to obfuscate them with spaces and punctuation, such as
+  'vi@gra.'" and "an attacker can get 50% of currently blocked spam past either filter by adding 150 words
+  or fewer ... 30 words will get half of blocked spam past either filter": match H3.
+- Everything the page says about *this* toy's reader (records, pushes) is measured by
+  `site/src/toys/adversarial/search.js` and `fool.js` and tested in `site/tests/adversarial.test.js`, not
+  taken from the papers.
