@@ -1,5 +1,8 @@
 // plane.js · the plane widget: a map of two features where the learner places points and a model
 // learns to split them. Reused by every toy that draws a boundary.
+// v0.3 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+//   v0.3 (batch 3, Toy 5.6): a "path" overlay mark, many little segments drawn as one SVG path (a
+//   kitten's curvy border, out of marching squares). Opt-in, so every earlier toy draws as before.
 // v0.2 · 23DEC2026 · Flame Johnson (plane builder)
 //   v0.2 (batch 2, Chapter 3): more than two kinds (class 2 is a green triangle); exact region
 //   polygons from model.regions(); maps with no wash at all (model.wash === false, for the
@@ -275,6 +278,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
   //   { kind: "poly", pts }            a closed outline
   //   { kind: "text", at, text }       a short label (a line's label can also sit at `labelAt`)
   //   { kind: "arrow", a, b }          a segment from a to b with a small head at b
+  //   { kind: "path", segs }           many segments [[x0, y0, x1, y1], …] as one path (v0.3)
   function drawOverlays() {
     L.overlays.replaceChildren();
     if (!S.model.overlays) return;
@@ -293,6 +297,13 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
         const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len, h = 7;
         el("line", { x1: ax, y1: ay, x2: bx - ux * h * 0.6, y2: by - uy * h * 0.6, class: cls("ov-arrow") }, L.overlays);
         el("polygon", { points: `${bx},${by} ${bx - ux * h - uy * h * 0.6},${by - uy * h + ux * h * 0.6} ${bx - ux * h + uy * h * 0.6},${by - uy * h - ux * h * 0.6}`, class: cls("ov-arrow-head") }, L.overlays);
+      } else if (o.kind === "path") {
+        // one <path> for a whole curvy border, however many little pieces it's made of
+        const d = o.segs.map(([x0, y0, x1, y1]) => {
+          const [a, b] = toSvg([x0, y0]), [c, e] = toSvg([x1, y1]);
+          return `M${a.toFixed(1)} ${b.toFixed(1)}L${c.toFixed(1)} ${e.toFixed(1)}`;
+        }).join("");
+        if (d) el("path", { d, class: cls("ov-path") }, L.overlays);
       } else if (o.kind === "text") {
         const [x, y] = toSvg(o.at);
         const t = el("text", { x, y, class: cls("hint-label"), "text-anchor": "middle" }, L.overlays);

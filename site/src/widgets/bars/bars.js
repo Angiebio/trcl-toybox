@@ -1,5 +1,9 @@
 // widgets/bars/bars.js · the bars widget: raw scores on the left, what they become on the right.
-// v0.2 · 23DEC2026 · Flame Johnson (v0.2: a `format` option, so printed shares can add up to exactly 1)
+// v0.3 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+//   v0.3 (batch 3, Toys 4.8 and 12.3), both opt-in, so Toy 1.5 draws exactly as before:
+//   `pickLabel: null` (no favorite tag: batch norm has no favorite), and `editable: false` (scores
+//   drawn but not draggable: a next-word model's scores come from the model, not the learner).
+// v0.2 · 23DEC2026 · a `format` option, so printed shares can add up to exactly 1
 //
 // Practical: createBars(root, options) builds one row per item: a picture, a name, an editable
 // signed score bar (a real <input type="range"> laid over a drawn bar, so keys, touch and screen
@@ -16,7 +20,8 @@
 //     left: { label: "Score", digits: 2 }, right: { label: "Share", digits: 2, min: 0, max: 1 },
 //     hidden: [],                       // keys not in play (left out of the transform, rows hidden)
 //     showRight: true, showTemp: true,  // parts a tour can reveal later
-//     pickLabel: "her pick", tieLabel: "tied", idPrefix: "bars",
+//     pickLabel: "her pick", tieLabel: "tied", idPrefix: "bars",   // pickLabel: null for no tag (v0.3)
+//     editable: true,                   // false: scores are drawn, not dragged (v0.3)
 //     format: (values) => strings,      // how to print the right-hand values (default: toFixed(digits));
 //                                       // Toy 1.5 passes largest-remainder rounding (display.js)
 //     onScore: (i, value) => {}, onTemp: (T) => {},                  // the learner moved something
@@ -24,8 +29,8 @@
 //   bars.set({ scores, temperature, hidden, showRight, showTemp });  // redraws, no callbacks
 //   bars.values  -> the transformed values for the items in play (null for hidden ones)
 //
-// Later toys: batch norm (4.8) passes a transform that normalizes and a signed right range;
-// next-word temperature (12.3) uses the default with longer item lists.
+// Toy 4.8 (batch norm) passes a transform that normalizes, a signed right range and no pick tag;
+// Toy 12.3 (next word) uses the default softmax with a longer, fixed (not draggable) list.
 //
 // Philosophical: a score is how loudly something calls; a share is how much of one attention it
 // gets. Putting them side by side, row by row, lets a learner see that turning one score up
@@ -50,7 +55,7 @@ export function createBars(root, options) {
   const o = {
     temperature: 1, tempRange: null, transform: softmax, hidden: [], showRight: true, showTemp: true,
     left: { label: "Score", digits: 2 }, right: { label: "Share", digits: 2, min: 0, max: 1 },
-    pickLabel: "favorite", tieLabel: "tied", idPrefix: "bars", onScore: null, onTemp: null, format: null,
+    pickLabel: "favorite", tieLabel: "tied", idPrefix: "bars", onScore: null, onTemp: null, format: null, editable: true,
     ...options,
   };
   if (!Array.isArray(o.items) || !o.items.length) throw new Error("bars: no items");
@@ -62,6 +67,8 @@ export function createBars(root, options) {
 
   // ---------- build ----------
   root.classList.add("bars");
+  root.classList.toggle("bars--nopick", o.pickLabel === null);
+  root.classList.toggle("bars--fixed", !o.editable);
   root.replaceChildren();
   const head = h("div", { class: "bars__head", "aria-hidden": "true" }, [
     h("span"), h("span", { class: "bars__col bars__col--left", text: o.left.label }), h("span", { class: "bars__col bars__col--right", text: o.right.label }),
@@ -70,15 +77,18 @@ export function createBars(root, options) {
   const rows = o.items.map((item, i) => {
     const id = `${o.idPrefix}-${item.key}`;
     const fill = h("span", { class: "bars__fill" });
-    const input = h("input", { type: "range", id, min: o.range.min, max: o.range.max, step: o.range.step, value: state.scores[i], "data-i": i, "aria-label": `${item.label}: ${o.left.label.toLowerCase()}` });
-    const out = h("output", { class: "bars__out", for: id });
+    // a fixed score is drawn, not dragged: no slider, and the name is plain text, not a label for one
+    const input = o.editable
+      ? h("input", { type: "range", id, min: o.range.min, max: o.range.max, step: o.range.step, value: state.scores[i], "data-i": i, "aria-label": `${item.label}: ${o.left.label.toLowerCase()}` })
+      : null;
+    const out = h("output", { class: "bars__out", for: o.editable ? id : null });
     const rFill = h("span", { class: "bars__fill" });
     const rOut = h("output", { class: "bars__out bars__out--right" });
     const pick = h("span", { class: "bars__pick", hidden: true });
     const row = h("div", { class: "bars__row", "data-key": item.key }, [
       item.img ? h("img", { class: "bars__img", src: item.img, width: 220, height: 220, alt: "" }) : h("span", { class: "bars__img" }),
-      h("label", { class: "bars__name", for: id, text: item.label }),
-      h("div", { class: `bars__score${signed ? " is-signed" : ""}` }, [h("span", { class: "bars__track" }, [signed ? h("span", { class: "bars__zero", style: `left:${zeroPct}%` }) : "", fill]), input]),
+      o.editable ? h("label", { class: "bars__name", for: id, text: item.label }) : h("span", { class: "bars__name", text: item.label }),
+      h("div", { class: `bars__score${signed ? " is-signed" : ""}` }, [h("span", { class: "bars__track" }, [signed ? h("span", { class: "bars__zero", style: `left:${zeroPct}%` }) : "", fill]), ...(input ? [input] : [])]),
       out,
       h("div", { class: "bars__right" }, [h("span", { class: "bars__track" }, [rFill])]),
       rOut,
@@ -121,8 +131,10 @@ export function createBars(root, options) {
     rows.forEach((r, i) => {
       r.row.hidden = !live[i];
       const s = state.scores[i];
-      r.input.value = String(s);
-      r.input.setAttribute("aria-valuetext", fmt(s, o.left.digits));
+      if (r.input) {
+        r.input.value = String(s);
+        r.input.setAttribute("aria-valuetext", fmt(s, o.left.digits));
+      }
       r.out.textContent = fmt(s, o.left.digits);
       // a signed bar grows from zero, to the right for positive scores, to the left for negative
       const p = pct(s, o.range);
@@ -139,9 +151,9 @@ export function createBars(root, options) {
         r.rOut.textContent = printedAll[i];
       }
       const isFav = live[i] && favKeys.includes(o.items[i].key);
-      r.pick.hidden = !isFav;
-      r.pick.textContent = favKeys.length > 1 ? o.tieLabel : o.pickLabel;
-      r.row.dataset.pick = String(isFav);
+      r.pick.hidden = !isFav || o.pickLabel === null;
+      r.pick.textContent = favKeys.length > 1 ? o.tieLabel : o.pickLabel || "";
+      r.row.dataset.pick = String(isFav && o.pickLabel !== null);
     });
     if (temp) {
       temp.wrap.hidden = !state.showTemp;

@@ -1,5 +1,9 @@
 ---
 // Plane.astro · the plane widget's markup: a map of two features, its training bar and its caption.
+// v0.3 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+//   v0.3 (Toy 5.6): three opt-in words for a map the learner reads but doesn't edit: `tapHint` (the
+//   map's label), `keys` (the keyboard help) and `mistake` (what a ring means in the key). Left out,
+//   every earlier toy reads exactly as before.
 // v0.2 · 23DEC2026 · Flame Johnson (plane builder)
 //   v0.2: three kinds (a green triangle for kind 2), unlabeled maps (no kinds, no mistakes, for the
 //   autoencoder), a "legend" slot for a toy's own marks. Two-kind maps render exactly as in v0.1.
@@ -22,8 +26,12 @@ interface Props {
   names: string[];         // [class 0, class 1, (class 2)], e.g. ["not a toy", "a toy"]; one name for an unlabeled map
   hand?: boolean;          // show the hand-line buttons (flip, bring back)
   unlabeled?: boolean;     // points have no kinds (drawn neutral; no "mistake" in the key)
+  tapHint?: string;        // v0.3: the end of the map's label (default: adding and dragging points)
+  keys?: string;           // v0.3: the keyboard help, for a map with other keys
+  mistake?: string;        // v0.3: what a ring means, in the key (two-kind maps)
 }
-const { x, y, points, fig, caption, names, hand = false, unlabeled = false } = Astro.props;
+const { x, y, points, fig, caption, names, hand = false, unlabeled = false,
+  tapHint = "Tap to add a point, drag a point to move it.", keys, mistake = "a mistake (wrong side, or right on the line)" } = Astro.props;
 const tri = (cx: number, cy: number) => `${cx},${cy - 11} ${cx + 10},${cy + 7.5} ${cx - 10},${cy + 7.5}`;
 const X = (v: number) => BOX.left + v * BOX.size;
 const Y = (v: number) => BOX.top + (1 - v) * BOX.size;
@@ -33,7 +41,7 @@ const grid = Array.from({ length: 11 }, (_, i) => i / 10);
   <div class="plane-box" data-plane>
     <canvas class="plane-wash" width="96" height="96" aria-hidden="true"></canvas>
     <svg class="plane-svg" viewBox={`0 0 ${BOX.view} ${BOX.view + BOX.extra}`} tabindex="0" role="group"
-      aria-label={`The map. Across: ${x.label}. Up: ${y.label}. Tap to add a point, drag a point to move it.`}
+      aria-label={`The map. Across: ${x.label}. Up: ${y.label}. ${tapHint}`}
       aria-describedby="plane-summary plane-keys">
       <g class="pl-regions" data-layer="regions"></g>
       <g class="pl-grid" aria-hidden="true">
@@ -94,8 +102,8 @@ const grid = Array.from({ length: 11 }, (_, i) => i / 10);
       ? <><span class="sw neu" aria-hidden="true"></span>{names[0]}</>
       : names.length > 2
       ? <>{names.map((nm, k) => <><span class={`sw ${k === 1 ? "pos" : k === 2 ? "k2" : "neg"}`} aria-hidden="true"></span>{nm} </>)}<span class="sw wrong" aria-hidden="true"></span>a mistake</>
-      : <><span class="sw pos" aria-hidden="true"></span>{names[1]} <span class="sw neg" aria-hidden="true"></span>{names[0]} <span class="sw wrong" aria-hidden="true"></span>a mistake (wrong side, or right on the line)</>}<slot name="legend" /></span>
+      : <><span class="sw pos" aria-hidden="true"></span>{names[1]} <span class="sw neg" aria-hidden="true"></span>{names[0]} <span class="sw wrong" aria-hidden="true"></span>{mistake}</>}<slot name="legend" /></span>
   </figcaption>
-  <p class="sr" id="plane-keys">Keyboard: arrow keys move a cursor (hold Shift for small moves); Enter adds a point there, or removes one when the eraser is on; Delete removes the nearest point; G picks up the point nearest the cursor, the arrow keys carry it, and G or Enter puts it down.{hand && " When the line shows round knobs, comma and period turn it, and minus and equals slide it (unless it's stuck at the corner)."}</p>
+  <p class="sr" id="plane-keys">{keys ?? <>Keyboard: arrow keys move a cursor (hold Shift for small moves); Enter adds a point there, or removes one when the eraser is on; Delete removes the nearest point; G picks up the point nearest the cursor, the arrow keys carry it, and G or Enter puts it down.{hand && " When the line shows round knobs, comma and period turn it, and minus and equals slide it (unless it's stuck at the corner)."}</>}</p>
   <p class="sr" id="plane-summary" aria-live="polite"></p>
 </figure>

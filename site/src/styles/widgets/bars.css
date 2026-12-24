@@ -148,3 +148,11 @@ html.instructor .sm-share { font-size: 28px; }
 html.instructor .sm-foot { font-size: 18px; }
 html.instructor .bars__name { font-size: 18px; }
 html.instructor .bars__out { font-size: 17px; }
+
+/* ---------- v0.3 (batch 3): opt-in widget variants ----------
+   .bars--nopick drops the "pick" column (Toy 4.8 has no favorite); .bars--fixed draws scores
+   that the learner can't drag (Toy 12.3's model gives them), so no slider thumb shows. */
+.bars--nopick .bars__head, .bars--nopick .bars__row { grid-template-columns: 40px 72px minmax(0, 1fr) 50px minmax(0, 0.8fr) 50px; }
+@media (max-width: 560px) {
+  .bars--nopick .bars__row { grid-template-columns: 34px 62px minmax(0, 1fr) 46px; grid-template-areas: "img name score sout" "img img right rout"; }
+}
