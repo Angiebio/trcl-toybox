@@ -1,5 +1,6 @@
 ---
 // loophole.astro · Toy 11.4, "The Loophole": write the pay rule, and watch a learner find what it really rewards.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: #challenge-status, the verdict the stage's challenge line and the win banner show)
 // v0.2 · 24DEC2026 · Flame Johnson (rl builder; fact desk: research/toy-11-facts.md)
 //   v0.2 (GPT's and Gemini's reviews, reviews/loophole-v1/): the fair hint's loops trickle but can't win;
 //   the 40-move nap and the small-hint case said honestly; pay in points; habit means watching only.
@@ -155,7 +156,7 @@ const codeLines = code.trimEnd().split("\n").length;
             <p class="verdict"><small></small></p><p class="check" data-check aria-label="not yet">·</p>
           </div>
         </div>
-        <p class="status" id="case-status" aria-live="polite"></p>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Train her with the step-closer hint until she paces, then switch the deal to treats only without pressing Replay. How long does the old habit last?</li>

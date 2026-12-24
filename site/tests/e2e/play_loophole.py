@@ -1,4 +1,5 @@
 # tests/e2e/play_loophole.py · play toy 11.4 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: checks the verdict after a deal that can't count, too few trips and a partial find)
 # v0.1 · 24DEC2026 · Flame Johnson (rl builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4424 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_loophole.py 4424
@@ -10,6 +11,12 @@ from playwright.sync_api import sync_playwright
 
 PORT = sys.argv[1] if len(sys.argv) > 1 else "4424"
 U = f"http://127.0.0.1:{PORT}"
+
+
+def status_has(pg, want, timeout=5000):
+    """Poll #challenge-status (the sentence the stage's challenge line mirrors) until it holds want; fail loud if not."""
+    pg.wait_for_function("w => document.querySelector('#challenge-status').textContent.includes(w)", arg=want, timeout=timeout)
+    return pg.inner_text("#challenge-status")
 
 
 def setv(pg, sel, v):
@@ -69,12 +76,23 @@ with sync_playwright() as p:
     pg.click("#tour-next"); pg.wait_for_timeout(80); titles.append(pg.inner_text("#tour-title"))
     print("tour:", " | ".join(titles))
 
-    print("step 6 starts:", pg.inner_text("#case-count"))
+    print("step 6 starts:", pg.inner_text("#case-count"), "|", status_has(pg, "Pick a deal and a hint"))
+    # a wrong first try: treats only, 40 trips. Nothing can tick, and it says so
+    ff(pg, 40)
+    print("  wrong (treats only):", status_has(pg, "Treats only can't tick anything"), "| stage line:", pg.inner_text(".stage-say"))
+    # the audit's trap: the fair hint after only a few trips (never eats yet, but it isn't a loophole)
+    rule(pg, "fair"); pg.click("#replay"); ff(pg, 5)
+    st = pg.inner_text("#challenge-status")
+    print("  fair, a few trips:", trips(pg), "trips |", st)
+    assert "of 30 trips under this deal" in st or trips(pg) >= 30, st
     rule(pg, "near"); pg.click("#replay"); ff(pg, 200)
     print("  find 1 (near, 200 trips):", habit(pg), "|", pg.inner_text("#case-count"))
+    print("  partial:", status_has(pg, "\u2713 Another loophole! 1 of 3 done. Next:"))
     rule(pg, "fair"); setv(pg, "#hint", "3"); pg.click("#replay"); ff(pg, 100)
     print("  finds 2 and 3 (fair 3):", habit(pg), "|", pg.inner_text("#first-out"), "|", pg.inner_text("#case-count"))
-    print("status:", pg.inner_text("#case-status"))
+    pg.wait_for_selector("#win-banner", state="visible", timeout=3000)  # it shows a beat after the last find
+    print("status:", pg.inner_text("#challenge-status"), "| banner:", pg.is_visible("#win-banner"))
+    assert pg.is_visible("#win-banner")
     print("stored:", pg.evaluate("localStorage.getItem('trcl-toys:loophole')"))
     pg.click("#tour-next"); pg.wait_for_timeout(80)
     print("free play:", pg.inner_text("#tour-title"), "|", pg.inner_text("#tour-say")[:80])
