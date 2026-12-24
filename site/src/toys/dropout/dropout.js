@@ -79,18 +79,20 @@ export function practice(net, slides, { keep, rate, roll, scaleUp = true }) {
 }
 
 // The crowd view: average her guess over all 2^8 = 256 ways
-// to switch whiskers off, each weighted by how likely it is.
-// With inverted dropout this equals the full network's guess:
-// exactly here, because her guess is a plain sum and only
-// one layer is dropped. Deeper, it's an approximation.
-export function averageThinned(net, x, keep) {
+// to switch whiskers off, each weighted by how likely it is,
+// each team scaled the way it practiced (scaleUp: 1/keep).
+// That equals the full network's test-time guess exactly
+// here, because her guess is a plain sum of the whiskers
+// and nothing bends after them. With bends after the
+// dropped layer, it's only an approximation.
+export function averageThinned(net, x, keep, scaleUp = true) {
   const n = net.w.length;
   let avg = 0;
   for (let m = 0; m < 2 ** n; m++) {
     const on = net.w.map((_, j) => ((m >> j) & 1) === 1);
     const k = on.filter(Boolean).length;
     const chance = keep ** k * (1 - keep) ** (n - k);
-    avg += chance * guess(net, x, on, 1 / keep).y;
+    avg += chance * guess(net, x, on, scaleUp ? 1 / keep : 1).y;
   }
   return avg;
 }

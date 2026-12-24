@@ -276,3 +276,4 @@ html.instructor .relu-nums { font-size: 18px; max-width: 620px; }
   .drop-table .sw { width: 14px; margin-right: 4px; }
 }
 html.instructor .drop-table { font-size: 18px; }
+.drop-map td, .drop-map th { overflow-wrap: anywhere; }  /* three columns at 360 px: let long words break */

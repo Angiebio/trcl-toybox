@@ -69,6 +69,7 @@ describe("dropout.js, the code the page shows", () => {
     let avg = 0;
     for (const on of masks(8)) { const k = on.filter(Boolean).length; avg += 0.8 ** k * 0.2 ** (8 - k) * guess(net, 0.4, on, 1).y; }
     expect(avg).toBeCloseTo(guess(net, 0.4, null, 0.8).y, 12);
+    for (const x of [0, 0.4, 1]) expect(averageThinned(net, x, 0.8, false)).toBeCloseTo(guess(net, x, null, 0.8).y, 12);
   });
 });
 
@@ -100,6 +101,16 @@ describe("the tour's words match the tour's run", () => {
   });
   it("step 5: switching off any one whisker hurts the no-dropout guess more than the dropout guess", () => {
     for (let j = 0; j < 8; j++) expect(damage(plain, j)).toBeGreaterThan(damage(drop, j));
+  });
+  it("step 5: some removals barely matter and some are huge (not every one wrecks the guess)", () => {
+    const d = plain.net.w.map((_, j) => damage(plain, j));
+    expect(Math.min(...d)).toBeLessThan(0.001);
+    expect(Math.max(...d)).toBeGreaterThan(0.3);
+  });
+  it("step 5: with dropout the whiskers' pushes stay small (and cancel far less)", () => {
+    const size = (n) => n.v.reduce((s, v) => s + Math.abs(v), 0);
+    expect(size(drop.net)).toBeLessThan(size(plain.net) / 3);
+    expect(cancelRatio(plain)).toBeGreaterThan(5 * cancelRatio(drop));
   });
   it("step 7: here keep 0.5 does worse than no dropout, and with 24 slides keep 0.8 does too", () => {
     expect(testOuch(trainRun(TOUR_SEED, { keep: 0.5 }))).toBeGreaterThan(testOuch(plain));

@@ -1,5 +1,9 @@
 // steps.js · the guided tour of Toy 5.5, "Practice with Missing Whiskers", as data.
-// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md D1–D8)
+// v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md D1–D8)
+//   v0.2 (reviews/dropout-v1/, GPT): the whiskers' job and the ouch explained first; fresh draws, not
+//   "a different team" every slide; some whiskers matter hugely and some barely; one change at a time
+//   in step 7, each result labelled with its keep; picking the keep on the new slides makes them
+//   check slides; the averaging scoped to "nothing bends after the dropped layer".
 //
 // Practical: { id, title, face, say, task, note?, show, set }. `set` holds { seed, keep, world,
 // trained } (trained: practice both networks before the learner arrives). `show` reveals bench
@@ -40,8 +44,8 @@ export const STEPS = [
     id: "memorize",
     title: "Practice makes a memorizer",
     face: "puzzled",
-    say: "I'm learning how far the toy mouse slides when I bat it, softer or harder. We made up the slides, and the rug is bumpy, so each one lands a little long or short. My eight whiskers (my helpers) learn from eight practice slides: the purple dots. The hollow dots are forty new slides I'll never practice on.",
-    task: "Press Practice. Then compare my ouch on the practice slides with my ouch on the new ones.",
+    say: "I bat a toy mouse across the rug and guess where it stops, measured from a chalk mark (below 0: it stopped short). We made up the slides, and the rug is bumpy. Each of my eight whiskers (helpers) reads how hard I batted and makes a signal; a pull says how much that adds or takes away; I add them up, plus my mood. They learn from eight practice slides (purple dots). The hollow dots are forty new slides I never practice on.",
+    task: "Press Practice. Then compare my ouch on the practice slides with my ouch on the new ones. The ouch measures how far off my guesses are: smaller is better, and 0 would mean every guess exact.",
     show: [],
     set: { seed: TOUR_SEED, keep: 1, world: "few", trained: false },
   },
@@ -58,7 +62,7 @@ export const STEPS = [
     id: "dropout",
     title: "Practice with missing whiskers",
     face: "happy",
-    say: `Now a trick. On every practice slide, each whisker sits out at random: it stays in with a chance of ${KEEP.start} (the keep probability) and is switched off otherwise. The whiskers still in send 1 ÷ ${KEEP.start} = 1.25 times as much, so my total comes out the same on average. Every slide, a different team of whiskers. That's dropout.`,
+    say: `Now a trick. Every time I practice a slide, each whisker gets a fresh chance to join in: it stays with a chance of ${KEEP.start} (the keep probability) and sits out otherwise. Sometimes the same team turns up again; sometimes all eight join. The whiskers in send 1 ÷ ${KEEP.start} = 1.25 times as much, so for any one bat my total comes out the same on average. That's dropout. After practice, both networks are scored with every whisker in.`,
     task: "Press Practice and watch my whiskers flicker in and out. Then compare my two guesses: without dropout (purple, dashed) and with it (orange).",
     show: ["drop", "keep", "whiskers"],
     set: { seed: TOUR_SEED, keep: KEEP.start, world: "few", trained: false },
@@ -77,8 +81,8 @@ export const STEPS = [
     id: "fragile",
     title: "Tape one whisker back",
     face: "amazed",
-    say: "Here's what happened inside. Without dropout, my whiskers leaned on each other: some push my guess way up, others pull it way down, and the bumps come from them cancelling just so. Switch one off and the balance breaks. With dropout, no whisker could count on the others being there, so none of them did that.",
-    task: "Tap a whisker on the diagram to switch it off in both of my networks. Which guess falls apart? Try a few, one at a time.",
+    say: "Here's what happened inside. Without dropout, some of my whiskers push my guess way up and others pull it way down, and the bumps come from them nearly cancelling. Switch off one of the big pushers and the balance breaks. Others hardly matter. With dropout, any push might lose its partner on any slide, so big cancelling pushes were risky, and they stayed small.",
+    task: "Tap a whisker on the diagram to switch it off in both networks, then tap it again to put it back before trying the next. Which removals hurt, and which barely matter?",
     note: `Across ${SAID.seeds} runs, switching off the worst whisker raised the new-slide ouch by ${SAID.worstPlain} on average without dropout, and by ${SAID.worstDrop} with it. And without dropout, my whiskers' sends were about ${SAID.cancelPlain} times bigger than what they added up to; with it, about ${SAID.cancelDrop} times.`,
     show: ["drop", "keep", "whiskers"],
     set: { seed: TOUR_SEED, keep: KEEP.start, world: "few", trained: true },
@@ -87,9 +91,9 @@ export const STEPS = [
     id: "crowd",
     title: "256 teams in one",
     face: "blep",
-    say: "With eight whiskers there are 256 possible teams, and every practice slide trained one of them, all sharing the same pulls. When I use every whisker with no extra scaling, that's the same as averaging all 256 teams, each weighted by how likely it was. Here it's exact, because my guess is a plain sum of what my whiskers send. Without the 1.25, the teams' average would give my whiskers only 0.8 of their proper share.",
+    say: "With eight whiskers there are 256 possible teams, and every practice slide trained one of them, all sharing the same pulls. Using every whisker with no extra scaling is the same as averaging all 256 teams, each weighted by how likely it was. Here that's exact, because my guess is a plain sum of what my whiskers send and nothing bends after them. Without the 1.25, the teams' average would give my whiskers only 0.8 of their share.",
     task: "Press “Show the 256-team average”. Does it land on my dropout guess? Then show a few single teams.",
-    note: "In deeper networks, or with an S on the final answer, the full network is only an approximation to that average. It works well in practice, but there's no proof it's close in general.",
+    note: "When something bends after the dropped layer (more S-shaped layers, or an S on the final answer), the full network is only an approximation to that average. It works well in practice, but there's no general proof it's close.",
     show: ["drop", "keep", "whiskers", "crowd"],
     set: { seed: TOUR_SEED, keep: KEEP.start, world: "few", trained: true },
   },
@@ -97,8 +101,8 @@ export const STEPS = [
     id: "notalways",
     title: "Not always",
     face: "puzzled",
-    say: `Does dropout always help? No. Drop too much and I can't even learn the real pattern: at keep 0.5 my new-slide ouch here is ${SAID.t5}, worse than without dropout. And with more practice slides there's less to memorize, so less for dropout to fix: with 24 slides, it's ${SAID.m8} with dropout against ${SAID.m0} without.`,
-    task: "Try keep 0.5 and press Practice. Then switch to 24 practice slides and compare again.",
+    say: `Does dropout always help? No. Drop too much and I can't learn the real pattern well: with my eight slides, keep 0.5 gives a new-slide ouch of ${SAID.t5}, worse than ${SAID.t0} without dropout. And with more practice slides the real pattern is easier to spot, so there's less for dropout to fix: with 24 slides, keep 0.8 gives ${SAID.m8} against ${SAID.m0} without.`,
+    task: "One change at a time: with 8 slides, try keep 0.5 and press Practice. Then set keep back to 0.8, switch to 24 slides, and practice again.",
     note: `Over ${SAID.seeds} runs with 8 slides, dropout helped in ${SAID.helped8} at keep 0.8, ${SAID.helped65} at 0.65 and ${SAID.helped5} at 0.5. With 24 slides: ${SAID.many8}, ${SAID.many65} and ${SAID.many5}.`,
     show: ["drop", "keep", "whiskers", "crowd", "world"],
     set: { seed: TOUR_SEED, keep: KEEP.start, world: "few", trained: true },
@@ -107,7 +111,7 @@ export const STEPS = [
     id: "challenge",
     title: "Your turn",
     face: "happy",
-    say: "New practice slides and a new start. Find three things: a keep probability where dropout beats no dropout on the new slides; one where it does worse; and the one whisker whose loss hurts my no-dropout guess the most.",
+    say: "New practice slides and a new start. Find three things: a keep probability where dropout beats no dropout on the new slides; one where it does worse; and the one whisker whose loss hurts my no-dropout guess the most. (Picking a keep by looking at the new slides turns them into check slides: a fair final score would need fresh slides nobody looked at.)",
     task: "Set the keep, press Practice, and compare the new-slide ouches. For the third, switch whiskers off one at a time.",
     show: SHOW_ALL,
     set: { seed: CHALLENGE_SEED, keep: 1, world: "few", trained: false },

@@ -108,7 +108,7 @@ const curveOf = (key, run, label, tone, dash) => ({
 const onMask = () => (state.off.size ? Array.from({ length: N }, (_, j) => !state.off.has(j)) : null);
 const fit = createCurves(need("#fit"), {
   x: { min: 0, max: 1, step: 0.01, ticks: [0, 0.5, 1], label: "how hard she bats it →" },
-  y: { min: -0.3, max: 1.5, ticks: [0, 0.5, 1, 1.5], label: "how far it slides" },
+  y: { min: -0.3, max: 1.5, ticks: [0, 0.5, 1, 1.5], label: "where it stops (from the chalk mark)" },
   fns: [{ key: "none", f: () => NaN, slope: () => null }], active: "none", show: [], riders: "shown", tangent: false,
   value: state.probe, height: 260,
   name: "How hard she bats the mouse: drag along the graph to read both guesses",
@@ -164,17 +164,18 @@ function render() {
   if (show.includes("crowd") && state.drop && state.keep < 1) {
     if (state.avg) {
       const keep = state.keep, net = state.drop.net;
-      fns.push({ key: "avg", label: "256-team average", tone: "green", dash: true, slope: () => null, f: (x) => (state.mode === "inverted" ? averageThinned(net, x, keep) : guess(net, x, null, keep).y) });
+      const up = state.mode === "inverted";
+      fns.push({ key: "avg", label: "256-team average", tone: "green", dash: true, slope: () => null, f: (x) => averageThinned(net, x, keep, up) });
       shown.push("avg");
       const x = state.probe, full = guess(net, x, null, state.drop.testScale).y;
       if (state.mode === "inverted") {
         // the teams practiced sending 1/keep times as much; their weighted average is the full network
-        const avg = averageThinned(net, x, keep), short = guess(net, x, null, keep).y;
+        const avg = averageThinned(net, x, keep, true), short = averageThinned(net, x, keep, false);
         avgWords = `At strength ${x.toFixed(2)}: the 256-team average is ${avg.toFixed(4)}, the full network says ${full.toFixed(4)}. Without the 1/keep, the teams' average would be ${short.toFixed(4)}.`;
       } else {
         // the 2014 paper's way: teams practiced unscaled; at test every outgoing pull is times keep
-        const plainFull = guess(net, x, null, 1).y;
-        avgWords = `At strength ${x.toFixed(2)}: the 256-team average and the full network with every outgoing pull × ${keep.toFixed(2)} both say ${full.toFixed(4)}. Without the × keep, the full network would say ${plainFull.toFixed(4)}.`;
+        const avg = averageThinned(net, x, keep, false), plainFull = guess(net, x, null, 1).y;
+        avgWords = `At strength ${x.toFixed(2)}: the 256-team average is ${avg.toFixed(4)}, and the full network with every outgoing pull × ${keep.toFixed(2)} says ${full.toFixed(4)}. Without the × keep, the full network would say ${plainFull.toFixed(4)}.`;
       }
     }
     if (state.teams) {
