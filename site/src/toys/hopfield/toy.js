@@ -1,5 +1,7 @@
 // toy.js · the bench for "Siggy Remembers": a cue you spoil, a memory that settles.
-// v0.1 · 24DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2: the pad starts with the tool the page shows (the eraser); Remember disables itself at once;
+//   votes and links shown divided by 100 (the code keeps whole numbers, GPT's review).
 //
 // Practical: the left grid is the pad (widgets/pixels/pad.js), the cue the learner makes; the
 // right grid is Siggy's memory, which starts as a copy of the cue and changes one square at a time
@@ -198,13 +200,14 @@ function render() {
   if (state.running || (state.recall && !state.recall.done)) {
     if (state.order === "one" && state.at >= 0) {
       const v = vote(state.w, state.mem, state.at);
-      status.textContent = `Asking the square in ${where(state.at)}: the votes add up to ${fmt(v, 2)}, so it's ${state.mem[state.at] > 0 ? "ink" : "paper"}.`;
+      status.textContent = `Asking the square in ${where(state.at)}: the votes add up to ${fmt(v / N, 2)}, so it's ${state.mem[state.at] > 0 ? "ink" : "paper"}.`;
     } else status.textContent = "Everyone at once…";
   } else if (state.result) {
     status.textContent = resultWords(state.result);
   } else {
     const off = state.from ? differ(cueSpins(), byKey(state.from).spins) : null;
-    status.textContent = state.from ? (off ? `Your cue: ${nameOf(state.from)} with ${off} squares wrong. Press Remember.` : `Your cue: ${nameOf(state.from)}, unspoiled.`) : "Your cue is ready. Press Remember.";
+    const need30 = off && off < REBUILD_MIN && (tour.mode === "free" || tour.step.id === "challenge") ? ` (the challenge needs ${REBUILD_MIN})` : "";
+    status.textContent = state.from ? (off ? `Your cue: ${nameOf(state.from)} with ${off} squares wrong${need30}. Press Remember.` : `Your cue: ${nameOf(state.from)}, unspoiled.`) : "Your cue is ready. Press Remember.";
   }
   bench.dataset.result = state.result ? state.result.kind : "";
   need("#remember").disabled = state.running;
@@ -214,15 +217,15 @@ function render() {
   // the votes map: for one square, every other square's vote, or its links
   const i = focusSq;
   const vals = createGrid(SIDE, SIDE);
-  for (let j = 0; j < N; j++) vals.v[j] = state.map === "votes" ? state.w[i][j] * state.mem[j] : state.w[i][j];
+  for (let j = 0; j < N; j++) vals.v[j] = state.map === "votes" ? (state.w[i][j] * state.mem[j]) / N : state.w[i][j] / N;
   const top = Math.max(1e-9, ...Array.from(vals.v, Math.abs));
   paintGrid(mapCanvas, vals, { cell: CELL, signed: true, max: top, gamma: 0.8 });
   outlineCells(mapCanvas, [{ c: i % SIDE, r: Math.floor(i / SIDE), color: "#4a0873" }], { cell: CELL });
   $$('input[name="map"]').forEach((el) => { el.checked = el.value === state.map; });
   const total = vote(state.w, state.mem, i);
   need("#map-cap").textContent = state.map === "votes"
-    ? `The square in ${where(i)} (outlined). Each other square's vote is its link times its state (+1 ink, −1 paper). They add up to ${fmt(total, 2)}: ${total > 0 ? "ink" : total < 0 ? "paper" : "a tie, so it stays as it is"}.`
-    : `The square in ${where(i)} (outlined) and its links, from Hebb's rule over the ${state.stored.length} stored pictures. The strongest is ${fmt(top, 2)}. It has no link to itself.`;
+    ? `The square in ${where(i)} (outlined). Each other square's vote is its link times its state (+1 ink, −1 paper), divided by 100. They add up to ${fmt(total / N, 2)}: ${total > 0 ? "ink" : total < 0 ? "paper" : "a tie, so it stays as it is"}.`
+    : `The square in ${where(i)} (outlined) and its links, from Hebb's rule over the ${state.stored.length} stored pictures. Each link is (pictures where the two match − pictures where they differ) ÷ 100: positive votes “be like me”, negative “be my opposite”. The strongest here is ${fmt(top, 2)}. It has no link to itself.`;
 
   // the energy curve
   drawEnergy();
@@ -294,7 +297,7 @@ function card({ mode, step }) {
   return {
     face,
     say: solvedCount(state.progress) === 3
-      ? "All three found! Now switch Update order to all at once and start me from static a few times. Do I always settle?"
+      ? "All three found! Now try all at once under Update order: clear the grid, ink one square in the top row, third from the left, and press Remember."
       : "Everything's yours: spoil, store, remember, start from static. The tracker under the grids still counts.",
   };
 }

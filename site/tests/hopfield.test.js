@@ -25,14 +25,21 @@ const randomSpins = (rand) => Array.from({ length: N }, () => (rand() < 0.5 ? 1 
 const overlap = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0) / a.length;
 
 describe("the memory (hopfield.js)", () => {
-  it("links are symmetric, no square links to itself, and each is a sum of ±1/N", () => {
+  it("links are symmetric whole numbers (one ±1 per picture), and no square links to itself", () => {
     for (let i = 0; i < N; i++) {
       expect(W3[i][i]).toBe(0);
       for (let j = 0; j < N; j++) {
         expect(W3[i][j]).toBe(W3[j][i]);
-        expect(Math.abs(W3[i][j] * N - Math.round(W3[i][j] * N))).toBeLessThan(1e-9);
+        expect(Number.isInteger(W3[i][j])).toBe(true);
+        expect(Math.abs(W3[i][j])).toBeLessThanOrEqual(3);
       }
     }
+  });
+  it("a tie is exactly zero: GPT's case (fish and heart stored, a blank cue, row 2 column 8) doesn't flip", () => {
+    const w = weightsFor(["fish", "heart"]);
+    const blank = new Array(N).fill(-1);
+    expect(vote(w, blank, 17)).toBe(0);
+    expect(update(w, blank, 17)).toBe(false);
   });
   it("every flip lowers the energy by exactly 2 × |vote|, and a visit never raises it", () => {
     for (let s = 1; s <= 60; s++) {
@@ -42,7 +49,7 @@ describe("the memory (hopfield.js)", () => {
         const before = energy(W3, x), v = vote(W3, x, i);
         const changed = update(W3, x, i);
         const after = energy(W3, x);
-        if (changed) expect(before - after).toBeCloseTo(2 * Math.abs(v), 9);
+        if (changed) expect(before - after).toBeCloseTo((2 * Math.abs(v)) / N, 9);
         else expect(after).toBeCloseTo(before, 12);
       }
     }
@@ -119,7 +126,7 @@ describe("the numbers on the page (claims.js)", () => {
     const at = (p) => randomFit(p, 200);
     const r5 = at(5), r14 = at(14), r25 = at(25);
     expect(pct(r5.still, r5.total)).toBe("100");
-    expect(pct(r14.still, r14.total)).toBe("79");
+    expect(pct(r14.still, r14.total)).toBe("81");
     expect(pct(r25.still, r25.total)).toBe("14");
     // a slide: every step of 2 between 10 and 24 loses some, none loses more than half at once
     let prev = at(10).still / at(10).total;
@@ -242,5 +249,26 @@ describe("the AI-helper guide", () => {
     expect(md).toContain("export function store");
     expect(md).toContain("209 ended on a ghost");
     expect(md).not.toMatch(/slider/i);
+  });
+});
+
+describe("the review's checks (reviews/hopfield-v1)", () => {
+  it("the fish and the heart match in 77 of their 100 squares", () => {
+    expect(100 - differ(byKey("fish").spins, byKey("heart").spins)).toBe(77);
+  });
+  it("the flicker cue in More to try always flickers: one ink square, top row, third from the left", () => {
+    let x = new Array(N).fill(-1);
+    x[2] = 1;
+    const a = allAtOnce(W3, x), b = allAtOnce(W3, a);
+    expect(differ(a, x)).toBeGreaterThan(0);
+    expect(differ(allAtOnce(W3, b), a)).toBe(0);
+    expect(differ(a, b)).toBe(46);
+    // one at a time, the same cue settles
+    const y = [...x];
+    expect(settle(W3, y, orderFor(1)).settled).toBe(true);
+  });
+  it("the challenge hint clears 30: her face as the cue, the left five columns rubbed out", () => {
+    const face = byKey("siggy").spins;
+    expect(differ(toSpins(keepWindow(fromSpins(face, 10), (c) => c >= 5)), face)).toBeGreaterThanOrEqual(REBUILD_MIN);
   });
 });

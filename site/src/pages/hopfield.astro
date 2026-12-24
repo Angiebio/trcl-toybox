@@ -1,6 +1,9 @@
 ---
 // hopfield.astro · Toy 7.1, "Siggy Remembers": a Hopfield network rebuilds a picture from a scrap.
-// v0.1 · 24DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (GPT's review, reviews/hopfield-v1/): whole-number links so a tie is a tie; the goal as a
+//   test, not a promise; the conditions on every guarantee; ghosts are sometimes blends; capacity
+//   counted strictly; a flicker cue that always flickers; challenge rules in body-sized text.
 //
 // Practical: the nine-part page from BUILDING-A-TOY.md around the pixel widget (src/widgets/
 // pixels/): the goal with the three stored pictures, Siggy's tour, two grids (the cue you spoil
@@ -46,7 +49,7 @@ const stored = DEFAULT_STORED.map((k) => byKey(k));
 const codeLines = hopSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="hopfield"
-  goal="rub out part of a picture Siggy remembers, and watch her rebuild it."
+  goal="rub out part of a picture Siggy remembers, and see if she can rebuild it."
   lead="Siggy's memory is a Hopfield network: 100 squares that vote on each other until the picture settles. Press Start, spoil the toy mouse on the left grid, then press Remember. Later you'll catch her inventing ghost pictures, and fill her memory until it overflows."
   together="Playing together? One of you spoils a picture; the other guesses what Siggy will remember before pressing Remember. Then swap."
   description="A free toy about memory in a neural network: spoil one of Siggy's pictures and watch a Hopfield network rebuild it one square at a time, roll downhill in energy, invent ghost memories, and overflow.">
@@ -58,7 +61,7 @@ const codeLines = hopSrc.trimEnd().split("\n").length;
         ))}
       </div>
     </div>
-    <p class="mm-goal-note">Ten squares by ten, ink or paper. Rub out half of one, and she'll still find it.</p>
+    <p class="mm-goal-note">Ten squares by ten, ink or paper. Spoil one, guess what she'll remember, then find out.</p>
   </div>
 
   <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
@@ -114,7 +117,8 @@ const codeLines = hopSrc.trimEnd().split("\n").length;
 
         <div class="controls">
           <fieldset class="group" data-group="shelf">
-            <legend>Her memories <span>· the stored pictures</span></legend>
+            <legend>Her memory shelf <span>· the stored pictures</span></legend>
+            <p class="rule" style="margin-top:0">Tick a box to store a picture. A picture “holds still” when every square's votes agree with it, so handing it back exactly changes nothing.</p>
             <ul class="hp-shelf">
               {PICTURES.map((p) => (
                 <li>
@@ -125,7 +129,6 @@ const codeLines = hopSrc.trimEnd().split("\n").length;
                 </li>
               ))}
             </ul>
-            <p class="rule">A picture “holds still” when every square's votes agree with it, so handing it back exactly changes nothing.</p>
           </fieldset>
           <fieldset class="group" data-group="votes">
             <legend>The votes <span>· for one square (the local field)</span></legend>
@@ -135,7 +138,7 @@ const codeLines = hopSrc.trimEnd().split("\n").length;
             </div>
             <figure class="fig hp-mapfig">
               <canvas id="map" class="px-view hp-map" width="241" height="241" role="img" aria-labelledby="map-cap"></canvas>
-              <figcaption><b>Fig. 1.</b> <span id="map-cap"></span> Orange is for ink (or “we usually match”), lilac for paper (or “we usually differ”); stronger colour, bigger number.</figcaption>
+              <figcaption><b>Fig. 1.</b> <span id="map-cap"></span> Orange is for ink (or “we usually match”), lilac for paper (or “we usually differ”); stronger colour, bigger number. When she's still, the map follows the square with the dashed green outline on her memory. A square follows the sign of its total however small: a hard decision, not a chance. (Toy 7.2's machine rolls dice instead.)</figcaption>
             </figure>
           </fieldset>
           <fieldset class="group" data-group="energy">
@@ -150,7 +153,7 @@ const codeLines = hopSrc.trimEnd().split("\n").length;
                 <path class="curve" id="energy-path" d="" />
                 <circle class="dot" id="energy-dot" r="5" cx="34" cy="12" />
               </svg>
-              <figcaption><b>Fig. 2.</b> Her energy as she remembers: E = −½ × the sum, over every pair of squares, of their link × one state × the other. Low means squares agree with their links. <span id="energy-cap-n"></span></figcaption>
+              <figcaption><b>Fig. 2.</b> Her energy as she remembers: E = −(the sum, over each pair of squares counted once, of their link × one state × the other) ÷ 100. Low means squares agree with their links. <span id="energy-cap-n"></span></figcaption>
             </figure>
           </fieldset>
           <fieldset class="group" data-group="order">
@@ -172,31 +175,31 @@ const codeLines = hopSrc.trimEnd().split("\n").length;
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Rebuild, haunt, <em>overfill.</em></h2>
-        <p class="lead">Three things to find. Each one checks itself, here and in the tracker under the grids, but only for cues and shelves you made yourself.</p>
+        <p class="lead">Three things to find. Each one checks itself, here and in the tracker under the grids, once you've changed the cue or the shelf yourself.</p>
         <div class="challenge" role="list">
           <div class="trow mm-trow" role="listitem" data-item="rebuilt">
             <span class="mm-num" aria-hidden="true">1</span>
-            <div><p class="name">Rebuild from a bad smudge</p><p class="clues">Put a stored picture on the grid (Use as cue), spoil it until at least {REBUILD_MIN} of its 100 squares are wrong, then press Remember. She has to land on that same picture exactly.</p></div>
+            <div><p class="name">Rebuild from a bad smudge</p><p class="hp-rule">Put a stored picture on the grid (Use as cue), spoil it until at least {REBUILD_MIN} of its 100 squares are wrong, then press Remember. She has to land on that same picture exactly.</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow mm-trow" role="listitem" data-item="ghost">
             <span class="mm-num" aria-hidden="true">2</span>
-            <div><p class="name">Catch a ghost</p><p class="clues">Get her to settle on a picture that isn't any stored picture or its negative. Static is a good place to start.</p></div>
+            <div><p class="name">Catch a ghost</p><p class="hp-rule">Get her to settle on a picture that isn't any stored picture or its negative. Static is a good place to start.</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow mm-trow" role="listitem" data-item="overfilled">
             <span class="mm-num" aria-hidden="true">3</span>
-            <div><p class="name">Overfill her memory</p><p class="clues">Store pictures on the shelf until one she stored won't hold still, even when handed back exactly.</p></div>
+            <div><p class="name">Overfill her memory</p><p class="hp-rule">Store pictures on the shelf until one she stored won't hold still, even when handed back exactly.</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
         </div>
         <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
-          <li>Keep only the bottom half of her face (rub out the rest) and press Remember. Now keep only the top three rows. Why does one work and not the other?</li>
+          <li>Use her face as the cue, rub out the top half, and press Remember. Now start again and rub out the bottom half instead. Do both come back?</li>
           <li>Press Remember on the same cue twice. The order she visits squares in changes each time. Does she always land in the same place?</li>
           <li>Store a picture, then draw its negative (ink where it has paper) by hand. Where does she go?</li>
-          <li>Switch Update order to All at once and press Remember from static, a few times. Does she always settle?</li>
+          <li>In free play, with her first three pictures stored, switch Update order to All at once. Press Clear, ink just one square (top row, third from the left), and press Remember. What happens? Now try it one at a time.</li>
           <li>Store only the fish and the heart. Do they still hold still? Spoil the fish a little: which one does she find?</li>
         </ul>
       </div>
@@ -206,17 +209,17 @@ const codeLines = hopSrc.trimEnd().split("\n").length;
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">A memory that finds things by their content.</h2>
-        <p style="margin-top:14px">Siggy's memory doesn't look pictures up by name. It stores them all at once in the links between squares, and finds one by starting from whatever you give it and letting each square agree with its neighbors' votes. Every flip lowers the energy, so the picture has to settle somewhere, at the bottom of a valley. Start near one of her pictures and she almost always lands on it.</p>
-        <p>The same links that make the right valleys also make wrong ones: the negatives, the ghosts. And every picture you add digs into the same links, so pictures that share a lot of ink start to blur together. With these six pictures, every one of the {fit3.shelves} possible shelves of three holds still, but only {fit4.fit} of the {fit4.shelves} shelves of four, {fit5.fit} of the {fit5.shelves} of five, and not the shelf of all six.</p>
+        <p style="margin-top:14px">Siggy's memory doesn't look pictures up by name. It stores them all at once in the links between squares, and finds one by starting from whatever you give it and letting each square agree with its neighbors' votes. With links that are the same both ways and one square at a time, every flip lowers the energy, so sooner or later a whole pass changes nothing: she has settled at the bottom of a valley. Start near one of her pictures and she almost always lands on it. (Careful with that valley: here it's remembering that rolls downhill, with the links frozen. In most networks in this box, it's training that rolls downhill, by changing the links.)</p>
+        <p>The same links that make the right valleys also make wrong ones: the negatives, the ghosts. And every picture you add changes the same links, so pictures that look alike start to blur together. With these six pictures, every one of the {fit3.shelves} possible shelves of three holds still, but only {fit4.fit} of the {fit4.shelves} shelves of four, {fit5.fit} of the {fit5.shelves} of five, and not the shelf of all six.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>a square, ink or paper</td><td>sᵢ = +1 or −1</td><td>a unit (a neuron) and its state</td></tr>
             <tr><td>a link between two squares</td><td>wᵢⱼ = wⱼᵢ</td><td>a symmetric weight</td></tr>
-            <tr><td>storing pictures</td><td>wᵢⱼ = (1/N) Σ pictures ξᵢ ξⱼ</td><td>Hebbian learning (the outer-product rule)</td></tr>
+            <tr><td>storing pictures</td><td>wᵢⱼ = Σ pictures ξᵢ ξⱼ (i ≠ j; ÷ 100 on screen)</td><td>Hebbian learning (the outer-product rule)</td></tr>
             <tr><td>the votes for a square</td><td>hᵢ = Σⱼ wᵢⱼ sⱼ</td><td>the local field</td></tr>
-            <tr><td>one square at a time</td><td>sᵢ ← sign(hᵢ)</td><td>asynchronous updating</td></tr>
-            <tr><td>the energy</td><td>E = −½ Σ wᵢⱼ sᵢ sⱼ</td><td>the energy function</td></tr>
+            <tr><td>one square at a time</td><td>sᵢ ← sign(hᵢ), unchanged if hᵢ = 0</td><td>asynchronous updating</td></tr>
+            <tr><td>the energy</td><td>E = −(1/2N) Σ wᵢⱼ sᵢ sⱼ</td><td>the energy function</td></tr>
             <tr><td>where she settles</td><td></td><td>a stable state (an attractor, a local minimum of E)</td></tr>
             <tr><td>a ghost</td><td></td><td>a spurious state (here, often a mixture of stored patterns)</td></tr>
             <tr><td>how many fit</td><td></td><td>the storage capacity</td></tr>
@@ -233,32 +236,32 @@ const codeLines = hopSrc.trimEnd().split("\n").length;
         <details class="deep">
           <summary>The network, in symbols</summary>
           <p>Each of the N = 100 squares has a state sᵢ, +1 for ink and −1 for paper. To store pictures ξ¹, ξ², … (each a list of 100 ±1s), every pair of squares gets the link</p>
-          <p class="math">wᵢⱼ = (1/N) × Σ over pictures of ξᵢ ξⱼ, &nbsp;&nbsp;and wᵢᵢ = 0</p>
-          <p>A pair that matches in a picture adds +1/N; a pair that differs adds −1/N. The links are symmetric, wᵢⱼ = wⱼᵢ. To remember, a square adds up its votes, hᵢ = Σⱼ wᵢⱼ sⱼ, and takes the sign: ink if hᵢ is above zero, paper if below, unchanged at exactly zero. The energy is</p>
-          <p class="math">E = −½ × Σ over pairs i ≠ j of wᵢⱼ sᵢ sⱼ</p>
-          <p>When a square flips to agree with its votes, E falls by 2|hᵢ|. Hopfield's 1982 paper used squares that were 0 or 1 with thresholds; it notes that a choice of thresholds is the same as using ±1 states with a threshold of zero, as here.</p>
+          <p class="math">wᵢⱼ = Σ over pictures of ξᵢ ξⱼ, &nbsp;&nbsp;and wᵢᵢ = 0</p>
+          <p>A picture where the pair matches adds 1; one where they differ takes 1 away. The links are symmetric, wᵢⱼ = wⱼᵢ. Textbooks usually divide every link by N; that changes no decision, and the bench shows links and votes divided by 100, but the code keeps whole numbers so that a tie adds up to exactly zero. To remember, a square adds up its votes, hᵢ = Σⱼ wᵢⱼ sⱼ, and takes the sign: ink if hᵢ is above zero, paper if below, unchanged at exactly zero. The energy is</p>
+          <p class="math">E = −(1/2N) × Σ over pairs i ≠ j of wᵢⱼ sᵢ sⱼ</p>
+          <p>When a square flips to agree with its votes, E falls by 2|hᵢ|/N. Hopfield's 1982 paper used squares that were 0 or 1 with thresholds; it notes that a choice of thresholds is the same as using ±1 states with a threshold of zero, as here.</p>
         </details>
         <details class="deep">
           <summary>Why it must settle, and when it doesn't</summary>
           <p>Hopfield showed that with symmetric links, updating one square at a time, the energy can never rise: “State changes will continue until a least (local) E is reached.” Since there are only so many pictures, a falling energy has to stop. That's why the curve in Fig. 2 only steps down.</p>
-          <p>The guarantee needs all three things: links that are the same both ways, no square linked to itself, and one square at a time. Update every square at once and a symmetric network ends either still or flickering between two pictures forever, a result known by the late 1980s and summed up by Jehoshua Bruck in 1990. Here, from {n(sync.n)} starts from static with every square updated at once, {n(sync.settled)} settled and {n(sync.flicker)} flickered forever. Try it under Update order.</p>
+          <p>The guarantee rests on links that are the same both ways, no square pushing itself (ours have no self-links at all), and one square at a time. A visit that changes nothing leaves the energy where it is. Update every square at once and a symmetric network ends either still or flickering between two pictures forever, a result known by the late 1980s and summed up by Jehoshua Bruck in 1990. Here, from {n(sync.n)} starts from static with every square updated at once, {n(sync.settled)} settled and {n(sync.flicker)} flickered forever. Try it under Update order.</p>
           <p>Where it settles depends on the cue and on the order squares are visited in, so it doesn't always land on the nearest stored picture. Here, with the three default pictures and {rec30.flips} squares flipped at random, she came back to the right picture exactly in {pct(rec30.back, rec30.tries)}% of {n(rec30.tries)} tries; with {rec40.flips} flipped, in {pct(rec40.back, rec40.tries)}%.</p>
         </details>
         <details class="deep">
           <summary>How many pictures fit?</summary>
           <p>Hopfield's own estimate, from computer runs with random memories in networks of 30 and 100 units: “About 0.15 N states can be simultaneously remembered before error in recall is severe.” At 15 memories in 100 units, about half came back with fewer than 5 errors and the rest went somewhere quite different.</p>
-          <p>In 1985 Daniel Amit, Hanoch Gutfreund and Haim Sompolinsky worked it out with the tools of physics for very large networks of random patterns: recall works up to about 0.138 patterns per unit, with up to about 1.5% of units wrong at that limit, and fails abruptly beyond it. Recall with no errors at all is a smaller number again: about N/(2 ln N) for almost all patterns to come back exactly, under 11 for N = 100.</p>
-          <p>Those are answers for huge networks. In this 100-square memory, with random pictures, we measured: with {rnd5.p} stored, {pct(rnd5.still, rnd5.total)}% of them hold still exactly; with {rnd14.p}, {pct(rnd14.still, rnd14.total)}%; with {rnd25.p}, {pct(rnd25.still, rnd25.total)}% ({n(rnd14.nets)} memories each). At this size there's no sharp cliff, just a slide.</p>
-          <p>Siggy's pictures aren't random. They're mostly paper with a blob of ink in the middle, so they overlap a lot, and patterns like that fill a memory much sooner: Amit and colleagues found such biased patterns can be stored only in “a very small number” unless the rule is changed, and Hopfield noted that “memories too close to each other are confused and tend to merge.” Here, every shelf of three holds still, but not every shelf of four: the fish and the heart overlap the most.</p>
+          <p>In 1985 Daniel Amit, Hanoch Gutfreund and Haim Sompolinsky worked it out with the tools of physics for very large networks of random patterns: recall works up to about 0.138 patterns per unit, with up to about 1.5% of units wrong at that limit, and fails abruptly beyond it. Recall with no errors at all is a smaller number again, about N/(2 ln N) for almost all patterns to come back exactly, though that formula too is for networks far bigger than this one.</p>
+          <p>Those count capacity in different ways, all for huge networks. The shelf asks the strictest question: does every stored picture stay exactly as it is? In this 100-square memory, with random pictures, we measured: with {rnd5.p} stored, {pct(rnd5.still, rnd5.total)}% of them hold still exactly; with {rnd14.p}, {pct(rnd14.still, rnd14.total)}%; with {rnd25.p}, {pct(rnd25.still, rnd25.total)}% ({n(rnd14.nets)} memories each). At this size there's no sharp cliff, just a slide.</p>
+          <p>Siggy's pictures aren't random. They share shapes and positions (the fish and the heart match in 77 of their 100 squares), and pictures that look alike fill a memory much sooner. Hopfield noted that “memories too close to each other are confused and tend to merge,” and Amit and colleagues found that patterns with more of one colour than the other can be stored only in “a very small number” unless the rule is changed. Here, every shelf of three holds still, but not every shelf of four: the fish and the heart overlap the most.</p>
         </details>
         <details class="deep">
           <summary>Ghosts: negatives and blends</summary>
-          <p>The rule can't tell a picture from its negative: flip every square of a stored picture and every vote flips too, so the negative holds still as well. Hopfield noticed it in 1982 and called that symmetry “inessential”.</p>
-          <p>The ghosts are blends. With three pictures stored, a square that takes the majority vote of the three (each picture or its negative) gives a picture that is also a valley, a shallower one. Amit, Gutfreund and Sompolinsky described these “mixture” states in 1985. From {n(stat.n)} starts from static with the three default pictures stored, she settled on a stored picture {n(stat.memory)} times, a negative {n(stat.negative)} times, and a ghost {n(stat.ghost)} times.</p>
+          <p>The rule can't tell a picture from its negative: flip every square and every vote flips too. So whenever a picture holds still, its negative holds still as well. Hopfield noticed it in 1982 and called that symmetry “inessential”.</p>
+          <p>A ghost is any resting place that isn't a stored picture or its negative, and many are blends. With the first three pictures stored, giving each square the majority colour of the three makes a picture that holds still too, in a shallower valley. Blends don't always hold still, but Amit, Gutfreund and Sompolinsky showed in 1985 that some such “mixture” states do. From {n(stat.n)} starts from static with the three default pictures stored, she settled on a stored picture {n(stat.memory)} times, a negative {n(stat.negative)} times, and a ghost {n(stat.ghost)} times.</p>
         </details>
         <details class="deep">
           <summary>A memory, not a brain</summary>
-          <p>Hopfield's model was “based on aspects of neurobiology but readily adapted to integrated circuits.” It borrows the idea that memories can live in the strengths of many connections at once, and an idea Donald Hebb put in 1949: when one cell keeps taking part in firing another, “A's efficiency, as one of the cells firing B, is increased.” (The slogan “cells that fire together wire together” is a later paraphrase, from 1992.) Real neurons have links that aren't symmetric, spike in time, and learn in many ways. The network is a model of how a memory could work, not a picture of how ours does.</p>
+          <p>Hopfield's model was “based on aspects of neurobiology but readily adapted to integrated circuits.” It borrows the idea that memories can live in the strengths of many connections at once, and an idea Donald Hebb put in 1949: when one cell keeps taking part in firing another, “A's efficiency, as one of the cells firing B, is increased.” (The slogan “cells that fire together wire together” is a later paraphrase, from 1992.) Real neurons have links that aren't symmetric, spike in time, and learn in many ways. Two silent cells don't usually strengthen their connection, yet this rule counts “both paper” as a match, a choice made for the math (and the reason a picture's negative is stored too); and whether a real connection excites or inhibits is chemistry, not a number that slides freely from plus to minus. The network is a model of how a memory could work, not a picture of how ours does.</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>
@@ -299,7 +302,7 @@ const codeLines = hopSrc.trimEnd().split("\n").length;
           <p class="k"><b>From Rummage's history drawer</b> · 1982</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A whole memory from a piece of it.</h2>
           <p style="margin-top:8px">In 1982 John Hopfield, a physicist at Caltech and Bell Labs, opened his paper with a library problem. A memory that works by content, he wrote, should retrieve a whole reference, “H. A. Kramers &amp; G. H. Wannier <i>Phys. Rev.</i> 60, 252 (1941)”, from a scrap like “&amp; Wannier, (1941)”, and an ideal one could manage even with a typo: “Vannier, (1941)”.</p>
-          <p>He didn't claim the question was new; he called his paper “a new modeling of this old and fundamental question,” and Kaoru Nakano, Teuvo Kohonen, James Anderson, Shun-ichi Amari and William Little had built related models in the early 1970s. What he brought was physics: an energy that every update lowers, so a memory is a valley and remembering is rolling downhill. His computer runs used networks of 30 and 100 units; 100 is the size of Siggy's memory. In 2024 he and Geoffrey Hinton shared the Nobel Prize in Physics “for foundational discoveries and inventions that enable machine learning with artificial neural networks.” Hinton's part included the Boltzmann machine, whose restricted cousin is the next toy.</p>
+          <p>He didn't claim the question was new; he called his paper “a new modeling of this old and fundamental question,” and Kaoru Nakano, Teuvo Kohonen, James Anderson, Shun-ichi Amari and William Little had built related models in the early 1970s. What he brought was physics: an energy that never rises as the units update one at a time, so a memory is a valley and remembering is rolling downhill. His computer runs used networks of 30 and 100 units; 100 is the size of Siggy's memory. In 2024 he and Geoffrey Hinton shared the Nobel Prize in Physics “for foundational discoveries and inventions that enable machine learning with artificial neural networks.” Hinton's part included the Boltzmann machine, whose restricted cousin is the next toy.</p>
         </div>
       </div>
     </section>

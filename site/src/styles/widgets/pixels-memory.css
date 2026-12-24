@@ -65,6 +65,7 @@
 .hp-holds[data-ok="true"] { color: var(--green-ink); }
 .hp-holds[data-ok="false"] { color: var(--orange-lg); font-weight: 700; }
 .hp-map-acts { margin-bottom: 8px; }
+.hp-rule { font-size: 16.5px; line-height: 1.55; color: var(--ink); margin-top: 2px; max-width: 46rem; }
 .hp-mapfig canvas { max-width: 260px; }
 .hp-energy svg { max-width: 420px; }
 .bench[data-result="memory"] .mm-status { color: var(--green-ink); }
