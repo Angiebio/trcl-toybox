@@ -1,0 +1,233 @@
+---
+// attention.astro · Toy 12.1, "Where to Look": the word "it" sends out a query, every word answers
+// with a key, softmax shares out its attention, and it takes away a mix of the values.
+// v0.1 · 24DEC2026 · Flame Johnson (attention builder; fact desk: research/toy-3.5-12.1-12.2-facts.md)
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the attention widget
+// (src/widgets/attention/). toy.js wires the bench; this file lays it out. The numbers the copy
+// states (how many query settings meet each target, that the start meets none, doubling the query
+// versus halving the temperature) are computed here at build time and the page refuses to build if
+// they stop being true.
+//
+// Philosophical: the same softmax as Toy 1.5 does the sharing, and the page says "shares" for the
+// same reason it did there. Where a word looks is a clue about what the model mixed together, not
+// a confession of why it answered as it did.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/attention.css";
+import { STEPS } from "../toys/attention/steps.js";
+import { WORDS, ENDINGS, RANGE, START_QUERY, TARGETS, look } from "../toys/attention/world.js";
+import { facts, GOAL } from "../toys/attention/guide.js";
+import { attend } from "../widgets/attention/attention.js";
+import { softmax } from "../widgets/bars/softmax.js";
+import code from "../widgets/attention/attention.js?raw";
+
+const f = facts();
+// doubling the query is halving the temperature, on a real query
+const qd = [1.2, 2.0], r = look("squeaked", qd);
+const doubled = attend(qd.map((v) => 2 * v), r.keys, r.values).shares;
+const halfT = softmax(r.scores, 0.5);
+if (Object.values(f.start).some(Boolean) || Object.values(f.count).some((n) => n === 0) || f.count.fast > f.count.squeaked
+  || doubled.some((v, i) => Math.abs(v - halfT[i]) > 1e-12)) {
+  throw new Error(`WIRING FAILURE: Toy 12.1's targets no longer behave as the page says: ${JSON.stringify(f)}`);
+}
+const codeLines = code.trimEnd().split("\n").length;
+const fmt = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1);
+---
+<ToyShell slug="attention"
+  together="Playing together? One of you reads an ending aloud and says who “it” is; the other aims the arrow."
+  goal={GOAL}
+  lead="Underneath is attention: how a network decides, word by word, how much to look at every other word. A query, keys, scores, shares from the same softmax as Toy 1.5, and a weighted mix. It began in 2014, in machine translation."
+  description="A free toy about attention: aim the word “it”'s query so it looks at the word it means, watch dot-product scores become softmax shares, and see what it takes away: a weighted mix of the values.">
+  <div slot="goal" class="goal-card label" aria-label="The goal: in three versions of one sentence, make the word it look at the word it means: the mouse, Siggy, or both.">
+    <div class="goal-group"><b>ONE SENTENCE</b>
+      <p class="att-goal-s">Siggy chased the mouse<br />because <span class="att-goal-it">it</span> …</p>
+    </div>
+    <div class="goal-group"><b>THREE ENDINGS: WHO'S “IT”?</b>
+      <ul class="att-goal-list">{ENDINGS.map((e) => <li>… {e.words.slice(6).join(" ")}</li>)}</ul>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig att-stage">
+          <div id="sentence" class="att-sentence" data-group="sentence" aria-label="The sentence, with how much “it” looks at each word"></div>
+          <div class="att-stage__row">
+            <div id="compass" class="att-compass-box" data-group="compass"></div>
+          </div>
+          <div class="att-tracker" data-group="endings">
+            <span class="k">Endings</span>
+            {TARGETS.map((t) => <span class="att-badge" data-target-key={t.key} data-found="false" role="img" aria-label={`${t.name}: not yet`}>{t.name} <small>{t.short}</small><i aria-hidden="true"></i></span>)}
+            <b id="target-count">0 of 3</b>
+          </div>
+          <figcaption><b>Fig. 1.</b> The word “it” looking. Each bar is its share of attention for that word. Below, every word's key is a thin arrow from the middle; “it”'s query is the thick orange one. Drag anywhere on the square to move the query's tip.</figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="endings">
+            <legend>Ending <span>· each keeps its own query</span></legend>
+            <div class="acts att-endings">
+              {ENDINGS.map((e) => <label><input type="radio" name="ending" value={e.key} /><span>… {e.words.slice(6).join(" ")}</span></label>)}
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="query">
+            <legend>The query <span>· the arrow “it” asks with</span></legend>
+            <div class="row"><label for="qx">Across</label><input id="qx" type="range" min={RANGE.min} max={RANGE.max} step={RANGE.step} value={START_QUERY[0]} /><output data-out="qx" for="qx">{fmt(START_QUERY[0])}</output></div>
+            <div class="row"><label for="qy">Up</label><input id="qy" type="range" min={RANGE.min} max={RANGE.max} step={RANGE.step} value={START_QUERY[1]} /><output data-out="qy" for="qy">{fmt(START_QUERY[1])}</output></div>
+            <p class="att-read">Length of the query: <b id="q-len">…</b> · <button class="link-btn" id="q-reset" type="button">put it back</button></p>
+          </fieldset>
+          <fieldset class="group" data-group="mix">
+            <legend>What “it” takes away <span>· the values, mixed by share</span></legend>
+            <figure class="fig att-mix-fig">
+              <div id="mix" class="att-mix-box"></div>
+              <figcaption><b>Fig. 2.</b> Each word's value is a point; spokes are as thick as “it”'s share for that word, and the star is the mix: <span id="mix-read"></span></figcaption>
+            </figure>
+          </fieldset>
+          <fieldset class="group" data-group="scores">
+            <legend>Scores and shares <span>· query · key, then softmax</span></legend>
+            <table class="att-table">
+              <caption class="sr">Every word's key, its score (the query dot its key) and its share of attention</caption>
+              <thead><tr><th>Word</th><th>Key</th><th>Score</th><th>Share</th></tr></thead>
+              <tbody id="score-body"></tbody>
+            </table>
+            <p class="att-read att-work" id="score-work"></p>
+            <p class="att-read">Shares add up to <b id="share-sum">1.00</b> <small id="share-note">(rounded)</small>. Tap a word to see its score worked out.</p>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Three endings, <em>three places to look.</em></h2>
+        <p class="lead">Pick each ending beside the compass and aim “it”'s query so it looks where it should. Shares are judged as the page prints them, to two decimals. The tour is practice; targets count from its last step on, or in free play, and stay ticked.</p>
+        <div class="challenge" role="list">
+          {TARGETS.map((t) => (
+            <div class="trow att-row" role="listitem" data-target-row={t.key}>
+              <span class="att-row__n" aria-hidden="true">{t.name[0]}</span>
+              <div>
+                <p class="name">{t.name}</p>
+                <p class="clues">{t.want[0].toUpperCase() + t.want.slice(1)}.</p>
+              </div>
+              <p class="verdict"><small data-now></small></p>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="target-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Point the query straight down. Which word wins now, and why? (Look at which key points down.)</li>
+          <li>Make the query as short as you can. What happens to the shares? What does “it” take away?</li>
+          <li>Find a query where “it” looks mostly at itself. Would that ever be useful?</li>
+          <li>The split for “fast” is narrow: only {f.count.fast} of the {f.settings.toLocaleString("en-US")} slider settings land it. Why does the query have to point almost exactly between Siggy and the mouse?</li>
+          <li>Playing together: one of you makes up a new ending (“because it was sleepy”), the other decides who “it” is and aims.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You aimed <em>attention.</em></h2>
+        <p style="margin-top:14px">The word “it” asked a question, an arrow called a query. Every word answered with its key, and each answer got a score: the dot product of query and key, big when they point the same way. Softmax, the same as in Toy 1.5, shared the scores out into shares that add up to 1. Then “it” took away a mix of every word's value, each counted by its share. When it looked at the mouse, it took away mostly the mouse.</p>
+        <p>The same word needed a different query in each ending, and you had to set it by hand, because you knew who was hungry. A network has to work that out from the sentence itself: its queries, keys and values are computed from the words, with numbers it learned in training. That's self-attention, in Toy 12.2.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>the arrow “it” asks with</td><td>q</td><td>the query</td></tr>
+            <tr><td>a word's arrow</td><td>k<sub>i</sub></td><td>its key</td></tr>
+            <tr><td>what a word hands over</td><td>v<sub>i</sub></td><td>its value</td></tr>
+            <tr><td>how well they match</td><td>q · k<sub>i</sub></td><td>the score (dot-product attention)</td></tr>
+            <tr><td>its share of attention</td><td>softmax(scores)<sub>i</sub></td><td>the attention weight</td></tr>
+            <tr><td>what “it” takes away</td><td>Σ weight<sub>i</sub> v<sub>i</sub></td><td>the attention output (context vector)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the formulas or the history behind them.</p>
+        <details class="deep">
+          <summary>The formula</summary>
+          <p>For a query q and words with keys k₁ … k<sub>n</sub> and values v₁ … v<sub>n</sub>:</p>
+          <p class="math">score<sub>i</sub> = q · k<sub>i</sub><br />weight<sub>i</sub> = e<sup>score<sub>i</sub></sup> / (e<sup>score<sub>1</sub></sup> + … + e<sup>score<sub>n</sub></sup>)<br />output = weight₁ v₁ + … + weight<sub>n</sub> v<sub>n</sub></p>
+          <p>The weights are all above 0 and add up to 1, so the output is a weighted average of the values: it always lands inside their outline, pulled toward the heavy ones. Doubling the query doubles every score, which does exactly what halving the temperature did in Toy 1.5 (for the query (1.2, 2.0) in “squeaked”, the mouse's share goes from {r.shares[3].toFixed(2)} to {doubled[3].toFixed(2)}).</p>
+          <p>Here every word's key and value are two numbers we chose by hand:</p>
+          <table class="att-table att-words">
+            <thead><tr><th>Word</th><th>Key</th><th>Value</th></tr></thead>
+            <tbody>{Object.entries(WORDS).map(([w, v]) => <tr><th scope="row">{w}</th><td>({fmt(v.key[0])}, {fmt(v.key[1])})</td><td>({fmt(v.value[0])}, {fmt(v.value[1])})</td></tr>)}</tbody>
+          </table>
+        </details>
+        <details class="deep">
+          <summary>Where attention came from</summary>
+          <p>In 2014, a popular kind of translation network (an encoder–decoder) read a whole sentence into one fixed-length list of numbers and then wrote the translation from it. Dzmitry Bahdanau, Kyunghyun Cho and Yoshua Bengio “conjecture[d] that the use of a fixed-length vector is a bottleneck”, and let the network, as it wrote each word, look back over every word of the source sentence instead, with softmax weights for how much to use each one. Their paper says this “implements a mechanism of attention in the decoder.” It was posted in September 2014 and published at ICLR in 2015.</p>
+          <p>Their scores didn't come from a plain dot product. They came from a small network of their own, trained along with everything else (today it's called additive attention). In 2015 Minh-Thang Luong, Hieu Pham and Christopher Manning compared three ways to score, including the plain dot product this toy uses. Softly weighting where to look was in the air: Bahdanau and colleagues credit Alex Graves's 2013 handwriting network, and 2014 also brought attention for images (Volodymyr Mnih and colleagues) and Neural Turing Machines.</p>
+          <p>In 2017 Ashish Vaswani and colleagues built a whole network out of attention, the transformer, with dot products divided by a square root. That's Toy 12.2.</p>
+        </details>
+        <details class="deep">
+          <summary>Where queries and keys come from</summary>
+          <p>Here you set the query by hand and we set the keys. In a real network nobody does: each word's query, key and value are computed from its numbers (like the word vectors of Toy 3.5) by multiplying them by grids of numbers the network learned in training. That's how the same word can ask different questions in different sentences. Toy 12.2 opens that up.</p>
+        </details>
+        <details class="deep">
+          <summary>Does attention explain a model?</summary>
+          <p>It's tempting to read the weights as the model's reasons: “it looked at the mouse, so it knew.” Researchers disagree about how far that goes. In 2019 Sarthak Jain and Byron Wallace found that attention weights were “frequently uncorrelated” with other measures of which words mattered, and that quite different weights could give the same predictions. Sarah Wiegreffe and Yuval Pinter replied that whether that rules attention out “depends on one's definition of explanation”. Both studied older, recurrent models with a single attention step; big models have many. A fair reading: the weights show where a layer looked and what it mixed together. That's a clue, not a full explanation.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Attention mechanisms are §12.2, and attention for machine translation §12.2.4.</li>
+            <li>Dzmitry Bahdanau, Kyunghyun Cho and Yoshua Bengio, “Neural machine translation by jointly learning to align and translate,” ICLR 2015, <a href="https://arxiv.org/abs/1409.0473">arXiv:1409.0473</a>.</li>
+            <li>Minh-Thang Luong, Hieu Pham and Christopher D. Manning, “Effective approaches to attention-based neural machine translation,” EMNLP 2015, <a href="https://aclanthology.org/D15-1166/">ACL Anthology</a>.</li>
+            <li>Ashish Vaswani and colleagues, “Attention is all you need,” <i>NIPS 30</i> (2017), <a href="https://arxiv.org/abs/1706.03762">arXiv:1706.03762</a>.</li>
+            <li>Sarthak Jain and Byron C. Wallace, “Attention is not explanation,” NAACL 2019, <a href="https://aclanthology.org/N19-1357/">ACL Anthology</a>; Sarah Wiegreffe and Yuval Pinter, “Attention is not not explanation,” EMNLP 2019, <a href="https://aclanthology.org/D19-1002/">ACL Anthology</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Attention, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: plain JavaScript you can read top to bottom. This toy uses <code>dot</code> and <code>attend</code>; Toy 12.2 uses the rest. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="attention.js, the code the toy runs"><code>{code}</code></pre>
+            <figcaption><b>Fig. 3.</b> <code>attention.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 2014</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A cursor for the eyes.</h2>
+          <p style="margin-top:8px">Dzmitry Bahdanau came to Yoshua Bengio's lab in Montreal as an intern. Years later, in an email that Andrej Karpathy shared in 2024, he remembered where the idea came from: the translation exercises of his school days learning English. “Your gaze shifts back and forth between source and target sequence as you translate.” He wanted the network to “learn to search where to put the cursor in the source sequence”, wrote it as a softmax and a weighted average, and found it “worked great from the very first try”.</p>
+          <p>He called it RNNSearch. “As it later turned out, the name was not great,” he wrote. The better name, attention, was added by Bengio late, in one of the final passes over the paper.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/attention/toy.js";
+</script>
