@@ -1,6 +1,6 @@
 // world.js · Toy 3.1's little world: twelve things, one ball of yarn to drag, four teachers' settings.
 // v0.2 · 24DEC2026 · Flame Johnson (plane builder)
-//   v0.2 (Gemini's review): pullInward() turns least squares' arrows round, so each one points INTO
+//   v0.2 (Gemini's review): the pull arrows (now drawn by models.js v0.4) point INTO
 //   its point from the line's side: the line is drawn toward the point, and the arrow now says so.
 //
 // Practical: a point is { x: [wiggle, size], c } with c = 1 for a toy (Toy 1.2's map). The two
@@ -90,12 +90,3 @@ export const IGNORE_STILL = 0.005;
 export const IGNORE_LS = 0.05;
 
 // ---------- least squares' arrows, pointing the way the line moves ----------
-/**
- * The plane widget's four-lines model draws least squares' pull as a short arrow from a point toward
- * the line. Gemini's review (24 Dec) caught that it reads backwards: the LINE moves toward the point
- * (drag the yarn down-right and least squares' line follows it down-right), so the arrow should start
- * on the line's side and point into the point. This swaps each pull arrow's ends; nothing else
- * changes. If models.js ever draws them this way itself, drop this (it would turn them back).
- */
-export const pullInward = (overlays) =>
-  overlays.map((o) => (o.kind === "arrow" && /\bpull\b/.test(o.cls || "") ? { ...o, a: o.b, b: o.a } : o));

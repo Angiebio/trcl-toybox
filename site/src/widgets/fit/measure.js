@@ -164,6 +164,8 @@ export function expectedMiss(predict, { rule, noise, domain }) {
  * A least-squares fit is a weighted sum of the dots' heights, so its average over all possible
  * days is the fit to the rule itself, and its day-to-day spread is noise² × Σ(weight²). Averaged
  * over the domain: { bias2, variance, noise2, total = bias2 + variance + noise2 } (squared misses).
+ * Exact only for fitters that are linear in the heights (plain least squares, or with an L2 leash);
+ * an L1 leash or a stopping rule is not, and needs a simulation instead. Every caller today is plain.
  */
 export function biasVariance(hours, fit, { rule, noise, domain }) {
   const mean = fit(hours.map((x) => ({ x, y: rule(x) })));

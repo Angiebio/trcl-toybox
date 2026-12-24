@@ -4,7 +4,7 @@
 // "The SVM's line didn't move at all" is a test with a tolerance of a billionth, not a hope.
 
 import { describe, expect, it } from "vitest";
-import { POINTS, YARN, C, LAMBDA, TOY_CORNER, NOT_TOY_CORNER, IGNORE_DRAG, IGNORE_STILL, IGNORE_LS, fitAll, mistakesOf, moved, pullInward } from "../src/toys/four-lines/world.js";
+import { POINTS, YARN, C, LAMBDA, TOY_CORNER, NOT_TOY_CORNER, IGNORE_DRAG, IGNORE_STILL, IGNORE_LS, fitAll, mistakesOf, moved } from "../src/toys/four-lines/world.js";
 import { STEPS, SHOW_ALL } from "../src/toys/four-lines/steps.js";
 import { facts, fourLinesGuide, GOAL } from "../src/toys/four-lines/guide.js";
 import { agentsMd } from "../src/lib/agents.js";
@@ -178,7 +178,7 @@ describe("the four-lines adapter matches the world's settings", () => {
     const f = fitAll(POINTS);
     for (const t of T) { expect(m.lineOf(t).w[0]).toBeCloseTo(f[t].w[0], 9); expect(m.lineOf(t).b).toBeCloseTo(f[t].b, 9); }
   });
-  it("least squares' pull shows as one arrow per point past ±1, pointing toward its line; nobody else gets arrows", () => {
+  it("least squares' pull shows as one arrow per point past ±1, from the line's side into the point (models.js v0.4); nobody else gets arrows", () => {
     const m = fourLinesModel({ C, lambda: LAMBDA });
     m.fit(POINTS); m.tugs = true;
     m.teacher = "squares";
@@ -186,7 +186,7 @@ describe("the four-lines adapter matches the world's settings", () => {
     const past = POINTS.filter((p) => margin(f.squares, p) > 1);
     const arrows = m.overlays().filter((o) => o.kind === "arrow");
     expect(arrows).toHaveLength(past.length);
-    for (const a of arrows) expect(Math.abs(score(f.squares, a.b))).toBeLessThan(Math.abs(score(f.squares, a.a))); // toward the line
+    for (const a of arrows) expect(Math.abs(score(f.squares, a.b))).toBeGreaterThan(Math.abs(score(f.squares, a.a))); // head at the point
     for (const t of ["perceptron", "svm", "logistic"]) { m.teacher = t; expect(m.overlays().filter((o) => o.kind === "arrow")).toHaveLength(0); }
   });
 });
@@ -221,11 +221,10 @@ describe("v0.3: what Gemini's review asked us to make true", () => {
     const m = fourLinesModel({ C, lambda: LAMBDA });
     m.fit(POINTS); m.tugs = true; m.teacher = "squares";
     const f = fitAll(POINTS);
-    const raw = m.overlays(), flipped = pullInward(raw);
-    const arrows = flipped.filter((o) => o.kind === "arrow");
+    const raw = m.overlays();  // models.js v0.4 draws them this way itself
+    const arrows = raw.filter((o) => o.kind === "arrow");
     expect(arrows.length).toBeGreaterThanOrEqual(3);
     for (const a of arrows) expect(Math.abs(score(f.squares, a.b))).toBeGreaterThan(Math.abs(score(f.squares, a.a))); // head away from the line, at the point
-    expect(flipped.filter((o) => o.kind !== "arrow")).toEqual(raw.filter((o) => o.kind !== "arrow"));
   });
   it("…which is the way least squares' line really moves: with the far yarn in, its line sits closer to the yarn", () => {
     const pts = at(YARN, TOY_CORNER);

@@ -1,4 +1,6 @@
 // models.js · learners the plane widget can train, each wrapped in the same small shape.
+// v0.4 · 24DEC2026 · Flame Johnson (v0.4: fourLinesModel's pull arrows point into their points, from the
+//   line's side, because the LINE is what moves toward a far point; Gemini caught them backwards)
 // v0.3 · 24DEC2026 · Flame Johnson (bumps builder)
 //   v0.3 (Toy 6.1): rbfModel, a radial basis function network: up to two bumps (draggable handles,
 //   rings at one and two widths) and a straight line in bump space read from another map's
@@ -278,12 +280,13 @@ export function fourLinesModel({ C = 100, lambda = 0.1, rounds = 1000 } = {}) {
           const r = (p.key ? 21 : 9) + 3 + 13 * Math.sqrt(tg[i] / top);
           out.push({ kind: "dot", at: p.x, r, cls: `tug t-${m.teacher}` });
           // least squares is the one teacher that tugs a point's score DOWN when it's past ±1, so it
-          // pulls its line toward that point: an arrow from the point toward the line says so
+          // pulls its line toward that point. The arrow shows the line's motion: it starts on the line's
+          // side of the mark and points into the point (least squares' line follows a far point's drag)
           if (m.teacher === "squares" && Lin.margin(l, p) > 1) {
             const n = Math.hypot(l.w[0], l.w[1]), s = Lin.score(l, p.x) > 0 ? -1 : 1;
             const u = [s * l.w[0] / n, s * l.w[1] / n];          // toward the line
             const r0 = (p.key ? 25 : 13) / 348, r1 = r0 + 0.055;  // from the mark's edge, a short way
-            out.push({ kind: "arrow", a: [p.x[0] + u[0] * r0, p.x[1] + u[1] * r0], b: [p.x[0] + u[0] * r1, p.x[1] + u[1] * r1], cls: "pull" });
+            out.push({ kind: "arrow", a: [p.x[0] + u[0] * r1, p.x[1] + u[1] * r1], b: [p.x[0] + u[0] * r0, p.x[1] + u[1] * r0], cls: "pull" });
           }
         });
       }

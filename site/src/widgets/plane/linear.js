@@ -9,8 +9,10 @@ import { pass } from "./perceptron.js";
 // { w: [w1, w2], b }, and score a point the same way:
 //   score = w1 * x1 + w2 * x2 + b   (above zero means "toy")
 // They differ in one thing only: what they call a good line.
-// Each one adds up an "ouch" for every point and looks for the
-// line with the least. The ouch depends on the point's margin:
+// Three of them add up an "ouch" for every point and look for the
+// line with the least; the perceptron just nudges its line after each
+// mistake, pass after pass (24 Dec: Gemini noticed the old wording
+// said all four add up an ouch). The ouch depends on the point's margin:
 //   margin = y * score, with y = +1 for a toy, -1 for not.
 // A margin above 0 is the right side; below 0, the wrong side.
 

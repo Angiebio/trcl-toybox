@@ -1,7 +1,7 @@
 // toy.js · the bench for Toy 3.1, "Four Ways to Draw a Line": four teachers, one map, one ball of yarn.
 // v0.3 · 24DEC2026 · Flame Johnson (plane builder)
 //   v0.3 (Gemini's review): least squares' arrows point into their points, the way its line moves
-//   (pullInward, world.js); the perceptron's "rounds" are said as passes through the points.
+//   (now drawn that way by models.js v0.4); the perceptron's "rounds" are said as passes through the points.
 //   v0.2 (GPT's review): "never settles" only when the exact checker says no line works (a slow
 //   perceptron on splittable points "hasn't settled yet"); step 1's drag gets its own reply; the
 //   keyboard can drag too (plane.js v0.2: G, arrows, G).
@@ -24,7 +24,7 @@ import { createPlane } from "../../widgets/plane/plane.js";
 import { margin } from "../../widgets/plane/linear.js";
 import { fourLinesModel, TEACHERS } from "../../widgets/plane/models.js";
 import { bestLine } from "../../widgets/plane/lines.js";
-import { NAMES, POINTS, C, LAMBDA, ROUNDS, moved, pullInward, IGNORE_DRAG, IGNORE_STILL, IGNORE_LS } from "./world.js";
+import { NAMES, POINTS, C, LAMBDA, ROUNDS, moved, IGNORE_DRAG, IGNORE_STILL, IGNORE_LS } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 
@@ -48,10 +48,6 @@ const state = {
 };
 
 const model = fourLinesModel({ C, lambda: LAMBDA, rounds: ROUNDS });
-// the widget's arrows run from a point toward the line; the line moves the other way, toward the
-// point, so this toy turns them round (world.js says why, and the tests check the result)
-const widgetOverlays = model.overlays;
-model.overlays = () => pullInward(widgetOverlays());
 let tour = null;
 const plane = createPlane({ root: need("[data-plane]"), points: POINTS, model, names: NAMES, marker: false, onUpdate });
 model.fit(plane.points);
