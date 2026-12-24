@@ -1,0 +1,137 @@
+/* toybox.therealcat.ai · src/styles/widgets/pixels.css
+   v0.1 · 23DEC2026 · Flame Johnson
+
+   Practical: two layers. The first (.px-*) is the pixel widget itself, for every toy that draws:
+   the pad, a painted grid view, the score bars. The second (.dg-*) is Toy 1.9's bench around it.
+   Imported by the pages that use the widget; everything else comes from global.css.
+
+   Philosophical: the pad is graph paper you're allowed to scribble on. It should feel like the
+   notebook (paper, a purple rule, Courier labels), never like a drawing app. */
+
+/* ---------- the widget ---------- */
+.px-pad { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; background: var(--paper); border: 1.5px solid var(--purple); box-shadow: 3px 3px 0 rgba(74, 8, 115, 0.12); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.px-pad:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+.px-view { display: block; width: 100%; height: auto; background: var(--paper); border: 1px solid var(--hair); }
+.px-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.px-bars li { display: grid; grid-template-columns: 22px minmax(0, 1fr) 46px; gap: 10px; align-items: center; min-height: 22px; }
+.px-bars__lab { font: 700 15px var(--mono); color: var(--purple); text-align: center; }
+.px-bars__track { position: relative; height: 14px; background: var(--lilac-pale); border: 1px solid var(--lilac); }
+.px-bars__track i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--purple); transition: width .18s ease-out; }
+.px-bars__val { font: 400 13.5px var(--mono); color: var(--ink-soft); text-align: right; }
+.px-bars li[data-top="true"] .px-bars__track i { background: var(--orange); }
+.px-bars li[data-top="true"] .px-bars__val { color: var(--purple); font-weight: 700; }
+.px-bars li[data-target="true"] .px-bars__lab { background: var(--purple); color: #fff; }
+
+/* ---------- Toy 1.9: the goal card ---------- */
+.dg-goal { max-width: 360px; }
+.dg-goal-pics { display: grid; grid-template-columns: repeat(5, 44px); gap: 8px 10px; margin-top: 8px; }
+.dg-goal-pics figure { margin: 0; text-align: center; }
+.dg-goal-pics svg { width: 44px; height: 44px; display: block; background: var(--paper); border: 1px solid var(--hair); }
+.dg-goal-pics path { fill: var(--purple); }
+.dg-goal-pics figcaption { font: 700 12px var(--mono); color: var(--ink-soft); margin-top: 2px; }
+.dg-goal-note { margin-top: 6px; font: 400 13px/1.45 var(--mono); color: var(--ink-soft); }
+
+/* ---------- Toy 1.9: the stage (pad, what it reads, tools, tracker) ---------- */
+.dg-stage { display: grid; grid-template-columns: minmax(0, 1fr) 150px; grid-template-areas: "pad side" "tools tools" "foot foot"; gap: 14px 16px; align-items: start; }
+.dg-padwrap { grid-area: pad; width: 100%; max-width: 440px; aspect-ratio: 1; justify-self: center; }
+.dg-side { grid-area: side; display: grid; gap: 10px; align-content: start; }
+.dg-mini { display: grid; gap: 4px; }
+.dg-mini canvas { width: 100%; max-width: 132px; image-rendering: pixelated; }
+.dg-mini .k { font-size: 12px; }
+.dg-read { display: grid; gap: 0; }
+.dg-read .k { font-size: 12.5px; }
+.dg-read strong { font-weight: 900; font-size: 64px; line-height: 1; letter-spacing: -0.03em; color: var(--purple); }
+.dg-share { font: 700 14px var(--mono); color: var(--orange-lg); }
+.dg-note { font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
+.dg-tools { grid-area: tools; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.dg-acts span { padding: 7px 14px; }
+.btn.dg-btn { background: #fff; color: var(--purple); border: 1.5px solid var(--purple); padding: 7px 14px; font-size: 15px; }
+.btn.dg-btn:hover { background: var(--lilac-pale); }
+.dg-foot { grid-area: foot; display: grid; gap: 8px; margin: 0; border-top: 1px dashed var(--hair); padding-top: 10px; }
+.dg-pickrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.dg-pickrow .k { font-weight: 700; color: var(--purple); }
+.dg-chips { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; max-width: 380px; }
+.dg-chip { position: relative; height: 34px; min-width: 24px; padding: 0; border: 1.5px solid var(--purple); background: #fff; color: var(--purple); font: 700 16px var(--mono); cursor: pointer; }
+.dg-chip[aria-pressed="true"] { background: var(--purple); color: #fff; }
+.dg-chip i { position: absolute; right: -5px; top: -6px; width: 15px; height: 15px; border-radius: 50%; display: none; background: #fff; border: 1.5px solid var(--green-lg); color: var(--green-ink); font: 900 10px/12px var(--sans); font-style: normal; text-align: center; }
+.dg-chip[data-solved="true"] i { display: block; }
+.dg-chip[data-solved="true"] i::after { content: "\2713"; }
+.dg-after { display: flex; gap: 16px; flex-wrap: wrap; min-height: 0; }
+.dg-after .link-btn { font-size: 15px; }
+#pin { color: var(--orange-lg); }
+
+/* ---------- Toy 1.9: the panel ---------- */
+.dg-fig figcaption span { font: inherit; color: inherit; }
+.dg-eye-big { max-width: 260px; }
+.dg-sized canvas { max-width: 220px; image-rendering: pixelated; }
+.dg-bars { margin-top: 6px; max-width: 460px; }
+.dg-ex-lead { font-size: 15px; margin-top: 2px; }
+.dg-ex { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.dg-exbtn { width: 38px; height: 38px; border: 1.5px solid var(--purple); background: var(--paper); color: var(--purple); font: 700 16px var(--mono); cursor: pointer; padding: 0; }
+.dg-exbtn:hover { background: var(--lilac-pale); }
+.dg-ex .dg-btn { margin-left: 6px; }
+.dg-switch { display: flex; align-items: center; gap: 10px; font-weight: 650; color: var(--purple); margin: 4px 0 10px; cursor: pointer; }
+.dg-switch input { width: 22px; height: 22px; accent-color: var(--purple); margin: 0; }
+.dg-tiles { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; max-width: 460px; }
+.dg-tile { --a: 0; display: block; aspect-ratio: 1; border: 1.5px solid var(--hair); background: var(--paper); transition: box-shadow .2s, border-color .2s; }
+.dg-tile canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.dg-tile[data-on="true"] { border-color: var(--orange); box-shadow: 0 0 calc(4px + var(--a) * 10px) calc(var(--a) * 3px) rgba(255, 166, 61, calc(0.25 + var(--a) * 0.7)); }
+
+/* ---------- Toy 1.9: below the bench ---------- */
+.dg-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; margin-top: 22px; border-top: 2px solid var(--purple); max-width: 900px; }
+.dg-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) 40px; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--hair); }
+.dg-numeral { font: 850 34px/1 var(--sans); color: var(--purple); text-align: center; }
+.dg-row .name { font-weight: 750; color: var(--purple); font-size: 16.5px; }
+.dg-last { font: 400 13px var(--mono); color: var(--ink-soft); }
+.dg-row .link-btn { font-size: 14px; }
+.dg-row .check { font-size: 26px; font-weight: 900; text-align: center; color: var(--ink-soft); }
+.dg-row[data-right="true"] .check { color: var(--green-lg); }
+.dg-catch { display: block; margin-top: 30px; padding: 18px 40px 18px 18px; font: 400 16.5px/1.6 var(--sans); color: var(--ink); max-width: 760px; }
+.dg-catch h3 { font-size: 23px; font-weight: 850; letter-spacing: -0.02em; margin: 2px 0 6px; }
+.dg-catch .k span { color: var(--purple); font-weight: 700; }
+.dg-pinned { margin: 10px 0 0; padding-left: 1.2em; }
+.dg-pinned .none { color: var(--ink-soft); list-style: none; margin-left: -1.2em; }
+.dg-catch-status { margin-top: 8px; font-weight: 750; color: var(--green-ink); }
+
+/* ---------- phones and tablets: the pad stays pinned while you scroll the panel ---------- */
+@media (max-width: 960px) {
+  .stage.dg-stage { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "pad side" "tools tools" "foot foot"; gap: 8px 12px; padding: 8px 10px; align-items: start; }
+  .dg-padwrap { width: min(54vw, 34vh, 320px); justify-self: start; }
+  .dg-mini canvas { max-width: 96px; }
+  .dg-read strong { font-size: 46px; }
+  .dg-note { font-size: 13px; }
+  .dg-tools { gap: 6px; }
+  .dg-acts span, .btn.dg-btn { padding: 5px 10px; font-size: 14px; }
+  .dg-foot { padding-top: 6px; gap: 4px; }
+  .dg-pickrow { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .dg-pickrow > .k { display: none; }
+  .dg-chip { height: 30px; font-size: 14px; }
+  .dg-goal { max-width: none; }
+}
+@media (max-width: 560px) {
+  .dg-padwrap { width: min(56vw, 30vh, 240px); }
+  .dg-mini canvas { max-width: 72px; }
+  .dg-mini .k { font-size: 11px; }
+  .dg-read .k { font-size: 11.5px; }
+  .dg-read strong { font-size: 38px; }
+  .dg-share { font-size: 12.5px; }
+  .dg-note { font-size: 12.5px; line-height: 1.35; }
+  .dg-chips { gap: 3px; }
+  .dg-chip { height: 28px; font-size: 13px; min-width: 0; }
+  .dg-chip i { width: 12px; height: 12px; font-size: 8px; line-height: 9px; right: -3px; top: -4px; }
+  .dg-goal-pics { grid-template-columns: repeat(5, 40px); }
+  .dg-goal-pics svg { width: 40px; height: 40px; }
+  .dg-rows { grid-template-columns: minmax(0, 1fr); }
+  .dg-tiles { gap: 4px; }
+  .dg-catch { padding-right: 36px; }
+}
+
+/* ---------- instructor view: a bigger pad for the projector ---------- */
+html.instructor .dg-padwrap { max-width: 560px; }
+html.instructor .dg-stage { grid-template-columns: minmax(0, 1fr) 200px; }
+html.instructor .dg-read strong { font-size: 96px; }
+html.instructor .dg-mini canvas { max-width: 180px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .px-bars__track i, .dg-tile { transition: none !important; }
+}

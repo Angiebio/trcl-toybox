@@ -1,0 +1,337 @@
+---
+// digits.astro · Toy 1.9, "Draw a Digit": draw a number and watch a tiny network read it.
+// v0.1 · 23DEC2026 · Flame Johnson
+//
+// Practical: the nine-part page from BUILDING-A-TOY.md around the pixel widget (src/widgets/
+// pixels/): the goal, Siggy's tour, the pad and what the reader makes of it, the challenge (ten
+// digits read right, and three of the reader's mistakes caught), what just happened, the science
+// below, the two files the toy runs, and Rummage's 1992 story. Every number on this page comes
+// from reader-facts.json (written by tools/train-digits.py from the weights the browser runs) or
+// is computed here at build time, and tests/digits.test.js checks the sentences that use them.
+//
+// Philosophical: this toy's honest number is about strangers. The reader is good at handwriting
+// like its lessons and less good at everyone else's, and a learner drawing on a phone is
+// everyone else. The page says so before the learner finds out, and then lets them find out.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import { STEPS } from "../toys/digits/steps.js";
+import { DIGITS, EXAMPLES, FACTS, MISTAKES_GOAL, examplesOf, pct } from "../toys/digits/world.js";
+import weights from "../toys/digits/reader-weights.json";
+import readerSrc from "../toys/digits/reader.js?raw";
+import eyeSrc from "../toys/digits/eye.js?raw";
+import "../styles/widgets/pixels.css";
+
+const F = FACTS;
+const n = (x: number) => x.toLocaleString("en-US");
+const acc = pct(F.test.right, F.test.digits);
+const per100 = Math.round((100 * F.test.right) / F.test.digits);
+const same = F.writerCheck.sameWriters, fresh = F.writerCheck.newWriters;
+const lin = pct(F.straightLine.right, F.straightLine.digits);
+const sureRight = pct(F.sure.right, F.sure.n);
+const top3 = F.mistakes.slice(0, 3);
+const article = (d: number) => (d === 8 ? "an" : "a");
+const mistakeWords = top3.map((m: any) => `${article(m.drawn)} ${m.drawn} read as ${article(m.read)} ${m.read} (${m.n} times)`);
+const listWords = (xs: string[]) => xs.slice(0, -1).join(", ") + ", and " + xs[xs.length - 1];
+
+// The quiet neuron: a hidden neuron whose total can't get above zero for any drawing at all.
+// Its best possible total is its bias plus every positive pull with a full square under it.
+const hidden = weights.layers[0];
+const best = hidden.W.map((w: number[], j: number) => hidden.b[j] + w.reduce((s, x) => s + Math.max(0, x), 0));
+const quiet = best.map((b: number, j: number) => (b < 0 ? j : -1)).filter((j: number) => j >= 0);
+if (quiet.length !== 1) throw new Error(`WIRING FAILURE: the page describes one quiet neuron, found ${quiet.length}`);
+const q = quiet[0];
+const qRow = Math.floor(q / 8) + 1, qCol = (q % 8) + 1;
+const rowWord = ["top", "second", "third", "bottom"][qRow - 1];
+const ordinal = (k: number) => k === 8 ? "last" : ["first", "second", "third", "fourth", "fifth", "sixth", "seventh"][k - 1];
+const qMaxPull = Math.max(...hidden.W[q].map(Math.abs));
+const fmt = (x: number, d = 3) => (x < 0 ? "\u2212" : "") + Math.abs(x).toFixed(d);
+
+// The goal card's pictures: one real digit of each kind, from the strangers' pile, drawn as SVG
+// runs of ink (a path per digit), so the first screen shows the goal before any script runs.
+const runs = (rows: string[]) => {
+  let d = "";
+  rows.forEach((hex, y) => {
+    const bits = hex.split("").map((h) => parseInt(h, 16).toString(2).padStart(4, "0")).join("");
+    for (let x = 0; x < 32; ) {
+      if (bits[x] === "1") { let w = 0; while (bits[x + w] === "1") w++; d += `M${x} ${y}h${w}v1h-${w}z`; x += w; } else x++;
+    }
+  });
+  return d;
+};
+const goalPics = DIGITS.map((d) => ({ d, path: runs(examplesOf(d)[0].rows) }));
+const readerLines = readerSrc.trimEnd().split("\n").length;
+const eyeLines = eyeSrc.trimEnd().split("\n").length;
+---
+<ToyShell slug="digits"
+  goal="draw every digit, 0 to 9, so the reader reads it right."
+  lead="The reader is a tiny neural network that learned from other people's handwriting. On the way you'll see the 64 numbers it actually looks at, and where its guesses come from."
+  description="A free toy about reading handwriting: draw a digit, watch a tiny neural network squint at 64 squares and share out its guesses, and find out why strangers' handwriting is the honest test.">
+  <div slot="goal" class="goal-card label dg-goal" aria-label="The goal: draw each digit from 0 to 9 so the reader reads it right. Pictured: ten real handwritten digits from the reader's test set.">
+    <div class="goal-group"><b>DRAW EACH DIGIT</b>
+      <div class="dg-goal-pics">
+        {goalPics.map((g) => (
+          <figure><svg viewBox="0 0 32 32" aria-hidden="true"><path d={g.path} /></svg><figcaption>{g.d}</figcaption></figure>
+        ))}
+      </div>
+    </div>
+    <div class="goal-group"><b>SO THE READER READS IT RIGHT</b>
+      <p class="dg-goal-note">These ten are real, from the forms it was tested on. Yours will look different, and that's the point.</p>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig dg-stage">
+          <div class="dg-padwrap">
+            <canvas id="pad" class="px-pad" width="320" height="320" role="application" aria-roledescription="drawing pad"
+              aria-label="Drawing pad, 32 by 32 squares. Draw a digit here." aria-describedby="pad-help"></canvas>
+          </div>
+          <div class="dg-side">
+            <div class="dg-mini" data-show="eye">
+              <canvas id="eye-mini" class="px-view" width="97" height="97" aria-hidden="true"></canvas>
+              <span class="k">what it sees</span>
+            </div>
+            <p class="dg-read" aria-live="off">
+              <span class="k">Reads it as</span>
+              <strong id="guess">?</strong>
+              <span id="guess-share" class="dg-share">draw a digit</span>
+            </p>
+            <p class="dg-note" id="guess-note"></p>
+          </div>
+          <div class="dg-tools" role="group" aria-label="Drawing tools">
+            <div class="acts dg-acts">
+              <label><input type="radio" name="tool" value="pen" data-mode checked /><span>Pen</span></label>
+              <label><input type="radio" name="tool" value="eraser" data-mode /><span>Eraser</span></label>
+            </div>
+            <button class="btn dg-btn" type="button" id="undo">Undo</button>
+            <button class="btn dg-btn" type="button" id="clear">Clear</button>
+          </div>
+          <figcaption class="dg-foot">
+            <span class="dg-pickrow">
+              <span class="k">Your digit</span>
+              <span class="dg-chips" role="group" aria-label="Pick the digit you're drawing">
+                {DIGITS.map((d) => <button type="button" class="dg-chip" data-pick={d} aria-pressed="false">{d}<i aria-hidden="true"></i></button>)}
+              </span>
+              <b id="goal-count">0 of 10</b>
+            </span>
+            <span class="dg-after">
+              <button class="link-btn" type="button" id="next-digit" hidden>Next digit →</button>
+              <button class="link-btn" type="button" id="pin" hidden>Pin this mistake</button>
+            </span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+        <p class="sr" id="pad-help">To draw with the keyboard: arrow keys move the pen, Shift with an arrow moves four squares, Space or Enter puts the pen down or lifts it, Escape lifts it. You can also put a stranger's real digit on the pad with the example buttons, and hear what the reader reads after each stroke.</p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="shares">
+            <legend>Its guesses <span>· ten shares that add to 100% (softmax)</span></legend>
+            <div id="bars" class="dg-bars"></div>
+            <p class="rule">The biggest share is its guess. A share is a score for how well your ink matches each digit, not the chance it's right.</p>
+          </fieldset>
+          <fieldset class="group" data-group="eye">
+            <legend>What it sees <span>· 64 numbers, one per block (the inputs, x)</span></legend>
+            <figure class="fig dg-fig">
+              <canvas id="eye-big" class="px-view dg-eye-big" width="241" height="241" role="img" aria-labelledby="eye-cap"></canvas>
+              <figcaption id="eye-cap"><b>Fig. 1.</b> The ink in each 4-by-4 block of the pad, counted: 0 is empty paper, 16 is a block full of ink. The reader gets these 64 numbers and nothing else.</figcaption>
+            </figure>
+          </fieldset>
+          <fieldset class="group" data-group="strangers">
+            <legend>Strangers' digits <span>· from people it never saw (the test set)</span></legend>
+            <p class="dg-ex-lead">Put a real one on the pad:</p>
+            <div class="dg-ex" role="group" aria-label="Real example digits">
+              {DIGITS.map((d) => <button type="button" class="dg-exbtn" data-example={d} aria-label={`A real ${d}`}>{d}</button>)}
+              <button type="button" class="btn dg-btn" id="misread">One it gets wrong</button>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="fit">
+            <legend>Size and center <span>· how the forms were tidied (preprocessing)</span></legend>
+            <label class="dg-switch"><input type="checkbox" id="fit" checked /><span>Size and center my drawing first</span></label>
+            <figure class="fig dg-fig dg-sized">
+              <canvas id="sized" class="px-view" width="257" height="257" role="img" aria-labelledby="sized-cap"></canvas>
+              <figcaption id="sized-cap"><b>Fig. 2.</b> What the 64 numbers are counted from. <span id="fit-state"></span> The dashed green box on the pad is the part that gets stretched.</figcaption>
+            </figure>
+          </fieldset>
+          <fieldset class="group" data-group="inside">
+            <legend>Inside <span>· 32 hidden neurons (the hidden layer, h)</span></legend>
+            <figure class="fig dg-fig">
+              <div class="dg-tiles">
+                {Array.from({ length: 32 }, (_, j) => (
+                  <span class="dg-tile" data-tile={j} role="img" aria-label={`Hidden neuron ${j + 1}`}><canvas width="65" height="65" aria-hidden="true"></canvas></span>
+                ))}
+              </div>
+              <figcaption><b>Fig. 3.</b> Each square is one hidden neuron's 64 pulls (its weights), laid out like the 8-by-8 grid: orange where ink pulls it up, lilac where ink holds it back. A neuron glows when its total is above zero for your drawing. <span id="lit"></span></figcaption>
+            </figure>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Draw all ten, <em>read right.</em></h2>
+        <p class="lead">Pick a digit, draw it on the pad, and lift your finger. If the reader reads it as the digit you picked, it gets a tick here and in the tracker under the pad. Strangers' example digits don't count: it has to be your own drawing.</p>
+        <div class="dg-rows" role="list">
+          {DIGITS.map((d) => (
+            <div class="dg-row" role="listitem" data-digit-row={d}>
+              <span class="dg-numeral" aria-hidden="true">{d}</span>
+              <div>
+                <p class="name">The digit {d}</p>
+                <p class="dg-last" data-last>not drawn yet</p>
+                <button class="link-btn" type="button" data-choose={d}>Draw this one</button>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+
+        <div class="dg-catch label">
+          <p class="k"><b>Catch the reader out</b> · <span id="mistake-count">0 of {MISTAKES_GOAL}</span></p>
+          <h3>Find three of its mistakes.</h3>
+          <p>Pick a digit, draw it so you'd read it as that digit, and get the reader to read it as a different one. Then press “Pin this mistake” under the pad. With strangers' handwriting, its most common mistakes were {listWords(mistakeWords)}.</p>
+          <ul class="dg-pinned" id="mistake-list"><li class="none">None pinned yet.</li></ul>
+          <p class="dg-catch-status" id="mistake-status" aria-live="polite"></p>
+        </div>
+
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Draw a cat, or a heart. The reader has no “none of these” answer, so it shares out all 100% among the digits anyway. Which digit wins?</li>
+          <li>Switch sizing off and draw a tiny digit in a corner. Then draw the same digit big and centered, still with sizing off.</li>
+          <li>Draw a 7 with a line through the middle, then one without. Draw a 4 open at the top, then closed. Does the reader care?</li>
+          <li>Draw a digit, then rub bits out with the eraser until the reader changes its mind. How little ink does it need?</li>
+          <li>Lean a digit far over to one side. Our sizing doesn't straighten slanted writing (the science below says why that matters).</li>
+          <li>Playing together? One of you draws, the other guesses what the reader will say before the shares appear.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You wrote for a machine.</h2>
+        <p style="margin-top:14px">Your drawing was tidied the way the reader's lessons were (stretched to one size, centered, strokes evened out), squinted down to 64 numbers, passed through 32 hidden neurons, and turned into ten shares. Each hidden neuron is a Toy 1.1 neuron with 64 clues: a weighted sum, a bias, and an activation (here ReLU, which passes positive totals and turns negative ones into zero). The biggest share is its guess.</p>
+        <p>Nobody wrote rules for what a 7 looks like. The reader's {n(F.model.parameters)} numbers were tuned by training on {n(F.train.digits)} examples until it made few mistakes on them: the job you did by hand with Siggy's sliders in Toy 1.1, done by machine. And the honest test is strangers' handwriting, digits it never saw while it learned. Yours count.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>sizing and centering</td><td></td><td>preprocessing (normalization)</td></tr>
+            <tr><td>the 64 squares, 0 to 16</td><td>x</td><td>the input features (pixel values)</td></tr>
+            <tr><td>a hidden neuron</td><td>hⱼ = max(0, wⱼ·x + bⱼ)</td><td>a hidden unit with a ReLU activation</td></tr>
+            <tr><td>a digit's score</td><td>sₖ = vₖ·h + cₖ</td><td>an output score (a logit)</td></tr>
+            <tr><td>the ten shares</td><td>softmax(s)</td><td>the softmax output</td></tr>
+            <tr><td>its guess</td><td>the biggest share</td><td>the predicted class</td></tr>
+            <tr><td>the digits it learned from</td><td>{n(F.train.digits)}</td><td>the training set</td></tr>
+            <tr><td>strangers' digits</td><td>{n(F.test.digits)}</td><td>the held-out test set</td></tr>
+            <tr><td>how often it reads strangers right</td><td>{acc}%</td><td>test accuracy</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the numbers and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the details behind it.</p>
+        <details class="deep">
+          <summary>The reader, in numbers</summary>
+          <p>The 64 counts are divided by 16, so each is between 0 and 1. Then:</p>
+          <p class="math">h = max(0, W x + b) &nbsp;&nbsp;(32 hidden answers)<br />s = V h + c &nbsp;&nbsp;(10 scores)<br />shares = softmax(s)</p>
+          <p>W holds 32 × 64 pulls and b 32 biases; V holds 10 × 32 and c 10. That's {n(F.model.parameters)} numbers in all, learned by scikit-learn's MLPClassifier (the Adam optimizer, with a small penalty on big weights, chosen on a slice of the training digits). Softmax makes the shares: each score s is raised to e<sup>s</sup>, and each result is divided by their total, so the shares are positive and add up to 1.</p>
+        </details>
+        <details class="deep">
+          <summary>How well does it read?</summary>
+          <p>It learned from {n(F.train.digits)} digits written by {F.train.writers} people. We tested it once, after every setting was chosen, on {n(F.test.digits)} digits written by other people it never saw. It read {n(F.test.right)} of them right: {acc}%.</p>
+          <p>Why strangers? We trained a second copy the same way on {n(F.writerCheck.trainedOn)} of the training writers' digits, then tested it on two piles: {n(same.digits)} more digits by those same writers, and the strangers' {n(fresh.digits)}. It read {pct(same.right, same.digits)}% of its own writers' digits and {pct(fresh.right, fresh.digits)}% of the strangers'. The dataset's makers called the strangers' score “the actual quality measure.”</p>
+          <p>For comparison, a reader with no hidden layer at all, drawing straight lines between the digits (softmax regression), read {lin}% of the strangers' digits.</p>
+          <p>Your drawings are stranger still: a finger on glass instead of a pen on a paper form, by people the reader never met. Expect it to do worse on yours than on the strangers' digits, which at least came from the same kind of form.</p>
+        </details>
+        <details class="deep">
+          <summary>Shares are scores, not chances</summary>
+          <p>Ten shares that add up to 100% look like chances, but adding up to 100% doesn't make them so. The reader has no “none of these” answer: draw a heart and it still shares out the whole 100% among the digits. In our tests, a heart drawn on this pad got more than three quarters of the share for a single digit. Researchers found the same with a bigger digit reader: fed random noise, its top share averaged 91%.</p>
+          <p>On the strangers' digits, its high shares did mean something. When its top share was 90% or more ({n(F.sure.n)} of the {n(F.test.digits)} digits), it was right {sureRight}% of the time. A low top share is a useful warning; a high one isn't a promise, least of all for a drawing unlike anything it learned from.</p>
+        </details>
+        <details class="deep">
+          <summary>These aren't the MNIST digits</summary>
+          <p>Aggarwal's §1.7.1 is about MNIST, the famous digit benchmark: 70,000 digits, 60,000 to learn from and 10,000 to test on, each scaled into a 20-by-20 box inside a 28-by-28 frame of grey levels. It was made in 1994 at AT&T Bell Labs by Yann LeCun, Corinna Cortes and Christopher Burges, from digits written by Census Bureau field workers and by high-school students (Rummage's drawer, below, has the story).</p>
+          <p>This reader learned from a smaller cousin, the “Optical Recognition of Handwritten Digits” set, made by Ethem Alpaydın and Cenk Kaynak at Boğaziçi University in Istanbul (files dated 1995, shared in 1998). It holds 5,620 digits from about forty people (43 by the dataset's documentation, 44 by the authors' paper), and the sources don't say who they were. Each digit is a 32-by-32 black-and-white bitmap, counted down to 8-by-8 the same way the eye on this page does it. The popular scikit-learn library ships its {n(F.test.digits)}-digit test set as <code>load_digits</code>; we checked that the two match exactly.</p>
+          <p>Why the small one? The whole reader is {n(F.model.parameters)} numbers, small enough to train in seconds and to run in your browser with code you can read in one sitting.</p>
+        </details>
+        <details class="deep">
+          <summary>Why size and center?</summary>
+          <p>The reader only knows digits that were tidied by NIST's form-reading programs, and NIST describes the tidying plainly: “that box is scaled to fit exactly within a 20 by 32 pixel region, and the aspect ratio of the original character is not preserved. The resulting 20 by 32 pixel character is then centered within a 32 by 32 pixel image.” Their program also thinned strokes that were too heavy and thickened ones that were too light, and a later step straightened slanted characters.</p>
+          <p>Our sizing does its own small version: it redraws your strokes with one standard pen, stretches them to fill the 20-by-32 box and centers them, then thins or thickens the lines until the share of ink matches the range nearly all the forms fall in. Two differences: it won't stretch a very thin drawing sideways more than twice as much as up and down, so a plain 1 stays a 1, and it doesn't straighten slant. (The sources don't say whether the forms behind this dataset were straightened.)</p>
+          <p>With sizing off, the reader gets your drawing as it sits. A small digit in a corner looks like nothing it has ever seen: in our tests, small digits drawn in the top-left corner were nearly all read as 5. Nothing about a 5 is in the corner; the reader is just lost.</p>
+        </details>
+        <details class="deep">
+          <summary>The quiet neuron</summary>
+          <p>One hidden neuron never lights up: the {ordinal(qCol)} square in the {rowWord} row of Fig. 3. Its bias is {fmt(hidden.b[q])} and its 64 pulls are all tiny (none bigger than {qMaxPull.toFixed(5)}). Even with every square full of ink, its total would be at most {fmt(best[q], 4)}, below zero, so ReLU keeps its answer at 0 for any drawing at all.</p>
+          <p>At some point in training its total fell below zero for every digit. After that it got no signal to change (a ReLU neuron at zero passes nothing back), and the small penalty on big weights slowly shrank its pulls to almost nothing. The reader does fine with the other 31. Toy 4.4, Dying ReLUs, is about this.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. MNIST is §1.7.1, softmax §1.3.2, multilayer networks §1.4, and judging a model on new data §5.3. (The 1st edition numbers these differently.)</li>
+            <li>E. Alpaydin and C. Kaynak, “Optical Recognition of Handwritten Digits” [dataset], UCI Machine Learning Repository (1998), <a href="https://doi.org/10.24432/C50P49">doi:10.24432/C50P49</a>, CC BY 4.0. And their paper, “Cascading classifiers,” <i>Kybernetika</i> 34, no. 4 (1998): 369–374, <a href="http://hdl.handle.net/10338.dmlcz/135217">hdl:10338.dmlcz/135217</a>.</li>
+            <li>M. D. Garris and colleagues, <i>NIST Form-Based Handprint Recognition System</i>, NISTIR 5469 (1994), <a href="https://doi.org/10.6028/NIST.IR.5469">doi:10.6028/NIST.IR.5469</a>. The sizing and stroke steps, p. 35.</li>
+            <li>Yann LeCun, Léon Bottou, Yoshua Bengio and Patrick Haffner, “Gradient-based learning applied to document recognition,” <i>Proceedings of the IEEE</i> 86, no. 11 (1998): 2278–2324, <a href="https://doi.org/10.1109/5.726791">doi:10.1109/5.726791</a>. MNIST, and a check reader built on it.</li>
+            <li>Léon Bottou and colleagues, “Comparison of classifier methods: a case study in handwritten digit recognition,” ICPR 1994, <a href="https://doi.org/10.1109/ICPR.1994.576879">doi:10.1109/ICPR.1994.576879</a>. The first paper to use MNIST, and to call it “Modified NIST”.</li>
+            <li>R. A. Wilkinson and colleagues, <i>The First Census Optical Character Recognition System Conference</i>, NISTIR 4912 (1992), <a href="https://doi.org/10.6028/NIST.IR.4912">doi:10.6028/NIST.IR.4912</a>.</li>
+            <li>Chhavi Yadav and Léon Bottou, “Cold Case: The Lost MNIST Digits,” NeurIPS 2019, <a href="https://arxiv.org/abs/1905.10498">arXiv:1905.10498</a>. Traces every MNIST digit back to its writer.</li>
+            <li>Dan Hendrycks and Kevin Gimpel, “A baseline for detecting misclassified and out-of-distribution examples in neural networks,” ICLR 2017, <a href="https://arxiv.org/abs/1610.02136">arXiv:1610.02136</a>. High shares on things that aren't digits.</li>
+            <li>The fact packet behind this page: <a href="https://github.com/Angiebio/trcl-toybox/blob/main/research/toy-1.9-facts.md">research/toy-1.9-facts.md</a>; the training script: <a href="https://github.com/Angiebio/trcl-toybox/blob/main/tools/train-digits.py">tools/train-digits.py</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The whole reader, <em>in {readerLines} lines.</em></h2>
+        <p style="margin-top:14px">These are the exact files the toy runs, with no machine-learning library: plain JavaScript you can read top to bottom. The {n(F.model.parameters)} numbers it learned sit beside it in <code>reader-weights.json</code>. You don't need any of it to play.</p>
+        <details class="deep">
+          <summary>Show the reader</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="reader.js, the code the toy runs"><code>{readerSrc}</code></pre>
+            <figcaption><b>Fig. 4.</b> <code>reader.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+        <details class="deep">
+          <summary>Show the eye ({eyeLines} lines)</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="eye.js, how a drawing becomes 64 numbers"><code>{eyeSrc}</code></pre>
+            <figcaption><b>Fig. 5.</b> <code>eye.js</code>: how your drawing becomes the 64 numbers. The sizing and counting it calls live in the toy box's pixel widget, <code>src/widgets/pixels/</code>.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1992</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The digits that came from two kinds of writers.</h2>
+          <p style="margin-top:8px">In 1992 the U.S. Census Bureau and NIST, the national standards lab, invited companies and labs to test their handwriting readers. The digits to learn from were written on forms by Census Bureau field workers during the 1990 census. The test digits were written by high-school students in Bethesda, Maryland, as a short exercise in class. Twenty-six of them sent in results, and most said the students' digits seemed different and harder.</p>
+          <p>NIST checked. A reader trained only on the Census workers' digits made about four times as many mistakes on the students' digits as on more Census digits (6.8% against 1.7%). NIST offered two possible reasons, not one: the Census workers may simply have been more motivated, and a different program had cut the characters out of their forms.</p>
+          <p>Two years later, at AT&T Bell Labs in New Jersey, Yann LeCun, Corinna Cortes and Christopher Burges mixed the two kinds of writers together, so the digits to learn from and the digits to test on would be alike. They called it Modified NIST: MNIST, the dataset in Aggarwal's §1.7.1. It's the lesson this toy keeps finding too: a reader does best on handwriting like the handwriting it learned from.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/digits/toy.js";
+</script>
