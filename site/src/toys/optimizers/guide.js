@@ -1,5 +1,8 @@
 // guide.js · Toy 4.6's briefing for a learner's AI helper, served as /optimizers/agents.md.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (reviews/optimizers-v1/, GPT): the racers feel the slope where each one stands; "home" is
+//   defined; momentum's tenfold is at equal learning rates; AdaGrad's multiplier shrinks, not its
+//   step; the tour's before-and-after words.
 // Practical: everything here is read from the toy's own files or computed by search.js at build
 // time, so the guide can't drift from the toy.
 
@@ -20,13 +23,13 @@ export function optimizersGuide(code) {
     tutoring: [
       "Ask before telling: \"Which racer do you think will like this hill, and why?\" works better than the answer.",
       "Don't hand over where each trophy is unless asked outright. Plain gradient descent wins the round bowl from every start we tried; momentum racers win the long valley from many starts; AdaGrad wins the plateau from most starts; an upset is easiest on the long valley or the lined-up valley (try starts near the middle versus far out).",
-      "The key idea: every racer feels the same slope; they differ in what they remember. Momentum remembers its speed. AdaGrad, RMSProp and Adam remember how steep each setting has been and scale that setting's step by it. Plain gradient descent remembers nothing.",
+      "The key idea: every racer starts at the same spot and feels the slope wherever it stands (Nesterov feels it a little ahead); they differ in how they turn slopes into steps and in what they remember. Momentum remembers its speed. AdaGrad, RMSProp and Adam remember how steep each setting has been and scale that setting's step by it. Plain gradient descent remembers nothing.",
       "Watch for over-generalizing. These are made-up hills built to show one trick each, with two settings, exact slopes and settings fixed by hand. Real networks have millions of settings, noisy slopes from mini-batches and tuned learning rates. The honest lesson is that the winner depends on the problem (and the settings), which large benchmarks also find; not that any racer is 'best'.",
       "Adam is popular, not magic: it lost several races here, and Reddi, Kale & Kumar (2018) built simple convex problems where it fails to converge.",
       "RMSProp came from a 2012 lecture slide (Hinton's Coursera course), not a paper. Momentum's 'heavy ball' is Polyak's own phrase (1964). The look-ahead form of Nesterov momentum is Sutskever et al.'s 2013 rewriting of Nesterov's 1983 method.",
       "The learners are often outside computer science (nursing, pharmacy, law, policy, business, teens). Keep the math optional and friendly.",
     ],
-    steps: STEPS,
+    steps: STEPS.map((s) => (s.after ? { ...s, say: `${s.say} (After the race:) ${s.after}` } : s)),
     world: `Five made-up hills, each with two settings (setting 1, setting 2), a cushion (ouch within ${HILLS[0].ring} of the bottom) and a paw print:
 ${HILLS.map((h) => `- ${h.name}: ${h.about.replace("A made-up hill for teaching: ", "")} Paw print (${h.start.map((v) => v.toFixed(2)).join(", ")}).`).join("\n")}
 
@@ -51,9 +54,9 @@ Trophies: ${TROPHIES.map((t) => `${t.name} (a race ${t.says})`).join("; ")}.`,
     glow: "The map: purple contour lines are levels of the ouch; the dashed orange ring is the cushion; the paw print is the start. Each racer is a lettered token (GD, Mo, Ne, AG, RP, Ad) with its own colour and dash pattern, leaving a trail; a token fills in when that racer has finished. The board lists every racer's status at the replayed step in words. Fig. 2 plots each racer's ouch above the bottom, step by step, on a ten-times scale, with the cushion's height as a dashed line.",
     science: [
       "Plain gradient descent: w ← w − η g.",
-      "Momentum (Polyak 1964, the 'heavy ball method'; Rumelhart, Hinton & Williams 1986 called it an acceleration method and a 'momentum term'): v ← βv − η g; w ← w + v. On a steady slope its step grows toward η‖g‖/(1 − β), ten times plain's for β = 0.9 (Goodfellow §8.3.2).",
+      "Momentum (Polyak 1964, the 'heavy ball method'; Rumelhart, Hinton & Williams 1986 called it an acceleration method and a 'momentum term'): v ← βv − η g; w ← w + v. On a steady slope its step grows toward η‖g‖/(1 − β), ten times a plain step with the same learning rate for β = 0.9 (Goodfellow §8.3.2). In this race momentum's rate is 0.06 against plain's 0.3, so its top speed on a steady slope is twice plain's step.",
       "Nesterov momentum (Sutskever, Martens, Dahl & Hinton 2013, rewriting Nesterov 1983): v ← βv − η ∇f(w + βv); w ← w + v. The slope is felt where the coasting would land. Nesterov's 1983 method is an accelerated method for smooth convex problems with an O(1/k²) guarantee; Goodfellow §8.3.3 notes that with stochastic gradients it does not improve the rate.",
-      "AdaGrad (Duchi, Hazan & Singer 2011): per setting, divide η g by the square root of the running total of that setting's squared slopes. Totals only grow, so steps only shrink (Zeiler 2012; Goodfellow §8.5.1).",
+      "AdaGrad (Duchi, Hazan & Singer 2011): per setting, divide η g by the square root of the running total of that setting's squared slopes (plus 10⁻⁸). Totals only grow, so each setting's multiplier only shrinks (Zeiler 2012; Goodfellow §8.5.1); a steeper slope can still make a longer step.",
       "RMSProp (Hinton, Coursera Lecture 6e, 2012; credited there to Tijmen Tieleman, unpublished): MeanSquare ← 0.9·MeanSquare + 0.1·g²; divide the slope by √MeanSquare. Never published as a paper.",
       "Adam (Kingma & Ba 2015, 'adaptive moment estimation'): m ← β₁m + (1−β₁)g; v ← β₂v + (1−β₂)g²; divide m/(1−β₁ᵗ) by √(v/(1−β₂ᵗ)) + ε and step by α times that. Defaults α = 0.001, β₁ = 0.9, β₂ = 0.999, ε = 10⁻⁸ (this toy uses α = 0.1 for its small map). Steps are 'approximately bounded' by α. Reddi, Kale & Kumar (2018) found an error in the original convergence proof and simple convex problems where Adam does not converge.",
       "Per-setting step sizes (AdaGrad, RMSProp, Adam) act along the coordinate axes, so turning the hill changes their walk; plain gradient descent, momentum and Nesterov are unchanged by turning the hill (their walks just turn with it). The lined-up valley is the long valley turned, with its paw print turned too.",

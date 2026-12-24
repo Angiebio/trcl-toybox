@@ -56,7 +56,8 @@ export function nesterov({ rate, keep = 0.9 }) {
 // its own step size. Add up each setting's squared slopes, and
 // divide its step by the square root of its total. Steep
 // settings slow down, gentle ones speed up. Totals only grow,
-// so every step size only ever shrinks.
+// so the number each slope is multiplied by only ever shrinks
+// (a much steeper slope can still make a longer step).
 export function adagrad({ rate }) {
   return {
     name: "adagrad",
@@ -89,9 +90,10 @@ export function rmsprop({ rate, keep = 0.9 }) {
 }
 
 // Adam (Kingma and Ba, 2015): momentum's fading average of the
-// slope (m), divided by RMSProp's fading average of its square
-// (v). Both start at zero, so early on both are too small; the
-// two "fix" lines scale them up until enough steps have passed.
+// slope (m), divided by the square root of RMSProp's fading
+// average of its square (v). Both start at zero, so early on
+// both are too small; the two "fix" lines scale them up until
+// enough steps have passed.
 export function adam({ rate, b1 = 0.9, b2 = 0.999 }) {
   return {
     name: "adam",

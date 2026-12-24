@@ -88,12 +88,23 @@ describe("what the tour says happens, from each paw print", () => {
     expect(found.paw.bumpy.winner).toBe("nesterov");
   });
   it("the tour's numbers are the races' numbers", () => {
-    const say = (id) => STEPS.find((s) => s.id === id).say;
+    const say = (id) => STEPS.find((s) => s.id === id).after;
     expect(say("round")).toContain(`home at step ${paw("round", "plain").settle}`);
     expect(say("valley")).toContain(`wins at step ${paw("valley", "nesterov").settle}`);
     expect(say("lined")).toContain(`instead of ${paw("valley", "adam").settle}`);
     expect(say("plateau")).toContain(`at step ${paw("plateau", "rmsprop").touch} but never settles`);
     expect(say("bumpy")).toContain(`wins at step ${paw("bumpy", "nesterov").settle}`);
+  });
+});
+
+describe("the tour asks before it tells (v0.2)", () => {
+  it("steps 2 to 6 hold their results back for after the race: no step number before it", () => {
+    for (const st of STEPS.filter((x) => x.after)) {
+      expect(st.say, st.id).not.toMatch(/step \d/);
+      expect(st.say, st.id).toMatch(/\?/);
+      expect(st.after, st.id).toMatch(/step \d/);
+    }
+    expect(STEPS.filter((x) => x.after)).toHaveLength(5);
   });
 });
 

@@ -1,5 +1,9 @@
 // toy.js · the bench for "The Optimizer Race": a hill and a start in, six racers and a winner out.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (reviews/optimizers-v1/, GPT): Siggy explains a tour race only after it's run (`after`),
+//   and only for the race from the paw print it describes; before a race the status says all six
+//   are stacked on the paw print.
+// v0.1: first bench.
 //
 // Practical: picking a hill or tapping a start runs the whole race at once (world.js race(): six
 // walkers, up to 300 steps each, in a blink), then Race replays it on the map step by step; Step
@@ -109,7 +113,7 @@ function render() {
   need("#r-hill").textContent = h.name;
   const st = need("#race-status");
   const home = state.results.filter((r) => r.settle !== null && t >= r.settle).sort((a, b) => a.settle - b.settle);
-  st.textContent = !done ? (t === 0 ? "Ready" : home.length ? `${racerOf(home[0].key).short} is home!` : "Racing\u2026")
+  st.textContent = !done ? (t === 0 ? "All six on the paw print" : home.length ? `${racerOf(home[0].key).short} is home!` : "Racing\u2026")
     : winner ? `${racerOf(winner).short} wins!` : home.length ? "A tie!" : "No one settled";
   st.dataset.state = !done ? (t === 0 ? "ready" : "walking") : winner ? "arrived" : "tired";
 
@@ -174,6 +178,8 @@ function render() {
 }
 
 function card({ mode, step }) {
+  // a tour race is explained once it has been run, and only the paw-print race the words describe
+  if (mode !== "free" && step.after) return state.t >= state.end && state.t > 0 && atPaw() ? { say: step.after } : {};
   if (mode !== "free" && step.id !== "challenge") return {};
   const done = state.t >= state.end, all = Object.values(state.trophies).every(Boolean);
   const face = all ? "blep" : done && !winnerOf(state.results) ? "puzzled" : "happy";
