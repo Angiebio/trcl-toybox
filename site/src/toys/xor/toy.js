@@ -162,11 +162,12 @@ function verdict({ d, n, wrong, best, total, m, isNet, solved }) {
   const of = `${n} of 3 done.`;
   const next = NEXT[["bestline", "bend", "flat"].find((k) => !d[k])];
   if (state.news) {
+    // built only for the part that ticked (the one line has no steps to count)
     const said = {
-      bestline: `\u2713 ${total - best} of ${total}: one line's best.`,
-      bend: `\u2713 Solved with a bend in ${m.steps.toLocaleString("en-US")} steps.`,
-      flat: `\u2713 No bend: still straight after ${FLAT_STEPS} steps.`,
-    }[state.news];
+      bestline: () => `\u2713 ${total - best} of ${total}: one line's best.`,
+      bend: () => `\u2713 Solved with a bend in ${m.steps.toLocaleString("en-US")} steps.`,
+      flat: () => `\u2713 No bend: still straight after ${FLAT_STEPS} steps.`,
+    }[state.news]();
     return `${said} ${of} Next: ${next}.`;
   }
   if (best === 0) return `One line can split these: put the starting points back. ${of}`;

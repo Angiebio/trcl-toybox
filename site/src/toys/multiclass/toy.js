@@ -196,11 +196,12 @@ function verdict({ d, n, isSoft, solved, trained, wrong, kinds, q, pc, B, m, pts
   const of = `${n} of 3 done.`;
   const next = NEXT[["sort", "tie", "island"].find((k) => !d[k])];
   if (state.news) {
+    // built only for the part that ticked (with no probe down there are no shares to print)
     const said = {
-      sort: `\u2713 Sorted, sure enough, in ${m.steps} steps.`,
-      tie: `\u2713 A near-tie: ${pc.join("%, ")}%.`,
-      island: `\u2713 Stumped: something stays wrong.`,
-    }[state.news];
+      sort: () => `\u2713 Sorted, sure enough, in ${m.steps} steps.`,
+      tie: () => `\u2713 A near-tie: ${pc.join("%, ")}%.`,
+      island: () => "\u2713 Stumped: something stays wrong.",
+    }[state.news]();
     return `${said} ${of} Next: ${next}.`;
   }
   if (!isSoft) return `The challenge needs softmax: switch back to it. ${of}`;

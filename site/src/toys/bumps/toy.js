@@ -163,7 +163,7 @@ function render() {
   const ceiling = bumpsMode ? bestOf(mapped) : 0;
   need("#st-more").textContent = !bumpsMode
     ? `The best any straight line can do here: ${pts.length - bestOf(pts)} of ${pts.length} right.`
-    : `${state.count} ${state.count === 1 ? "bump" : "bumps"}, width ${WIDTHS[state.wi]}. With these bumps, the best any straight cut in Fig. 2 could get: ${mapped.length - ceiling} of ${mapped.length} right.`;
+    : `${state.count} ${state.count === 1 ? "bump" : "bumps"}, width ${WIDTHS[state.wi]} · the best possible cut in Fig. 2: ${mapped.length - ceiling} of ${mapped.length} right`;
   // GPT's review: say plainly when no cut can do it, so Play isn't pressed at an impossible placement
   need("#space-status").textContent = !bumpsMode ? ""
     : spaceModel.mistakes(mapped) === 0 ? "The cut splits them: every spot on its own side."
