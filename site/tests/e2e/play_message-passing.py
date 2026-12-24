@@ -1,4 +1,5 @@
 # tests/e2e/play_message-passing.py · play Toy 10.1 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson (v0.3: checks the verdict after a wrong try, a cut with a way around and a partial find)
 # v0.2 · 24DEC2026 · Flame Johnson (graph builder; v0.2: the friendship switch moved under the map)
 # Run: pnpm build, serve dist/ (python -m http.server 4431 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_message-passing.py 4431
@@ -29,6 +30,12 @@ def press(pg, sel, times=1):
         before = pg.inner_text("#mp-round")
         pg.click(sel)
         pg.wait_for_function("(b) => document.querySelector('#mp-round').textContent !== b", arg=before, timeout=3000)
+
+
+def status_has(pg, want, timeout=3000):
+    """Poll #challenge-status (the sentence the stage's challenge line mirrors) until it holds want; fail loud if not."""
+    pg.wait_for_function("w => document.querySelector('#challenge-status').textContent.includes(w)", arg=want, timeout=timeout)
+    return pg.inner_text("#challenge-status")
 
 
 def cat(pg, name):
@@ -76,10 +83,17 @@ with sync_playwright() as p:
             pg.click("#mp-reset-friends")
             print("  put back:", wait_text(pg, "#mp-changes", "as they were"))
         if i == 6:
-            print("step 7 start:", pg.inner_text("#mp-job-count"), "| tracker shown:", pg.is_visible(".mp-tracker"))
+            print("step 7 start:", pg.inner_text("#mp-job-count"), "| tracker shown:", pg.is_visible(".mp-tracker"), "|", status_has(pg, "Ready: news from Siggy"))
+            # a wrong try: news from Mochi, run until everyone has heard
+            cat(pg, "Mochi"); pg.click("#mp-start-here"); press(pg, "#mp-one", 3)
+            print("  Mochi, round 3:", status_has(pg, "have heard after round 3. Press One round."))
+            press(pg, "#mp-ten")
+            print("  wrong:", status_has(pg, "Not yet: news from Mochi took"), "| stage line:", pg.inner_text(".stage-say"))
+            assert "the fastest takes 4" in pg.inner_text("#challenge-status")
             # fastest gossip: start the news at Tofu, four rounds
             cat(pg, "Tofu"); pg.click("#mp-start-here"); press(pg, "#mp-one", 4)
             print("  gossip from Tofu:", wait_text(pg, "#mp-job-count", "1 of 3"), "| say:", pg.inner_text("#tour-say")[:70])
+            print("  partial:", status_has(pg, "\u2713 Fastest gossip! 1 of 3 done. Next:"))
             # matchmaker: news back at Siggy, then a new friendship Siggy-Waffle
             cat(pg, "Siggy"); pg.click("#mp-start-here")
             pg.check("#editing"); cat(pg, "Siggy"); cat(pg, "Waffle")
@@ -87,11 +101,18 @@ with sync_playwright() as p:
             press(pg, "#mp-one", 3)
             print("  matchmaker:", wait_text(pg, "#mp-job-count", "2 of 3"), "|", pg.inner_text("#mp-read"))
             # two camps: put things back, cut Luna-Tofu, opinions, 50 rounds
+            pg.click("#mp-reset-friends")
+            # a cut with a way around doesn't split anyone, and it says so
+            cat(pg, "Siggy"); cat(pg, "Pepper")
+            print("  cut with a way around:", status_has(pg, "still a way around"))
             pg.click("#mp-reset-friends"); cat(pg, "Luna"); cat(pg, "Tofu")
             pg.check('input[name="mp-mode"][value="opinions"]')
+            press(pg, "#mp-one")
+            print("  two groups, settling:", status_has(pg, "still settling"))
             press(pg, "#mp-fifty")
             print("  camps:", wait_text(pg, "#mp-job-count", "3 of 3"), "| settle:", pg.inner_text("#mp-settle")[:100])
-            print("status:", pg.inner_text("#mp-job-status"))
+            print("status:", pg.inner_text("#challenge-status"), "| banner:", pg.is_visible("#win-banner"))
+            assert pg.is_visible("#win-banner")
         pg.click("#tour-next")
         pg.wait_for_timeout(60)
     print("tour:", " | ".join(titles))

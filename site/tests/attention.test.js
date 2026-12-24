@@ -1,4 +1,5 @@
 // tests/attention.test.js · the attention widget's maths (attention.js) and the promises behind Toy 12.1.
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: the verdict's "make the arrow longer" hint, checked on every grid aim)
 // v0.1 · 24DEC2026 · Flame Johnson (attention builder)
 // Philosophical: the page says "the same softmax as Toy 1.5", "doubling the query is halving the
 // temperature", "the mix always lands inside the values' outline", "no starting aim meets a target".
@@ -155,6 +156,22 @@ describe("the tour and the challenge", () => {
   });
   it("the slider range covers the targets' settings", () => {
     expect(RANGE).toEqual({ min: -3, max: 3, step: 0.1 });
+  });
+});
+
+describe("the verdict's hints (toy.js verdict())", () => {
+  it("when the wanted word already has the biggest share, a longer query the same way raises it (so 'make the arrow longer' is true)", () => {
+    let checked = 0;
+    for (const [key, i] of [["squeaked", MOUSE], ["hungry", SIGGY]]) {
+      for (const x of grid) for (const y of grid) {
+        const p = look(key, [x, y]).shares;
+        if (p[i] < Math.max(...p) || p[i] >= 0.7) continue;
+        const longer = look(key, [x * 1.1, y * 1.1]).shares;
+        expect(longer[i], `${key} (${x}, ${y})`).toBeGreaterThanOrEqual(p[i]);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
   });
 });
 

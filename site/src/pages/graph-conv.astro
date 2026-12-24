@@ -2,6 +2,7 @@
 // graph-conv.astro · Toy 10.2, "Neighborhood Watch": graph convolution and GraphSAGE on Zachary's
 // karate club. Two revealed members, 32 guesses: how far can two clues travel, and how much should
 // each friend count?
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: #challenge-status, the verdict the stage's challenge line and the win banner show)
 // v0.2 · 24DEC2026 · Flame Johnson (graph builder; fact desk: research/toy-10.1-10.2-facts.md)
 //   v0.2 (reviews/graph-conv-v1/, GPT and Gemini, Flame's verdicts): the GCN's 30 is at rounds 4 and 5
 //   (29 at 6); step 6 halves both weights so scores really settle; reaching isn't guessing; averaging
@@ -166,7 +167,7 @@ const before = ["a", "", "", "", "", "b"], after = ["a", "a", "a", "b", "b", "b"
             </div>
           ))}
         </div>
-        <p class="status" id="gc-job-status" aria-live="polite"></p>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Can any two clues, one from each club, keep somebody out of earshot after 3 rounds? We tried all {f.pairs} pairs: {f.reach[2]} reach everyone by round 2, the other {f.reach[3]} by round 3, and none take longer.</li>

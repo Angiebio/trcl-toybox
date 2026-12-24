@@ -1,4 +1,5 @@
 # tests/e2e/play_attention.py · play Toy 12.1 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: checks the live verdict after a wrong aim and a partial find)
 # v0.1 · 24DEC2026 · Flame Johnson (attention builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4425 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_attention.py 4425
@@ -15,6 +16,12 @@ U = f"http://127.0.0.1:{PORT}"
 def setv(pg, sel, v):
     pg.eval_on_selector(sel, f"(el)=>{{el.value='{v}';el.dispatchEvent(new Event('input',{{bubbles:true}}))}}")
     pg.wait_for_timeout(40)
+
+
+def status_has(pg, text, timeout=5000):
+    """Poll #challenge-status (the sentence the stage's challenge line mirrors) until it holds text."""
+    pg.wait_for_function("t => document.querySelector('#challenge-status').textContent.includes(t)", arg=text, timeout=timeout)
+    return pg.inner_text("#challenge-status")
 
 
 def aim(pg, x, y):
@@ -63,16 +70,27 @@ with sync_playwright() as p:
             aim(pg, -1.2, 2.0); print("  mix (Siggy):", pg.inner_text("#mix-read"))
         if i == 5:
             print("step 6 tracker:", pg.inner_text("#target-count"))
+            # a wrong aim: the mouse is top but short of 0.70, so it says how far and to lengthen
+            aim(pg, 0.6, 1.0)
+            print("  wrong:", status_has(pg, "Not yet: the mouse gets"), "| stage line:", pg.inner_text(".stage-say"))
+            assert "to go). Make the arrow longer." in pg.inner_text("#challenge-status")
+            aim(pg, -1.0, 1.0)
+            print("  wrong, other way:", status_has(pg, "Aim closer to the mouse"))
             aim(pg, 1.2, 2.0)
+            print("  partial:", status_has(pg, "\u2713 Squeaked: the mouse gets"))
+            assert "1 of 3 done. Next: pick Hungry or Fast." in pg.inner_text("#challenge-status")
             print("  squeaked:", pg.inner_text("#target-count"), "| say:", pg.inner_text("#tour-say")[:60])
             pg.check('input[name="ending"][value="hungry"]'); pg.wait_for_timeout(60)
             print("  hungry starts fresh:", pg.input_value("#qx"), pg.input_value("#qy"))
             aim(pg, -1.2, 2.0)
             print("  hungry:", pg.inner_text("#target-count"))
             pg.check('input[name="ending"][value="fast"]'); pg.wait_for_timeout(60)
+            aim(pg, 1.2, 2.0)
+            print("  fast, wrong:", status_has(pg, "Each needs 0.40 to 0.50"))
             aim(pg, 0, 2.0)
             print("  fast:", shares(pg), "|", pg.inner_text("#target-count"), "| say:", pg.inner_text("#tour-say")[:70])
-            print("status:", pg.inner_text("#target-status"))
+            print("status:", pg.inner_text("#challenge-status"), "| banner:", pg.is_visible("#win-banner"))
+            assert pg.is_visible("#win-banner")
             pg.check('input[name="ending"][value="squeaked"]'); pg.wait_for_timeout(60)
             print("  back to squeaked keeps its aim:", pg.input_value("#qx"), pg.input_value("#qy"))
         pg.click("#tour-next"); pg.wait_for_timeout(80)

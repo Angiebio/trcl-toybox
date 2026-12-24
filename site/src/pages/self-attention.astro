@@ -1,6 +1,7 @@
 ---
 // self-attention.astro · Toy 12.2, "Queries, Keys and Values": self-attention, why word order is
 // invisible without places, why scores are divided by √d, and why transformers have many heads.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: #challenge-status, the verdict the stage's challenge line and the win banner show)
 // v0.2 · 24DEC2026 · Flame Johnson (attention builder; fact desk: research/toy-3.5-12.1-12.2-facts.md)
 //   v0.2 (reviews/self-attention-v1/, GPT, Flame's verdicts): boundary words skipped in the goal;
 //   the formula in the same orientation as the recipe grids; √d "usually" helps; causal masks
@@ -151,7 +152,7 @@ const mini = (dir: number) => [0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((col) => 
             </div>
           ))}
         </div>
-        <p class="status" id="sa-job-status" aria-live="polite"></p>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Try to build a look-back head with places switched off. We tried all {f.settings} settings of the three dials: none works. Can you say why, using the flipped sentence?</li>

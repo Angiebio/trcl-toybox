@@ -1,5 +1,7 @@
 ---
 // bandits.astro · Toy 11.1, "Which Treat Jar?": four treat jars, explore or exploit, one kitten and 200.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: #challenge-status, the verdict the stage's challenge line and the
+//   win banner show; #kitten-data carries each summer's band ends, so a miss can say which way to turn)
 // v0.2 · 24DEC2026 · Flame Johnson (rl builder; fact desk: research/toy-11-facts.md)
 //   v0.2 (GPT's and Gemini's reviews, reviews/bandits-v1/): the goal is treats, not a jar; missed
 //   treats are expected and hidden until the lids lift; UCB1 scores printed; no winning bands below.
@@ -154,7 +156,7 @@ const moon = JARS[BEST];
       </div>
     </div>
   </section>
-  <script type="application/json" id="kitten-data" set:html={JSON.stringify(BUILT)}></script>
+  <script type="application/json" id="kitten-data" set:html={JSON.stringify({ ...BUILT, bands: { short: [okShort[0], okShort.at(-1)], long: [okLong[0], okLong.at(-1)] } })}></script>
 
   <div class="below">
     <section class="band alt" id="try" aria-labelledby="try-h">
@@ -179,7 +181,7 @@ const moon = JARS[BEST];
             <p class="verdict"><small></small></p><p class="check" data-check aria-label="not yet">·</p>
           </div>
         </div>
-        <p class="status" id="case-status" aria-live="polite"></p>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Go back to tour step 4 (kitten no. {STORY}), choose “You pick” (the same kitten, the same luck) and play 100 dips yourself. Did you get more treats than greedy Siggy ({story.greedy.treats}) or curious Siggy ({story.curious.treats})? How did you decide when to stop exploring?</li>

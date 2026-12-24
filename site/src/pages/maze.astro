@@ -1,5 +1,6 @@
 ---
 // maze.astro · Toy 11.2, "Siggy's Maze": Q-learning in a small room with a treat, a bowl and a vacuum.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: #challenge-status, the verdict the stage's challenge line and the win banner show)
 // v0.2 · 24DEC2026 · Flame Johnson (rl builder; fact desk: research/toy-11-facts.md)
 //   v0.2 (GPT's and Gemini's reviews, reviews/maze-v1/): Q-values as discounted points with best moves
 //   afterward; the steady line as a count; unreachable squares said; separate DQN networks; Thorndike.
@@ -155,7 +156,7 @@ const minus = (v: number) => (v < 0 ? `\u2212${Math.abs(v)}` : `+${v}`);
             <p class="verdict"><small></small></p><p class="check" data-check aria-label="not yet">·</p>
           </div>
         </div>
-        <p class="status" id="case-status" aria-live="polite"></p>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Train her to the bowl, then set exploring to 0 and patience to 0.50 and keep playing. Does she change her route? How fast? (Old guesses only change when she tries those moves again.)</li>

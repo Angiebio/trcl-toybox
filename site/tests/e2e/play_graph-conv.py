@@ -1,4 +1,5 @@
 # tests/e2e/play_graph-conv.py · play Toy 10.2 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson (v0.3: checks the verdict after a wrong try, a wrong rule and a partial find)
 # v0.2 · 24DEC2026 · Flame Johnson (graph builder; v0.2: step 5 starts on member 32)
 # Run: pnpm build, serve dist/ (python -m http.server 4431 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_graph-conv.py 4431
@@ -20,6 +21,12 @@ def wait_text(pg, sel, want, timeout=3000):
     except Exception:
         pass
     return pg.inner_text(sel)
+
+
+def status_has(pg, want, timeout=3000):
+    """Poll #challenge-status (the sentence the stage's challenge line mirrors) until it holds want; fail loud if not."""
+    pg.wait_for_function("w => document.querySelector('#challenge-status').textContent.includes(w)", arg=want, timeout=timeout)
+    return pg.inner_text("#challenge-status")
 
 
 def press(pg, sel, times=1):
@@ -82,16 +89,25 @@ with sync_playwright() as p:
             print("step 6 average, round 80:", pg.inner_text("#gc-read"), "| note:", pg.inner_text("#tour-note"))
         if i == 6:
             print("step 7 start:", pg.inner_text("#gc-job-count"))
+            # a wrong earshot try: members 2 and 10 leave some out at round 2, and it names them
+            pick(pg, "#gc-hi", 2); pick(pg, "#gc-off", 10)
+            press(pg, "#gc-one", 2)
+            print("  wrong (2 and 10, round 2):", status_has(pg, "Not yet: at round 2,"), "| stage line:", pg.inner_text(".stage-say"))
+            pg.click("#gc-restart")
             pick(pg, "#gc-hi", 5); pick(pg, "#gc-off", 24)
             press(pg, "#gc-one", 2)
             print("  earshot (5 and 24, round 2):", wait_text(pg, "#gc-job-count", "1 of 3"), "|", pg.inner_text("#gc-read"))
-            pick(pg, "#gc-hi", 1); pick(pg, "#gc-off", 25); pg.check('input[name="gc-how"][value="gcn"]')
+            print("  partial:", status_has(pg, "\u2713 Within earshot! 1 of 3 done. Next:"))
+            pick(pg, "#gc-hi", 1); pick(pg, "#gc-off", 25)
+            print("  quiet under adding up:", status_has(pg, "Try the rule that turns popular voices down."))
+            pg.check('input[name="gc-how"][value="gcn"]')
             pg.click("#gc-restart"); press(pg, "#gc-one", 4)
             print("  quiet (1 and 25, GCN, round 4):", wait_text(pg, "#gc-job-count", "2 of 3"), "|", pg.inner_text("#gc-read"))
             pick(pg, "#gc-hi", 4); pick(pg, "#gc-off", 24); pg.check('input[name="gc-how"][value="sum"]')
             pg.click("#gc-restart"); press(pg, "#gc-one", 4)
             print("  perfect (4 and 24, add up, round 4):", wait_text(pg, "#gc-job-count", "3 of 3"), "|", pg.inner_text("#gc-read"))
-            print("status:", pg.inner_text("#gc-job-status"))
+            print("status:", pg.inner_text("#challenge-status"), "| banner:", pg.is_visible("#win-banner"))
+            assert pg.is_visible("#win-banner")
         pg.click("#tour-next")
         pg.wait_for_timeout(60)
     print("tour:", " | ".join(titles))

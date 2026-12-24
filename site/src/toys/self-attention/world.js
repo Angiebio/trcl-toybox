@@ -1,4 +1,5 @@
 // world.js · Toy 12.2's world: one sentence both ways round, two heads, and the √d lesson's random arrows.
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: weakest(), the one row a near-miss head falls short on, for the verdict)
 // v0.1 · 24DEC2026 · Flame Johnson (attention builder; fact desk: research/toy-3.5-12.1-12.2-facts.md)
 //
 // Practical: the sentence is "Siggy chased the mouse", and flipped, "the mouse chased Siggy": the
@@ -57,6 +58,22 @@ export function doesJob(dial, dir, { places, scaled }) {
       return shown(r.shares)[u] >= 0.5;
     });
   });
+}
+
+/** The row that keeps a head from a job: the smallest printed share any word gives the word one
+ *  place back (dir −1) or ahead (+1), across both sentences, and where it is. A job needs it ≥ 0.50. */
+export function weakest(dial, dir, { places, scaled }) {
+  let w = null;
+  for (const s of SENTENCES) {
+    const rows = run(s.key, { dials: [dial], places, scaled }).heads[0].rows;
+    rows.forEach((r, t) => {
+      const u = t + dir;
+      if (u < 0 || u >= rows.length) return;
+      const share = shown(r.shares)[u];
+      if (!w || share < w.share) w = { share, sentence: s.key, from: s.words[t], to: s.words[u] };
+    });
+  }
+  return w;
 }
 
 export const JOBS = [
