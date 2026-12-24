@@ -349,19 +349,24 @@ need("#step").addEventListener("click", () => {
   advance();
   tour.draw();
 });
+// Smudges and static are numbered and seeded by their number (24 Dec), so "smudge no. 3" is the same
+// ten flips for everyone; they used the clock, against the house rule that anything random replays.
+let smudgeNo = 0, staticNo = 0;
 need("#smudge").addEventListener("click", () => {
-  const g = flip(pad.grid, 10, seeded(Date.now() >>> 0));
+  smudgeNo++;
+  const g = flip(pad.grid, 10, seeded(1009 * smudgeNo + 17));
   state.own = true;
   putCue(toSpins(g), state.from);
   tour.draw();
-  need("#announce").textContent = `Ten squares flipped. ${state.from ? `The cue is now ${differ(cueSpins(), byKey(state.from).spins)} squares off ${nameOf(state.from)}.` : ""}`;
+  need("#announce").textContent = `Ten squares flipped (smudge no. ${smudgeNo}). ${state.from ? `The cue is now ${differ(cueSpins(), byKey(state.from).spins)} squares off ${nameOf(state.from)}.` : ""}`;
 });
 need("#static").addEventListener("click", () => {
-  const rand = seeded(Date.now() >>> 0);
+  staticNo++;
+  const rand = seeded(2003 * staticNo + 29);
   state.own = true;
   putCue(Array.from({ length: N }, () => (rand() < 0.5 ? 1 : -1)), null);
   tour.draw();
-  need("#announce").textContent = "Static on the grid: every square ink or paper by a coin toss.";
+  need("#announce").textContent = `Static no. ${staticNo} on the grid: every square ink or paper by a coin toss.`;
 });
 need("#clear").addEventListener("click", () => pad.clear());
 need("#undo").addEventListener("click", () => pad.undo());

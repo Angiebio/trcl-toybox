@@ -67,7 +67,7 @@ const [before, after] = toy.em && toy.title.includes(toy.em) ? toy.title.split(t
       <div class="wrap">
         <div class="prevnext">
           {prev ? <a class="pn prev" href={`/${prev.slug}/`}><span class="k">← Previous · Toy {prev.n}</span><b>{prev.title}</b></a> : <span />}
-          {next ? <a class="pn next" href={`/${next.slug}/`}><span class="k">Next · Toy {next.n} →</span><b>{next.title}</b></a> : <a class="pn next" href="/"><span class="k">That's the newest toy</span><b>Back to all toys</b></a>}
+          {next ? <a class="pn next" href={`/${next.slug}/`}><span class="k">Next · Toy {next.n} →</span><b>{next.title}</b></a> : <a class="pn next" href="/"><span class="k">That's the last toy in the book</span><b>Back to all toys</b></a>}
         </div>
         <p class="k" style="margin-top:28px"><b>Chapter {ch.n}</b> · {ch.title}</p>
         <ol class="ch-list">

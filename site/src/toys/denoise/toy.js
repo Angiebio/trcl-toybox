@@ -201,7 +201,9 @@ $$("[data-tool]").forEach((el) => el.addEventListener("change", () => { pad.mode
 let smudgeNo = 0;
 $$("[data-smudge]").forEach((b) => b.addEventListener("click", () => {
   smudgeNo++;
-  const g = SMUDGES[b.dataset.smudge](cloneGrid(pad.grid), seeded(31 * smudgeNo + (Date.now() % 9973)));
+  // Seeded by the press count alone (24 Dec): the clock made each smudge unrepeatable, against the
+  // house rule and smudge.js's own promise, and a lucky speck could tick a box the play check didn't expect.
+  const g = SMUDGES[b.dataset.smudge](cloneGrid(pad.grid), seeded(31 * smudgeNo + 7));
   const from = state.from;
   // keep the smudges as part of the picture (a new base), so Undo still undoes strokes drawn after
   putPicture(g, from);
