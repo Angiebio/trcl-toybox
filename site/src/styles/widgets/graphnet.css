@@ -1,5 +1,5 @@
 /* styles/widgets/graphnet.css · the graphnet widget (a friendship map), and Toys 10.1 and 10.2 on it
-   v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+   v0.2 · 24DEC2026 · Flame Johnson (graph builder)
 
    Practical: the widget part (.gn*) is generic: a paper box, friendships as purple lines, members
    as cat heads or dots with a number inside, a fill that rises with the number (or a signed tint),
@@ -15,6 +15,7 @@
 .gn__svg { display: block; width: 100%; height: auto; overflow: visible; background: var(--paper); border: 1px solid var(--hair); -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .gn-edge { stroke: rgba(74, 8, 115, 0.42); stroke-width: 2.2; stroke-linecap: round; }
 .gn-edge.is-new { stroke: var(--green-ink); stroke-width: 3; stroke-dasharray: 6 4; }
+.gn-edge.is-cut { stroke: var(--orange-lg); stroke-width: 1.4; stroke-dasharray: 2 5; opacity: 0.7; }
 .gn-node { cursor: pointer; outline: none; }
 .gn-hit { fill: transparent; }
 .gn-bg { fill: #fff; }
@@ -73,6 +74,11 @@
 .mp-badge[data-found="true"] i { border-color: var(--green-lg); background: var(--green-lg); }
 #mp-job-count, #gc-job-count { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
 
+.mp-editbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 8px; }
+.mp-editbar .mp-switch { margin-top: 0; }
+.mp-edit-msg { flex-basis: 100%; font: 400 13px var(--mono); color: var(--green-ink); min-height: 0; }
+.mp-edit-msg:empty { display: none; }
+
 /* ---------- Toy 10.1: the panels ---------- */
 .mp-p { font-size: 15.5px; line-height: 1.5; margin-top: 8px; color: var(--ink); }
 .mp-p b { color: var(--purple); }
@@ -113,6 +119,8 @@ details.mp-more summary { cursor: pointer; font-weight: 700; color: var(--purple
   .mp-transport .btn { padding: 7px 10px; font-size: 14px; }
   .mp-legend, .mp-stage figcaption { display: none; }
   .mp-tracker { margin-top: 6px; padding-top: 4px; }
+  .mp-editbar { margin-top: 4px; justify-content: center; font-size: 14px; }
+  .mp-edit-msg { text-align: center; font-size: 12px; }
 }
 @media (max-width: 560px) {
   .mp-transport { flex-wrap: nowrap; gap: 4px; }

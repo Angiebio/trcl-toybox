@@ -1,5 +1,5 @@
 // tests/message-passing.test.js · the promises behind Toy 10.1, "Who Knows Whom".
-// v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+// v0.2 · 24DEC2026 · Flame Johnson (graph builder)
 // Philosophical: the page says "after k rounds, every cat within k friendships has heard, and
 // nobody farther", "exactly one new friendship gets it there in 3", "they all end up with the same
 // opinion", "two cats who only have each other can swap forever". Each is checked here, the strong
@@ -51,6 +51,18 @@ describe("rounds are hops (every starting cat, every round)", () => {
       const d = hops(fr, i);
       for (let k = 0; k <= 8; k++) expect(heardFrom(fr, i, k)).toEqual(CATS.map((_, j) => j).filter((j) => d[j] <= k));
     }
+  });
+  it("with or without counting itself, heardFrom names exactly the cats whose starts have a weight above 0", () => {
+    const cut = FRIENDS.filter(([a, b]) => !(CATS[a].name === "Waffle" && CATS[b].name === "Clove"));
+    for (const edges of [FRIENDS, cut]) {
+      const f2 = friendsOf(N, edges);
+      for (const countSelf of [true, false]) for (let i = 0; i < N; i++) for (let k = 0; k <= 8; k++) {
+        const w = shares(f2, i, k, countSelf);
+        expect(heardFrom(f2, i, k, countSelf)).toEqual(CATS.map((_, j) => j).filter((j) => w[j] > 0));
+      }
+    }
+    // not counting itself, Siggy's own start drops out of her number after one round
+    expect(heardFrom(fr, SIGGY, 1, false)).not.toContain(SIGGY);
   });
   it("shares add up to 1, are positive exactly within reach, and rebuild the cat's number", () => {
     const start = opinions(1), h = runRounds(start, fr, 8);
@@ -178,11 +190,26 @@ describe("what Siggy says at the presets", () => {
     expect(f.pepperSum).toEqual([8, 9, 1, 4, 1]);
     expect(f.pepperTalk1).toBeCloseTo(4.6, 12);
   });
-  it("after three rounds Pepper's start is the biggest part of Siggy's number, bigger than her own", () => {
+  it("after three rounds Pepper's start has the biggest weight in Siggy's number (0.25 to her own 0.23), but her own start adds a hair more", () => {
     const top = f.siggyShares3.indexOf(Math.max(...f.siggyShares3));
     expect(CATS[top].name).toBe("Pepper");
-    expect(f.siggyPercents3[idOf("Pepper")]).toBe("25%");
-    expect(f.siggyPercents3[SIGGY]).toBe("23%");
+    expect(f.siggyShares3[idOf("Pepper")].toFixed(2)).toBe("0.25");
+    expect(f.siggyShares3[SIGGY].toFixed(2)).toBe("0.23");
+    expect(f.siggyShares3[idOf("Tofu")].toFixed(2)).toBe("0.03");
+    const op = f.opinions1, adds = (j) => f.siggyShares3[j] * op[j];
+    expect(adds(SIGGY)).toBeGreaterThan(adds(idOf("Pepper")));
+    expect(adds(SIGGY).toFixed(4)).toBe("2.0275");
+    expect(adds(idOf("Pepper")).toFixed(4)).toBe("2.0272");
+  });
+  it("exactly one of the 1,225 pairs of new friendships gets Siggy's news everywhere in 2 rounds", () => {
+    expect(f.strangerPairs).toBe(1225);
+    expect(f.twoWays).toEqual(["Siggy\u2013Olive and Siggy\u2013Clove"]);
+  });
+  it("news started at Pepper settles at 11.36, at Pip 4.55 (100 × (friends + 1) ÷ 44)", () => {
+    for (const [cat, want] of [["Pepper", "11.36"], ["Pip", "4.55"]]) {
+      expect(f.newsAt(cat).toFixed(2)).toBe(want);
+      expect(runRounds(newsFrom(idOf(cat)), fr, 900)[900][5].toFixed(2)).toBe(want);
+    }
   });
   it("cutting Siggy apart from Pepper doesn't slow her news to Pip (there's a way around)", () => {
     expect(f.afterCutSiggyPepper).toBe(7);

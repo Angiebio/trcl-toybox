@@ -1,0 +1,350 @@
+All toys › Chapter 10: Networks of friends
+
+Toy 10.1 · Aggarwal §10.3
+
+Who Knows Whom
+
+Your goal: pass Siggy's news from cat to cat, one round at a time: count how many rounds it takes to reach every cat, then find ways to make it faster.
+
+Underneath is message passing, the engine inside most graph neural networks: every member of a network listens to its neighbors, round after round. You'll see why each round reaches exactly one friendship further, where a cat's number really comes from, and why talking too long washes everyone's numbers into one (over-smoothing).
+
+Start
+Playing together? One of you guesses who'll hear next; the other presses One round.
+
+ONE FRIENDSHIP A ROUND
+round 0
+round 1
+round 2
+THEN MAKE IT FASTER
+a new friendship
+100
+0
+0
+1
+0
+1
+0
+1
+0
+2
+0
+3
+0
+4
+0
+4
+0
+5
+0
+5
+0
+6
+0
+7
+Siggy
+Mochi
+Pepper
+Biscuit
+Luna
+Tofu
+Nori
+Olive
+June
+Waffle
+Clove
+Pip
+
+Round 0
+1 of 12 have heard
+
+One round
+10 rounds
+50 rounds
+Back to round 0
+
+fill: its number
+ring:
+has heard Siggy's news
+2
+tag: friendships from
+Siggy
+green: the news cat
+
+Fig. 1. Twelve cats and their friendships. Each round, every cat takes the average of its own number and its friends' numbers, all at once. The printed number is the cat's number; “<.01” means above 0 but under 0.01.
+
+Step 6 of 7 · Siggy says
+
+Change the friendships
+
+The friendships decide who hears whom, and how fast. Switch on Change friendships, then tap two cats: if they're friends you cut them apart, and if they aren't you make them friends. Changing a friendship starts the rounds over. If a friendship you cut has a way around it, my news still gets everywhere.
+
+Switch on Change friendships and cut me apart from Pepper (tap me, then Pepper). Run the rounds: does Pip still hear? Is it any slower? Then put the friendships back.
+
+Back
+Skip to free play
+Next
+THE STARTING NUMBERS · changing them starts over
+News from one cat
+Everyone's opinions
+
+The news starts at Siggy with 100; everyone else has 0. To start it somewhere else, tap a cat, then Start the news at in its panel.
+
+RINGS OF FRIENDS
+
+Show how many friendships away each cat is
+
+ONE CAT UP CLOSE · tap a cat to pick it
+
+Siggy, 3 friends: Mochi, Pepper and Biscuit. Its number: 100.00 after round 0.
+
+Its last round:
+
+Press One round to see the sum.
+
+Round 0: Siggy's number is only its own starting number.
+
+How much of each cat's starting number is inside the picked cat's number now
+STARTING NUMBER FROM	FRIENDSHIPS AWAY	SHARE
+Siggy (itself)	0	100%
+
+The other 11: 0%, too far away to have been heard yet.
+
+Start the news at Siggy
+CHANGE THE FRIENDSHIPS · changing one starts over
+
+Change friendships: tap two cats to join them, or to cut them apart
+
+The friendships are as they were.
+
+Put the friendships back
+
+Each cat counts its own number too
+
+THE FRIENDSHIPS, IN WORDS
+Read the map as a list
+Siggy: Mochi, Pepper and Biscuit
+Mochi: Siggy and Pepper
+Pepper: Siggy, Mochi, Biscuit and Luna
+Biscuit: Siggy, Pepper and Luna
+Luna: Pepper, Biscuit and Tofu
+Tofu: Luna, Nori and Olive
+Nori: Tofu, Olive and Waffle
+Olive: Tofu, Nori and June
+June: Olive and Waffle
+Waffle: Nori, June and Clove
+Clove: Waffle and Pip
+Pip: Clove
+
+Start the tour again
+
+Try this
+
+Three jobs for a gossip network.
+
+Each job checks itself as you play. The tour is practice; jobs count from its last step on, or in free play, and stay ticked.
+
+1
+
+Fastest gossip
+
+Start the news at a cat whose news reaches every cat in the fewest rounds, and run it until everyone has heard (friendships as they were).
+
+·
+
+2
+
+Matchmaker
+
+Add one new friendship so that Siggy's news reaches every cat in 4 rounds or fewer, and run it until everyone has heard.
+
+·
+
+3
+
+Two camps
+
+Cut just one friendship so the cats can never all agree, and keep them talking until each group has settled on its own number.
+
+·
+
+0 of 3 jobs done so far.
+
+More to try
+Get Siggy's news to every cat in 3 rounds with one new friendship. We tried all 50 friendships that aren't there yet: exactly 1 does it.
+Three cats tie for slowest gossip, needing 7 rounds to reach everyone. Which three? Why those?
+Pick “Everyone's opinions”, set every cat's start to 0 except Pepper, who gets 10. Where does everyone settle? Now try it with Pip holding the 10 instead. Why is Pip's settling point less than half of Pepper's?
+Cut Waffle and Clove apart, so Clove and Pip only have each other. Switch off “each cat counts its own number too” and play opinions. What do Clove and Pip do, round after round?
+Cut the friendship between Luna and Tofu and watch the spread. Which side settles faster, the five cats or the seven? Why might a long tail of friends slow things down?
+
+What just happened
+
+You ran message passing.
+
+Each round, every cat heard its friends' numbers and took the average with its own, all at once. That's one round of message passing, the step at the heart of a graph neural network: the numbers a cat hears are its messages, and combining them is its update. Because news can only cross one friendship per round, k rounds reach exactly the cats within k friendships. A network with 3 layers hears from 3 friendships away and no farther, which is why the center of the web was the fastest gossip and one well-placed friendship cut Siggy's trip from 7 rounds to 4 or fewer.
+
+Then you kept talking, and every cat's number drifted to the same value: an average in which a cat with more friends counts a little more. That washing-out is over-smoothing. Only a group with no friendship across to the rest kept its own number. A real graph neural network does the same rounds with many numbers per member and weights it learns for each round (Toy 10.2 adds the weights). You did it with one number and a pencil-sized rule.
+
+ON THE BENCH	SYMBOL	IN THE TEXTBOOKS
+a cat	i	a node (vertex)
+a friendship	(i, j)	an edge
+who's friends with whom	A	the adjacency matrix
+a cat's number	hi	a node feature (embedding)
+its friends' numbers, heard	hj, j ∈ N(i)	messages from the neighborhood
+averaging them with its own	(hi + Σ hj) / (di + 1)	aggregate and update (a mean, with a self-loop)
+one round	k → k + 1	one layer (one message-passing step)
+friendships away	hops	the k-hop neighborhood (receptive field)
+counting itself	A + I	a self-loop
+everyone the same		over-smoothing
+
+The science below · optional
+
+For the curious: the math and the sources.
+
+You don't need any of this to play. Open a section if you want the formulas or the history behind them.
+
+The rule, as a formula
+
+Write the friendships as a grid A (Aij = 1 if cats i and j are friends), let di be cat i's number of friends, and put the numbers in a column h. One round is
+
+hi ← (hi + Σj ∈ N(i) hj) / (di + 1), that is, h ← (D + I)−1(A + I) h
+
+where D holds the friend counts on its diagonal and I is the identity (the “counting itself” part, a self-loop on every cat). Switch counting off and it's h ← D−1A h. Thomas Kipf and Max Welling's graph convolutional network (2017) adds the same self-loops, A + I, but scales each friendship by the square root of both cats' friend counts and multiplies by weights it learns; GraphSAGE's “convolutional” variant (Hamilton, Ying and Leskovec, 2017) averages a node with its neighbors much as we do. Real networks hold many numbers per node and put a learned weight matrix and a bend (a nonlinearity) into every round. Toy 10.2 adds the weights.
+
+Aggarwal sets out this general framework in §10.3, with the neighborhood function in §10.3.1. In Justin Gilmer and colleagues' words (2017), each round has “message functions” and “vertex update functions”, and a hidden state at each node “updated based on messages”.
+
+Why rounds are hops, exactly
+
+A cat's new number uses only its own and its friends' old numbers, so in one round information can cross one friendship and no more. After k rounds a cat's number depends only on cats within k friendships. Keyulu Xu and colleagues (2019): “After k iterations of aggregation, a node is represented by its transformed feature vector, which captures the structural information within the node's k-hop neighborhood.” Kipf and Welling put it for their layers: a model with K layers depends on the “Kth-order neighborhood”.
+
+It works the other way too, here: every number is non-negative and every cat counts itself, so once a cat has heard, its number never drops back to 0. Our tests check, for every one of the 12 starting cats and every round, that the cats whose number isn't 0 are exactly the cats within that many friendships. (Within reach doesn't mean everyone counts equally: in step 4, Pepper's start made up 25% of Siggy's number after three rounds and Tofu's only 3%.)
+
+Over-smoothing, and when it happens
+
+Keep averaging, each cat counting itself, on a group joined by friendships, and every number ends at the same value: the starting numbers averaged with each cat counted once for itself and once per friend (Σ(di + 1)hi / Σ(dj + 1)). It's the same fact as a random walk settling into its long-run pattern (David Levin, Yuval Peres and Elizabeth Wilmer's textbook proves it as a convergence theorem). On opinion set 1 the cats head for 4.98 while the plain average is 4.83; every cat is within 0.1 of every other from round 25, and within 0.01 from round 77.
+
+The conditions matter. Groups with no friendship between them settle separately (your two camps). Without counting itself, a group that splits into two sides with friendships only across (two cats who have only each other, say) can swap numbers forever: try it in More to try. In 2018 Qimai Li, Zhichao Han and Xiao-Ming Wu showed that “the graph convolution of the GCN model is actually a special form of Laplacian smoothing, which is the key reason why GCNs work, but it also brings potential concerns of over-smoothing with many convolutional layers.” Their proof is for the smoothing step on its own, with no learned weights or bends in between, on graphs with no two-sided group of that kind (self-loops rule those out). Kenta Oono and Taiji Suzuki (2020) extended it to networks with weights and ReLU, when the weights are small enough. So deep graph networks can over-smooth; how fast depends on the graph and the weights. Kipf and Welling found two or three layers worked best on the citation networks they tested, and a 2023 survey by T. Konstantin Rusch, Michael Bronstein and Siddhartha Mishra calls fixing over-smoothing “necessary but not sufficient” for building deep ones.
+
+Message passing and attention
+
+In attention (Toys 12.1 and 12.2), each word works out for itself how much to take from every other word. Here the friendships fix the shares: a cat takes an equal share from itself and each friend, and nothing from anyone else. Graph attention networks (Petar Veličković and colleagues, 2018) mix the two, letting each node learn how much each neighbor counts. Aggarwal covers them in §12.2.8.
+
+Read more
+Charu C. Aggarwal, Neural Networks and Deep Learning: A Textbook, 2nd ed. (Springer, 2023), doi:10.1007/978-3-031-29642-0. Chapter 10, Graph Neural Networks (new in this edition): §10.3 The General Framework (pp. 364–368), §10.3.1 The Neighborhood Function.
+Thomas N. Kipf and Max Welling, “Semi-supervised classification with graph convolutional networks,” ICLR 2017, arXiv:1609.02907.
+Qimai Li, Zhichao Han and Xiao-Ming Wu, “Deeper insights into graph convolutional networks for semi-supervised learning,” AAAI 2018, doi:10.1609/aaai.v32i1.11604.
+Kenta Oono and Taiji Suzuki, “Graph neural networks exponentially lose expressive power for node classification,” ICLR 2020, arXiv:1905.10947.
+Keyulu Xu, Weihua Hu, Jure Leskovec and Stefanie Jegelka, “How powerful are graph neural networks?,” ICLR 2019, arXiv:1810.00826.
+Justin Gilmer, Samuel S. Schoenholz, Patrick F. Riley, Oriol Vinyals and George E. Dahl, “Neural message passing for quantum chemistry,” ICML 2017, PMLR 70:1263–1272.
+T. Konstantin Rusch, Michael M. Bronstein and Siddhartha Mishra, “A survey on oversmoothing in graph neural networks” (2023), arXiv:2303.10993.
+David A. Levin and Yuval Peres, with Elizabeth L. Wilmer, Markov Chains and Mixing Times, 2nd ed. (AMS, 2017), free author copy, Theorem 4.9.
+
+Peek at the code
+
+Message passing, in 67 lines.
+
+This is the exact code the toy runs, with no machine-learning library. The map, the rings and the tags use breadth-first search from the graphnet widget's graph.js. You don't need it to play.
+
+Show the code
+// listen.js · message passing, the way Toy 10.1 does it.
+// v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+//
+// Each cat holds a number. In one round every cat hears its
+// friends' numbers (the messages) and takes the average of
+// those and its own (the update). All cats do it at once,
+// from the numbers they had before the round began.
+//
+// `friends[i]` lists cat i's friends by number.
+
+/** One round: every cat's new number is the average of its own
+ *  number and its friends' numbers. With countSelf off, a cat
+ *  averages only its friends' numbers. */
+export function oneRound(nums, friends, countSelf = true) {
+  return nums.map((own, i) => {
+    const heard = friends[i].map((j) => nums[j]);
+    const all = countSelf ? [own, ...heard] : heard;
+    // no friends, and not counting itself: nothing to hear,
+    // so it keeps its own number
+    if (all.length === 0) return own;
+    return all.reduce((s, v) => s + v, 0) / all.length;
+  });
+}
+
+/** Run k rounds; returns every round's numbers, round 0 first. */
+export function runRounds(nums, friends, k, countSelf = true) {
+  const out = [nums];
+  for (let r = 0; r < k; r++) {
+    out.push(oneRound(out[out.length - 1], friends, countSelf));
+  }
+  return out;
+}
+
+/** Whose starting numbers are inside cat i's number after k
+ *  rounds: every cat within k friendships of it, no farther. */
+export function heardFrom(friends, i, k) {
+  let reached = new Set([i]);
+  for (let r = 0; r < k; r++) {
+    const next = new Set(reached);
+    for (const c of reached) for (const f of friends[c]) next.add(f);
+    reached = next;
+  }
+  return [...reached].sort((a, b) => a - b);
+}
+
+/** How much of each cat's starting number is in cat i's number
+ *  after k rounds. Start cat j alone at 1 and everyone else at
+ *  0: whatever cat i ends up with is j's share. */
+export function shares(friends, i, k, countSelf = true) {
+  return friends.map((_, j) => {
+    const start = friends.map((__, c) => (c === j ? 1 : 0));
+    return runRounds(start, friends, k, countSelf)[k][i];
+  });
+}
+
+/** Where a connected group ends up after many rounds (counting
+ *  itself): the average of its starting numbers, each cat
+ *  counted once for itself and once per friend. */
+export function settlesAt(nums, friends, group) {
+  let top = 0, bottom = 0;
+  for (const c of group) {
+    const weight = friends[c].length + 1;
+    top += weight * nums[c];
+    bottom += weight;
+  }
+  return top / bottom;
+}
+
+Fig. 2. listen.js, imported into this page from the same file the bench uses.
+
+From Rummage's history drawer · 1974
+
+A committee that talks until it agrees.
+
+Decades before graph neural networks, the statistician Morris DeGroot asked how a group of people could reach agreement. His 1974 paper, “Reaching a Consensus,” imagines “a group of individuals who must act together as a team or committee,” each with an opinion of their own, and its summary promises “a model ... which describes how the group might reach agreement ... by pooling their individual opinions.”
+
+Later writers describe his model as each member replacing their opinion, again and again, with a weighted average of other members' opinions: very nearly what your cats did. In a committee, agreeing is the goal. In a graph neural network, where each member's own number is the thing worth keeping, the same pull toward agreement is the problem called over-smoothing.
+
+Using an AI helper?
+
+Give it this toy's guide.
+
+Lots of people learn with an AI assistant beside them. This guide tells it what you're trying to do, the exact code and the science, and asks it to help you find the answer rather than hand it over.
+
+Paste this link into your assistant
+https://toybox.therealcat.ai/message-passing/agents.md
+
+Copy the link
+Read the guide
+·
+Source on GitHub
+
+That's the newest toy
+Back to all toys
+
+Chapter 10 · Graph Neural Networks
+
+10.1
+Who Knows Whom
+you're here
+10.2
+Neighborhood Watch
+coming

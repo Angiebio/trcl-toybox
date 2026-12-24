@@ -1,11 +1,15 @@
 // toy.js · the bench for "Who Knows Whom": message passing on twelve cats, one round at a time.
-// v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+// v0.2 · 24DEC2026 · Flame Johnson (graph builder)
+//   v0.2 (reviews/message-passing-v1/, GPT and Gemini): weights, not shares; rings follow the active
+//   rule (a cat that doesn't count itself can lose touch); the spread prints three decimals so round
+//   25's 0.0985 can't read as 0.10; the friendship switch lives under the map; "average", not "sum".
 //
 // Practical: one state object, one render(). The numbers are never stored round by round; render
 // replays every round from the starting numbers with listen.js (the code the page shows), so what
 // you see is always exactly that code's answer. The map is the graphnet widget's view: the fill is
 // a cat's number, the ring is "within reach after this many rounds" (of the news cat, or of the cat
-// whose panel is open), the tag counts friendships away. A job counts only from the learner's own
+// whose panel is open: whose starting numbers are in its number, under the rule in use), the tag
+// counts friendships away. A job counts only from the learner's own
 // moves, in the tour's last step or in free play, and stays ticked.
 //
 // Philosophical: every ring on the map is a breadth-first search and every fill is an average, and
@@ -13,7 +17,7 @@
 
 import { createGraphView } from "../../widgets/graphnet/view.js";
 import { friendsOf, toggle, changes, groups, farthest, sameEdges } from "../../widgets/graphnet/graph.js";
-import { small, num, percents } from "../../widgets/graphnet/format.js";
+import { small, num, decimals } from "../../widgets/graphnet/format.js";
 import { createTour } from "../../lib/tour.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { heardFrom, shares, settlesAt } from "./listen.js";
@@ -49,6 +53,12 @@ const history = () => replay(startNums(), state.edges, state.round, state.countS
 /** The cat the rings and tags are measured from: the news cat, or the cat whose panel is open. */
 const focus = () => (state.mode === "news" ? state.source : state.picked);
 const show = () => (tour.mode === "free" ? SHOW_ALL : tour.step.show);
+/** Who wears the ring: with the news, every cat that has heard (it reached them at some round);
+ *  with opinions, the cats whose starting numbers are in the picked cat's number now, under the
+ *  rule in use (a cat that doesn't count itself can drop out and come back). */
+const ringed = (fr, d) => (state.mode === "news"
+  ? d.map((x) => x <= state.round)
+  : shares(fr, state.picked, state.round, state.countSelf).map((w) => w > 0));
 const shown = (g) => show().includes(g);
 
 // ---------- the map ----------
@@ -130,11 +140,16 @@ function render() {
   const f = focus(), d = away(state.edges, f);
   const top = state.mode === "news" ? NEWS : TOP;
   const showHops = state.hops && sh.includes("hops");
+  // the learner's changes stay visible: new friendships green and dashed, cut ones faint
+  const ch = changes(FRIENDS, state.edges), edgeCls = {};
+  for (const k of ch.added) edgeCls[k] = "is-new";
+  for (const k of ch.cut) edgeCls[k] = "is-cut";
   view.draw({
-    edges: state.edges,
+    edges: [...state.edges, ...ch.cut.map((k) => k.split("-").map(Number))],
+    edgeCls,
     text: nums.map(small),
     level: nums.map((v) => v / top),
-    ring: d.map((x) => x <= state.round),
+    ring: ringed(fr, d),
     badge: showHops ? d.map((x) => (x === Infinity ? "\u2013" : String(x))) : [],
     cls: CATS.map((_, i) => (state.mode === "news" && i === state.source ? "is-source" : "")),
     picked: state.picked,
@@ -151,7 +166,7 @@ function render() {
     if (far === Infinity) read += ` · ${d.filter((x) => x === Infinity).length} can't hear at all`;
   } else {
     const hi = Math.max(...nums), lo = Math.min(...nums);
-    read = `spread ${num(hi - lo)} (highest ${num(hi)}, lowest ${num(lo)})`;
+    read = `spread ${num(hi - lo, 3)} (highest ${num(hi)}, lowest ${num(lo)})`;
   }
   need("#mp-read").textContent = read;
   need("#mp-ring-key").textContent = state.mode === "news" ? `has heard ${name(state.source)}'s news` : `inside ${name(state.picked)}'s number`;
@@ -183,14 +198,15 @@ function render() {
         : `the average of ${list(terms.map((t) => num(t)))} is ${num(nums[i])} (each shown to 2 decimals; the toy keeps every digit)`;
     need("#mp-sum-k").textContent = `Round ${state.round}, ${state.countSelf ? "its own number first, then its friends'" : "its friends' numbers only"}:`;
   } else {
-    sum.textContent = "Press One round to see the sum.";
+    sum.textContent = "Press One round to see how its average is worked out.";
     need("#mp-sum-k").textContent = "Its last round:";
   }
-  const reach = heardFrom(fr, i, state.round);
+  const reach = heardFrom(fr, i, state.round, state.countSelf);
+  const who = reach.length === N ? "everyone" : !state.countSelf ? `the cats an exact number of steps away (not counting itself changes who's in)` : `everyone within ${state.round} friendship${state.round > 1 ? "s" : ""}`;
   need("#mp-reach").textContent = state.round === 0
     ? `Round 0: ${name(i)}'s number is only its own starting number.`
-    : `${name(i)}'s number now holds the starting numbers of ${reach.length} cat${reach.length > 1 ? "s" : ""}: ${reach.length === N ? "everyone" : `everyone within ${state.round} friendship${state.round > 1 ? "s" : ""}`}.`;
-  const s = shares(fr, i, state.round, state.countSelf), p = percents(s);
+    : `${name(i)}'s number is now a weighted average of the starting numbers of ${reach.length} cat${reach.length > 1 ? "s" : ""}: ${who}. A weight says how much ${name(i)}'s number would rise if that cat's start went up by 1.`;
+  const s = shares(fr, i, state.round, state.countSelf), p = decimals(s);
   const di = away(state.edges, i);
   const rows = s.map((v, j) => ({ j, v })).filter((r) => r.v > 0).sort((a, b) => b.v - a.v || a.j - b.j);
   need("#mp-shares").replaceChildren(...rows.map(({ j }) => {
@@ -199,7 +215,7 @@ function render() {
     return tr;
   }));
   const outside = N - rows.length;
-  need("#mp-shares-rest").textContent = outside ? `The other ${outside}: 0%, too far away to have been heard yet.` : "";
+  need("#mp-shares-rest").textContent = outside ? `The other ${outside}: weight 0, not heard from (yet).` : "";
   need("#mp-start-here").textContent = `Start the news at ${name(i)}`;
   need("#mp-start-here").disabled = state.mode === "news" && state.source === i;
   const startSlider = need("#mp-start");
@@ -251,7 +267,7 @@ function render() {
   const solved = state.found.size === JOBS.length;
   need("#mp-job-count").textContent = `${state.found.size} of ${JOBS.length}`;
   need("#mp-job-status").textContent = solved
-    ? `All three. The middle of the web spreads news fastest, one new friendship can cut my news's trip from ${SIGGY_FAR} rounds to ${MATCH_ROUNDS}, and a group with no way across never agrees.`
+    ? `All three. The middle of the web spreads news fastest, one new friendship can cut my news's trip from ${SIGGY_FAR} rounds to ${MATCH_ROUNDS}, and a group with no way across settles on its own number.`
     : `${state.found.size} of ${JOBS.length} jobs done so far.`;
   need("[data-bench]").dataset.solved = String(solved);
   if (solved && !tour.load().solved) tour.save({ solved: true, found: [...state.found] });
@@ -285,8 +301,8 @@ function card({ mode, step }) {
   const all = history(), nums = all[state.round], fr = friends(), d = away(state.edges, focus());
   if (step.id === "news" && state.round >= 1) {
     if (state.round === 1) {
-      const heard = d.map((x, i) => [x, i]).filter(([x, i]) => x === 1).map(([, i]) => i);
-      return { note: `After round 1: ${list(heard.map(name))} have heard (my friends, and nobody else). Pepper has 4 friends, so Pepper's number is (0 + 100 + 0 + 0 + 0) \u00f7 5 = ${num(nums[2], 1)}.` };
+      const heard = d.map((x, i) => [x, i]).filter(([x]) => x === 1).map(([, i]) => i);
+      return { note: `After round 1: ${list(heard.map(name))} have heard (my friends, and nobody else). My own number fell to (100 + 0 + 0 + 0) \u00f7 4 = ${num(nums[0], 1)}, because I averaged in my three friends' zeros. Mochi has only two friends, so Mochi got (0 + 100 + 0) \u00f7 3 = ${num(nums[1], 1)}. The orange ring marks every cat that has heard, even when its fill is too thin to see.` };
     }
     return { note: `Round ${state.round}: ${d.filter((x) => x <= state.round).length} of ${N} have heard.` };
   }
@@ -299,10 +315,11 @@ function card({ mode, step }) {
     return { note: `${name(state.picked)}'s new number is the average of its own and its ${fr[state.picked].length} friends' numbers from the round before: ${$("#mp-sum").textContent}` };
   }
   if (step.id === "reach" && state.round >= 1) {
-    const s = shares(fr, state.picked, state.round), p = percents(s);
+    const s = shares(fr, state.picked, state.round, state.countSelf), p = decimals(s);
     const top3 = s.map((v, j) => [v, j]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 3);
     const me = state.picked === 0;   // Siggy talks about her own number in the first person
-    return { note: `After ${state.round} round${state.round > 1 ? "s" : ""}, ${me ? "my" : `${name(state.picked)}'s`} number is ${list(top3.map(([, j]) => `${p[j]} ${j === state.picked ? (me ? "my own start" : "its own start") : `${name(j)}'s`}`))}${s.filter((v) => v > 0).length > 3 ? ", and a little of others" : ""}.` };
+    const start = startNums(), first = top3[0][1];
+    return { note: `After ${state.round} round${state.round > 1 ? "s" : ""}, ${me ? "my" : `${name(state.picked)}'s`} number is a weighted average of ${s.filter((v) => v > 0).length} starting opinions. The biggest weights: ${list(top3.map(([, j]) => `${j === state.picked ? (me ? "my own" : "its own") : `${name(j)}'s`} ${p[j]}`))}. Raise ${first === state.picked ? (me ? "my own start" : "its own start") : `${name(first)}'s start`} by 1 and ${me ? "my" : "its"} number rises by ${p[first]}.${me && state.round === 3 && first !== 0 ? ` (In what it adds right now, weight times start, mine is ${num(s[0] * start[0], 4)} and ${name(first)}'s ${num(s[first] * start[first], 4)}: my guess wasn't so silly.)` : ""}` };
   }
   if (step.id === "smooth" && state.round >= 1) {
     const sp = all.map((v) => Math.max(...v) - Math.min(...v));

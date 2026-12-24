@@ -1,5 +1,8 @@
 // steps.js · the guided tour of Toy 10.1, "Who Knows Whom", as data.
-// v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+// v0.2 · 24DEC2026 · Flame Johnson (graph builder)
+//   v0.2 (reviews/message-passing-v1/): 100 is a marker, not a pile to share out; weights, not shares;
+//   three layers can reach at most three friendships, for layers that listen only to friends;
+//   over-smoothing is losing the differences, not losing the opinions; step 5 lands on round 25.
 //
 // Practical: `show` reveals parts of the bench (rounds, hops, start, cat, smooth, edit, jobs);
 // `set` puts the bench back to a known place: news or opinions, who starts the news, which opinion
@@ -20,8 +23,8 @@ export const STEPS = [
     id: "news",
     title: "Siggy has news",
     face: "happy",
-    say: "Each head is a cat and each line is a friendship. I just found out the treat drawer is open, so my number is 100 and everyone else's is 0. Every round, all at the same moment, each cat hears its friends' numbers and takes the average of those and its own. Any cat whose number isn't 0 has heard my news.",
-    task: "Press One round. Who has heard?",
+    say: "Each head is a cat and each line is a friendship. I just found out the treat drawer is open! My number, 100, is only a marker for the news; everyone else starts at 0. Every round, all at the same moment, each cat takes the average of its own number and its friends' numbers. Nobody gives anything away, they only average, so any cat whose number isn't 0 has heard.",
+    task: "Press One round. Who has heard? Why did my 100 drop?",
     show: ["rounds"],
     set: { ...BASE },
   },
@@ -39,7 +42,7 @@ export const STEPS = [
     title: "Everyone talks at once",
     face: "puzzled",
     say: "Now every cat starts with its own opinion of the new cat tree, from 0 (hate it) to 10 (love it). A round works the same way: each cat hears its friends' opinions and averages them with its own. In a graph neural network, the numbers a cat hears are its messages, and averaging them with its own is the update. That's message passing.",
-    task: "Press One round, then check Pepper's sum in the panel below. Tap other cats to see theirs.",
+    task: "Press One round, then check how Pepper's average was worked out, in the panel below. Tap other cats to see theirs.",
     show: ["rounds", "start", "cat"],
     set: { ...BASE, mode: "opinions", picked: 2 },
   },
@@ -47,8 +50,8 @@ export const STEPS = [
     id: "reach",
     title: "Where a number comes from",
     face: "amazed",
-    say: "After two rounds, my number holds a little of every cat within two friendships, because my friends had already heard from theirs. The rings show whose starting opinions are inside my number right now. A graph neural network does one round per layer, so a network with 3 layers hears from 3 friendships away, and no farther.",
-    task: "Press One round three times and watch the rings grow around me. After three rounds, whose starting opinion is the biggest part of my number? (I guessed mine.)",
+    say: "After two rounds, my number mixes in a little of every cat within two friendships, because my friends had already heard from theirs. The rings show whose starting opinions are in my number now. It's a weighted average, and some count more than others. In a graph neural network whose layers each listen only to friends, one round is one layer, so 3 layers can draw on cats at most 3 friendships away.",
+    task: "Press One round three times and watch the rings grow around me. After three rounds, whose starting opinion has the biggest weight in my average? (I guessed mine.)",
     show: ["rounds", "start", "cat", "hops"],
     set: { ...BASE, mode: "opinions", picked: 0 },
   },
@@ -56,8 +59,8 @@ export const STEPS = [
     id: "smooth",
     title: "Talking too long",
     face: "puzzled",
-    say: "What if the cats never stop talking? Every round pulls each cat's number toward its friends'. Keep going and they all end up with the same opinion, an average in which cats with more friends count a little more. Nobody's own view survives. Researchers call this over-smoothing.",
-    task: "Press 10 rounds a few times and watch the spread (highest minus lowest). How many rounds until every cat is within 0.1 of every other?",
+    say: "What if the cats never stop talking? Every round pulls each cat's number toward its friends'. Keep going and they all end up with the same number, an average in which cats with more friends count a little more. Every starting opinion still counts toward it, but soon you can't tell the cats apart by their numbers. In a graph neural network, washing out the differences between members like this is called over-smoothing, and stacking too many rounds (layers) invites it.",
+    task: "Press 10 rounds twice, then One round at a time. In which round does the spread (highest minus lowest) first drop below 0.1?",
     show: ["rounds", "start", "cat", "smooth"],
     set: { ...BASE, mode: "opinions", picked: 0 },
   },
@@ -65,8 +68,8 @@ export const STEPS = [
     id: "edit",
     title: "Change the friendships",
     face: "blep",
-    say: "The friendships decide who hears whom, and how fast. Switch on Change friendships, then tap two cats: if they're friends you cut them apart, and if they aren't you make them friends. Changing a friendship starts the rounds over. If a friendship you cut has a way around it, my news still gets everywhere.",
-    task: "Switch on Change friendships and cut me apart from Pepper (tap me, then Pepper). Run the rounds: does Pip still hear? Is it any slower? Then put the friendships back.",
+    say: "The friendships decide who hears whom, and how fast. Under the map, switch on Change friendships, then tap two cats: if they're friends you cut them apart, and if they aren't you make them friends. Changing a friendship starts the rounds over. If a friendship you cut has a way around it, my news still gets everywhere.",
+    task: "Switch on Change friendships (under the map) and cut me apart from Pepper: tap me, then Pepper. Run the rounds. Does Pip still hear? Any later than round 7? Then put the friendships back.",
     show: ["rounds", "hops", "start", "cat", "edit"],
     set: { ...BASE, hops: true },
   },
@@ -74,7 +77,7 @@ export const STEPS = [
     id: "jobs",
     title: "Your turn: three jobs",
     face: "happy",
-    say: "From here on, your finds count. Fastest gossip: my news needed 7 rounds to reach everyone, so find the cat whose news gets to every cat fastest. Matchmaker: add one new friendship so my news reaches everyone in 4 rounds or fewer. Two camps: cut just one friendship so the cats can never all agree, then keep them talking until each group settles.",
+    say: "From here on, your finds count. Fastest gossip: my news needed 7 rounds to reach everyone, so find the cat whose news gets to every cat fastest. Matchmaker: add one new friendship so my news reaches everyone in 4 rounds or fewer. Two camps: cut just one friendship so the cats split into two groups that can't hear each other, then keep them talking until each group settles on its own number.",
     task: "Use the tags (friendships away) to plan before you press. The tracker under the map ticks each job.",
     show: SHOW_ALL,
     set: { ...BASE },

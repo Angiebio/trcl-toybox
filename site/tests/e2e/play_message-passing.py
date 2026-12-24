@@ -1,5 +1,5 @@
 # tests/e2e/play_message-passing.py · play Toy 10.1 end to end in Chromium, the way a learner would.
-# v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+# v0.2 · 24DEC2026 · Flame Johnson (graph builder; v0.2: the friendship switch moved under the map)
 # Run: pnpm build, serve dist/ (python -m http.server 4431 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_message-passing.py 4431
 # Lines to read: the tour titles; who has heard after round 1; when Pip hears; Pepper's sum; the
@@ -61,7 +61,7 @@ with sync_playwright() as p:
             print("  tap Pip ->", wait_text(pg, "#mp-cat", "Pip"), "|", pg.inner_text("#mp-sum"))
         if i == 3:
             press(pg, "#mp-one", 3)
-            print("step 4 reach:", pg.inner_text("#mp-reach"), "| note:", wait_text(pg, "#tour-note", "25% Pepper"))
+            print("step 4 reach:", pg.inner_text("#mp-reach"), "| note:", wait_text(pg, "#tour-note", "Pepper's 0.25"))
             print("  rings:", pg.locator("#mp-map .gn-node.is-ringed").count(), "| shares rows:", pg.locator("#mp-shares tr").count())
         if i == 4:
             press(pg, "#mp-ten", 3)
@@ -120,5 +120,15 @@ with sync_playwright() as p:
     box = ph.locator(NODE.format(CAT["Clove"]) + " .gn-hit").bounding_box()
     print("phone: round", ph.inner_text("#mp-round"), "| tapped Clove:", ph.get_attribute(NODE.format(10), "aria-pressed"), "| tap target", round(box["width"]), "px",
           "| overflow:", ph.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"))
+    b.close()
+
+    # reduced motion: no dots run along the friendships, and the round still counts
+    b = p.chromium.launch()
+    rm = b.new_context(viewport={"width": 1280, "height": 900}, reduced_motion="reduce").new_page()
+    rm.goto(U + "/message-passing/"); rm.evaluate("localStorage.clear()"); rm.reload()
+    rm.wait_for_selector("[data-bench][data-ready='true']")
+    rm.click("#mp-one")
+    rm.wait_for_function("document.querySelector('#mp-round').textContent === '1'", timeout=3000)
+    print("reduced motion: moving dots", rm.locator(".gn-msg").count(), "| round", rm.inner_text("#mp-round"), "|", rm.inner_text("#mp-read"))
     b.close()
     print("errors:", errs)

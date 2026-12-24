@@ -1,6 +1,6 @@
 // world.js · Toy 10.1's little world: twelve cats, sixteen friendships, the news and the opinions,
 // and the three jobs of the challenge.
-// v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+// v0.2 · 24DEC2026 · Flame Johnson (graph builder; v0.2: two camps says what "settled" means, the reviews' catch)
 //
 // Practical: CATS holds each cat's name and where it sits on the map (hand-placed in a 380 × 300
 // box; tests/message-passing.test.js checks that no cat, name or tap target runs into another).
@@ -77,7 +77,7 @@ export const JOBS = [
   { key: "match", name: "Matchmaker", short: `Siggy in ${MATCH_ROUNDS}`,
     want: `add one new friendship so that Siggy's news reaches every cat in ${MATCH_ROUNDS} rounds or fewer, and run it until everyone has heard` },
   { key: "camps", name: "Two camps", short: "never agree",
-    want: "cut just one friendship so the cats can never all agree, and keep them talking until each group has settled on its own number" },
+    want: "cut just one friendship so the cats split into two groups that can't hear each other, then keep them talking until each group settles on its own number (every cat in a group within 0.01 of the others; 50 rounds at a time helps)" },
 ];
 
 /** Spread within each separate friend group, and the groups' values (their averages now). */

@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { friendsOf, hops, farthest, groups, groupCount, bridges, toggle, sameEdges, changes, edgeKey } from "../src/widgets/graphnet/graph.js";
-import { small, num, percents, big } from "../src/widgets/graphnet/format.js";
+import { small, num, percents, decimals, big } from "../src/widgets/graphnet/format.js";
 import { catHead, labelBox, nearestInDirection, topOf } from "../src/widgets/graphnet/view.js";
 
 // a path 0-1-2-3, a triangle 4-5-6, and 7 alone
@@ -67,11 +67,19 @@ describe("format.js", () => {
     expect(q.map((x) => parseInt(x, 10)).reduce((a, b) => a + b, 0)).toBe(100);
     expect(() => percents([0.5, 0.4])).toThrow();
   });
+  it("decimals(): weights to two decimals adding up to exactly 1.00, with 'a trace' for a tiny one", () => {
+    expect(decimals([0.5, 0.3, 0.198, 0.002])).toEqual(["0.50", "0.30", "0.20", "a trace"]);
+    const d = decimals([1 / 3, 1 / 3, 1 / 3]);
+    expect(d.reduce((a, x) => a + Number(x), 0)).toBeCloseTo(1, 12);
+    expect(() => decimals([0.5])).toThrow();
+  });
   it("big() names big numbers", () => {
     expect(big(2.34e6)).toBe("2.34 million");
     expect(big(-5.1e9)).toBe("\u22125.10 billion");
     expect(big(56700)).toBe("56.7 thousand");
     expect(big(12.5)).toBe("12.50");
+    expect(big(3.2e118)).toBe("3.20 \u00d7 10\u00b9\u00b9\u2078");
+    expect(big(Infinity)).toBe("too big to hold");
   });
 });
 

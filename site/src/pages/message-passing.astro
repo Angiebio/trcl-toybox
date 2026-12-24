@@ -2,7 +2,12 @@
 // message-passing.astro · Toy 10.1, "Who Knows Whom": message passing on twelve cats, one round at a
 // time. Rounds are hops, a number is a mix of everyone within reach, and talking too long washes
 // every number into one (over-smoothing).
-// v0.1 · 24DEC2026 · Flame Johnson (graph builder; fact desk: research/toy-10.1-10.2-facts.md)
+// v0.2 · 24DEC2026 · Flame Johnson (graph builder; fact desk: research/toy-10.1-10.2-facts.md)
+//   v0.2 (reviews/message-passing-v1/, GPT and Gemini, Flame's verdicts): weights, not shares (and
+//   Siggy's guess about her own number turns out half right); "at most k friendships", scoped to
+//   layers that listen only to friends; over-smoothing is losing the differences; Kipf & Welling's
+//   factor written out; the friendship switch under the map; a shorter goal and lead; DeGroot's
+//   members can weigh their own opinion; GraphSAGE and GAT in Read more.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the graphnet widget. toy.js wires the
 // bench; this file lays it out. Every number the copy states about the web (the center, the
@@ -32,7 +37,9 @@ const ok = f.radius === 4 && same(f.centers, ["Tofu", "Nori", "Olive"]) && f.sig
   && f.siggyPercents3[2] === "25%" && f.siggyShares3[2] > f.siggyShares3[0]
   && f.under01 === 25 && f.under001 === 77 && f.settle.toFixed(2) === "4.98" && f.plain.toFixed(2) === "4.83"
   && f.afterCutSiggyPepper === 7 && f.weightTotal === 44 && f.campsAt.every((c) => c.opinions > 0 && c.news > 0 && c.news <= 200)
-  && f.tenAt("Pepper").toFixed(2) === "1.14" && f.tenAt("Pip").toFixed(2) === "0.45";
+  && f.tenAt("Pepper").toFixed(2) === "1.14" && f.tenAt("Pip").toFixed(2) === "0.45"
+  && f.newsAt("Pepper").toFixed(2) === "11.36" && f.newsAt("Pip").toFixed(2) === "4.55"
+  && f.strangerPairs === 1225 && f.twoWays.length === 1 && f.siggyPercents3[0] === "23%";
 if (!ok) throw new Error(`WIRING FAILURE: Toy 10.1's world no longer behaves as the page says: ${JSON.stringify({ ...f, tenAt: undefined }).slice(0, 700)}`);
 const codeLines = code.trimEnd().split("\n").length;
 const longestCamp = Math.max(...f.campsAt.map((c) => c.news));
@@ -42,7 +49,7 @@ const chain = [10, 30, 50, 70];
 <ToyShell slug="message-passing"
   together="Playing together? One of you guesses who'll hear next; the other presses One round."
   goal={GOAL}
-  lead="Underneath is message passing, the engine inside most graph neural networks: every member of a network listens to its neighbors, round after round. You'll see why each round reaches exactly one friendship further, where a cat's number really comes from, and why talking too long washes everyone's numbers into one (over-smoothing)."
+  lead="Underneath is message passing, the engine inside most graph neural networks: every member listens to its neighbors, round after round. You'll see why each round reaches one friendship further, and why talking too long washes everyone's numbers into one."
   description="A free toy about message passing on a graph: pass news from cat to cat one round at a time, see why rounds are hops, and watch over-smoothing wash every number into one.">
   <div slot="goal" class="goal-card label" aria-label="The goal: Siggy's news spreads one friendship each round. Count the rounds to reach every cat, then add a friendship to make it faster.">
     <div class="goal-group"><b>ONE FRIENDSHIP A ROUND</b>
@@ -85,6 +92,11 @@ const chain = [10, 30, 50, 70];
             <button class="btn" id="mp-fifty" type="button">50 rounds</button>
             <button class="link-btn" id="mp-restart" type="button">Back to <span class="mp-wide">round </span>0</button>
           </div>
+          <div class="mp-editbar" data-group="edit">
+            <label class="mp-switch"><input type="checkbox" id="editing" />Change friendships</label>
+            <button class="link-btn" id="mp-reset-friends" type="button">Put them back</button>
+            <span class="mp-edit-msg" id="mp-last-edit" aria-live="polite"></span>
+          </div>
           <div class="mp-tracker" data-group="jobs">
             <span class="k">Jobs</span>
             {JOBS.map((j) => <span class="mp-badge" data-job-key={j.key} data-found="false" role="img" aria-label={`${j.name}: not yet`}>{j.name} <small>{j.short}</small><i aria-hidden="true"></i></span>)}
@@ -94,6 +106,7 @@ const chain = [10, 30, 50, 70];
             <span class="gn-key"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="7" width="12" height="8" class="k-fill" /></svg>fill: its number</span>
             <span class="gn-key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" class="k-ring" /></svg>ring: <span id="mp-ring-key">has heard</span></span>
             <span class="gn-key" id="mp-tag-key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" class="k-tag" /><text x="9" y="12.5" text-anchor="middle">2</text></svg>tag: friendships from <span id="mp-tag-from">Siggy</span></span>
+            <span class="gn-key" data-group="edit"><svg viewBox="0 0 18 18" aria-hidden="true"><line x1="2" y1="6" x2="16" y2="6" stroke="#357526" stroke-width="2.4" stroke-dasharray="4 2" /><line x1="2" y1="13" x2="16" y2="13" stroke="#cf690f" stroke-width="1.4" stroke-dasharray="2 3" /></svg>green: new friendship · orange dots: cut</span>
             <span class="gn-key" id="mp-src-key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6" class="k-src" /></svg>green: the news cat</span>
           </p>
           <figcaption><b>Fig. 1.</b> Twelve cats and their friendships. Each round, every cat takes the average of its own number and its friends' numbers, all at once. The printed number is the cat's number; “&lt;.01” means above 0 but under 0.01.</figcaption>
@@ -127,8 +140,8 @@ const chain = [10, 30, 50, 70];
             <p class="mp-sum" id="mp-sum"></p>
             <p class="mp-p" id="mp-reach"></p>
             <table class="mp-table">
-              <caption class="sr">How much of each cat's starting number is inside the picked cat's number now</caption>
-              <thead><tr><th scope="col">Starting number from</th><th scope="col">Friendships away</th><th scope="col">Share</th></tr></thead>
+              <caption class="sr">The weight each cat's starting number has in the picked cat's number now</caption>
+              <thead><tr><th scope="col">Starting number of</th><th scope="col">Friendships away</th><th scope="col">Weight</th></tr></thead>
               <tbody id="mp-shares"></tbody>
             </table>
             <p class="mp-p" id="mp-shares-rest"></p>
@@ -147,10 +160,8 @@ const chain = [10, 30, 50, 70];
 
           <fieldset class="group" data-group="edit">
             <legend>Change the friendships <span>· changing one starts over</span></legend>
-            <p class="mp-switch"><label><input type="checkbox" id="editing" />Change friendships: tap two cats to join them, or to cut them apart</label></p>
-            <p class="mp-p" id="mp-last-edit" aria-live="polite"></p>
+            <p class="mp-p">Switch on <i>Change friendships</i> under the map, then tap two cats: friends get cut apart, and strangers become friends.</p>
             <p class="mp-p" id="mp-changes"></p>
-            <div class="mp-btns"><button class="link-btn" id="mp-reset-friends" type="button">Put the friendships back</button></div>
             <p class="mp-switch"><label><input type="checkbox" id="count-self" checked />Each cat counts its own number too</label></p>
           </fieldset>
 
@@ -188,9 +199,9 @@ const chain = [10, 30, 50, 70];
         <ul class="more">
           <li>Get Siggy's news to every cat in 3 rounds with one new friendship. We tried all {f.strangers} friendships that aren't there yet: exactly {f.threeWays.length} does it.</li>
           <li>Three cats tie for slowest gossip, needing {f.diameter} rounds to reach everyone. Which three? Why those?</li>
-          <li>Pick “Everyone's opinions”, set every cat's start to 0 except Pepper, who gets 10. Where does everyone settle? Now try it with Pip holding the 10 instead. Why is Pip's settling point less than half of Pepper's?</li>
+          <li>Start the news at Pepper and press 50 rounds a few times. Where does everyone settle? Now start it at Pip. Why does Pip's news settle at less than half of Pepper's?</li>
           <li>Cut Waffle and Clove apart, so Clove and Pip only have each other. Switch off “each cat counts its own number too” and play opinions. What do Clove and Pip do, round after round?</li>
-          <li>Cut the friendship between Luna and Tofu and watch the spread. Which side settles faster, the five cats or the seven? Why might a long tail of friends slow things down?</li>
+          <li>Two new friendships, and Siggy's news reaches every cat in 2 rounds? We tried all {f.strangerPairs.toLocaleString("en-US")} pairs of new friendships: exactly {f.twoWays.length} pair does it. Which?</li>
         </ul>
       </div>
     </section>
@@ -199,8 +210,8 @@ const chain = [10, 30, 50, 70];
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You ran <em>message passing.</em></h2>
-        <p style="margin-top:14px">Each round, every cat heard its friends' numbers and took the average with its own, all at once. That's one round of message passing, the step at the heart of a graph neural network: the numbers a cat hears are its messages, and combining them is its update. Because news can only cross one friendship per round, k rounds reach exactly the cats within k friendships. A network with 3 layers hears from 3 friendships away and no farther, which is why the center of the web was the fastest gossip and one well-placed friendship cut Siggy's trip from {f.siggyFar} rounds to {MATCH_ROUNDS} or fewer.</p>
-        <p>Then you kept talking, and every cat's number drifted to the same value: an average in which a cat with more friends counts a little more. That washing-out is over-smoothing. Only a group with no friendship across to the rest kept its own number. A real graph neural network does the same rounds with many numbers per member and weights it learns for each round (Toy 10.2 adds the weights). You did it with one number and a pencil-sized rule.</p>
+        <p style="margin-top:14px">Each round, every cat heard its friends' numbers and took the average with its own, all at once. That's one round of message passing, the step at the heart of most graph neural networks: the numbers a cat hears are its messages, and combining them is its update. Because news crosses at most one friendship per round, k rounds reach exactly the cats within k friendships. That's why the middle of the web was the fastest gossip, and why one well-placed friendship cut Siggy's trip from {f.siggyFar} rounds to {MATCH_ROUNDS} or fewer. In a network whose layers each listen only to neighbors, 3 layers can draw on members at most 3 friendships away.</p>
+        <p>Then you kept talking, and every cat's number drifted to the same value: an average in which a cat with more friends counts a little more. Every starting opinion still counted, but you could no longer tell the cats apart. That washing-out of differences is over-smoothing, and it's one reason many graph networks stop after two or three rounds. Only a group with no friendship across to the rest kept its own number. Many graph neural networks carry several numbers per member and learn how to transform and combine them (Toy 10.2 adds weights). Your cats followed one fixed rule, and nothing was trained.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -213,7 +224,7 @@ const chain = [10, 30, 50, 70];
             <tr><td>one round</td><td>k → k + 1</td><td>one layer (one message-passing step)</td></tr>
             <tr><td>friendships away</td><td>hops</td><td>the k-hop neighborhood (receptive field)</td></tr>
             <tr><td>counting itself</td><td>A + I</td><td>a self-loop</td></tr>
-            <tr><td>everyone the same</td><td></td><td>over-smoothing</td></tr>
+            <tr><td>cats you can't tell apart</td><td></td><td>over-smoothing (differences washed out)</td></tr>
           </tbody>
         </table>
       </div>
@@ -228,22 +239,22 @@ const chain = [10, 30, 50, 70];
           <summary>The rule, as a formula</summary>
           <p>Write the friendships as a grid A (A<sub>ij</sub> = 1 if cats i and j are friends), let d<sub>i</sub> be cat i's number of friends, and put the numbers in a column h. One round is</p>
           <p class="math">h<sub>i</sub> ← (h<sub>i</sub> + Σ<sub>j ∈ N(i)</sub> h<sub>j</sub>) / (d<sub>i</sub> + 1),  that is,  h ← (D + I)<sup>−1</sup>(A + I) h</p>
-          <p>where D holds the friend counts on its diagonal and I is the identity (the “counting itself” part, a self-loop on every cat). Switch counting off and it's h ← D<sup>−1</sup>A h. Thomas Kipf and Max Welling's graph convolutional network (2017) adds the same self-loops, A + I, but scales each friendship by the square root of both cats' friend counts and multiplies by weights it learns; GraphSAGE's “convolutional” variant (Hamilton, Ying and Leskovec, 2017) averages a node with its neighbors much as we do. Real networks hold many numbers per node and put a learned weight matrix and a bend (a nonlinearity) into every round. Toy 10.2 adds the weights.</p>
+          <p>where D holds the friend counts on its diagonal and I is the identity (the “counting itself” part, a self-loop on every cat). Switch counting off and each cat averages its friends only, h ← D<sup>−1</sup>A h (a cat with no friends keeps its number). Thomas Kipf and Max Welling's graph convolutional network (2017) adds the same self-loops, A + I, but divides each connection, the self-loop included, by √((d<sub>i</sub> + 1)(d<sub>j</sub> + 1)), and then multiplies by weights it learns. GraphSAGE's “convolutional” variant (William Hamilton, Rex Ying and Jure Leskovec, 2017) averages a node with its neighbors much as we do. Most graph neural networks carry several numbers per node and learn how to transform and combine them; many also put a bend (a nonlinearity) in each round. Toy 10.2 adds the weights.</p>
           <p>Aggarwal sets out this general framework in §10.3, with the neighborhood function in §10.3.1. In Justin Gilmer and colleagues' words (2017), each round has “message functions” and “vertex update functions”, and a hidden state at each node “updated based on messages”.</p>
         </details>
         <details class="deep">
           <summary>Why rounds are hops, exactly</summary>
-          <p>A cat's new number uses only its own and its friends' old numbers, so in one round information can cross one friendship and no more. After k rounds a cat's number depends only on cats within k friendships. Keyulu Xu and colleagues (2019): “After k iterations of aggregation, a node is represented by its transformed feature vector, which captures the structural information within the node's k-hop neighborhood.” Kipf and Welling put it for their layers: a model with K layers depends on the “Kth-order neighborhood”.</p>
-          <p>It works the other way too, here: every number is non-negative and every cat counts itself, so once a cat has heard, its number never drops back to 0. Our tests check, for every one of the 12 starting cats and every round, that the cats whose number isn't 0 are exactly the cats within that many friendships. (Within reach doesn't mean everyone counts equally: in step 4, Pepper's start made up {f.siggyPercents3[2]} of Siggy's number after three rounds and Tofu's only {f.siggyPercents3[5]}.)</p>
+          <p>A cat's new number uses only its own and its friends' old numbers, so in one round information can cross one friendship and no more. After k rounds a cat's number depends only on cats within k friendships. Keyulu Xu and colleagues (2019): “After k iterations of aggregation, a node is represented by its transformed feature vector, which captures the structural information within the node's k-hop neighborhood.” Kipf and Welling put it for their layers: a model with K layers depends on the “Kth-order neighborhood”. That's an upper limit for layers that each listen only to immediate neighbors; a network can still learn to ignore what reaches it, and some designs reach farther in one step.</p>
+          <p>Here it works the other way too: every number is non-negative and every cat counts itself, so once a cat has heard, its number never drops back to 0. Our tests check, for every one of the 12 starting cats and every round, that the cats whose number isn't 0 are exactly the cats within that many friendships. After k rounds a cat's number is a weighted average of the starting numbers, and within reach doesn't mean equal weight: after three rounds, Pepper's start has weight {(f.siggyShares3[2]).toFixed(2)} in Siggy's number, her own {(f.siggyShares3[0]).toFixed(2)}, Tofu's {(f.siggyShares3[5]).toFixed(2)}. A weight is influence (how much Siggy's number rises if that start rises by 1); what a start adds right now is weight × start, and with opinion set 1 Siggy's own start (9) adds a hair more than Pepper's (8).</p>
         </details>
         <details class="deep">
           <summary>Over-smoothing, and when it happens</summary>
-          <p>Keep averaging, each cat counting itself, on a group joined by friendships, and every number ends at the same value: the starting numbers averaged with each cat counted once for itself and once per friend (Σ(d<sub>i</sub> + 1)h<sub>i</sub> / Σ(d<sub>j</sub> + 1)). It's the same fact as a random walk settling into its long-run pattern (David Levin, Yuval Peres and Elizabeth Wilmer's textbook proves it as a convergence theorem). On opinion set 1 the cats head for {f.settle.toFixed(2)} while the plain average is {f.plain.toFixed(2)}; every cat is within 0.1 of every other from round {f.under01}, and within 0.01 from round {f.under001}.</p>
-          <p>The conditions matter. Groups with no friendship between them settle separately (your two camps). Without counting itself, a group that splits into two sides with friendships only across (two cats who have only each other, say) can swap numbers forever: try it in More to try. In 2018 Qimai Li, Zhichao Han and Xiao-Ming Wu showed that “the graph convolution of the GCN model is actually a special form of Laplacian smoothing, which is the key reason why GCNs work, but it also brings potential concerns of over-smoothing with many convolutional layers.” Their proof is for the smoothing step on its own, with no learned weights or bends in between, on graphs with no two-sided group of that kind (self-loops rule those out). Kenta Oono and Taiji Suzuki (2020) extended it to networks with weights and ReLU, when the weights are small enough. So deep graph networks <i>can</i> over-smooth; how fast depends on the graph and the weights. Kipf and Welling found two or three layers worked best on the citation networks they tested, and a 2023 survey by T. Konstantin Rusch, Michael Bronstein and Siddhartha Mishra calls fixing over-smoothing “necessary but not sufficient” for building deep ones.</p>
+          <p>Keep averaging, each cat counting itself, on a group joined by friendships, and every number ends at the same value, though every starting number still counts toward it: the starting numbers averaged with each cat counted once for itself and once per friend (Σ(d<sub>i</sub> + 1)h<sub>i</sub> / Σ(d<sub>j</sub> + 1)). It's the same fact as a random walk settling into its long-run pattern (David Levin, Yuval Peres and Elizabeth Wilmer's textbook proves it as a convergence theorem). On opinion set 1 the cats head for {f.settle.toFixed(2)} while the plain average is {f.plain.toFixed(2)}; every cat is within 0.1 of every other from round {f.under01}, and within 0.01 from round {f.under001}.</p>
+          <p>The conditions matter. Groups with no friendship between them settle separately (your two camps). Without counting itself, a group that splits into two sides with friendships only across (two cats who have only each other, say) can swap numbers forever: try it in More to try. In 2018 Qimai Li, Zhichao Han and Xiao-Ming Wu showed that “the graph convolution of the GCN model is actually a special form of Laplacian smoothing, which is the key reason why GCNs work, but it also brings potential concerns of over-smoothing with many convolutional layers.” Their proof is for the smoothing step on its own, with no learned weights or bends in between, on graphs with no two-sided group of that kind (self-loops rule those out). Kenta Oono and Taiji Suzuki (2020) extended it to networks with weights and ReLU, when the weights are small enough. So deep graph networks <i>can</i> over-smooth; how fast depends on the graph and the weights. Kipf and Welling found two or three layers worked best on the citation networks they tested, GraphSAGE's authors used two, and a 2023 survey by T. Konstantin Rusch, Michael Bronstein and Siddhartha Mishra calls fixing over-smoothing “necessary but not sufficient” for building deep ones.</p>
         </details>
         <details class="deep">
           <summary>Message passing and attention</summary>
-          <p>In attention (Toys 12.1 and 12.2), each word works out for itself how much to take from every other word. Here the friendships fix the shares: a cat takes an equal share from itself and each friend, and nothing from anyone else. Graph attention networks (Petar Veličković and colleagues, 2018) mix the two, letting each node learn how much each neighbor counts. Aggarwal covers them in §12.2.8.</p>
+          <p>In attention (Toys 12.1 and 12.2), each word works out for itself how much to take from every other word. Here the friendships fix the weights: in one round a cat gives equal weight to itself and each friend, and none to anyone else. Graph attention networks (Petar Veličković and colleagues, 2018) mix the two, letting each node learn how much each neighbor counts. Aggarwal covers them in §12.2.8.</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>
@@ -253,6 +264,8 @@ const chain = [10, 30, 50, 70];
             <li>Qimai Li, Zhichao Han and Xiao-Ming Wu, “Deeper insights into graph convolutional networks for semi-supervised learning,” AAAI 2018, <a href="https://doi.org/10.1609/aaai.v32i1.11604">doi:10.1609/aaai.v32i1.11604</a>.</li>
             <li>Kenta Oono and Taiji Suzuki, “Graph neural networks exponentially lose expressive power for node classification,” ICLR 2020, <a href="https://arxiv.org/abs/1905.10947">arXiv:1905.10947</a>.</li>
             <li>Keyulu Xu, Weihua Hu, Jure Leskovec and Stefanie Jegelka, “How powerful are graph neural networks?,” ICLR 2019, <a href="https://arxiv.org/abs/1810.00826">arXiv:1810.00826</a>.</li>
+            <li>William L. Hamilton, Rex Ying and Jure Leskovec, “Inductive representation learning on large graphs” (GraphSAGE), NeurIPS 2017, <a href="https://arxiv.org/abs/1706.02216">arXiv:1706.02216</a>.</li>
+            <li>Petar Veličković, Guillem Cucurull, Arantxa Casanova, Adriana Romero, Pietro Liò and Yoshua Bengio, “Graph attention networks,” ICLR 2018, <a href="https://arxiv.org/abs/1710.10903">arXiv:1710.10903</a>.</li>
             <li>Justin Gilmer, Samuel S. Schoenholz, Patrick F. Riley, Oriol Vinyals and George E. Dahl, “Neural message passing for quantum chemistry,” ICML 2017, <a href="https://proceedings.mlr.press/v70/gilmer17a.html">PMLR 70:1263–1272</a>.</li>
             <li>T. Konstantin Rusch, Michael M. Bronstein and Siddhartha Mishra, “A survey on oversmoothing in graph neural networks” (2023), <a href="https://arxiv.org/abs/2303.10993">arXiv:2303.10993</a>.</li>
             <li>David A. Levin and Yuval Peres, with Elizabeth L. Wilmer, <i>Markov Chains and Mixing Times</i>, 2nd ed. (AMS, 2017), <a href="https://pages.uoregon.edu/dlevin/MARKOV/mcmt2e.pdf">free author copy</a>, Theorem 4.9.</li>
@@ -283,7 +296,7 @@ const chain = [10, 30, 50, 70];
           <p class="k"><b>From Rummage's history drawer</b> · 1974</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A committee that talks until it agrees.</h2>
           <p style="margin-top:8px">Decades before graph neural networks, the statistician Morris DeGroot asked how a group of people could reach agreement. His 1974 paper, “Reaching a Consensus,” imagines “a group of individuals who must act together as a team or committee,” each with an opinion of their own, and its summary promises “a model ... which describes how the group might reach agreement ... by pooling their individual opinions.”</p>
-          <p>Later writers describe his model as each member replacing their opinion, again and again, with a weighted average of other members' opinions: very nearly what your cats did. In a committee, agreeing is the goal. In a graph neural network, where each member's own number is the thing worth keeping, the same pull toward agreement is the problem called over-smoothing.</p>
+          <p>Later writers describe his model as each member replacing their opinion, again and again, with a weighted average of the group's opinions, which can include their own: very nearly what your cats did. In a committee, agreeing is the goal. In a graph neural network, where each member's own number is the thing worth keeping, the same pull toward agreement is the problem called over-smoothing.</p>
         </div>
       </div>
     </section>

@@ -1,5 +1,5 @@
 // listen.js · message passing, the way Toy 10.1 does it.
-// v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+// v0.2 · 24DEC2026 · Flame Johnson (graph builder)
 //
 // Each cat holds a number. In one round every cat hears its
 // friends' numbers (the messages) and takes the average of
@@ -31,21 +31,29 @@ export function runRounds(nums, friends, k, countSelf = true) {
   return out;
 }
 
-/** Whose starting numbers are inside cat i's number after k
- *  rounds: every cat within k friendships of it, no farther. */
-export function heardFrom(friends, i, k) {
+/** Whose starting numbers are in cat i's number after k rounds.
+ *  Counting itself, that's every cat within k friendships. Not
+ *  counting itself, a cat hears only from cats exactly one step
+ *  further on each round, so it can lose touch with some. */
+export function heardFrom(friends, i, k, countSelf = true) {
   let reached = new Set([i]);
   for (let r = 0; r < k; r++) {
-    const next = new Set(reached);
-    for (const c of reached) for (const f of friends[c]) next.add(f);
+    const next = new Set();
+    for (const c of reached) {
+      // the same rule as oneRound: itself (if counted), its
+      // friends, or, with neither, its own number again
+      if (countSelf || friends[c].length === 0) next.add(c);
+      for (const f of friends[c]) next.add(f);
+    }
     reached = next;
   }
   return [...reached].sort((a, b) => a - b);
 }
 
-/** How much of each cat's starting number is in cat i's number
- *  after k rounds. Start cat j alone at 1 and everyone else at
- *  0: whatever cat i ends up with is j's share. */
+/** The weight each cat's starting number has in cat i's number
+ *  after k rounds (cat i's number is a weighted average of the
+ *  starts). Start cat j alone at 1 and everyone else at 0:
+ *  whatever cat i ends up with is j's weight. */
 export function shares(friends, i, k, countSelf = true) {
   return friends.map((_, j) => {
     const start = friends.map((__, c) => (c === j ? 1 : 0));
