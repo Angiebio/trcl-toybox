@@ -1,0 +1,313 @@
+---
+// convolution.astro · Toy 9.1, "Sliding Filters": slide a 3-by-3 filter across Siggy's portrait.
+// v0.1 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+//
+// Practical: the nine-part page from BUILDING-A-TOY.md around the pixel widget (src/widgets/
+// pixels/, with its new conv.js and Siggy's portrait in pictures.js): the goal with a picture of
+// it, Siggy's tour, the picture and its map, the filter, one spot up close, three test squares,
+// the challenge (two finders), what just happened, the science below, the file the toy runs,
+// and Rummage's 1959 story. The numbers in the science section are worked out here at build
+// time from the toy's own files, and tests/convolution.test.js checks every claim they make.
+//
+// Philosophical: the cat in this chapter is real. Hubel and Wiesel learned how seeing starts from
+// cats' brain cells, and a kitten is our guide. The page tells that story the way the papers do:
+// cells that cared about a line's angle and place, not "edge detectors", and a network that
+// borrowed the idea decades later.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import { STEPS } from "../toys/convolution/steps.js";
+import { FILTERS, PROBES, RANGE, CHALLENGE, SIZE, K, SIGGY, SPOTS, finds, rowSums, colSums, lineKinds } from "../toys/convolution/world.js";
+import { slide } from "../toys/convolution/filter.js";
+import { toRows } from "../widgets/pixels/grid.js";
+import { GOAL } from "../toys/convolution/guide.js";
+import filterSrc from "../toys/convolution/filter.js?raw";
+import "../styles/widgets/pixels.css";
+import "../styles/widgets/conv.css";
+
+const M = SIZE - K + 1;
+const n = (x: number) => x.toLocaleString("en-US");
+const PLACES = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
+
+// Every filter made of −1, 0 and 1, tried at build time: how many are up-and-down finders, and
+// whether every one of them has rows that add up to 0 (the science section says so).
+// It also checks the whisker sentence: out along her whiskers, every up-and-down finder says 0.
+const portrait = toRows(SIGGY());
+let tried = 0, upDown = 0, ruleHolds = true;
+for (let code = 0; code < 3 ** 9; code++) {
+  const f = [0, 1, 2].map((i) => [0, 1, 2].map((j) => (Math.floor(code / 3 ** (i * 3 + j)) % 3) - 1));
+  tried++;
+  const isFinder = finds(f).updown;
+  if (isFinder) {
+    upDown++;
+    const m = slide(portrait, f);
+    if (!SPOTS.whisker.every(([r, c]) => m[r][c] === 0)) ruleHolds = false;
+  }
+  const predicted = rowSums(f).every((s) => s === 0) && colSums(f).some((s) => s !== 0);
+  if (predicted !== isFinder) ruleHolds = false;
+}
+if (!ruleHolds || upDown === 0) throw new Error("WIRING FAILURE: the page's row rule no longer matches the test squares");
+// None of the drawer's filters may pass a test (presets never pre-solve the challenge).
+for (const f of Object.values(FILTERS)) {
+  const r = finds(f.rows);
+  if (r.updown || r.side) throw new Error(`WIRING FAILURE: the drawer's ${f.name} filter solves the challenge`);
+}
+const shared = SIZE * SIZE * M * M;
+
+// The goal card: Siggy's inked squares, sorted into up-and-down lines and side-to-side ones.
+const kinds = lineKinds();
+const cells = (want: string[]) => kinds.flatMap((row, r) => row.map((k, c) => (want.includes(k) ? `M${c} ${r}h1v1h-1z` : ""))).join("");
+const codeLines = filterSrc.trimEnd().split("\n").length;
+---
+<ToyShell slug="convolution"
+  goal={GOAL}
+  lead="The filter is nine numbers in a little window that slides across the picture and makes a new picture, the map. It's the basic part of the networks that see pictures (convolutional neural networks). Press Start, then Slide. When you've found the first filter, find one for her whiskers."
+  together="Playing together? One of you changes a filter number; the other predicts which parts of Siggy will light up on the map. Then swap."
+  description="A free toy about convolution: slide a 3-by-3 filter across Siggy the kitten's portrait, build its map one sum at a time, and find filters for up-and-down lines and for whiskers.">
+  <div slot="goal" class="goal-card label cv1-goal" aria-label="The goal, pictured: in Siggy's portrait, light up the up-and-down lines, the sides of her head, and leave the side-to-side lines, like her whiskers, dark.">
+    <div class="goal-group"><b>THE GOAL: THESE LINES, NOT THOSE</b>
+      <div class="cv1-goal-pics">
+        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true" shape-rendering="crispEdges">
+          <path d={cells(["other", "side"])} fill="rgba(74,8,115,0.22)" />
+          <path d={cells(["updown", "both"])} fill="#f5841f" />
+        </svg>
+        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true" shape-rendering="crispEdges">
+          <path d={cells(["other", "updown"])} fill="rgba(74,8,115,0.22)" />
+          <path d={cells(["side", "both"])} fill="#8c60e0" />
+        </svg>
+      </div>
+    </div>
+    <p class="cv1-goal-note">Light up the <span class="w">orange</span> up-and-down lines. Leave the <span class="c">lilac</span> side-to-side ones, like her whiskers, dark. Her slanted ears can do what they like.</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig cv-stage">
+          <div class="cv-pair">
+            <div class="cv-cell">
+              <span class="k"><b>Picture</b> · {SIZE} × {SIZE}</span>
+              <div class="cv-padwrap">
+                <canvas id="pad" class="px-pad" width="256" height="256" role="application" aria-roledescription="drawing pad"
+                  aria-label={`Siggy's portrait, ${SIZE} by ${SIZE} squares. The orange box is the filter's window. You can draw here.`} aria-describedby="pad-help"></canvas>
+              </div>
+            </div>
+            <span class="cv-arrow" aria-hidden="true">→</span>
+            <div class="cv-cell">
+              <span class="k"><b>Map</b> · {M} × {M}</span>
+              <div class="cv-mapwrap" style={`width:calc(var(--cell) * ${M})`}>
+                <canvas id="map" class="px-view cv-view" width="337" height="337" tabindex="0" role="img"
+                  aria-label={`The filter's map, ${M} by ${M} squares. Tap or use the arrow keys to pick a square and see the sum that made it.`} aria-describedby="spot-sum"></canvas>
+                <p class="cv-empty" id="map-empty">Press Slide</p>
+              </div>
+            </div>
+          </div>
+          <div class="cv-tools">
+            <button class="btn orange cv-go" type="button" id="slide">Slide</button>
+            <span class="cv-tools" data-show="draw" role="group" aria-label="Drawing tools">
+              <span class="acts">
+                <label><input type="radio" name="tool" value="pen" data-tool checked /><span>Pen</span></label>
+                <label><input type="radio" name="tool" value="eraser" data-tool /><span>Eraser</span></label>
+              </span>
+              <button class="btn cv-btn" type="button" id="undo">Undo</button>
+              <button class="btn cv-btn" type="button" id="clear">Clear</button>
+              <button class="btn cv-btn" type="button" id="siggy">Siggy</button>
+            </span>
+          </div>
+          <figcaption class="cv-foot">
+            <span class="k">Finders:</span>
+            {CHALLENGE.map((c) => <span class="cv-chip" data-find={c.key} data-name={c.name} role="img">{c.key === "updown" ? "up-and-down" : "side-to-side"}<i aria-hidden="true"></i></span>)}
+            <b id="goal-count">0 of 2</b>
+            <p class="cv-legend">On the map: <span class="w">orange</span> is a total above 0, <span class="c">lilac</span> below 0, paper exactly 0.</p>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+        <p class="sr" id="pad-help">To draw with the keyboard: arrow keys move the pen, Shift with an arrow moves four squares, Space or Enter puts the pen down or lifts it, Escape lifts it.</p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="filter">
+            <legend>The filter <span>· nine numbers, {RANGE.min} to {RANGE.max} (the kernel's weights)</span></legend>
+            <div class="cv1-filter">
+              {PLACES.map((place, k) => {
+                const ij = `${Math.floor(k / 3)},${k % 3}`;
+                return (
+                  <div class="cv-w" role="group" aria-label={`The ${place} number`}>
+                    <button type="button" data-dec={ij} aria-label={`Lower the ${place} number`}>−</button>
+                    <output data-w={ij} aria-live="off">0</output>
+                    <button type="button" data-inc={ij} aria-label={`Raise the ${place} number`}>+</button>
+                  </div>
+                );
+              })}
+            </div>
+            <p class="cv-sum" id="filter-sum"></p>
+            <div class="cv-drawer"><span class="k">Siggy's filter drawer:</span>
+              {Object.entries(FILTERS).map(([key, f]) => <button class="btn cv-btn" type="button" data-preset={key}>{f.name}</button>)}
+            </div>
+            <p class="cv-note" id="scale"></p>
+          </fieldset>
+
+          <fieldset class="group" data-group="spot">
+            <legend>One spot, up close <span>· picture square × filter number, then add (a dot product)</span></legend>
+            <p class="cv-note" id="spot-where" style="margin-top:2px"></p>
+            <div class="cv1-spot" aria-label="The nine products at this spot">
+              {PLACES.map((place) => (
+                <div data-p role="group" aria-label={place}><span data-ink>0</span> × <span data-wt>0</span><b>= <span data-prod>0</span></b></div>
+              ))}
+            </div>
+            <p class="cv1-total"><strong id="spot-total">0</strong><span id="spot-sum"></span></p>
+          </fieldset>
+
+          <fieldset class="group" data-group="tests">
+            <legend>Three test squares <span>· what the filter says on each</span></legend>
+            <div class="cv1-tests">
+              {PROBES.map((p) => (
+                <figure>
+                  <figcaption>{p.name}</figcaption>
+                  <div class="cv1-probe">
+                    <canvas data-probe-pic={p.key} class="px-view cv-view" width="73" height="73" role="img" aria-label={`Test square: ${p.name.toLowerCase()}`}></canvas>
+                    <span aria-hidden="true">→</span>
+                    <canvas data-probe-map={p.key} class="px-view cv-view" width="73" height="73" aria-hidden="true"></canvas>
+                  </div>
+                  <output data-probe-val={p.key}>0</output>
+                </figure>
+              ))}
+            </div>
+            <p class="cv1-verdict" id="verdict" aria-live="polite"></p>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Two finders, <em>by hand.</em></h2>
+        <p class="lead">Change the filter's numbers next to the picture until it passes one of these. Each row checks itself against the three test squares, and so does the tracker under the picture. It has to be a filter you changed yourself; the ones in Siggy's drawer don't pass either test.</p>
+        <div class="cv-rows" role="list">
+          {CHALLENGE.map((c) => (
+            <div class="cv-row" role="listitem" data-find-row={c.key}>
+              <div>
+                <p class="name">{c.name}</p>
+                <p class="needs">It {c.needs}.</p>
+                <p class="yours" data-yours>not found yet</p>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Make an up-and-down finder that turns the left side of Siggy's head orange and the right side lilac. Now swap the colors, changing as few numbers as you can.</li>
+          <li>Build a slant finder for her ears that says 0 on all three test squares. Is it possible? (It is. What do its rows and its columns each add up to?)</li>
+          <li>What does a filter whose numbers add up to more than 0 do on flat ink? Less than 0?</li>
+          <li>Clear the picture and draw a 7. Which of your finders lights up its slanted stroke: one, both, or neither?</li>
+          <li>Find two different up-and-down finders. Do their maps of Siggy look the same?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You built a feature detector.</h2>
+        <p style="margin-top:14px">At every spot where it fit, your filter multiplied the nine squares under it by its nine numbers and added them up. That gave one number per spot, and together they made the map. The same nine numbers were used everywhere, so whatever the filter noticed, it noticed it anywhere in the picture.</p>
+        <p>Then you chose those numbers so the map answers one question: is there an up-and-down line here? In a convolutional network, the first layer holds many filters like yours, each making its own map. The difference is that nobody types the numbers in. Training finds them, by the same nudging you've met in earlier toys.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>the filter</td><td>W (3 × 3)</td><td>a kernel, or filter (its numbers are weights)</td></tr>
+            <tr><td>one spot's sum</td><td>Σ x · w</td><td>a dot product over the receptive field</td></tr>
+            <tr><td>the window</td><td></td><td>the receptive field of one map square</td></tr>
+            <tr><td>sliding it everywhere</td><td>x ⋆ W</td><td>convolution (strictly, cross-correlation)</td></tr>
+            <tr><td>the map</td><td>{M} × {M}</td><td>a feature map, or activation map</td></tr>
+            <tr><td>the same nine numbers everywhere</td><td></td><td>weight sharing (parameter sharing)</td></tr>
+            <tr><td>an up-and-down finder</td><td></td><td>a vertical edge detector</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.</p>
+        <details class="deep">
+          <summary>The sum, written down</summary>
+          <p>For a picture x and a 3-by-3 filter w, the map's square in row r and column c is</p>
+          <p class="math">map[r][c] = Σᵢ Σⱼ x[r + i][c + j] · w[i][j]&nbsp;&nbsp;(i, j = 0, 1, 2)</p>
+          <p>A 3-wide window fits {SIZE} − 3 + 1 = {M} times across a {SIZE}-wide picture, so the map is {M} by {M}. It shrinks by two squares each way; Toy 9.2, Padding and Strides, is about the edges.</p>
+          <p>Strictly, this is cross-correlation. Convolution in the mathematician's sense flips the filter first. Goodfellow, Bengio and Courville's <i>Deep Learning</i> puts it plainly: “Many machine learning libraries implement cross-correlation but call it convolution.” When a network learns its filters, the flip makes no difference: it simply learns the flipped numbers. For a hand-made filter like yours, flipping it only reverses which side of a line is orange.</p>
+        </details>
+        <details class="deep">
+          <summary>Why rows that add up to 0 ignore whiskers</summary>
+          <p>Slide a filter over a side-to-side line and, wherever it stops, the line lies under one row of the filter, or under none. So the sum is just that row's total. On flat ink, the sum is the total of all nine numbers. Both come out 0, everywhere, exactly when each row adds up to 0. The filter then lights up on an up-and-down line as long as at least one column doesn't add up to 0, because an up-and-down line lies under one column at a time. Turn the whole argument on its side for the whisker finder.</p>
+          <p>We checked it the slow way: all {n(tried)} filters made of −1, 0 and 1, run on the three test squares. {n(upDown)} of them are up-and-down finders, and the rule picks out exactly those, no more and no fewer.</p>
+          <p>The test squares use lines that run right across. In Siggy's portrait some side-to-side lines stop, like the ends of her chin, and where one stops, ink meets paper going sideways: a small up-and-down edge. So a good up-and-down finder can light up there. Out along her whiskers, past her head, it always says exactly 0: we checked every one of those {n(upDown)} filters.</p>
+        </details>
+        <details class="deep">
+          <summary>Nine numbers, used everywhere</summary>
+          <p>Your filter has 9 numbers and makes a map of {M * M} squares. If every map square had its own connection to every one of the picture's {SIZE * SIZE} squares, as in the fully connected layers of earlier toys, that would be {n(shared)} numbers. Sharing one small filter across every spot is what makes these networks practical for pictures, and it's why a filter finds a pattern wherever the pattern is. Yann LeCun's team put it this way in 1989: “All units in a plane share the same set of weights, thereby detecting the same feature at different locations.”</p>
+          <p>Real networks use many filters at once, each making its own map, and for color pictures each filter is 3 deep (red, green and blue). The next layer's filters slide over the stack of maps the first layer made, so they can find patterns made of patterns.</p>
+        </details>
+        <details class="deep">
+          <summary>Is this how a cat sees?</summary>
+          <p>A little, and the resemblance is part of the history. In 1959 David Hubel and Torsten Wiesel recorded single cells in the visual cortex of anesthetized cats. They found cells that responded best to a slit of light, a dark bar or an edge (“a boundary between light and darkness”) at one particular angle, in one particular patch of what the eye sees. In their words, “Effective driving of a unit required a stimulus specific in form, size, position and orientation.” In 1962 they sorted these cells into “simple” and “complex” ones.</p>
+          <p>A filter like yours is a cartoon of a simple cell: a small patch, an angle it prefers. It's a cartoon because real cells are much more than a weighted sum, and Hubel and Wiesel never called them edge detectors. Goodfellow and colleagues warn that “our cartoon picture of ‘simple cells’ and ‘complex cells’ might create a nonexistent distinction.” Toy 9.3, Pool It Down, meets the complex cells.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. The history and the cats are §9.1.1; the basic structure of a convolutional network, §9.2. (The 1st edition numbers these differently.)</li>
+            <li>David H. Hubel and Torsten N. Wiesel, “Receptive fields of single neurones in the cat's striate cortex,” <i>Journal of Physiology</i> 148 (1959): 574–591, <a href="https://doi.org/10.1113/jphysiol.1959.sp006308">doi:10.1113/jphysiol.1959.sp006308</a>.</li>
+            <li>David H. Hubel and Torsten N. Wiesel, “Receptive fields, binocular interaction and functional architecture in the cat's visual cortex,” <i>Journal of Physiology</i> 160 (1962): 106–154, <a href="https://doi.org/10.1113/jphysiol.1962.sp006837">doi:10.1113/jphysiol.1962.sp006837</a>.</li>
+            <li>David H. Hubel, “Evolution of ideas on the primary visual cortex, 1955–1978: a biased historical account,” Nobel lecture, 8 December 1981, <a href="https://www.nobelprize.org/prizes/medicine/1981/hubel/lecture/">nobelprize.org</a>.</li>
+            <li>Kunihiko Fukushima, “Neocognitron: a self-organizing neural network model for a mechanism of pattern recognition unaffected by shift in position,” <i>Biological Cybernetics</i> 36 (1980): 193–202, <a href="https://doi.org/10.1007/BF00344251">doi:10.1007/BF00344251</a>.</li>
+            <li>Yann LeCun and colleagues, “Backpropagation applied to handwritten zip code recognition,” <i>Neural Computation</i> 1, no. 4 (1989): 541–551, <a href="https://doi.org/10.1162/neco.1989.1.4.541">doi:10.1162/neco.1989.1.4.541</a>.</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), chapter 9, <a href="https://www.deeplearningbook.org/contents/convnets.html">free online</a>.</li>
+            <li>The fact packet behind this page: <a href="https://github.com/Angiebio/trcl-toybox/blob/main/research/toy-9.1-9.2-9.3-facts.md">research/toy-9.1-9.2-9.3-facts.md</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The whole filter, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs to make the map and the test squares' maps, with no machine-learning library: plain JavaScript you can read top to bottom. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="filter.js, the code the toy runs"><code>{filterSrc}</code></pre>
+            <figcaption><b>Fig. 1.</b> <code>filter.js</code>, imported into this page from the same file the bench uses. The picture, the drawer and the test squares are in <code>world.js</code> beside it.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1959</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The cell that wanted a line.</h2>
+          <p style="margin-top:8px">In the late 1950s, at Johns Hopkins, David Hubel and Torsten Wiesel were listening to single brain cells in the visual cortex of cats, under anesthesia. Each time a cell fired, it crackled through an audio monitor. They shone spots of light onto the cat's retina, and for weeks the cells would hardly respond.</p>
+          <p>Then, about a month in, came the surprise Hubel later described in his Nobel lecture. They were sliding a glass slide with a black dot on it into their instrument “when suddenly over the audiomonitor the cell went off like a machine gun.” The dot had nothing to do with it. The slide's edge was casting “a faint but sharp shadow, a straight dark line on a light background. That was what the cell wanted, and it wanted it, moreover, in just one narrow range of orientations.”</p>
+          <p>Their 1959 and 1962 papers mapped cells like it: each watched a small patch and cared about a line's angle. They shared the 1981 Nobel Prize in Physiology or Medicine with Roger Sperry. In 1980 Kunihiko Fukushima, in Tokyo, built a computer model on their idea, the neocognitron, with layers of “S-cells” and “C-cells” modeled on the simple and complex cells; it learned with no teacher at all. In 1989 Yann LeCun's team at Bell Labs trained shared filters like yours with backpropagation, to read handwritten zip codes. Siggy, reading over Rummage's shoulder, would like it noted that the cats were there first.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/convolution/toy.js";
+</script>

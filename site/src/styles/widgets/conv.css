@@ -1,0 +1,129 @@
+/* toybox.therealcat.ai · src/styles/widgets/conv.css
+   v0.1 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+
+   Practical: the benches of the three Chapter 9 toys (9.1 Sliding Filters, 9.2 Padding and
+   Strides, 9.3 Pool It Down), built on the pixel widget (.px-pad, .px-view from pixels.css,
+   imported alongside). Shared pieces are .cv-*; each toy's own are .cv1-*, .cv2-*, .cv3-*. The
+   picture and the map share one cell size (--cell, from the stage's own width through container
+   units), so a 16-square picture and its 14-square map line up square for square.
+
+   Philosophical: a picture and its map side by side is the whole chapter in one glance. They
+   should look like two specimens pinned on the same sheet of graph paper, at the same scale. */
+
+/* ---------- the stage: picture → map ---------- */
+.cv-stage { container-type: inline-size; display: grid; gap: 10px; }
+.cv-pair { --cell: min(16px, calc((100cqi - 64px) / 31)); display: flex; align-items: flex-end; justify-content: center; gap: 10px; }
+.cv-cell { display: grid; gap: 4px; justify-items: start; }
+.cv-cell > .k { font-size: 12.5px; white-space: nowrap; }
+.cv-cell > .k b { font-weight: 700; }
+.cv-arrow { font: 700 22px var(--sans); color: var(--ink-soft); align-self: center; margin-top: 18px; }
+.cv-padwrap { position: relative; width: calc(var(--cell) * 16); aspect-ratio: 1; }
+.cv-view { image-rendering: pixelated; cursor: pointer; }
+.cv-view:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+.cv-mapwrap { position: relative; }
+.cv-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; margin: 0; font: 700 14px/1.35 var(--mono); color: var(--ink-soft); pointer-events: none; }
+.cv-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cv-tools .acts span { padding: 6px 12px; font-size: 14.5px; }
+.btn.cv-btn { background: #fff; color: var(--purple); border: 1.5px solid var(--purple); padding: 6px 12px; font-size: 14.5px; }
+.btn.cv-btn:hover { background: var(--lilac-pale); }
+.btn.cv-go { padding: 7px 16px; font-size: 15px; }
+.cv-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.cv-foot > .k { font-weight: 700; color: var(--purple); }
+.cv-chip { position: relative; font: 700 13px var(--mono); color: var(--purple); border: 1.5px solid var(--purple); background: #fff; padding: 4px 10px; }
+.cv-chip i { position: absolute; right: -6px; top: -7px; width: 16px; height: 16px; border-radius: 50%; display: none; background: #fff; border: 1.5px solid var(--green-lg); color: var(--green-ink); font: 900 10px/13px var(--sans); font-style: normal; text-align: center; }
+.cv-chip[data-found="true"] { border-color: var(--green-lg); }
+.cv-chip[data-found="true"] i { display: block; }
+.cv-chip[data-found="true"] i::after { content: "\2713"; }
+.cv-legend { flex-basis: 100%; font: 400 12px/1.4 var(--mono); color: var(--ink-soft); margin: 0; }
+.cv-legend .w { color: var(--orange-lg); font-weight: 700; }
+.cv-legend .c { color: #7a52c7; font-weight: 700; }
+.cv-note { font-size: 14.5px; line-height: 1.5; color: var(--ink-soft); margin-top: 6px; }
+
+/* ---------- 9.1: the filter, up close ---------- */
+.cv1-filter { display: grid; grid-template-columns: repeat(3, minmax(0, 132px)); gap: 6px; margin-top: 8px; }
+.cv-w { display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; align-items: stretch; border: 1.5px solid var(--purple); background: #fff; }
+.cv-w button { border: 0; background: var(--lilac-pale); color: var(--purple); font: 800 18px/1 var(--sans); cursor: pointer; padding: 0; min-height: 40px; }
+.cv-w button:hover:not(:disabled) { background: #dccfe7; }
+.cv-w button:disabled { color: rgba(74, 8, 115, 0.3); cursor: default; }
+.cv-w output { display: flex; align-items: center; justify-content: center; font: 800 19px var(--mono); color: var(--purple); }
+.cv-w[data-sign="pos"] output { background: rgba(245, 132, 31, 0.22); }
+.cv-w[data-sign="neg"] output { background: rgba(140, 96, 224, 0.22); }
+.cv-drawer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; font-size: 14.5px; }
+.cv-drawer .k { margin-right: 4px; }
+.cv-sum { font: 400 14.5px var(--mono); color: var(--ink); margin-top: 8px; }
+
+.cv1-spot { display: grid; grid-template-columns: repeat(3, minmax(0, 108px)); gap: 4px; margin-top: 8px; }
+.cv1-spot > div { border: 1px solid var(--hair); background: #fff; padding: 4px 6px; text-align: center; font: 400 13px/1.35 var(--mono); color: var(--ink-soft); }
+.cv1-spot b { display: block; font: 800 16px var(--mono); color: var(--ink-soft); }
+.cv1-spot > div[data-sign="pos"] { border-color: var(--orange); background: rgba(245, 132, 31, 0.12); }
+.cv1-spot > div[data-sign="pos"] b { color: var(--orange-lg); }
+.cv1-spot > div[data-sign="neg"] { border-color: #8c60e0; background: rgba(140, 96, 224, 0.12); }
+.cv1-spot > div[data-sign="neg"] b { color: #6a3fc0; }
+.cv1-total { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-top: 8px; }
+.cv1-total strong { font: 900 30px/1 var(--sans); color: var(--purple); letter-spacing: -0.02em; }
+.cv1-total strong[data-sign="pos"] { color: var(--orange-lg); }
+.cv1-total strong[data-sign="neg"] { color: #6a3fc0; }
+.cv1-total span { font: 400 14px var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+
+.cv1-tests { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 8px; max-width: 460px; }
+.cv1-tests figure { margin: 0; display: grid; gap: 4px; justify-items: start; }
+.cv1-tests figcaption { font: 700 12.5px var(--mono); color: var(--purple); line-height: 1.3; }
+.cv1-probe { display: flex; align-items: center; gap: 4px; }
+.cv1-probe canvas:first-child { width: 52px; }
+.cv1-probe canvas:last-child { width: 46px; }
+.cv1-probe span { font: 700 14px var(--sans); color: var(--ink-soft); }
+.cv1-tests output { font: 700 13.5px var(--mono); color: var(--ink-soft); }
+.cv1-tests output[data-lit="true"] { color: var(--orange-lg); }
+.cv1-verdict { margin-top: 10px; font-weight: 750; color: var(--purple); }
+
+/* the goal card: Siggy's lines, sorted */
+.cv1-goal { max-width: 380px; }
+.cv1-goal-pics { display: flex; gap: 14px; align-items: flex-start; margin-top: 8px; }
+.cv1-goal-pics svg { width: 128px; height: 128px; display: block; background: var(--paper); border: 1px solid var(--hair); }
+.cv1-goal-note { font: 400 13px/1.45 var(--mono); color: var(--ink-soft); }
+.cv1-goal-note .w { color: var(--orange-lg); font-weight: 700; }
+.cv1-goal-note .c { color: #6a3fc0; font-weight: 700; }
+
+/* the challenge rows below the bench */
+.cv-rows { display: grid; gap: 0; margin-top: 22px; border-top: 2px solid var(--purple); max-width: 860px; }
+.cv-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--hair); }
+.cv-row .name { font-weight: 750; color: var(--purple); font-size: 17px; }
+.cv-row .needs { font-size: 15px; color: var(--ink); }
+.cv-row .yours { font: 400 13px var(--mono); color: var(--ink-soft); margin-top: 2px; overflow-wrap: anywhere; }
+.cv-row .check { font-size: 26px; font-weight: 900; text-align: center; color: var(--ink-soft); }
+.cv-row[data-right="true"] .check { color: var(--green-lg); }
+
+/* ---------- phones and tablets: the stage stays pinned while you scroll the panel ---------- */
+@media (max-width: 960px) {
+  .stage.cv-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 10px; }
+  .cv-pair { --cell: min(16px, calc((100cqi - 48px) / 31), 2.4vh); gap: 6px; }
+  .cv-arrow { font-size: 16px; }
+  .cv-cell > .k { font-size: 11.5px; }
+  .cv-tools { gap: 5px; }
+  .cv-tools .acts span, .btn.cv-btn { padding: 4px 9px; font-size: 13.5px; }
+  .btn.cv-go { padding: 5px 12px; font-size: 14px; }
+  .cv-foot { padding-top: 5px; gap: 4px 8px; }
+  .cv-foot > .k { font-size: 12.5px; }
+  .cv-chip { font-size: 12px; padding: 3px 8px; }
+  .cv-legend { display: none; }
+  .cv1-goal { max-width: none; }
+}
+@media (max-width: 560px) {
+  .cv1-filter { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cv-w { grid-template-columns: 30px minmax(0, 1fr) 30px; }
+  .cv1-spot { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cv1-spot > div { font-size: 12px; padding: 3px 2px; }
+  .cv1-tests { gap: 6px; }
+  .cv1-probe { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .cv1-probe span { display: none; }
+  .cv1-probe canvas:first-child, .cv1-probe canvas:last-child { width: 56px; }
+  .cv1-goal-pics svg { width: 112px; height: 112px; }
+  .cv-hide-phone { display: none; }
+}
+
+/* ---------- instructor view: bigger squares for the projector ---------- */
+html.instructor .cv-pair { --cell: min(24px, calc((100cqi - 64px) / 31)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-w button { transition: none !important; }
+}

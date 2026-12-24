@@ -143,8 +143,8 @@ describe("pictures.js", () => {
     expect(Array.from(g.v).every((x) => x === 0 || x === 1)).toBe(true);
     SIGGY_ART.forEach((row) => expect(row).toBe([...row].reverse().join("")));
     // her head's sides run up and down; her whiskers side to side; her ears on a slant
-    expect([1, 2, 3, 4, 5, 6, 7, 8].every((r) => getCell(g, 2, r) === 1)).toBe(true);
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].every((r) => getCell(g, 4, r) === 1 && getCell(g, 11, r) === 1)).toBe(true);
     expect([0, 1, 2, 3].every((c) => getCell(g, c, 9) === 1 && getCell(g, c, 11) === 1)).toBe(true);
-    expect([[3, 2], [4, 3], [5, 4]].every(([c, r]) => getCell(g, c, r) === 1)).toBe(true);
+    expect([[5, 2], [6, 3]].every(([c, r]) => getCell(g, c, r) === 1) && getCell(g, 5, 3) === 0).toBe(true);
   });
 });
