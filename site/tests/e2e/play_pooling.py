@@ -1,5 +1,5 @@
 # tests/e2e/play_pooling.py · play Toy 9.3 end to end in Chromium, the way a learner would.
-# v0.1 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+# v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3) (v0.2: counted captions; the clipped whole-window slide)
 # Run: pnpm build, serve dist/ (python -m http.server 4421 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_pooling.py 4421
 # It walks the tour (max and average, 2 and 4, the feature map), finds all three parts of the
@@ -40,7 +40,7 @@ with sync_playwright() as p:
     check(len(titles) == 7 and pg.is_hidden("#tour-next"), "seven steps, then free play")
 
     pg.click("#reset"); pg.wait_for_timeout(150)
-    check(pg.inner_text("#small-cap") == "8 × 8" and pg.is_hidden(".cv3-slide"), "step 1: 8 × 8, no slide buttons yet")
+    check(pg.inner_text("#small-cap") == "8 × 8" and pg.inner_text("#small-count") == " = 64" and pg.is_hidden(".cv3-slide"), "step 1: 8 × 8 = 64, no slide buttons yet")
     check(pg.inner_text("#win-result").startswith("Max keeps the biggest: 1"), pg.inner_text("#win-result"))
     tap_small(pg, 0, 0, 8)
     check(pg.inner_text("#win-where").startswith("Square 1, 1") and "Max keeps the biggest: 0" in pg.inner_text("#win-result"), "tapping a blank corner shows its window")
@@ -52,7 +52,7 @@ with sync_playwright() as p:
     check(pg.inner_text("#win-result").startswith("Max keeps"), "switching back to max")
 
     pg.click("#tour-next"); pg.wait_for_timeout(120)
-    check(pg.inner_text("#small-cap") == "4 × 4", "step 3: 4-by-4 windows make a 4 × 4 map")
+    check(pg.inner_text("#small-cap") == "4 × 4" and pg.inner_text("#small-count") == " = 16", "step 3: 4-by-4 windows make a 4 × 4 map")
     pg.click("#tour-next"); pg.wait_for_timeout(120)
     check(pg.is_checked('input[name="picture"][value="edges"]') and "Max keeps the biggest: 0.5" in pg.inner_text("#win-result"), f"step 4: Siggy's edges, a real feature map ({pg.inner_text('#win-result')})")
 
@@ -68,6 +68,7 @@ with sync_playwright() as p:
     check("2 of the small map's 64 squares changed" in pg.inner_text("#wiggle-read"), pg.inner_text("#wiggle-read"))
     pg.click("#tour-next"); pg.wait_for_timeout(120)
     check(pg.inner_text("#slid") == "Slid: not slid", "step 6 starts from the start")
+    check(pg.is_visible("#win"), "the window's numbers stay on screen in the wiggle test")
     slide(pg, "0,1"); slide(pg, "0,1")
     check("moved over by exactly one square" in pg.inner_text("#wiggle-verdict") and pg.inner_text("#goal-count") == "3 of 3", pg.inner_text("#wiggle-verdict"))
     check("All three found" in pg.inner_text("#challenge-status"), pg.inner_text("#challenge-status"))
@@ -83,8 +84,13 @@ with sync_playwright() as p:
     pg.check('input[name="picture"][value="draw"]', force=True); pg.wait_for_timeout(60)
     slide(pg, "1,0")
     check(pg.inner_text("#goal-count") == "0 of 3", "sliding a blank picture earns nothing")
+    pg.check('input[name="picture"][value="siggy"]', force=True); pg.wait_for_timeout(60)
+    slide(pg, "1,0"); slide(pg, "1,0")
+    check("fell off the edge" in pg.inner_text("#wiggle-verdict") and pg.get_attribute('[data-part="over"]', "data-found") == "false", f"Siggy two squares right: moved, clipped, not counted as a whole window ({pg.inner_text('#wiggle-verdict')[:60]})")
+    pg.click("#home"); pg.wait_for_timeout(60)
 
     print("drawing")
+    pg.check('input[name="picture"][value="draw"]', force=True); pg.wait_for_timeout(60)
     box = pg.locator("#pad").bounding_box(); cell = box["width"] / 16
     pg.mouse.move(box["x"] + 4.5 * cell, box["y"] + 4.5 * cell); pg.mouse.down()
     pg.mouse.move(box["x"] + 4.5 * cell, box["y"] + 9.5 * cell, steps=8); pg.mouse.up(); pg.wait_for_timeout(120)
@@ -100,7 +106,7 @@ with sync_playwright() as p:
     pg.click("#instructor-toggle")
     pg.goto(U + "/pooling/agents.md")
     md = pg.inner_text("body")
-    check("Pool It Down" in md and "export function pool" in md and "50% of the time with 2-by-2" in md, "agents.md has the goal, the code and the honest numbers")
+    check("Pool It Down" in md and "export function pool" in md and "8 of 16 times (50%)" in md, "agents.md has the goal, the code and the honest numbers")
     print("errors (desktop):", errs)
     if errs: fails.append("page errors on desktop")
 

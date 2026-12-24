@@ -1,5 +1,8 @@
 // steps.js · the guided tour of Toy 9.3, "Pool It Down", as data.
-// v0.1 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+// v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+//   v0.2 (outside reviews): blank is 0 and ink is 1, and the orange box, said in step 1; step 3
+//   counts windows instead of a formula; the edge map is a strength, not a yes or no; the window's
+//   numbers stay on screen through the wiggle test; step 7 counts one window's spots.
 //
 // Practical: each step says what Siggy says, what to try, which parts of the bench show (`show`:
 // "slide" for the slide buttons in the stage; "pool", "picture", "window", "wiggle" in the panel),
@@ -18,8 +21,8 @@ export const STEPS = [
     id: "shrink",
     title: "Shrink me",
     face: "amazed",
-    say: "Pooling squashes each 2-by-2 window of my picture into one square. Max pooling keeps the biggest number in the window. My 16-by-16 portrait becomes 8 by 8: a quarter as many squares, and you can still find my ears and whiskers.",
-    task: "Tap a square of the small map to see the four squares it came from. Is it the biggest of the four?",
+    say: "My picture is 256 numbers: blank squares are 0 and purple ink is 1. Pooling squashes each 2-by-2 window into one number. Max pooling keeps the biggest of the four. So my portrait becomes 8 by 8, just 64 numbers, and you can still find my ears and whiskers.",
+    task: "Tap a square of the small map. The orange box shows its four squares, and the numbers appear below. Which one won?",
     focus: "window",
     show: ["window"],
     set: { picture: "siggy", kind: "max", size: 2, spot: [1, 2] },
@@ -38,7 +41,7 @@ export const STEPS = [
     id: "bigger",
     title: "Bigger windows",
     face: "puzzled",
-    say: "With 4-by-4 windows my 16-by-16 portrait becomes 4 by 4. The size rule from Toy 9.2 works for pooling too, with no padding and steps as wide as the window: (16 − 4) ÷ 4 + 1 = 4.",
+    say: "With 4-by-4 windows that don't overlap, four windows fit across my 16 squares and four fit down. So my portrait becomes 4 by 4: 16 numbers instead of 256.",
     task: "Try 4-by-4 with Max, then with Average. Can you still tell I'm a cat?",
     focus: "pool",
     show: ["pool", "window"],
@@ -48,7 +51,7 @@ export const STEPS = [
     id: "edges",
     title: "A feature map",
     face: "amazed",
-    say: "In a real network, pooling works on a filter's map, not on the picture. This is my map from Toy 9.1's all-edges filter, with every negative number set to 0. Max pooling keeps whether there's an edge somewhere in each window, and which window, but not exactly where inside it.",
+    say: "In a real network, pooling works on a filter's map, not on the picture. This is my portrait after an edge filter (Toy 9.1 builds these): each square scores how much it differs from its four neighbors, with negative scores set to 0. Max pooling keeps the strongest score in each window, and which window it was in, but not exactly where inside.",
     task: "Tap a few squares of the small map. What does each one still tell you, and what has it forgotten?",
     focus: "picture",
     show: ["pool", "picture", "window"],
@@ -59,9 +62,9 @@ export const STEPS = [
     title: "The wiggle test",
     face: "puzzled",
     say: "One dot, and 2-by-2 max pooling. If I slide the dot over by one square, does the small map notice? I've got a hunch the answer is “it depends”.",
-    task: "Use the slide buttons. Find a one-square slide that leaves the small map exactly as it was, and one that changes it.",
+    task: "Use the slide buttons. Find a one-square slide that leaves the small map exactly as it was, and one that changes it. Press “Back to start” between tries.",
     focus: "wiggle",
-    show: ["slide", "pool", "picture", "wiggle"],
+    show: ["slide", "pool", "picture", "wiggle", "window"],
     set: { picture: "dot", kind: "max", size: 2, spot: [3, 3] },
   },
   {
@@ -71,15 +74,15 @@ export const STEPS = [
     say: "Now a bigger slide: two squares, straight, one whole window. Watch what happens to the small map this time. It doesn't just change. It moves.",
     task: "Slide the dot two squares in one direction, then compare the small map with how it started.",
     focus: "wiggle",
-    show: ["slide", "pool", "picture", "wiggle"],
+    show: ["slide", "pool", "picture", "wiggle", "window"],
     set: { picture: "dot", kind: "max", size: 2 },
   },
   {
     id: "forgive",
     title: "How much does it forgive?",
     face: "happy",
-    say: "Here's what I found. A dot can move around inside its own window and max pooling doesn't notice; one square out of its window, and it does. Counted over every spot in a window, 2-by-2 windows forgive half of all one-square slides and 4-by-4 windows three quarters. A whole-window slide just moves the small map over. So pooling forgives some small wiggles, never all.",
-    task: "Switch to 4-by-4 windows and try the dot's one-square slides again. Then try them on my whole portrait.",
+    say: "Here's what I found. A dot can move around inside its own window and max pooling doesn't notice; one square out of its window, and it does. Put the dot on each spot of one window in turn and try all four slides: a 2-by-2 window forgives 8 of the 16, half; a 4-by-4 window forgives 48 of 64, three quarters. A whole-window slide just moves the small map over. Pooling forgives some small wiggles, not all.",
+    task: "Switch to 4-by-4 windows and try the dot's four one-square slides. Why does it forgive more of them now? Then try my whole portrait.",
     show: SHOW_ALL,
     set: { picture: "dot", kind: "max", size: 2 },
   },

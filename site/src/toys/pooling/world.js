@@ -1,6 +1,9 @@
 // world.js · Toy 9.3's little world: four pictures, two kinds of pooling, the wiggle test, and the
 // challenge.
-// v0.1 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+// v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+//   v0.2 (outside reviews, reviews/pooling-v1/): forgiveness counted over the spots of one window
+//   (8 of 16, 48 of 64), so a learner can reproduce it; a whole-window slide that pushes ink off
+//   the edge still moves the small map over (clipped), and wiggle() says so (`shifted`).
 //
 // Practical: everything the bench, the page and the tests share. Pictures are 16 × 16 grids of
 // numbers from 0 to 1: Siggy's portrait; Siggy's edges (Toy 9.1's all-edges filter with one ring of
@@ -58,14 +61,16 @@ export function wiggle(start, dx, dy, size, kind) {
   const pooled = pool(now, size, kind);
   const lost = Math.abs(ink(now) - ink(start)) > 1e-9;
   const straight = (Math.abs(dx) === size && dy === 0) || (Math.abs(dy) === size && dx === 0);
-  const moved = straight && !lost && same(pooled, slideMap(before, Math.sign(dx), Math.sign(dy)));
-  return { pooled, before, changed: changed(pooled, before), moved, lost, pixels: changed(now, start) };
+  // moved over by one square (with whatever fell off the edge gone): true for any whole-window slide
+  const shifted = straight && same(pooled, slideMap(before, Math.sign(dx), Math.sign(dy)));
+  const moved = shifted && !lost;
+  return { pooled, before, changed: changed(pooled, before), moved, shifted, lost, pixels: changed(now, start) };
 }
 
 export const CHALLENGE = [
   { key: "forgiven", name: "A slide it forgives", needs: "slide the picture one square so the max-pooled map stays exactly as it was" },
   { key: "noticed", name: "A slide it notices", needs: "slide the picture one square so the max-pooled map changes" },
-  { key: "over", name: "A whole window", needs: "slide the picture a whole window's width, straight, so the pooled map moves over by exactly one square" },
+  { key: "over", name: "A whole window", needs: "slide the picture a whole window's width, straight, without pushing any ink off the edge, so the pooled map moves over by exactly one square" },
 ];
 export const newProgress = () => ({ forgiven: false, noticed: false, over: false });
 
@@ -89,14 +94,14 @@ export function judge(progress, start, dx, dy, size, kind, mine) {
 export const doneCount = (progress) => CHALLENGE.filter((c) => progress[c.key]).length;
 
 /**
- * How forgiving a window is, exactly: for a lone dot at every spot of every window away from the
- * grid's edge (so each spot in a window is counted equally, and every slide stays on the grid),
- * the share of one-square slides that leave the max-pooled map unchanged. The page states the
- * answer for 2 and 4, and the tests check it.
+ * How forgiving a window is, exactly: a lone dot at every spot of one window (away from the grid's
+ * edge, so every slide stays on the grid), four one-square slides from each: how many leave the
+ * max-pooled map unchanged. 8 of 16 for a 2-by-2 window, 48 of 64 for 4-by-4. The page states them,
+ * and the tests check them.
  */
 export function forgiveness(size) {
   let tried = 0, forgiven = 0;
-  for (let r = size; r < SIZE - size; r++) for (let c = size; c < SIZE - size; c++) {
+  for (let r = size; r < 2 * size; r++) for (let c = size; c < 2 * size; c++) {
     const m = blank(); m[r][c] = 1;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       tried++;

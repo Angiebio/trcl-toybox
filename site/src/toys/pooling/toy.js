@@ -1,5 +1,8 @@
 // toy.js · the bench for "Pool It Down": a map in, a smaller map out, and a wiggle test.
-// v0.1 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+// v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+//   v0.2 (outside reviews): the captions count numbers (256, 64); a whole-window slide that pushes
+//   ink off the edge says it moved the small map over, clipped, and why the challenge wants none
+//   lost; "changed" is measured from the starting map, said.
 //
 // Practical: the picture is a pad (widgets/pixels/pad.js, 16 × 16, heavier lines on the pooling
 // windows) showing the starting picture slid by (dx, dy). pool.js, the file the page shows, makes
@@ -97,6 +100,7 @@ function render() {
   paintGrid(smallCanvas, gridOf(w.pooled), { cell, max: 1, outline });
   smallCanvas.setAttribute("aria-label", `The small map, ${n} by ${n} squares, made by ${kind} pooling over ${size}-by-${size} windows.`);
   need("#small-cap").textContent = `${n} × ${n}`;
+  need("#small-count").textContent = ` = ${n * n}`;
   pad.major = size;
   pad.box({ c0: sc * size, r0: sr * size, c1: sc * size + size - 1, r1: sr * size + size - 1 }, { color: ORANGE, dash: null, width: 3 });
 
@@ -128,10 +132,11 @@ function render() {
   const total = n * n;
   need("#wiggle-read").textContent = !dx && !dy
     ? "Not slid yet. Use the slide buttons under the picture."
-    : `${w.lost ? "Some ink slid off the edge. " : ""}Since the slide, ${w.changed} of the small map's ${total} squares changed${w.changed ? " (outlined)" : ""}. Before pooling, ${w.pixels} of the picture's ${SIZE * SIZE} squares changed.`;
+    : `${w.lost ? "Some ink slid off the edge. " : ""}Compared with the starting map, ${w.changed} of the small map's ${total} squares changed${w.changed ? " (dashed outlines)" : ""}. Before pooling, ${w.pixels} of the picture's ${SIZE * SIZE} squares changed.`;
   need("#wiggle-verdict").textContent = !dx && !dy ? ""
     : w.moved ? "A whole window, straight: the small map is the old one moved over by exactly one square."
-    : Math.abs(dx) + Math.abs(dy) === 1 ? (w.changed === 0 ? `Forgiven: ${kind} pooling didn't notice this one-square slide.` : `Noticed: this one-square slide changed the small map.`)
+    : w.shifted ? "A whole window, straight: the small map moved over by one square, but some ink fell off the edge with it. For the challenge, find a whole-window slide that keeps all the ink."
+    : Math.abs(dx) + Math.abs(dy) === 1 ? (w.changed === 0 ? `Forgiven: ${kind} pooling didn't notice this one-square slide.` : `Noticed: this one-square slide changed ${w.changed} of the small map's ${total} squares; the rest stayed the same.`)
     : "";
 
   // tracker and rows

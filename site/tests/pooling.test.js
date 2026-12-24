@@ -102,9 +102,25 @@ describe("the wiggle test and the challenge", () => {
 });
 
 describe("how much pooling forgives (the page's numbers)", () => {
-  it("over every spot in a window, 2-by-2 forgives exactly half of a dot's one-square slides, 4-by-4 three quarters", () => {
-    expect(forgiveness(2).share).toBe(0.5);
-    expect(forgiveness(4).share).toBe(0.75);
+  it("over every spot of one window, 2-by-2 forgives 8 of a dot's 16 one-square slides, 4-by-4 48 of 64", () => {
+    expect(forgiveness(2)).toEqual({ tried: 16, forgiven: 8, share: 0.5 });
+    expect(forgiveness(4)).toEqual({ tried: 64, forgiven: 48, share: 0.75 });
+  });
+  it("for 0-and-1 pictures, max pooling notices a slide exactly when some window gains its first ink or loses its last", () => {
+    for (let t = 0; t < 300; t++) {
+      const m = PICTURES.draw.make();
+      for (let k = 0; k < 1 + Math.floor(rnd() * 12); k++) m[2 + Math.floor(rnd() * 12)][2 + Math.floor(rnd() * 12)] = 1;
+      const [dx, dy] = ONE[Math.floor(rnd() * 4)];
+      const before = pool(m, 2, "max"), after = pool(slideMap(m, dx, dy), 2, "max");
+      const gainedOrLost = before.flat().some((x, i) => (x > 0) !== (after.flat()[i] > 0));
+      expect(wiggle(m, dx, dy, 2, "max").changed > 0).toBe(gainedOrLost);
+    }
+  });
+  it("a whole-window slide that pushes ink off the edge still moves the small map over (clipped), but doesn't count", () => {
+    const w = wiggle(PICTURES.siggy.make(), 2, 0, 2, "max");
+    expect([w.shifted, w.lost, w.moved]).toEqual([true, true, false]);
+    const down = wiggle(PICTURES.siggy.make(), 0, 2, 2, "max");
+    expect([down.shifted, down.lost, down.moved]).toEqual([true, false, true]);
   });
   it("and in general (w − 1)/w, checked by hand for each spot in the window", () => {
     for (const w of SIZES) {
@@ -155,7 +171,8 @@ describe("the tour", () => {
       expect(s.set.dy ?? 0).toBe(0);
     }
   });
-  it("step 1: 16 by 16 becomes 8 by 8, a quarter as many squares; its spot holds ink", () => {
+  it("step 1: 256 numbers become 64, a quarter as many; its spot holds ink", () => {
+    expect(STEPS[0].say).toMatch(/blank squares are 0 and purple ink is 1/);
     const m = PICTURES.siggy.make(), p = pool(m, 2, "max");
     expect([p.length, p.length ** 2 / 256]).toEqual([8, 0.25]);
     const [r, c] = STEPS[0].set.spot;
@@ -165,7 +182,11 @@ describe("the tour", () => {
     expect(pool([[0, 1], [0, 0]], 2, "average")[0][0]).toBe(0.25);
     expect(pool([[0, 1], [0, 0]], 2, "max")[0][0]).toBe(1);
   });
-  it("step 3: (16 − 4) ÷ 4 + 1 = 4", () => expect((16 - 4) / 4 + 1).toBe(pool(PICTURES.siggy.make(), 4, "max").length));
+  it("step 3: four windows across and four down, 16 numbers instead of 256", () => {
+    const p = pool(PICTURES.siggy.make(), 4, "max");
+    expect([p.length, p.length ** 2]).toEqual([4, 16]);
+    expect(STEPS[2].say).toMatch(/16 numbers instead of 256/);
+  });
   it("step 4's spot is on an edge of the feature map", () => {
     const [r, c] = STEPS[3].set.spot;
     expect(pool(PICTURES.edges.make(), 2, "max")[r][c]).toBeGreaterThan(0);
@@ -176,7 +197,7 @@ describe("the tour", () => {
     expect(pool(PICTURES.dot.make(), 2, "max")[r][c]).toBe(1);
   });
   it("step 7's half and three quarters are the computed shares", () => {
-    expect(STEPS[6].say).toMatch(/half of all one-square slides and 4-by-4 windows three quarters/);
+    expect(STEPS[6].say).toMatch(/a 2-by-2 window forgives 8 of the 16, half; a 4-by-4 window forgives 48 of 64, three quarters/);
     expect([forgiveness(2).share, forgiveness(4).share]).toEqual([0.5, 0.75]);
   });
 });
@@ -186,7 +207,7 @@ describe("the guide for AI helpers", () => {
     const md = agentsMd(poolingGuide("export function pool() {}"));
     expect(md).toContain(GOAL);
     expect(md).toContain("export function pool");
-    expect(md).toContain("50% of the time with 2-by-2 windows and 75% with 4-by-4");
+    expect(md).toContain("8 of 16 times (50%) with a 2-by-2 window and 48 of 64 (75%) with 4-by-4");
     expect(md).toContain("none of the four one-square slides is forgiven");
     expect(changed([[1]], [[1]])).toBe(0);
   });

@@ -1,7 +1,12 @@
 ---
 // pooling.astro · Toy 9.3, "Pool It Down": shrink a map with max or average pooling, then test how
 // much sliding it forgives.
-// v0.1 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+// v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+//   v0.2 (GPT's and Gemini's reviews, reviews/pooling-v1/): the goal and the together line point at
+//   the dot and all three outcomes; one window's counts (8 of 16, 48 of 64); a whole picture's
+//   rule said truly (a window gaining its first ink or losing its last); three kinds of "not
+//   minding" told apart; depth doesn't promise tolerance; Siggy's two-square slide right moves
+//   the small map over, clipped; max is the strongest response, not a yes or no.
 //
 // Practical: the nine-part page from BUILDING-A-TOY.md around the pixel widget: the goal pictured
 // (her portrait and its pooled map), Siggy's tour, the picture and the small map, max or average,
@@ -25,7 +30,7 @@ import "../styles/widgets/conv.css";
 
 // How forgiving, exactly (the tour's step 7 and the science section say these).
 const f2 = forgiveness(2), f4 = forgiveness(4);
-if (f2.share !== 0.5 || f4.share !== 0.75) throw new Error(`WIRING FAILURE: the page says half and three quarters, got ${f2.share} and ${f4.share}`);
+if (f2.forgiven !== 8 || f2.tried !== 16 || f4.forgiven !== 48 || f4.tried !== 64) throw new Error(`WIRING FAILURE: the page says 8 of 16 and 48 of 64, got ${JSON.stringify([f2, f4])}`);
 // Siggy's whole portrait under max pooling: how many of the four one-square slides are forgiven.
 const portrait = PICTURES.siggy.make();
 const ONE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -41,8 +46,8 @@ const pooled = pool(portrait, 2, "max");
 ---
 <ToyShell slug="pooling"
   goal={GOAL}
-  lead="Pooling shrinks a map by boiling each little window down to one number: its biggest (max pooling) or its average. Networks that see do it after their filters. Press Start, shrink Siggy, then slide a dot one square at a time and watch whether the small map notices."
-  together="Playing together? One of you slides the picture one square; the other says, before looking, whether the small map will change. Then swap."
+  lead="Pooling shrinks a map by boiling each little window down to one number: its biggest (max pooling) or its average. Networks that see do it after their filters. Press Start, shrink Siggy, then slide a dot one square at a time and watch whether the small map notices, and what a two-square slide does."
+  together="Playing together? Pick One dot. One of you slides it one square; the other says, before looking, whether the small map will change. Then swap."
   description="A free toy about pooling: shrink Siggy the kitten's portrait with max or average pooling, then slide it one square at a time and find out exactly how much shifting the smaller map forgives.">
   <div slot="goal" class="goal-card label cv3-goal" aria-label="The goal, pictured: Siggy's 16-by-16 portrait shrunk to an 8-by-8 map by pooling; then find which small slides the smaller map doesn't notice.">
     <div class="goal-group"><b>THE GOAL: SHRINK, THEN WIGGLE</b>
@@ -52,7 +57,7 @@ const pooled = pool(portrait, 2, "max");
         <svg viewBox={`0 0 ${SIZE / 2} ${SIZE / 2}`} aria-hidden="true" shape-rendering="crispEdges"><path d={squares(pooled)} /></svg>
       </div>
     </div>
-    <p class="cv3-goal-note">Her portrait, 16 by 16, pooled to 8 by 8. Then slide it one square at a time: which slides does the small map not notice?</p>
+    <p class="cv3-goal-note">Her portrait, 256 numbers, pooled to 64. Then a dot, slid one square at a time: which slides does the small map ignore, which does it notice, and which just move it over?</p>
   </div>
 
   <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
@@ -61,7 +66,7 @@ const pooled = pool(portrait, 2, "max");
         <figure class="stage paper fig cv-stage">
           <div class="cv-pair cv3-pair">
             <div class="cv-cell">
-              <span class="k"><b>Picture</b> · {SIZE} × {SIZE}</span>
+              <span class="k"><b>Picture</b> · {SIZE} × {SIZE}<span class="cv-hide-phone"> = {SIZE * SIZE}</span></span>
               <div class="cv-padwrap">
                 <canvas id="pad" class="px-pad" width="256" height="256" role="application" aria-roledescription="drawing pad"
                   aria-label={`The picture, ${SIZE} by ${SIZE} squares. Heavier lines mark the pooling windows; the orange box is the window shown up close. You can draw here.`} aria-describedby="pad-help"></canvas>
@@ -69,7 +74,7 @@ const pooled = pool(portrait, 2, "max");
             </div>
             <span class="cv-arrow" aria-hidden="true">→</span>
             <div class="cv-cell">
-              <span class="k"><b>Small map</b> · <span id="small-cap">8 × 8</span></span>
+              <span class="k"><b>Small map</b> · <span id="small-cap">8 × 8</span><span class="cv-hide-phone" id="small-count"> = 64</span></span>
               <div class="cv-padwrap">
                 <canvas id="small" class="px-view cv-view cv3-small" width="241" height="241" tabindex="0" role="img" aria-label="The small map" aria-describedby="win-result"></canvas>
               </div>
@@ -88,7 +93,7 @@ const pooled = pool(portrait, 2, "max");
             <span class="k">Found:</span>
             {CHALLENGE.map((c) => <span class="cv-chip" data-part={c.key} data-name={c.name} role="img">{c.key === "over" ? "a whole window" : c.key}<i aria-hidden="true"></i></span>)}
             <b id="goal-count">0 of {CHALLENGE.length}</b>
-            <p class="cv-legend">Dashed orange on the small map: changed since the slide.</p>
+            <p class="cv-legend">Blank is 0, full purple 1. The small map is drawn as big as the picture, so each square sits over its window. Dashed orange: different from the starting map.</p>
           </figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
@@ -120,7 +125,7 @@ const pooled = pool(portrait, 2, "max");
           </fieldset>
 
           <fieldset class="group" data-group="picture">
-            <legend>Picture <span>· what gets pooled (a map of numbers, 0 to 1)</span></legend>
+            <legend>Picture <span>· what gets pooled (a map of numbers, scaled 0 to 1 here)</span></legend>
             <div class="acts cv3-pics" role="radiogroup" aria-label="Picture">
               {Object.entries(PICTURES).map(([key, p]) => <label><input type="radio" name="picture" value={key} /><span>{p.name}</span></label>)}
             </div>
@@ -151,7 +156,7 @@ const pooled = pool(portrait, 2, "max");
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Three slides, <em>three answers.</em></h2>
-        <p class="lead">Use the slide buttons under the picture. Each row checks itself against the small map as it was before you slid, and so does the tracker. Only your own slides count.</p>
+        <p class="lead">Use the slide buttons under the picture. Each row compares the small map now with the starting one, and so does the tracker, so press “Back to start” before trying another direction (and the same arrow twice for a whole window). Only your own slides count.</p>
         <div class="cv-rows" role="list">
           {CHALLENGE.map((c) => (
             <div class="cv-row" role="listitem" data-part-row={c.key}>
@@ -167,10 +172,10 @@ const pooled = pool(portrait, 2, "max");
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Does average pooling forgive the same one-square slides of the dot as max pooling? Why?</li>
-          <li>Draw a short line, three squares long, that crosses from one 2-by-2 window into the next. Find a one-square slide that max pooling forgives but average pooling notices. (With a line two squares long it can't be done. Why not?)</li>
+          <li>Draw a short line, three squares long, that crosses from one 2-by-2 window into the next. Find a one-square slide that max pooling forgives but average pooling notices. (With a line two squares long, kept on the paper, it can't be done. Why not?)</li>
           <li>On Siggy's whole portrait, with 2-by-2 max pooling, none of the four one-square slides is forgiven. Switch to 4-by-4 windows: which one is?</li>
           <li>Pool Siggy's edges with 4-by-4 windows. Which windows still say “there's an edge in here”?</li>
-          <li>Slide Siggy two squares right. Why doesn't the small map just move over this time?</li>
+          <li>With 2-by-2 windows, slide Siggy two squares right. The small map moves over, but the challenge doesn't count it. Why? Then try two squares down.</li>
         </ul>
       </div>
     </section>
@@ -179,8 +184,8 @@ const pooled = pool(portrait, 2, "max");
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You squashed a map, and tested its memory.</h2>
-        <p style="margin-top:14px">Pooling replaced each little window with one number: the biggest in it, or the average. The map came out a quarter of the size, or a sixteenth with 4-by-4 windows. Max pooling keeps whether something is in a window, and which window, but forgets exactly where inside it.</p>
-        <p>That forgetting is the point. A thing that moves around inside its own window doesn't change the small map at all, so the layers after it see the same thing. But only inside the window: one step across a window's edge and the small map changes, and a whole-window slide just moves it over. Networks stack filters and pooling again and again, so later layers forgive bigger moves. They still never forgive every one.</p>
+        <p style="margin-top:14px">Pooling replaced each little window with one number: the biggest in it, or the average. The map came out with a quarter as many numbers, or a sixteenth with 4-by-4 windows. Max pooling keeps the strongest value in each window, and which window it was in, but forgets exactly where inside.</p>
+        <p>That forgetting is the point. A dot that moves around inside its own window doesn't change the small map at all, so the layers after it see exactly the same thing. One step across a window's edge and the small map changes (for the dot, just two of its squares), and a whole-window slide just moves it over. Those are three different kinds of “not minding”: nothing changed, most things stayed the same, and everything moved together. After one 2-by-2 pooling, a two-square slide is a one-square slide of the small map, which a second pooling layer may or may not forgive. Later layers see bigger parts of the picture, but even a one-pixel slide can sometimes change a big network's answer (the science below has the numbers).</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -189,8 +194,10 @@ const pooled = pool(portrait, 2, "max");
             <tr><td>keep the biggest</td><td>max</td><td>max pooling</td></tr>
             <tr><td>keep the average</td><td>mean</td><td>average pooling</td></tr>
             <tr><td>a slide</td><td>(dx, dy)</td><td>a translation (shift) of the input</td></tr>
-            <tr><td>a slide it forgives</td><td></td><td>local translation invariance (approximate)</td></tr>
-            <tr><td>Siggy's edges</td><td>ReLU(x ⋆ W)</td><td>a feature map after the ReLU layer</td></tr>
+            <tr><td>a slide it forgives (nothing changed)</td><td></td><td>invariance to that translation</td></tr>
+            <tr><td>most squares stayed the same</td><td></td><td>approximate local translation invariance</td></tr>
+            <tr><td>a whole window: the map moves along</td><td></td><td>translation equivariance</td></tr>
+            <tr><td>Siggy's edges</td><td>ReLU(x ⋆ W) / 4</td><td>a feature map after the ReLU layer (scaled)</td></tr>
           </tbody>
         </table>
       </div>
@@ -208,13 +215,13 @@ const pooled = pool(portrait, 2, "max");
         </details>
         <details class="deep">
           <summary>How much does it forgive, exactly?</summary>
-          <p>For a single dot and max pooling, there's an exact answer. A one-square slide is forgiven when the dot stays inside its window. Counted over every spot in a window, that's {f2.forgiven} of {f2.tried} one-square slides for 2-by-2 windows (exactly half) and {f4.forgiven} of {f4.tried} for 4-by-4 (exactly three quarters). In general, a w-wide window forgives (w − 1) ÷ w of them. A slide of exactly w squares, straight, is never forgiven: the small map moves over by one square instead.</p>
-          <p>A whole picture is less forgiving, because every inked square has to stay in its window at once. With Siggy's whole portrait and 2-by-2 max pooling, {word[sig2]} of the four one-square slides is forgiven; with 4-by-4 windows, {word[sig4]} is.</p>
+          <p>For a single dot and max pooling, there's an exact answer. A one-square slide is forgiven when the dot stays inside its window. Put the dot on each spot of one window in turn and try all four slides from each: a 2-by-2 window forgives {f2.forgiven} of the {f2.tried} (exactly half), a 4-by-4 window {f4.forgiven} of {f4.tried} (exactly three quarters). In general, a w-wide window forgives (w − 1) ÷ w of them. A slide of exactly w squares, straight, is never forgiven: the small map moves over by one square instead.</p>
+          <p>For a whole picture of 0s and 1s, the rule is: max pooling notices a slide exactly when some window gains its first ink or loses its last. Ink can cross from one window into another unnoticed, as long as every window keeps some. With a whole portrait, some window nearly always gains or loses: with Siggy and 2-by-2 max pooling, {word[sig2]} of the four one-square slides is forgiven; with 4-by-4 windows, {word[sig4]} is.</p>
           <p>Goodfellow, Bengio and Courville put it carefully: pooling “helps to make the representation approximately invariant to small translations of the input. Invariance to translation means that if we translate the input by a small amount, the values of most of the pooled outputs do not change.” Approximately, small, most: each word is doing work.</p>
         </details>
         <details class="deep">
           <summary>In big networks: less forgiving than you'd think</summary>
-          <p>It's often said that convolutional networks don't mind where things are in a picture. Aharon Azulay and Yair Weiss tested that on large modern networks and found that “the chance that a CNN output on a randomly chosen image will change after translating downward by a single pixel can be as high as 30%.” Their explanation is the one this toy shows in miniature: big steps (strides, and the subsampling inside pooling) skip positions, so a one-pixel slide can land things in different windows.</p>
+          <p>It's often said that convolutional networks don't mind where things are in a picture. Aharon Azulay and Yair Weiss tested that on large modern networks and found that “the chance that a CNN output on a randomly chosen image will change after translating downward by a single pixel can be as high as 30%.” The output there is the network's top answer, and how often it changed depended on the network. Their explanation is the one this toy shows in miniature: big steps (strides, and the subsampling inside pooling) skip positions, so a one-pixel slide can land things in different windows.</p>
           <p>Richard Zhang described max pooling as two steps, “(1) evaluating the max operator densely and (2) naive subsampling,” and showed that blurring the map between the two makes networks more stable under small shifts.</p>
         </details>
         <details class="deep">
