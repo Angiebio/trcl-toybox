@@ -256,6 +256,14 @@ describe("choosing a cutoff (the science below)", () => {
     expect(fewest(SHOW)).toBe(LEVELS);
     expect(errors(SHOW, LEVELS)).toBe(50);
   });
+  it("the two rules pick the same cutoff from 40% to 55% and drift apart beyond; 'flag every cat' from 90% up", () => {
+    const fewest = (c) => CUTS.reduce((b, cut) => (errors(c, cut) < errors(c, b) ? cut : b), 0);
+    for (const c of PLACES) {
+      if (c >= 40 && c <= 55) expect(fewest(c), `${c}%`).toBe(7);
+      else expect(fewest(c), `${c}%`).not.toBe(7);
+      expect(fewest(c) === 0, `${c}%`).toBe(c >= 90);
+    }
+  });
 });
 
 describe("the names and the guide", () => {

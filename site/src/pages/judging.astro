@@ -42,6 +42,7 @@ const claims = {
   lazy: lazy.m.accuracy.n === 950 && lazy.box.caught === 0,
   area: area.toFixed(3) === "0.885",
   youden: bestJ === 7 && fewest(CLINIC) === 7 && fewest(SHOW) === K,
+  agree: [40, 45, 50, 55].every((c) => fewest(c) === bestJ) && fewest(35) !== bestJ && fewest(60) !== bestJ && fewest(90) === 0 && fewest(95) === 0 && fewest(85) !== 0,
   topShow: topShow.sick === 21 && topShow.cats === 59,
   cases: CASES.length === 3,
 };
@@ -132,7 +133,7 @@ const scoreAt = (cut: number) => score(home.levels[cut].score);
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Crack all three <em>cases.</em></h2>
-        <p class="lead">Each one is a mistake people make with real tests. The tour is practice; cases count from its last step on, or in free play, and stay ticked once cracked.</p>
+        <p class="lead">Each one is a question people face with real tests. The tour is practice; cases count from its last step on, or in free play, and stay ticked once cracked.</p>
         <div class="challenge" role="list">
           {CASES.map((c, i) => (
             <div class="trow jd-row-case" role="listitem" data-case-row={c.key}>
@@ -164,7 +165,7 @@ const scoreAt = (cut: number) => score(home.levels[cut].score);
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You judged one test <em>four ways.</em></h2>
         <p style="margin-top:14px">Every cat landed in a box: caught, missed, false alarm or cleared. Sensitivity and specificity count inside the truth's groups: of the sick cats, how many the test caught; of the healthy cats, how many it cleared. Moving the cutoff trades one for the other.</p>
-        <p>Predictive values count inside the test's groups: of the flagged cats, how many are sick; of the cleared, how many are healthy. Those depend on how common the illness is, so the same positive meant {pct(home.m.ppv.n, home.m.ppv.d)} at Siggy's clinic and {pct(show.m.ppv.n, show.m.ppv.d)} at the cat show. Accuracy mixes everything, weighted toward whichever group is bigger, so a test that never found a sick cat looked {pct(lazy.m.accuracy.n, lazy.m.accuracy.d)} accurate where sick cats were rare.</p>
+        <p>Predictive values count inside the test's groups: of the flagged cats, how many are sick; of the cleared, how many are healthy. Those depend on how common the illness is, so a positive meant a sick cat {pct(home.m.ppv.n, home.m.ppv.d)} of the time at Siggy's clinic and {pct(show.m.ppv.n, show.m.ppv.d)} of the time at the cat show. Accuracy mixes everything, weighted toward whichever group is bigger, so a test that never found a sick cat looked {pct(lazy.m.accuracy.n, lazy.m.accuracy.d)} accurate where sick cats were rare.</p>
         <p>The ROC curve showed every cutoff at once. Its area ({area.toFixed(3)}) measures how well the scores rank the cats, and it never moved. Calibration asked a different question: does a score of 0.9 mean 9 in 10? It did where the test was tuned and nowhere else, and the update showed a test can rank just as well while its numbers promise too much. A score is not a promise.</p>
         <p>On this bench only the mix of cats changes from place to place. Real clinics differ in more ways than that, which is why a real test's numbers are checked again in each new setting (see “Do sensitivity and specificity really stay put?” below).</p>
         <table class="map jd-map">
@@ -204,12 +205,12 @@ const scoreAt = (cut: number) => score(home.levels[cut].score);
           <summary>Same test, different place: Bayes' theorem</summary>
           <p>Douglas Altman and Martin Bland's formula for the positive predictive value is</p>
           <p class="math">PPV = sens × prev ÷ [sens × prev + (1 − spec) × (1 − prev)]</p>
-          <p>At the cat show: {sensF} × 0.05 ÷ ({sensF} × 0.05 + {(1 - specF).toFixed(2)} × 0.95) = {(sensF * 0.05).toFixed(3)} ÷ {(sensF * 0.05 + (1 - specF) * 0.95).toFixed(3)} = {pct(show.m.ppv.n, show.m.ppv.d)}, exactly what counting gives: {show.box.caught} of {show.box.caught + show.box.falseAlarm} flagged cats. This is Bayes' theorem, with the prevalence as the chance before the test (the prior) and the predictive value as the chance after it (the posterior), in Altman and Bland's own words. Their note ends: “Predictive values observed in one study do not apply universally.”</p>
+          <p>At the cat show: {sensF} × 0.05 ÷ ({sensF} × 0.05 + {(1 - specF).toFixed(2)} × 0.95) = {(sensF * 0.05).toFixed(3)} ÷ {(sensF * 0.05 + (1 - specF) * 0.95).toFixed(3)} = {pct(show.m.ppv.n, show.m.ppv.d)}, exactly what counting gives: {show.box.caught} of {show.box.caught + show.box.falseAlarm} flagged cats. This is Bayes' theorem: Altman and Bland call the prevalence “the prior probability of disease”, and the predictive values its revised, posterior probabilities. As their note puts it, “Predictive values observed in one study do not apply universally.”</p>
           <p>Counting, as you did, is close to how Thomas Bayes himself put it. His essay, published after his death in 1763, has a fifth proposition that is the same ratio: both events together, over the second event. Gigerenzer and Hoffrage point out that their counting rule corresponds to it.</p>
         </details>
         <details class="deep">
           <summary>Why count cats instead of percents?</summary>
-          <p>In 1995, Gerd Gigerenzer and Ulrich Hoffrage gave students the same screening problem two ways. As probabilities (1% have the disease, 80% of those test positive, 9.6% of the healthy test positive), 16% of the answers were worked out the Bayesian way. As counts out of a fixed group (10 of every 1,000 have it, 8 of those 10 test positive, 95 of the other 990 test positive too), 46% were. The right answer is 8 of the 103 who test positive, about 7.8%. They called these frequency formats; their later papers call them natural frequencies. With physicians, Ulrich Hoffrage and colleagues (2000) reported 1 of 24 answering correctly from probabilities and 16 of 24 from natural frequencies. This bench counts in whole cats for the same reason.</p>
+          <p>In 1995, Gerd Gigerenzer and Ulrich Hoffrage gave students the same screening problem two ways. As probabilities (1% have the disease, 80% of those test positive, 9.6% of the healthy test positive), 16% of the answers were worked out the Bayesian way. As counts out of a fixed group (10 of every 1,000 have it, 8 of those 10 test positive, 95 of the other 990 test positive too), 46% were. The right answer is 8 of the 103 who test positive, about 7.8%. They called these frequency formats; their later papers call them natural frequencies. With physicians and a colorectal-screening problem, Ulrich Hoffrage and colleagues (2000) reported 1 of 24 answering correctly from probabilities, and 16 of 24 others from natural frequencies. This bench counts in whole cats for the same reason.</p>
         </details>
         <details class="deep">
           <summary>Do sensitivity and specificity really stay put?</summary>
@@ -218,7 +219,7 @@ const scoreAt = (cut: number) => score(home.levels[cut].score);
         </details>
         <details class="deep">
           <summary>The ROC curve and its area</summary>
-          <p>Each cutoff gives one point: across, the share of healthy cats flagged (1 − specificity); up, the share of sick cats caught (sensitivity). Altman and Bland write that these plots “were developed in the 1950s for evaluating radar signal detection”, and that a useless test gives the straight diagonal, “equivalent to tossing a coin”.</p>
+          <p>Each cutoff gives one point: across, the share of healthy cats flagged (1 − specificity); up, the share of sick cats caught (sensitivity). Altman and Bland write that these plots “were developed in the 1950s for evaluating radar signal detection”. A useless test gives the straight diagonal, and an area of a half, “equivalent to tossing a coin”.</p>
           <p>The area under the curve is the chance that a randomly chosen sick cat scores higher than a randomly chosen healthy one, with ties counted half: {area.toFixed(3)} here, at every place. James Hanley and Barbara McNeil (1982) spelled this out for radiology and showed it is the number the Wilcoxon (Mann–Whitney) statistic estimates; they credit the idea to David Green and John Swets (1966) and Donald Bamber (1975). With ties counted half, it equals the area under the straight-line curve exactly, and that's how judge.js computes it: every sick cat against every healthy cat.</p>
           <p>The area judges ranking, nothing else. It can't move when the illness gets rarer (each point is two shares counted inside a group), and it can't tell you whether a score of 0.9 means 9 in 10.</p>
         </details>
@@ -230,8 +231,8 @@ const scoreAt = (cut: number) => score(home.levels[cut].score);
         </details>
         <details class="deep">
           <summary>Choosing a cutoff</summary>
-          <p>No cutoff suits every purpose. Altman and Bland say the choice should weigh “the costs (not just financial) of false negative and false positive diagnoses” and the prevalence; for screening a whole population, a cutoff is often set for high sensitivity, accepting many false positives who can be sorted out by a further test.</p>
-          <p>One common summary is sensitivity + specificity − 1, called Youden's index after W. J. Youden's 1950 paper; C. S. Peirce published the same score in 1884 (see the history drawer). On this bench it is biggest, {youden(bestJ).toFixed(2)}, at the cutoff of {scoreAt(bestJ)} and up, at every place. The cutoff with the fewest mistakes is a different matter: at Siggy's clinic it's the same one, but at the cat show it's “flag no cat”, which makes {errors({ ...START, common: SHOW, cut: K })} mistakes, every one of them a missed sick cat. The two agree only when the sick and healthy groups are the same size.</p>
+          <p>No cutoff suits every purpose. Altman and Bland say the choice should weigh “the costs (not just financial) of false negative and false positive diagnoses” and the prevalence. For population cancer screening, they note, the cutoff is set for high sensitivity, at the cost of many false positives who can then be sorted out by a further test.</p>
+          <p>One common summary is sensitivity + specificity − 1, called Youden's index after W. J. Youden's 1950 paper; C. S. Peirce published the same score in 1884 (see the history drawer). On this bench it is biggest, {youden(bestJ).toFixed(2)}, at the cutoff of {scoreAt(bestJ)} and up, at every place. The cutoff with the fewest mistakes is a different matter. The two rules are the same rule only when the sick and healthy groups are the same size; here they pick the same cutoff from 40% to 55%. Further out they drift apart, until the fewest-mistakes rule gives up on testing altogether: at the cat show it's “flag no cat”, which makes {errors({ ...START, common: SHOW, cut: K })} mistakes, every one of them a missed sick cat, and at 90% and up it's “flag every cat”.</p>
         </details>
         <details class="deep">
           <summary>What this has to do with neural networks</summary>
