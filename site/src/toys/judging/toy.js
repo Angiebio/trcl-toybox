@@ -173,7 +173,7 @@ function card({ mode, step }) {
   }
   if (mode === "free") {
     const done = state.found.size === CASES.length;
-    return { face: done ? "blep" : "happy", say: done ? "Every case cracked. Try the ideas under \u201cMore to try\u201d, or move to a clinic of your own and guess the numbers before you look." : "Everything's on the bench. Crack the three cases." };
+    return { face: done ? "blep" : "happy", say: done ? "Every case cracked. Try the ideas under \u201cMore to try\u201d, or move to a clinic of your own and guess the numbers before you look." : "Everything's on the bench. Crack the three cases: (1) catch at least 9 in 10 sick cats with the fewest false alarms; (2) a coin-flip positive, 45% to 55% of flagged cats truly sick; (3) flag no cat at all and still score 95% on accuracy." };
   }
   if (step.id === "trap" && state.moved.cut && s.cut === LEVELS && s.common === SHOW) {
     return { note: `Right about ${count(box.cleared)} of ${count(CATS)} cats (${pct(m.accuracy.n, m.accuracy.d)}), and it found ${box.caught} of the ${count(box.missed)} sick cats. A useless test, and it beats the real one on accuracy.` };

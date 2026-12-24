@@ -56,7 +56,7 @@ export const CASES = [
   },
   {
     key: "lazy", name: "The lazy test", short: "flag no cat, 95% right",
-    want: "make a test that calls every cat healthy score 95% or more on accuracy",
+    want: "make a \u201ctest\u201d that calls every cat healthy, yet scores 95% or more on accuracy",
     test: (s) => {
       const { box, m } = judge(s);
       return box.caught + box.falseAlarm === 0 && share(m.accuracy) >= 0.95;

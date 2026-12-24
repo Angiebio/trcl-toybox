@@ -111,6 +111,7 @@
 .jd-places img { width: 58px; height: 58px; }
 .jd-places b { display: block; font: 750 14.5px var(--sans); color: var(--purple); letter-spacing: 0; }
 .jd-goal-cases { margin: 4px 0 0; padding-left: 1.4em; font: 600 14px/1.5 var(--sans); color: var(--purple); }
+.jd-how { margin-top: 4px; font: 400 12.5px/1.4 var(--mono); color: var(--ink-soft); }
 .jd-synth { font: 400 12px/1.4 var(--mono); color: var(--ink-soft); border-top: 1px dashed var(--hair); padding-top: 8px; }
 .jd-synth b { color: var(--purple); letter-spacing: 0; }
 
