@@ -206,3 +206,24 @@
 html.instructor .fit-stage .fp { max-width: 900px; }
 html.instructor .fit-foot .read b { font-size: 24px; }
 html.instructor .fit-word { font-size: 30px; }
+
+/* ---------- v0.2 · 24DEC2026 (bumps builder): Toy 6.2's bumps and Toy 5.7's training chart ---------- */
+/* one bump times its weight: a thin line under the curve (the sum is the orange line) */
+.fp-curve--part { stroke: rgba(74, 8, 115, 0.42); stroke-width: 1.3; }
+/* where the bumps sit: small green marks on the floor */
+.fp-centres path { fill: var(--green-lg); }
+.fit-legend .sw.part { width: 18px; height: 0; border-top: 1.5px solid rgba(74, 8, 115, 0.6); }
+.fit-legend .sw.centre { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 8px solid var(--green-lg); }
+/* the shakiness gauge (Toy 6.2) */
+.gauge-fig svg { max-width: 440px; }
+.gg-bar { fill: var(--paper); stroke: var(--hair); }
+.gg-fill { fill: rgba(155, 125, 173, 0.45); }
+.gg-mark { stroke: var(--orange-lg); stroke-width: 2; stroke-dasharray: 4 3; }
+.gg-mark.limit { stroke: var(--purple); stroke-dasharray: none; }
+.gg-label { font: 700 10px var(--mono) !important; fill: #a65208 !important; }
+.gg-label.limit { fill: var(--purple) !important; }
+.gg-needle { fill: var(--orange); stroke: var(--night); stroke-width: 1; }
+/* the training chart (Toy 5.7): now, the stop, and the two misses */
+.tc-now { stroke: rgba(245, 132, 31, 0.5); stroke-width: 1.5; }
+.tc-stop { stroke: var(--green-ink); stroke-width: 2; }
+.tc-flag { fill: var(--green-lg); }

@@ -1,5 +1,6 @@
 // widgets/fit/svd.js · the matrix arithmetic under every curve fit: a singular value
 // decomposition, and least squares (with or without a gentle L2 leash) solved through it.
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: an optional rankTol for Toy 6.2; defaults unchanged)
 // v0.1 · 23DEC2026 · Flame Johnson
 //
 // Practical: svd(A) is the one-sided Jacobi method (Hestenes 1958): rotate pairs of columns until
@@ -71,12 +72,16 @@ export const RANK_TOL = 1e-10;
  * `unique` is false (w is then the shortest of the many equally good answers, for tests only).
  * Returns { w, rank, cond, unique, s }. cond is largest ÷ smallest singular value (Infinity when
  * some direction isn't pinned down at all).
+ * rankTol (v0.2, 24DEC2026, for Toy 6.2's bumps): the share of the largest singular value below
+ * which a direction counts as not pinned down. The default keeps every Chapter 5 toy exactly as it
+ * was; bumps.js passes a much smaller one and applies its own NONSENSE cut on the condition number,
+ * so "how shaky" can be measured right up to the edge of what double precision can hold.
  */
-export function solve(A, y, { ridge = 0 } = {}) {
+export function solve(A, y, { ridge = 0, rankTol = RANK_TOL } = {}) {
   const N = A.length, p = N ? A[0].length : 0;
   if (!p) return { w: [], rank: 0, cond: 1, unique: true, s: [] };
   const { U, s, V } = svd(A);
-  const tol = (s[0] || 0) * RANK_TOL * Math.max(N, p);
+  const tol = (s[0] || 0) * rankTol * Math.max(N, p);
   const rank = s.filter((v) => v > tol).length;
   const w = new Array(p).fill(0);
   for (let j = 0; j < p; j++) {
