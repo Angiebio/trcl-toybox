@@ -29,7 +29,14 @@ def kind(pg, k):
 
 
 def note(pg, key):
-    return pg.get_attribute(f'.fit-foot [data-note="{key}"]', "data-done")
+    # Waits up to 2 s for the field note to settle: a slider's redraw can land after a fixed pause
+    # on a busy machine (one run in two failed at 90 ms on 24 Dec while six toys shared the CPU).
+    sel = f'.fit-foot [data-note="{key}"]'
+    for _ in range(20):
+        if pg.get_attribute(sel, "data-done") == "true":
+            return "true"
+        pg.wait_for_timeout(100)
+    return pg.get_attribute(sel, "data-done")
 
 
 with sync_playwright() as p:

@@ -142,20 +142,20 @@ export const TOYS = [
   { n: "5.6", chapter: 5, slug: "ensembles", status: "live", widget: "plane", minutes: 12, book: "§5.5.1–5.5.3",
     title: "Ask the Whole Litter", em: "the Whole Litter",
     blurb: "Bagging: a litter of kittens, each taught from its own handful of notes, votes on new things. Usually better than one kitten, not always." },
-  { n: "5.7", chapter: 5, slug: "early-stop", status: "planned", widget: "fit", book: "§5.6",
+  { n: "5.7", chapter: 5, slug: "early-stop", status: "live", widget: "fit", minutes: 12, book: "§5.6",
     title: "Know When to Stop", em: "When to Stop",
-    blurb: "Watch the practice score and the test score part ways, and stop at the right moment." },
+    blurb: "Watch the practice miss and the quiz miss part ways, keep the best curve so far, and decide how long to wait before you stop." },
   { n: "5.8", chapter: 5, slug: "denoise", status: "planned", widget: "pixels", book: "§5.10.2",
     title: "Clean Up the Picture", em: "the Picture",
     blurb: "A denoising autoencoder learns what a clean picture looks like by fixing smudged ones." },
 
   // ---- Chapter 6 ----
-  { n: "6.1", chapter: 6, slug: "bumps", status: "planned", widget: "plane", book: "§6.2–6.3",
+  { n: "6.1", chapter: 6, slug: "bumps", status: "live", widget: "plane", minutes: 12, book: "§6.2–6.3",
     title: "Bumps That Bend Space", em: "Bend Space",
     blurb: "Radial basis functions: place a few bumps and a circle becomes something a line can split." },
-  { n: "6.2", chapter: 6, slug: "interpolate", status: "planned", widget: "fit", book: "§6.3.4",
+  { n: "6.2", chapter: 6, slug: "interpolate", status: "live", widget: "fit", minutes: 12, book: "§6.3.4",
     title: "Connect the Bumps", em: "the Bumps",
-    blurb: "Fit a smooth curve through points with bumps; make them wide or narrow and see what changes." },
+    blurb: "Put a bump on every reading and connect the dots: too narrow and the curve sags between them, too wide and it turns shaky." },
 
   // ---- Chapter 7 ----
   { n: "7.1", chapter: 7, slug: "hopfield", status: "planned", widget: "pixels", book: "§7.2",
