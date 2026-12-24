@@ -166,18 +166,18 @@ export const TOYS = [
     blurb: "A restricted Boltzmann machine learns patterns, then dreams up new ones." },
 
   // ---- Chapter 8 ----
-  { n: "8.1", chapter: 8, slug: "rnn", status: "planned", widget: "tape", book: "§8.2",
+  { n: "8.1", chapter: 8, slug: "rnn", status: "live", widget: "tape", minutes: 12, book: "§8.2, 8.2.2",
     title: "Remember the Last Squeak", em: "the Last Squeak",
     blurb: "A recurrent network reads one thing at a time and carries a memory forward." },
   { n: "8.2", chapter: 8, slug: "next-letter", status: "planned", widget: "tape", book: "§8.2.1",
     title: "Guess the Next Letter", em: "the Next Letter",
     blurb: "A tiny language model trained on cat stories guesses what comes next." },
-  { n: "8.3", chapter: 8, slug: "forgetting", status: "planned", widget: "tape", book: "§8.3",
+  { n: "8.3", chapter: 8, slug: "forgetting", status: "live", widget: "tape", minutes: 12, book: "§8.3",
     title: "The Forgetting Problem", em: "Forgetting Problem",
-    blurb: "Over a long sequence, the early clues fade. Watch the memory wash out." },
-  { n: "8.4", chapter: 8, slug: "lstm", status: "planned", widget: "tape", book: "§8.5–8.6",
+    blurb: "One squeak, then a long quiet. Watch the learning signal back to step 1 fade or blow up, even while the memory holds." },
+  { n: "8.4", chapter: 8, slug: "lstm", status: "live", widget: "tape", minutes: 15, book: "§8.5",
     title: "Gates for Remembering", em: "for Remembering",
-    blurb: "An LSTM's forget, input and output gates, as dials you can turn." },
+    blurb: "An LSTM's keep, write and show gates (forget, input, output) as dials you can turn, and a belt where nothing fades." },
 
   // ---- Chapter 9 ----
   { n: "9.1", chapter: 9, slug: "convolution", status: "planned", widget: "pixels", book: "§9.1–9.2",

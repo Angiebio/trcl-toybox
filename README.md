@@ -54,6 +54,9 @@ being reviewed, so search engines are asked to wait.
 | 5.3 | Judging a Model: Accuracy can lie. Base rates, sensitivity, specificity, ROC curves and calibration, on a synthetic health check. | §5.3 | [play](https://toybox.therealcat.ai/judging/) | [code](site/src/toys/judging/) | [agents.md](https://toybox.therealcat.ai/judging/agents.md) |
 | 5.4 | Shrink the Weights: L2 and L1 regularization: a gentle leash, and a leash that drops whole terms. | §5.4 | [play](https://toybox.therealcat.ai/shrink/) | [code](site/src/toys/shrink/) | [agents.md](https://toybox.therealcat.ai/shrink/agents.md) |
 | 5.5 | Practice with Missing Whiskers: Dropout switches neurons off at random in practice, so none can lean on the others. It often helps on new examples, not always. | §5.5.4 | [play](https://toybox.therealcat.ai/dropout/) | [code](site/src/toys/dropout/) | [agents.md](https://toybox.therealcat.ai/dropout/agents.md) |
+| 8.1 | Remember the Last Squeak: A recurrent network reads one thing at a time and carries a memory forward. | §8.2, 8.2.2 | [play](https://toybox.therealcat.ai/rnn/) | [code](site/src/toys/rnn/) | [agents.md](https://toybox.therealcat.ai/rnn/agents.md) |
+| 8.3 | The Forgetting Problem: One squeak, then a long quiet. Watch the learning signal back to step 1 fade or blow up, even while the memory holds. | §8.3 | [play](https://toybox.therealcat.ai/forgetting/) | [code](site/src/toys/forgetting/) | [agents.md](https://toybox.therealcat.ai/forgetting/agents.md) |
+| 8.4 | Gates for Remembering: An LSTM's keep, write and show gates (forget, input, output) as dials you can turn, and a belt where nothing fades. | §8.5 | [play](https://toybox.therealcat.ai/lstm/) | [code](site/src/toys/lstm/) | [agents.md](https://toybox.therealcat.ai/lstm/agents.md) |
 <!-- toys:end -->
 
 More are on the way, chapter by chapter (the full map is on the home page and in `site/src/toys/registry.js`). Run `python tools/readme-toys.py` after a toy goes live.
