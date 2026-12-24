@@ -205,18 +205,18 @@ export const TOYS = [
     blurb: "Graph convolution and GraphSAGE: how far can news travel, and how much should it count?" },
 
   // ---- Chapter 11 ----
-  { n: "11.1", chapter: 11, slug: "bandits", status: "planned", widget: "rl", book: "§11.2",
+  { n: "11.1", chapter: 11, slug: "bandits", status: "live", widget: "rl", minutes: 15, book: "§11.2",
     title: "Which Treat Jar?", em: "Treat Jar?",
-    blurb: "Multi-armed bandits: keep going back to the best jar, or try a new one?" },
-  { n: "11.2", chapter: 11, slug: "maze", status: "planned", widget: "rl", book: "§11.3–11.5",
+    blurb: "Multi-armed bandits: keep going back to the jar that's been best so far, or try another? Greedy, curious and benefit-of-the-doubt kittens find out." },
+  { n: "11.2", chapter: 11, slug: "maze", status: "live", widget: "rl", minutes: 15, book: "§11.3, 11.5",
     title: "Siggy's Maze", em: "Maze",
-    blurb: "Q-learning: Siggy learns her way to the treats and away from the vacuum, by trying." },
+    blurb: "Q-learning: Siggy learns her way past the vacuum to the bowl, by trying. Settle for the treat by the door, or hold out for dinner?" },
   { n: "11.3", chapter: 11, slug: "policy", status: "planned", widget: "rl", book: "§11.6",
     title: "Learn the Habit", em: "the Habit",
     blurb: "Policy gradients: nudge the odds of the moves that went well." },
-  { n: "11.4", chapter: 11, slug: "loophole", status: "planned", widget: "rl", book: "§11.10",
+  { n: "11.4", chapter: 11, slug: "loophole", status: "live", widget: "rl", minutes: 12, book: "§11.9",
     title: "The Loophole", em: "Loophole",
-    blurb: "Reward the wrong thing and a clever learner finds the shortcut you didn't mean." },
+    blurb: "Pay Siggy for the wrong thing and she finds a loophole you didn't mean, like pacing beside the bowl forever. Then write a hint that can't backfire." },
 
   // ---- Chapter 12 ----
   { n: "12.1", chapter: 12, slug: "attention", status: "live", widget: "attention", minutes: 10, book: "§12.2",
