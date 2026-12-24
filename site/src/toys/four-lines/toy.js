@@ -1,5 +1,8 @@
 // toy.js · the bench for Toy 3.1, "Four Ways to Draw a Line": four teachers, one map, one ball of yarn.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2 (GPT's review): "never settles" only when the exact checker says no line works (a slow
+//   perceptron on splittable points "hasn't settled yet"); step 1's drag gets its own reply; the
+//   keyboard can drag too (plane.js v0.2: G, arrows, G).
 //
 // Practical: the plane widget draws the map (src/widgets/plane/); fourLinesModel (models.js) keeps
 // all four teachers' lines at their best, recomputed whenever a point moves (linear.js solves each
@@ -111,7 +114,11 @@ function render() {
   const s = fits.svm;
   const bits = [];
   if (s && model.shown.has("svm")) bits.push(`The SVM's street is ${(2 / Math.hypot(...s.w)).toFixed(3)} wide${split ? "" : ", with trespassers"}.`);
-  if (P && model.shown.has("perceptron")) bits.push(P.settled ? `The perceptron settled after ${P.rounds} ${P.rounds === 1 ? "round" : "rounds"}.` : `No straight line gets every point right, so the perceptron never settles (round ${P.rounds} and counting).`);
+  if (P && model.shown.has("perceptron")) {
+    bits.push(P.settled ? `The perceptron settled after ${P.rounds} ${P.rounds === 1 ? "round" : "rounds"}.`
+      : !split ? `No straight line gets every point right, so the perceptron never settles (round ${P.rounds} and counting).`
+      : `The perceptron hasn't settled yet (round ${P.rounds}); a line that works exists, so it will.`);
+  }
   need("#tally-note").textContent = bits.join(" ");
 
   // the status line under the map
@@ -145,7 +152,7 @@ function render() {
     : `${n} of 3 done.`;
   const saved = tour.load();
   if (JSON.stringify(saved.done || {}) !== JSON.stringify(d) || (n === 3 && !saved.solved)) tour.save({ done: { ...d }, ...(n === 3 ? { solved: true } : {}) });
-  cardNow = { split, wrong, last: state.last, settled: P?.settled, yarnMoved: L && plane.points[L.index]?.key === "yarn" };
+  cardNow = { split, wrong, last: state.last, settled: P?.settled, yarnMoved: Boolean(L && plane.points[L.index]?.key === "yarn") };
 }
 
 // Siggy's words where they depend on what the learner just did.
@@ -153,6 +160,11 @@ let cardNow = {};
 const m3 = (v) => (Number.isFinite(v) ? v.toFixed(2) : "off the map");
 function card({ mode, step }) {
   const c = cardNow, L = c.last;
+  if (mode === "tour" && step.id === "map" && L && L.dist > 0.1) {
+    const top = ["perceptron", "squares", "svm", "logistic"].filter((t) => Number.isFinite(L.moved[t])).sort((a, b) => L.moved[b] - L.moved[a])[0];
+    const NAMES = { perceptron: "my perceptron's", squares: "least squares'", svm: "the SVM's", logistic: "logistic regression's" };
+    return { face: "amazed", say: `Look at the table: ${NAMES[top]} line moved the most (${m3(L.moved[top])}), and the SVM's moved ${m3(L.moved.svm)}. Same yarn, same drag, very different reactions. Let's meet the four teachers one at a time and find out why.` };
+  }
   if (mode === "tour" && step.id === "svm" && L && L.dist > 0.1) {
     return L.max.svm < IGNORE_STILL
       ? { face: "blep", say: `Not a twitch. That point never came near the street, so the SVM's line stayed exactly where it was. Least squares' line moved ${m3(L.moved.squares)}. Every point counts for least squares.` }

@@ -5,8 +5,10 @@
 //   polygons from model.regions(); maps with no wash at all (model.wash === false, for the
 //   autoencoder); more overlay marks (seg, ring, dot, poly, an optional cls on each); a coloured
 //   boundary (model.edgeClass); unlabeled points (model.unlabeled); a "probe" brush that reads the
-//   map without adding a point; a "grab" event when a drag starts. Everything is opt-in: toys 1.2,
-//   1.3 and 1.8 draw exactly as before (tests/plane.test.js, their play scripts).
+//   map without adding a point; a "grab" event when a drag starts; an "arrow" mark; and a keyboard
+//   drag (G picks up the point nearest the cursor, the arrows carry it, G or Enter puts it down:
+//   GPT's review of Toy 3.1, whose goal is a drag). Everything else is opt-in: toys 1.2, 1.3 and
+//   1.8 draw exactly as before (tests/plane.test.js, their play scripts).
 //
 // Practical: markup comes from Plane.astro ([data-plane], the training bar, the summary line).
 // A toy creates one plane and owns the rest of the page:
@@ -104,6 +106,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     knobs: null,             // [[x, y], [x, y]] or [[x, y]] (pinned), in data coordinates
     cursor: null,            // keyboard cursor, data coordinates
     probe: null,             // where the probe brush last read the map, data coordinates
+    kgrab: null,             // index of the point the keyboard is carrying, or null
   };
 
   const emit = (kind, extra = {}) => onUpdate({ kind, ...extra });
@@ -271,6 +274,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
   //   { kind: "dot", at, r }           a filled circle
   //   { kind: "poly", pts }            a closed outline
   //   { kind: "text", at, text }       a short label (a line's label can also sit at `labelAt`)
+  //   { kind: "arrow", a, b }          a segment from a to b with a small head at b
   function drawOverlays() {
     L.overlays.replaceChildren();
     if (!S.model.overlays) return;
@@ -284,6 +288,11 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
         el("circle", { cx: x, cy: y, r: o.r ?? 6, class: cls(o.kind === "ring" ? "ov-ring" : "ov-dot") }, L.overlays);
       } else if (o.kind === "poly") {
         if (o.pts.length >= 2) el("polygon", { points: pts(o.pts), class: cls("ov-poly") }, L.overlays);
+      } else if (o.kind === "arrow") {
+        const [[ax, ay], [bx, by]] = [o.a, o.b].map(toSvg);
+        const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len, h = 7;
+        el("line", { x1: ax, y1: ay, x2: bx - ux * h * 0.6, y2: by - uy * h * 0.6, class: cls("ov-arrow") }, L.overlays);
+        el("polygon", { points: `${bx},${by} ${bx - ux * h - uy * h * 0.6},${by - uy * h + ux * h * 0.6} ${bx - ux * h + uy * h * 0.6},${by - uy * h - ux * h * 0.6}`, class: cls("ov-arrow-head") }, L.overlays);
       } else if (o.kind === "text") {
         const [x, y] = toSvg(o.at);
         const t = el("text", { x, y, class: cls("hint-label"), "text-anchor": "middle" }, L.overlays);
@@ -411,6 +420,10 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
       el("line", { x1: x, x2: x, y1: y + 5, y2: y + 16, class: "probe" }, L.cursor);
     }
     if (!S.cursor || document.activeElement !== svg) return;
+    if (S.kgrab !== null && S.points[S.kgrab]) {
+      const [gx, gy] = toSvg(S.points[S.kgrab].x);
+      el("circle", { cx: gx, cy: gy, r: S.points[S.kgrab].key ? 30 : 17, class: "kcursor held" }, L.cursor);
+    }
     const [x, y] = toSvg(S.cursor);
     el("circle", { cx: x, cy: y, r: 12, class: "kcursor" }, L.cursor);
     el("line", { x1: x - 18, x2: x + 18, y1: y, y2: y, class: "kcursor" }, L.cursor);
@@ -571,11 +584,42 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
 
   // ---------- keyboard ----------
   svg.addEventListener("focus", () => { if (!S.cursor) S.cursor = [0.5, 0.5]; emit("frame"); });
-  svg.addEventListener("blur", () => emit("frame"));
+  // put down whatever the keyboard is carrying (one finished drag, like a pointer's release)
+  const keyDrop = () => {
+    if (S.kgrab === null) return false;
+    S.kgrab = null;
+    emit("points", { change: "drop" });
+    return true;
+  };
+  svg.addEventListener("blur", () => { keyDrop(); emit("frame"); });
   svg.addEventListener("keydown", (e) => {
     const big = e.shiftKey ? 0.01 : 0.05;
     const c = S.cursor || [0.5, 0.5];
     const moves = { ArrowLeft: [-big, 0], ArrowRight: [big, 0], ArrowUp: [0, big], ArrowDown: [0, -big] };
+    // the keyboard drag: G picks up the nearest point, arrows carry it, G / Enter / Escape put it down
+    if (e.key === "g" || e.key === "G") {
+      e.preventDefault();
+      if (keyDrop()) return;
+      if (!S.editable) return;
+      const i = nearestPoint(toSvg(c), HIT * 1.5);
+      if (i < 0) return;
+      S.kgrab = i;
+      S.cursor = [...S.points[i].x];
+      emit("grab", { index: i });
+      emit("frame");
+      return;
+    }
+    if (S.kgrab !== null && (e.key === "Enter" || e.key === "Escape" || e.key === " ")) { e.preventDefault(); keyDrop(); return; }
+    if (S.kgrab !== null && moves[e.key] && S.points[S.kgrab]) {
+      e.preventDefault();
+      const p = S.points[S.kgrab];
+      p.x = clampPt([p.x[0] + moves[e.key][0], p.x[1] + moves[e.key][1]]);
+      p.mine = true;
+      S.cursor = [...p.x];
+      S.model.onPoints?.(S.points);
+      emit("points", { change: "move" });
+      return;
+    }
     if (moves[e.key]) {
       S.cursor = clampPt([c[0] + moves[e.key][0], c[1] + moves[e.key][1]]);
       e.preventDefault(); emit("frame"); return;

@@ -267,9 +267,15 @@ export function fourLinesModel({ C = 100, lambda = 0.1, rounds = 1000 } = {}) {
           if (top <= 0 || tg[i] <= 1e-6 * top) return;
           // the halo's width beyond the point's own mark carries the tug, pictured or not
           const r = (p.key ? 21 : 9) + 3 + 13 * Math.sqrt(tg[i] / top);
-          // least squares is the one teacher that tugs a point's score DOWN when it's too far right
-          const pull = m.teacher === "squares" && Lin.margin(l, p) > 1;
-          out.push({ kind: "dot", at: p.x, r, cls: `tug t-${m.teacher}${pull ? " pull" : ""}` });
+          out.push({ kind: "dot", at: p.x, r, cls: `tug t-${m.teacher}` });
+          // least squares is the one teacher that tugs a point's score DOWN when it's past ±1, so it
+          // pulls its line toward that point: an arrow from the point toward the line says so
+          if (m.teacher === "squares" && Lin.margin(l, p) > 1) {
+            const n = Math.hypot(l.w[0], l.w[1]), s = Lin.score(l, p.x) > 0 ? -1 : 1;
+            const u = [s * l.w[0] / n, s * l.w[1] / n];          // toward the line
+            const r0 = (p.key ? 25 : 13) / 348, r1 = r0 + 0.055;  // from the mark's edge, a short way
+            out.push({ kind: "arrow", a: [p.x[0] + u[0] * r0, p.x[1] + u[1] * r0], b: [p.x[0] + u[0] * r1, p.x[1] + u[1] * r1], cls: "pull" });
+          }
         });
       }
       return out;
@@ -334,6 +340,8 @@ export function softmaxModel({ kinds = 3, rate = 2, lambda = 0.001, solvedLoss =
     shares: (x) => SM.shares(SM.scores(m.c, x)),
     regions: () => territories(m.c),
     edges: () => borders(territories(m.c)),
+    extra: [],                    // marks from the toy (each kind's rubber band, say)
+    overlays: () => m.extra,
     tick(points) {
       if (!points.length) return { kind: "idle" };
       m.loss = SM.step(m.c, points, m.rate, m.lambda);
@@ -361,6 +369,8 @@ export function mcPerceptronModel({ kinds = 3 } = {}) {
     isWrong: (p) => SM.isWrong(m.c, p),
     regions: () => territories(m.c),
     edges: () => borders(territories(m.c)),
+    extra: [],
+    overlays: () => m.extra,
     tick(points) {
       if (!points.length) return { kind: "idle" };
       const index = m.cursor % points.length;

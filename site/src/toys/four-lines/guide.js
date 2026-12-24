@@ -1,5 +1,8 @@
 // guide.js · Toy 3.1's briefing for a learner's AI helper, served as /four-lines/agents.md.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2 (GPT's review): logistic's number is an estimate of a chance (house words: a score, not a
+//   promise, until checked); halos are sensitivity, not a forecast; arrows, not dashed halos;
+//   challenge hints that the code backs (the yarn plus one far toy; not every point moves LS).
 // Practical: every number here is computed from the toy's own files at build time (world.js fits
 // the four lines with linear.js; lines.js checks whether a line can split the points), so the
 // guide can't drift from the page. The registry has no play time until the toy ships, so the
@@ -8,6 +11,7 @@
 import { TOYS } from "../registry.js";
 import { STEPS } from "./steps.js";
 import { AXES, POINTS, YARN, C, LAMBDA, ROUNDS, TOY_CORNER, NOT_TOY_CORNER, IGNORE_DRAG, IGNORE_STILL, IGNORE_LS, fitAll, mistakesOf, moved } from "./world.js";
+import { margin } from "../../widgets/plane/linear.js";
 import { bestLine } from "../../widgets/plane/lines.js";
 
 export const GOAL = "drag one ball of yarn around the map and find out which of four line-drawing rules flinches, and why.";
@@ -18,7 +22,12 @@ export function facts() {
   const at = (x) => POINTS.map((p, i) => (i === YARN ? { ...p, x } : p));
   const base = fitAll(POINTS), toy = fitAll(at(TOY_CORNER)), bad = fitAll(at(NOT_TOY_CORNER));
   const T = ["perceptron", "squares", "svm", "logistic"];
+  const FAR = [0.03, 0.97], far = fitAll(at(FAR));
+  const badPts = at(NOT_TOY_CORNER);
   return {
+    notToyCorner: NOT_TOY_CORNER,
+    lsOthers: badPts.filter((p, i) => i !== YARN && margin(bad.squares, p) <= 0).length,
+    apple2: { at: FAR, squares: mistakesOf(far.squares, at(FAR)), svm: mistakesOf(far.svm, at(FAR)), logistic: mistakesOf(far.logistic, at(FAR)) },
     base, street: 2 / Math.hypot(...base.svm.w),
     sv: base.svm.tugs.filter((t) => t > 0).length,
     flinch: Object.fromEntries(T.map((t) => [t, moved(base[t], toy[t])])),
@@ -40,12 +49,13 @@ export function fourLinesGuide(code) {
     tutoring: [
       "Ask before telling. \"If the yarn goes even deeper into toy land, which teacher do you think will mind?\" works better than the answer.",
       "The heart of it: each teacher has its own ouch for a point's margin m (margin = +1 or −1 for the right answer, times the score). Perceptron: max(0, −m), so only mistakes count. Least squares: (1 − m)², so points past m = 1 count too, more the farther they go. SVM: max(0, 1 − m) plus a penalty on narrow streets, so points beyond the street's edge count for nothing. Logistic: log(1 + e^(−m)), so everyone counts a little and far-right points almost nothing.",
-      `Challenge 1 (trip up least squares): least squares must get at least one point wrong while every point sits outside the SVM's street (so they're all obviously right, and a line could get them all with room to spare). Hint if stuck: add toys far into the bottom-right corner (wiggly and tiny), or drag the yarn there. The yarn alone isn't enough here; the yarn plus two more far toys are, and least squares then misclassifies an ordinary toy near its line. This is the picture in Bishop's textbook (2006, Fig. 4.4).`,
-      `Challenge 2 (a point the SVM ignores): one drag of at least ${IGNORE_DRAG} (the map is 1 across) during which the SVM's line never moves ${IGNORE_STILL} or more, while least squares' line moves at least ${IGNORE_LS}. Any point with no halo under the SVM, dragged deeper into its own side, works. Dragging the yarn into the toy corner does it.`,
+      `Challenge 1 (trip up least squares): least squares must get at least one point wrong while every point sits on or beyond the edges of the SVM's street (so they're all obviously right, and a line could get them all with room to spare). Hint if stuck: drag the yarn into the bottom-right corner and add one more toy nearby, about (0.84, 0.03); least squares then misclassifies an ordinary toy near its line. The yarn alone isn't enough here. This is the picture in Bishop's textbook (2006, Fig. 4.4).`,
+      `Challenge 2 (a point the SVM ignores): one drag of at least ${IGNORE_DRAG} (the map is 1 across) during which the SVM's line never moves ${IGNORE_STILL} or more, while least squares' line moves at least ${IGNORE_LS}. Dragging the yarn into the toy corner does it. Not every halo-less point works: some barely move least squares.`,
       "Challenge 3 (one bad apple): make the points unsplittable and get least squares to make more mistakes than the SVM. Hint: drag one toy deep into the not-toy corner (top left). The deeper, the more least squares leans.",
       "Don't say the SVM is \"robust to outliers\" without the qualifier: it ignores points far on the right side; points inside its street or on the wrong side still pull it, each with a capped pull.",
-      "Don't call logistic regression's 0-to-1 number a probability. It's probability-shaped; whether it's trustworthy as a chance is calibration. House words: a score, not a promise.",
-      "The halos show each point's tug on the inked line: how much that teacher's total ouch would change if the point's score moved a little (for the SVM, its share of the solver's multipliers). They're scaled per teacher, so compare halos within one map, not across teachers. A dashed halo appears only for least squares, on points past +1 or −1: least squares pulls its line toward those.",
+      "Logistic regression's 0-to-1 number is the model's estimate of a probability. Whether it deserves trust as a chance is calibration: check whether, of the things it gives about 80%, about 8 in 10 turn out right. House words: a score, not a promise, until it's checked.",
+      "The halos show how sensitive each point's ouch is to its score right now (for the SVM, where the hinge has a corner, the solver's multiplier αᵢ/C). They don't predict exactly how far the line will move if the point is dragged. They're scaled per teacher, so compare halos within one map. Small arrows appear only for least squares, on points past +1 or −1: least squares pulls its line toward those.",
+      "The perceptron doesn't minimize a useful total: its criterion, the sum of max(0, −m), is zero for the all-zeros line too. Describe it by what it does: nudge on every mistake or tie, stop after a clean round.",
       "\"Moved\" in the table is how far a line moved during the learner's last drag: the farthest any part of the new line (inside the map) sits from the old one, in map units.",
       "The learners are often outside computer science (nursing, pharmacy, law, policy, business, teens). Keep math optional and friendly; the words on the page are tug, ouch, street, halo.",
     ],
@@ -61,7 +71,7 @@ The ball of yarn is the point to drag. On the starting points every teacher gets
 Dragging the yarn to (${TOY_CORNER.join(", ")}), deep in toy land, moves the lines by: perceptron ${f.flinch.perceptron.toFixed(3)}, least squares ${f.flinch.squares.toFixed(3)}, SVM ${f.flinch.svm.toFixed(3)}, logistic ${f.flinch.logistic.toFixed(3)} (map units). Dragging it to (${NOT_TOY_CORNER.join(", ")}), deep among the not-toys, makes the points unsplittable (the best any line can do is ${f.badBest} wrong); then least squares gets ${f.badWrong.squares} wrong, the SVM ${f.badWrong.svm}, logistic ${f.badWrong.logistic}, and the perceptron never settles.
 
 Settings: the perceptron starts from all zeros, checks points in order, nudges by 1, and gets ${ROUNDS} rounds to settle before the toy says it can't (then it keeps wandering, one round every 0.4 s). Least squares uses targets +1 and −1 and is solved exactly (the normal equations). The SVM minimizes (w₁² + w₂²)/2 + C × (sum of hinge ouches) with C = ${C}, solved by SMO. Logistic regression minimizes the sum of log ouches + (λ/2)(w₁² + w₂²) with λ = ${LAMBDA} (the bias is not penalized), solved by Newton's method. Learners can add, drag and erase points, pick whose line is inked, and switch halos and the SVM's street on and off.`,
-    glow: "The thick line is the teacher in ink; its orange side says toy and its lilac side not a toy. The other teachers are thin lines: perceptron purple (solid), least squares orange (dashed), SVM green (solid, with a dotted street), logistic regression gold (dash-dot), labelled P, LS, SVM and LR. A dashed ring marks a mistake for the inked teacher. A halo's width is that point's tug on the inked line.",
+    glow: "The thick line is the teacher in ink; its orange side says toy and its lilac side not a toy. The other teachers are thin lines: perceptron purple (solid), least squares orange (dashed), SVM green (solid, with a dotted street), logistic regression gold (dash-dot), labelled P, LS, SVM and LR. A dashed ring marks a mistake for the inked teacher. A halo's width is that point's tug on the inked line; a small dark arrow (least squares only) means its line is being pulled toward that point. Keyboard: arrows move a cursor, G picks up the nearest point, arrows carry it, G puts it down.",
     science: [
       "Every teacher scores a point the same way, s = w₁x₁ + w₂x₂ + b, and says toy when s > 0. They differ only in the ouch they add up (Aggarwal §3.2 frames all four as one-layer networks with different losses).",
       "Least squares penalizes points that are 'too correct': Bishop (2006, §4.1.3): \"The sum-of-squares error function penalizes predictions that are ‘too correct’ in that they lie a long way on the correct side of the decision boundary.\"",

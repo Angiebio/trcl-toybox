@@ -177,6 +177,7 @@ describe("the four-lines adapter (models.js)", () => {
     expect(ov.filter((o) => o.kind === "dot").length).toBe(m.fits.svm.tugs.filter((t) => t > 0).length);
     m.teacher = "squares";
     expect(m.overlays().filter((o) => o.kind === "dot").length).toBe(TIDY.length); // least squares hears everyone
+    expect(m.overlays().filter((o) => o.kind === "arrow").length).toBe(TIDY.filter((p) => Lin.margin(m.lineOf("squares"), p) > 1).length);
     expect(m.focus).toBe(-1); // never confuses the plane's judged-point marker
   });
   it("a perceptron that can't settle wanders one round at a time", () => {

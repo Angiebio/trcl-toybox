@@ -54,18 +54,21 @@ with sync_playwright() as p:
         if i < 7: pg.click("#tour-next"); pg.wait_for_timeout(60)
     print("tour:", " | ".join(titles))
     check(len(titles) == 8 and titles[-1] == "Your turn", "eight tour steps")
-    pg.click("#reset"); pg.wait_for_timeout(100)
+    pg.click("#reset"); pg.wait_for_timeout(900)  # "Start the tour again" scrolls the bench back smoothly; let it land
 
-    # step 1: points only; step 2: the perceptron alone
-    check(pg.locator(".edge").count() == 0, "step 1 shows only the points")
+    # step 1: the goal's first move right away: all four lines, drag the yarn
+    check(pg.locator(".edge").count() == 1 and pg.locator(".hint.teacher").count() == 3, "step 1 shows all four lines")
+    drag(pg, YARN, (0.9, 0.1))
+    print("step 1 drag: LS", row(pg, "squares"), "SVM", row(pg, "svm"), "| card:", pg.inner_text("#tour-say")[:70])
+    check(pg.inner_text("#tour-say").startswith("Look at the table"), "Siggy answers the first drag")
     pg.click("#tour-next"); pg.wait_for_timeout(100)
     check(pg.locator(".edge.t-perceptron").count() == 1, "step 2: the perceptron's line in ink")
     print("perceptron:", row(pg, "perceptron"), "|", pg.inner_text("#tally-note"))
 
     # step 3: least squares with halos, some dashed (too right)
     pg.click("#tour-next"); pg.wait_for_timeout(100)
-    pulls = pg.locator(".ov-dot.tug.pull").count(); halos = pg.locator(".ov-dot.tug").count()
-    print("least squares halos:", halos, "dashed:", pulls)
+    pulls = pg.locator(".ov-arrow.pull").count(); halos = pg.locator(".ov-dot.tug").count()
+    print("least squares halos:", halos, "arrows:", pulls)
     check(halos == 12 and pulls >= 3, "least squares hears all 12, and some points pull it toward them")
 
     # step 4: the SVM; drag a point with no halo deeper into its side
@@ -115,6 +118,15 @@ with sync_playwright() as p:
     check(pg.get_attribute('[data-tick="trip"]', "data-done") == "true", "tick 1 (trip up least squares)")
     print("status:", pg.inner_text("#challenge-status"))
     check(pg.inner_text("#challenge-status").startswith("All three"), "all three done")
+
+    # the keyboard drag: G picks up the point nearest the cursor, arrows carry it, G puts it down
+    pg.click("#restore-points"); pg.wait_for_timeout(80)
+    pg.focus(".plane-svg"); pg.wait_for_timeout(50)
+    before = pg.evaluate("[...document.querySelectorAll('.pt-g')].map(g => g.getAttribute('transform')).join('|')")
+    pg.keyboard.press("g"); pg.keyboard.press("ArrowLeft"); pg.keyboard.press("ArrowLeft"); pg.keyboard.press("g"); pg.wait_for_timeout(100)
+    after = pg.evaluate("[...document.querySelectorAll('.pt-g')].map(g => g.getAttribute('transform')).join('|')")
+    print("keyboard drag: LS moved", row(pg, "squares")[1])
+    check(before != after and row(pg, "squares")[1] != "–", "keyboard: G, arrows, G drags a point (and the table measures it)")
 
     # the keyboard: arrows and Enter add a point
     n0 = pg.locator(".pt-g").count()

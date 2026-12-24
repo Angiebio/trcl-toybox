@@ -809,6 +809,19 @@ involve recording from the machine during normal operation. Negative examples, h
 causing the machine to break down in each manner in which future failure is possible so that a
 recording can be made of each failure type." Confidence: high.
 
+**H6 (Toy 3.1, added after GPT's review). Real yarn and real cats.** Cornell Feline Health Center,
+"Safe toys and gifts",
+https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/safe-toys-and-gifts
+(read 23 Dec 2026): "Avoid toys with small pieces or linear strand-like parts such as feathers and
+string that may separate (especially when chewed) from the toy and be ingested." Confidence: high.
+Copy: "My map is pretend. With real cats, vets advise against toys with string or strands that could
+come loose and be swallowed."
+
+**H7 (Toy 3.1, added after GPT's review). LIBSVM's working set.** LIBSVM's home page,
+https://www.csie.ntu.edu.tw/~cjlin/libsvm/ (read 23 Dec 2026): "Since version 2.8, it implements an
+SMO-type algorithm proposed in this paper:" (Fan, Chen & Lin 2005, the second-order rule). So the
+maximal violating pair (SVM8) is what LIBSVM used before 2.8. Confidence: high.
+
 ---
 
 ## 10. For the pages: safe sentences

@@ -147,12 +147,47 @@ describe("the challenge", () => {
   });
 });
 
+describe("More to try's claims", () => {
+  it("with two points, the SVM and logistic regression draw the perpendicular bisector; least squares' choice is its own", () => {
+    const two = [POINTS[YARN], POINTS.find((p) => p.key === "sock")];
+    const f = fitAll(two);
+    const mid = [(two[0].x[0] + two[1].x[0]) / 2, (two[0].x[1] + two[1].x[1]) / 2];
+    const gap = [two[0].x[0] - two[1].x[0], two[0].x[1] - two[1].x[1]];
+    for (const t of ["svm", "logistic"]) {
+      expect(Math.abs(score(f[t], mid))).toBeLessThan(1e-6);                            // through the midpoint
+      expect(Math.abs(f[t].w[0] * gap[1] - f[t].w[1] * gap[0])).toBeLessThan(1e-6);    // at right angles to the gap
+    }
+    // least squares hits +1 and −1 exactly, so its line goes through the midpoint too, but at its own angle
+    expect(Math.abs(score(f.squares, mid))).toBeLessThan(1e-6);
+    const cross = Math.abs(f.squares.w[0] * gap[1] - f.squares.w[1] * gap[0]) / Math.hypot(...f.squares.w) / Math.hypot(...gap);
+    expect(cross).toBeGreaterThan(0.1);
+    expect(mistakesOf(f.squares, two)).toBe(0);
+  });
+  it("at (0.03, 0.97) the bad apple costs least squares more than at the tour's spot, and the SVM still one", () => {
+    const f = facts();
+    expect(f.apple2.squares).toBeGreaterThan(f.badWrong.squares);
+    expect(f.apple2.svm).toBe(1);
+    expect(f.lsOthers).toBe(f.badWrong.squares - 1);
+  });
+});
+
 describe("the four-lines adapter matches the world's settings", () => {
   it("fourLinesModel with the toy's C and λ draws the same lines as fitAll", () => {
     const m = fourLinesModel({ C, lambda: LAMBDA });
     m.fit(POINTS);
     const f = fitAll(POINTS);
     for (const t of T) { expect(m.lineOf(t).w[0]).toBeCloseTo(f[t].w[0], 9); expect(m.lineOf(t).b).toBeCloseTo(f[t].b, 9); }
+  });
+  it("least squares' pull shows as one arrow per point past ±1, pointing toward its line; nobody else gets arrows", () => {
+    const m = fourLinesModel({ C, lambda: LAMBDA });
+    m.fit(POINTS); m.tugs = true;
+    m.teacher = "squares";
+    const f = fitAll(POINTS);
+    const past = POINTS.filter((p) => margin(f.squares, p) > 1);
+    const arrows = m.overlays().filter((o) => o.kind === "arrow");
+    expect(arrows).toHaveLength(past.length);
+    for (const a of arrows) expect(Math.abs(score(f.squares, a.b))).toBeLessThan(Math.abs(score(f.squares, a.a))); // toward the line
+    for (const t of ["perceptron", "svm", "logistic"]) { m.teacher = t; expect(m.overlays().filter((o) => o.kind === "arrow")).toHaveLength(0); }
   });
 });
 

@@ -96,6 +96,6 @@ const grid = Array.from({ length: 11 }, (_, i) => i / 10);
       ? <>{names.map((nm, k) => <><span class={`sw ${k === 1 ? "pos" : k === 2 ? "k2" : "neg"}`} aria-hidden="true"></span>{nm} </>)}<span class="sw wrong" aria-hidden="true"></span>a mistake</>
       : <><span class="sw pos" aria-hidden="true"></span>{names[1]} <span class="sw neg" aria-hidden="true"></span>{names[0]} <span class="sw wrong" aria-hidden="true"></span>a mistake (wrong side, or right on the line)</>}<slot name="legend" /></span>
   </figcaption>
-  <p class="sr" id="plane-keys">Keyboard: arrow keys move a cursor (hold Shift for small moves); Enter adds a point there, or removes one when the eraser is on; Delete removes the nearest point.{hand && " When the line shows round knobs, comma and period turn it, and minus and equals slide it (unless it's stuck at the corner)."}</p>
+  <p class="sr" id="plane-keys">Keyboard: arrow keys move a cursor (hold Shift for small moves); Enter adds a point there, or removes one when the eraser is on; Delete removes the nearest point; G picks up the point nearest the cursor, the arrow keys carry it, and G or Enter puts it down.{hand && " When the line shows round knobs, comma and period turn it, and minus and equals slide it (unless it's stuck at the corner)."}</p>
   <p class="sr" id="plane-summary" aria-live="polite"></p>
 </figure>
