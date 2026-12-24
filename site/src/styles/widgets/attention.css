@@ -1,0 +1,187 @@
+/* styles/widgets/attention.css · the attention widget, and Toys 12.1 and 12.2 built on it
+   v0.1 · 24DEC2026 · Flame Johnson (attention builder)
+
+   Practical: the widget part (.att-sent, .att-compass, .att-mix, .att-heat) is generic. A sentence
+   is a row of chips, each a word over a bar (its share of attention, purple ink, as in Toy 1.5's
+   shares) and the share printed. The compass draws keys as thin purple arrows and the query as a
+   thick orange one. The heat grid is a real table, shaded by share. Below the widget: Toy 12.1's
+   stage and panels (att-*), then Toy 12.2's (sa-*).
+
+   Philosophical: purple ink for a share of one whole (never negative), warm orange for the thing a
+   learner moves. The same two colours meant the same two things in Toy 1.5. */
+
+/* ---------- the sentence ---------- */
+.att-sent { display: flex; flex-wrap: wrap; gap: 6px 4px; align-items: flex-end; justify-content: center; }
+.att-chip { display: inline-grid; justify-items: center; gap: 2px; min-width: 46px; }
+.att-chip__w { font: 700 16px var(--sans); color: var(--purple); background: #fff; border: 1.5px solid var(--hair); padding: 3px 7px; line-height: 1.2; }
+button.att-chip__w { cursor: pointer; }
+button.att-chip__w:hover { border-color: var(--purple); }
+.att-chip[data-looker="true"] .att-chip__w { border: 2px solid var(--orange); background: #fff4e8; }
+.att-chip[data-picked="true"] .att-chip__w { text-decoration: underline; text-underline-offset: 3px; border-color: var(--purple); }
+.att-chip__bar { position: relative; width: 26px; height: 46px; background: var(--lilac-pale); border: 1px solid var(--lilac); order: -1; }
+.att-chip__fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--purple); transition: height .15s; }
+.att-chip__share { font: 700 12.5px var(--mono); color: var(--purple); min-height: 1em; }
+
+/* ---------- the compass ---------- */
+.att-compass { position: relative; width: 100%; aspect-ratio: 1; }
+.att-compass__svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; background: var(--paper); border: 1px solid var(--hair); -webkit-user-select: none; user-select: none; }
+.att-compass__svg.is-editable { cursor: crosshair; touch-action: none; }
+.att-compass .tick { stroke: rgba(155, 125, 173, 0.25); stroke-width: 1; }
+.att-compass .axis { stroke: rgba(155, 125, 173, 0.6); stroke-width: 1.2; }
+.att-compass .key { stroke: var(--purple); stroke-width: 2; opacity: 0.75; }
+.att-compass .key.picked { stroke-width: 3.2; opacity: 1; }
+.att-compass .khead { fill: var(--purple); }
+.att-compass .query { stroke: var(--orange); stroke-width: 5; stroke-linecap: round; }
+.att-compass .qhead { fill: var(--orange); }
+.att-compass .qtip { fill: rgba(245, 132, 31, 0.18); stroke: var(--orange-lg); stroke-width: 1.5; }
+.att-compass .klab { font: 700 13px var(--mono); fill: var(--purple); paint-order: stroke; stroke: var(--paper); stroke-width: 3.5px; }
+.att-compass .klab.picked { text-decoration: underline; }
+.att-compass .qlab { font: 800 13px var(--sans); fill: #9a4d06; paint-order: stroke; stroke: var(--paper); stroke-width: 3.5px; }
+
+/* ---------- the mix ---------- */
+.att-mix { position: relative; width: 100%; aspect-ratio: 1; max-width: 340px; }
+.att-mix__svg { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--paper); border: 1px solid var(--hair); }
+.att-mix .axis { stroke: rgba(155, 125, 173, 0.5); stroke-width: 1; }
+.att-mix .spoke { stroke: var(--purple); opacity: 0.35; stroke-linecap: round; }
+.att-mix .val { fill: var(--purple); }
+.att-mix .vlab { font: 700 13px var(--mono); fill: var(--purple); paint-order: stroke; stroke: var(--paper); stroke-width: 3.5px; }
+.att-mix .star { fill: var(--orange); stroke: var(--night); stroke-width: 1; }
+.att-mix .mlab { font: 800 13px var(--sans); fill: #9a4d06; paint-order: stroke; stroke: var(--paper); stroke-width: 3.5px; }
+
+/* ---------- the grid ---------- */
+.att-heat__t { border-collapse: collapse; font: 700 13px var(--mono); }
+.att-heat__t th { color: var(--purple); font-weight: 700; padding: 3px 5px; text-align: center; }
+.att-heat__t tbody th { text-align: right; }
+.att-heat__t .att-heat__corner { font-weight: 400; color: var(--ink-soft); font-size: 11.5px; text-align: right; }
+.att-heat__t td { width: 52px; height: 40px; text-align: center; border: 1px solid #fff; color: var(--night);
+  background: color-mix(in srgb, var(--purple) calc(var(--s) * 100%), #fff); }
+.att-heat__t td[data-strong="true"] { color: #fff; }
+.att-heat__t tr[data-picked="true"] th { text-decoration: underline; text-underline-offset: 3px; }
+.att-heat__t tr[data-picked="true"] td { outline: 2px solid var(--orange); outline-offset: -2px; }
+.att-heat__cap { caption-side: top; font: 700 12.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--purple); text-align: left; padding-bottom: 4px; }
+
+/* ---------- Toy 12.1: the stage ---------- */
+.att-stage { padding: 14px 14px 12px; }
+.att-sentence { margin-bottom: 12px; }
+.att-stage__row { display: flex; justify-content: center; }
+.att-compass-box { width: min(100%, 420px); }
+.att-tracker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.att-tracker .k { font-weight: 700; color: var(--purple); margin-right: 4px; }
+.att-tracker[hidden] { display: none; }
+.att-badge { position: relative; display: inline-block; font: 700 13px var(--mono); color: var(--purple); border: 1.5px solid var(--purple); background: #fff; padding: 4px 22px 4px 8px; }
+.att-badge small { font-weight: 400; color: var(--ink-soft); }
+.att-badge i { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--ink-soft); }
+.att-badge[data-now="true"] { background: var(--lilac-pale); }
+.att-badge[data-found="true"] { border-color: var(--green-lg); color: var(--green-ink); }
+.att-badge[data-found="true"] i { border-color: var(--green-lg); background: var(--green-lg); }
+#target-count, #job-count-sa { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
+
+/* ---------- Toy 12.1: the panels ---------- */
+.att-read { font-size: 15.5px; line-height: 1.5; margin-top: 8px; color: var(--ink); }
+.att-read b { font-family: var(--mono); color: var(--purple); }
+.att-work { font-family: var(--mono); font-size: 14.5px; color: var(--purple); background: #fff; border: 1px solid var(--hair); padding: 6px 10px; }
+.att-table { border-collapse: collapse; margin-top: 8px; width: 100%; font-size: 15px; }
+.att-table th, .att-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--hair); }
+.att-table thead th { font: 700 12px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--purple); border-bottom: 2px solid var(--purple); }
+.att-table td { font-family: var(--mono); color: var(--purple); white-space: nowrap; }
+.att-table tr[data-picked="true"] { background: var(--lilac-pale); }
+.att-table tr[data-looker="true"] th .link-btn { color: #9a4d06; }
+.att-bar { display: inline-block; width: 46px; height: 10px; margin-right: 6px; vertical-align: middle; background: linear-gradient(90deg, var(--purple) calc(var(--s) * 100%), var(--lilac-pale) 0); border: 1px solid var(--lilac); }
+.att-words { max-width: 420px; }
+.att-endings span { font-size: 14.5px; padding: 7px 10px; }
+.att-mix-fig { display: grid; gap: 6px; }
+.att-mix-box { width: min(100%, 300px); }
+
+/* the goal card */
+.att-goal-s { font: 700 15px/1.45 var(--sans); color: var(--purple); margin-top: 6px; }
+.att-goal-it { border: 2px solid var(--orange); background: #fff4e8; padding: 0 4px; }
+.att-goal-list { list-style: none; padding: 0; margin: 6px 0 0; font: 400 13.5px/1.6 var(--mono); color: var(--night); }
+.att-row__n { width: 44px; height: 44px; display: grid; place-items: center; font: 900 20px var(--mono); color: var(--purple); border: 1.5px solid var(--purple); background: #fff; }
+
+@media (max-width: 960px) {
+  .att-stage { display: block; padding: 8px 8px 6px; }
+  .att-sentence { margin-bottom: 6px; }
+  .att-chip__bar { height: 30px; width: 22px; }
+  .att-chip__w { font-size: 14.5px; padding: 2px 5px; }
+  .att-compass-box { width: min(100%, 30vh); }
+  .att-tracker { margin-top: 6px; padding-top: 4px; }
+  .att-stage figcaption { display: none; }
+}
+@media (max-width: 560px) {
+  .att-chip { min-width: 0; }
+  .att-chip__w { font-size: 13.5px; padding: 2px 4px; }
+  .att-chip__share { font-size: 11px; }
+  .att-compass-box { width: min(100%, 27vh); }
+  .att-badge { font-size: 12px; padding: 3px 20px 3px 6px; }
+  .att-badge small { display: none; }
+  .att-table { font-size: 14px; }
+  .att-table th, .att-table td { padding: 3px 4px; }
+  .att-bar { width: 28px; }
+}
+html.instructor .att-compass-box { width: min(100%, 560px); }
+@media (prefers-reduced-motion: reduce) { .att-chip__fill { transition: none; } }
+
+/* ---------- Toy 12.2: self-attention (sa-*) ---------- */
+.sa-stage { padding: 12px 14px 12px; }
+.sa-row-k { text-align: center; margin-bottom: 6px; }
+.sa-clocks { display: flex; justify-content: center; gap: 14px; margin: 8px 0 2px; }
+.sa-clocks[hidden] { display: none; }
+.sa-clock { display: inline-grid; justify-items: center; gap: 1px; }
+.sa-clock svg { width: 30px; height: 30px; }
+.sa-clock .face { fill: #fff; stroke: var(--purple); stroke-width: 1.4; }
+.sa-clock .hand { stroke: var(--green-ink); stroke-width: 2.4; stroke-linecap: round; }
+.sa-clock .pin { fill: var(--purple); }
+.sa-clock small { font: 400 11.5px var(--mono); color: var(--ink-soft); }
+.sa-grids { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 16px; margin-top: 10px; }
+.sa-grid[hidden] { display: none; }
+.sa-grid .att-heat__t tbody tr { cursor: pointer; }
+.sa-grid .att-heat__t td { width: 40px; height: 34px; }
+.sa-switch { margin: 8px 0 4px; font-size: 15.5px; color: var(--purple); font-weight: 650; }
+.sa-switch input { width: 18px; height: 18px; vertical-align: -3px; accent-color: var(--purple); }
+.sa-switch small { font-weight: 400; color: var(--ink-soft); }
+.sa-turn-out { font-size: 12.5px !important; line-height: 1.2; }
+.sa-qkv th { font: 600 14px var(--sans); color: var(--purple); white-space: normal; }
+.sa-matrix { border-collapse: collapse; margin-top: 4px; font: 700 13.5px var(--mono); color: var(--purple); }
+.sa-matrix td { border: 1px solid var(--hair); padding: 3px 8px; text-align: right; background: #fff; }
+.sq-table td:nth-child(2) { white-space: nowrap; }
+.sq-score { position: relative; display: inline-block; width: 70px; height: 10px; margin-right: 6px; vertical-align: middle; background: var(--lilac-pale); border: 1px solid var(--lilac); }
+.sq-score::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1.5px; background: var(--purple); }
+.sq-score i { position: absolute; top: 0; bottom: 0; background: var(--warm); }
+.sq-score i[data-sign="neg"] { background: var(--cool); }
+.sa-goal-grids { display: flex; gap: 10px; margin-top: 6px; }
+.sa-goal-grids svg { width: 56px; height: 56px; }
+.sa-goal-grids .on { fill: var(--purple); }
+.sa-goal-grids .off { fill: var(--lilac-pale); }
+.sa-goal-grids .skip { fill: var(--lilac); } /* a first (or last) word has no neighbour that way; it looks mostly at itself */
+@media (max-width: 960px) {
+  .sa-stage { display: block; padding: 6px 6px 6px; }
+  .sa-row-k { margin-bottom: 2px; font-size: 12.5px; }
+  .sa-grids { margin-top: 4px; gap: 6px 8px; }
+  .sa-stage figcaption { display: none; }
+}
+@media (max-width: 560px) {
+  /* two heads side by side on a phone: small cells, no corner label */
+  .sa-grids { flex-wrap: nowrap; gap: 6px; }
+  .att-heat__t { font-size: 10.5px; }
+  .sa-grid .att-heat__t td { width: 31px; height: 26px; }
+  .att-heat__t th { padding: 1px 2px; font-size: 10px; }
+  .att-heat__t .att-heat__corner { font-size: 0; padding: 0; }
+  .att-heat__cap { font-size: 10.5px; }
+  .sa-stage .att-chip__bar { height: 22px; }
+  .sa-clocks { gap: 8px; }
+  .sa-clock svg { width: 24px; height: 24px; }
+  .sq-score { width: 44px; }
+}
+
+/* the goal card: a small picture beside the words */
+.goal-with-pic { display: flex; align-items: center; gap: 10px; }
+.goal-with-pic img { width: 56px; height: 56px; flex: none; }
+
+/* place and turn before places are on: dimmed, with a note saying why (GPT's review) */
+.row[data-inactive="true"] input { opacity: 0.4; } /* the slider dims; its label keeps full contrast */
+.sa-inactive-note[hidden] { display: none; }
+.sa-inactive-note { font-size: 14px; color: var(--ink-soft); margin: 0 0 4px; }
+@media (max-width: 560px) {
+  /* side by side on a phone, head 2 keeps its row labels for screen readers only */
+  .sa-grid + .sa-grid tbody th, .sa-grid + .sa-grid .att-heat__corner { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

@@ -1,0 +1,264 @@
+---
+// self-attention.astro · Toy 12.2, "Queries, Keys and Values": self-attention, why word order is
+// invisible without places, why scores are divided by √d, and why transformers have many heads.
+// v0.2 · 24DEC2026 · Flame Johnson (attention builder; fact desk: research/toy-3.5-12.1-12.2-facts.md)
+//   v0.2 (reviews/self-attention-v1/, GPT, Flame's verdicts): boundary words skipped in the goal;
+//   the formula in the same orientation as the recipe grids; √d "usually" helps; causal masks
+//   include the word itself; how real models add positions, and a clock that repeats; place and
+//   turn marked inactive until places are on; the nudge readout is a real change; head 2 labelled.
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the attention widget. toy.js wires the
+// bench; this file lays it out. Every claim the copy makes about the heads (no dial setting works
+// without places; how many do with them; the rows Siggy describes) and about √d (how sharp softmax
+// gets over 200 random draws) is computed here at build time by guide.js facts(), and the page
+// refuses to build if one stops being true.
+//
+// Philosophical: tiny on purpose. Four numbers a word, two heads, one layer: small enough to read
+// every number, and the page says plainly how far that is from the real thing.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/attention.css";
+import { STEPS } from "../toys/self-attention/steps.js";
+import { SENTENCES, DIALS, JOBS, DIMS, KEYS, MEANING } from "../toys/self-attention/world.js";
+import { facts, GOAL, DRAWS } from "../toys/self-attention/guide.js";
+import code from "../toys/self-attention/heads.js?raw";
+
+const f = facts();
+const c = f.content, b = f.flipped;
+const argmax = (r: number[]) => r.indexOf(Math.max(...r));
+const ok = f.count.noPlacesScaled.back === 0 && f.count.noPlacesScaled.ahead === 0 && f.count.noPlacesRaw.back === 0 && f.count.noPlacesRaw.ahead === 0
+  && f.count.placesScaled.back > 0 && f.count.placesScaled.ahead > 0 && f.startJobs.length === 0
+  && argmax(c[1]) === 1 && Math.abs(c[0][0] - c[0][3]) < 0.03
+  && [0, 1, 2, 3].every((i) => Math.abs(c[1][i] - b[2][[3, 2, 0, 1][i]]) < 1e-12)
+  && f.selfPlaces.every((r, t) => argmax(r) === t)
+  && f.sq["512r"].top > 0.99 && f.sq["512r"].slope < 0.001 && f.sq["512s"].top < 0.6
+  && Math.abs(f.sq["512r"].rms / Math.sqrt(512) - 1) < 0.2 && f.sq["512s"].rms > 0.7 && f.sq["512s"].rms < 1.3;
+if (!ok) throw new Error(`WIRING FAILURE: Toy 12.2's heads no longer behave as the page says: ${JSON.stringify(f).slice(0, 600)}`);
+const codeLines = code.trimEnd().split("\n").length;
+const turnStops = [-2, -1, 0, 1, 2];
+// the goal card's two little pictures: who each word should look at
+const mini = (dir: number) => [0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((col) => col === r + dir));
+---
+<ToyShell slug="self-attention"
+  together="Playing together? One of you sets head 1, the other head 2; then say out loud what each word ends up carrying."
+  goal={GOAL}
+  lead="Underneath is self-attention, the heart of the transformer (2017): every word makes a query, a key and a value from its own numbers, using the same three recipes as every other word. You'll see why word order is invisible without positions, why scores get divided by √d, and why transformers run more than one head."
+  description="A free toy about self-attention: every word makes a query, key and value; find out why word order is invisible without positions, why scores are divided by the square root of d, and what two heads can do that one can't.">
+  <div slot="goal" class="goal-card label" aria-label="The goal: in Siggy chased the mouse and its flip, make every word look at the word just before it, then just after it, then both at once with two heads.">
+    <div class="goal-group"><b>ONE SENTENCE, BOTH WAYS</b>
+      <p class="att-goal-s">Siggy chased the mouse<br />the mouse chased Siggy</p>
+    </div>
+    <div class="goal-group"><b>LOOK BACK · LOOK AHEAD</b>
+      <div class="sa-goal-grids">
+        {[-1, 1].map((dir) => <svg viewBox="0 0 48 48" aria-hidden="true">{mini(dir).map((row, r) => row.map((on, col) => <rect x={col * 12 + 0.5} y={r * 12 + 0.5} width="11" height="11" class={on ? "on" : !row.some(Boolean) && col === r ? "skip" : "off"} />))}</svg>)}
+      </div>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig sa-stage">
+          <p class="k sa-row-k">Head 1's row for <b id="sa-row-name">“chased”</b> · tap a word</p>
+          <div id="sa-sentence" class="att-sentence"></div>
+          <div id="sa-clocks" class="sa-clocks" hidden></div>
+          <div class="sa-grids" data-group="grid">
+            <div id="sa-grid1" class="sa-grid"></div>
+            <div id="sa-grid2" class="sa-grid" hidden></div>
+          </div>
+          <div class="att-tracker" data-group="jobs">
+            <span class="k">Jobs</span>
+            {JOBS.map((j) => <span class="att-badge" data-job-key={j.key} data-found="false" role="img" aria-label={`${j.name}: not yet`}>{j.name} <small>{j.short}</small><i aria-hidden="true"></i></span>)}
+            <b id="sa-job-count">0 of 3</b>
+          </div>
+          <figcaption><b>Fig. 1.</b> Self-attention on four words. Each grid is one head: a row for each word looking, a column for each word looked at, shaded by its share (each row adds up to 1). The jobs are checked on both sentences at once.</figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="flip">
+            <legend>The sentence <span>· the same four words</span></legend>
+            <div class="acts">
+              {SENTENCES.map((s) => <label><input type="radio" name="sentence" value={s.key} /><span>{s.words.join(" ")}</span></label>)}
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="places">
+            <legend>Places <span>· for both heads</span></legend>
+            <p class="sa-switch"><label><input type="checkbox" id="places" /> Give each word its place (a clock hand)</label></p>
+            <p class="att-read sa-inactive-note" id="places-note">Place and turn do nothing until words have places: switch places on first.</p>
+          </fieldset>
+          <fieldset class="group signed" data-group="meaning">
+            <legend>Head 1's recipe <span>· one recipe makes every word's query</span></legend>
+            <div class="row"><label for="h1-meaning">Meaning</label><input id="h1-meaning" type="range" min={DIALS.meaning.min} max={DIALS.meaning.max} step={DIALS.meaning.step} value="1" /><output data-out="h1-meaning" for="h1-meaning">1.0</output></div>
+            <div data-group="places">
+              <div class="row" data-needs-places><label for="h1-place">Place</label><input id="h1-place" type="range" min={DIALS.place.min} max={DIALS.place.max} step={DIALS.place.step} value="0" /><output data-out="h1-place" for="h1-place">0.0</output></div>
+              <div class="row" data-needs-places><label for="h1-turn">Turn</label><input id="h1-turn" type="range" min={DIALS.turn.min} max={DIALS.turn.max} step={DIALS.turn.step} value="0" list="turn-stops" /><output data-out="h1-turn" for="h1-turn" class="sa-turn-out">its own place</output></div>
+            </div>
+          </fieldset>
+          <fieldset class="group signed" data-group="head2">
+            <legend>Head 2's recipe <span>· its own three dials</span></legend>
+            <div class="row"><label for="h2-meaning">Meaning</label><input id="h2-meaning" type="range" min={DIALS.meaning.min} max={DIALS.meaning.max} step={DIALS.meaning.step} value="1" /><output data-out="h2-meaning" for="h2-meaning">1.0</output></div>
+            <div class="row" data-needs-places><label for="h2-place">Place</label><input id="h2-place" type="range" min={DIALS.place.min} max={DIALS.place.max} step={DIALS.place.step} value="0" /><output data-out="h2-place" for="h2-place">0.0</output></div>
+            <div class="row" data-needs-places><label for="h2-turn">Turn</label><input id="h2-turn" type="range" min={DIALS.turn.min} max={DIALS.turn.max} step={DIALS.turn.step} value="0" list="turn-stops" /><output data-out="h2-turn" for="h2-turn" class="sa-turn-out">its own place</output></div>
+          </fieldset>
+          <datalist id="turn-stops">{turnStops.map((t) => <option value={t} />)}</datalist>
+          <fieldset class="group" data-group="qkv">
+            <legend>One word's numbers <span>· tap a word to pick it</span></legend>
+            <table class="att-table sa-qkv"><caption class="sr">The picked word's numbers, query, key, value and what the heads hand it</caption><tbody id="sa-qkv"></tbody></table>
+            <p class="att-read">Head 1's query recipe (a matrix; each row makes one number of the query):</p>
+            <table class="sa-matrix"><caption class="sr">Head 1's query recipe</caption><tbody id="sa-recipe"></tbody></table>
+            <p class="att-read" id="sa-scale-note"></p>
+          </fieldset>
+          <fieldset class="group" data-group="sqrt">
+            <legend>Why divide by √d? <span>· random arrows of d numbers</span></legend>
+            <div class="row"><label for="sq-dim">Length d</label><input id="sq-dim" type="range" min="0" max={DIMS.length - 1} step="1" value="2" /><output data-out="sq-dim" for="sq-dim">{DIMS[2]}</output></div>
+            <p class="sa-switch"><label><input type="checkbox" id="sq-scaled" /> Divide these scores by √d</label> · <button class="link-btn" id="sq-new" type="button">New random draw</button> <small>(draw no. <span id="sq-draw-no">1</span>)</small></p>
+            <table class="att-table sq-table">
+              <caption class="sr">A random query's score with each of {KEYS} random keys, and the softmax shares</caption>
+              <thead><tr><th>Key</th><th>Score</th><th>Share</th></tr></thead>
+              <tbody id="sq-body"></tbody>
+            </table>
+            <p class="att-read">Typical score size: <b id="sq-rms">…</b> (√d is <b id="sq-root">…</b>) · top share: <b id="sq-top">…</b> · raise the top score by 0.01 and its share rises by about <b id="sq-slope">…</b></p>
+            <p class="sa-switch"><label><input type="checkbox" id="scaled" /> Divide my heads' scores by √4 = 2</label></p>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Build two heads <em>that know their places.</em></h2>
+        <p class="lead">Set the dials so every word gives 0.50 or more of its attention to the word just before it, then to the word just after it, then both at once with one head each. Every job is checked on both sentences, on the shares as printed. The tour is practice; jobs count from its last step on, or in free play, and stay ticked.</p>
+        <div class="challenge" role="list">
+          {JOBS.map((j, i) => (
+            <div class="trow att-row" role="listitem" data-job-row={j.key}>
+              <span class="att-row__n" aria-hidden="true">{i + 1}</span>
+              <div>
+                <p class="name">{j.name}</p>
+                <p class="clues">{j.want[0].toUpperCase() + j.want.slice(1)}.</p>
+              </div>
+              <p class="verdict"><small data-now></small></p>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="sa-job-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Try to build a look-back head with places switched off. We tried all {f.settings} settings of the three dials: none works. Can you say why, using the flipped sentence?</li>
+          <li>Build a head that looks two words back. What do the first two words do? (One clock wraps around after six ticks; real transformers mix waves of many speeds so positions don't collide.)</li>
+          <li>Set the meaning dial to −2 with places off. Who does each word look at now, and why?</li>
+          <li>In the √d box, step the length from 2 up to 512 with dividing off. Watch the typical score size and the top share. Does dividing fix every draw?</li>
+          <li>Switch off dividing in the heads (the box under the √d table). Do the jobs get easier or harder to pass 0.50? Why?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You built <em>self-attention.</em></h2>
+        <p style="margin-top:14px">Every word made a query, a key and a value from its own numbers, with one recipe shared by all of them, and every word looked at every word at once. With meaning alone, “the mouse chased Siggy” and “Siggy chased the mouse” gave every word the same row, only shuffled: self-attention on its own can't see order. Giving each word its place, a clock hand in two extra numbers of its own (real transformers add position waves into the word's numbers), fixed that, and turning a query's clock back one tick made a head look one word back.</p>
+        <p>Then you divided scores by √d, the square root of how many numbers a key has, which usually keeps softmax from going all-or-nothing when keys have many numbers (it helps on average; it can't promise balanced shares). And you ran two heads side by side, because one head shares out each word's attention only one way. A real transformer does all of this with recipes it learns, hundreds of numbers per word, dozens of heads and many layers. You did it by hand with four numbers, two heads and one layer.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a word's four numbers</td><td>x</td><td>its embedding (plus positional encoding)</td></tr>
+            <tr><td>what it's looking for</td><td>q = W<sub>Q</sub> x</td><td>the query</td></tr>
+            <tr><td>what it offers</td><td>k = W<sub>K</sub> x</td><td>the key</td></tr>
+            <tr><td>what it hands over</td><td>v = W<sub>V</sub> x</td><td>the value</td></tr>
+            <tr><td>a head's recipe (the dials)</td><td>W<sub>Q</sub></td><td>a learned weight matrix</td></tr>
+            <tr><td>the grid</td><td>softmax(QK<sup>T</sup>/√d<sub>k</sub>)</td><td>the attention weights</td></tr>
+            <tr><td>a head's blend of values</td><td>softmax(QK<sup>T</sup>/√d<sub>k</sub>)V</td><td>scaled dot-product attention (a head's output)</td></tr>
+            <tr><td>clock hands</td><td>PE</td><td>positional encoding</td></tr>
+            <tr><td>both blends, joined</td><td>[head₁; head₂]</td><td>multi-head attention (before the output matrix W<sub>O</sub>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the formulas or the history behind them.</p>
+        <details class="deep">
+          <summary>The formula</summary>
+          <p>Stack every word's query, key and value as rows of matrices Q, K and V. Then every word looks at every word at once:</p>
+          <p class="math">Attention(Q, K, V) = softmax(QK<sup>T</sup> / √d<sub>k</sub>) V</p>
+          <p>QK<sup>T</sup> is the grid of every query dotted with every key; softmax works row by row; d<sub>k</sub> is how many numbers a key has (4 here). In self-attention, Q, K and V all come from the same words, through weight matrices learned in training: for each word's numbers x, its query is q = W<sub>Q</sub>x (the recipe grid times x, each row of the grid making one number), and likewise k = W<sub>K</sub>x and v = W<sub>V</sub>x. (With one word per row of a matrix X, that's Q = XW<sub>Q</sub><sup>T</sup>; papers often write the grids the other way round and drop the T.) This toy's dials are a tiny, hand-made W<sub>Q</sub>; its W<sub>K</sub> copies the four numbers and its W<sub>V</sub> keeps the meaning.</p>
+        </details>
+        <details class="deep">
+          <summary>Why divide by √d, exactly</summary>
+          <p>Ashish Vaswani and colleagues gave their reason in 2017, and they hedged it: “We suspect that for large values of d<sub>k</sub>, the dot products grow large in magnitude, pushing the softmax function into regions where it has extremely small gradients.” Small gradients mean small learning steps (Toys 2.3 and 4.2). A footnote explains why the products grow: if each number in a query and a key is random, independent, with average 0 and spread 1, their dot product has average 0 and variance d<sub>k</sub>, so a typical size of about √d<sub>k</sub>. Dividing by √d<sub>k</sub> brings it back to about 1.</p>
+          <p>The √d box shows this with {KEYS} random keys. Over {DRAWS} random draws at d = 512, the typical score size is about {f.sq["512r"].rms.toFixed(1)} without dividing (√512 ≈ 22.6), the top share is {f.sq["512r"].top.toFixed(3)} (rounded), and nudging the top score barely moves it; with dividing, the typical size is about {f.sq["512s"].rms.toFixed(2)} and the top share about {f.sq["512s"].top.toFixed(2)} (medians). That's the footnote's assumption at work: trained networks' numbers aren't random, so it's a reason of thumb, not a proof. The paper also notes, citing earlier work, that without scaling the older additive attention did better for larger d<sub>k</sub>.</p>
+          <p>Dividing every score by √d is the same as using a softmax temperature of √d: Toy 1.5's dial, set for you.</p>
+        </details>
+        <details class="deep">
+          <summary>Why order is invisible, and positions</summary>
+          <p>Shuffle the words and self-attention shuffles its answers the same way: each word gets exactly the same output as before, just in a new place (mathematicians call this permutation equivariance). So “Siggy chased the mouse” and “the mouse chased Siggy” look the same to it. The transformer paper says so directly: “Since our model contains no recurrence and no convolution, in order for the model to make use of the order of the sequence, we must inject some information about the relative or absolute position of the tokens.”</p>
+          <p>They added sine and cosine waves of many different frequencies to each word's numbers. They chose waves because, for any fixed offset, the waves at one position are a fixed linear transformation of the waves at another, which they “hypothesized” would let a model easily learn to attend by relative position. Our clock hand is one such sine and cosine pair, and “turn” is exactly that fixed transformation. They also tried learned positions and “found that the two versions produced nearly identical results.” The original transformer added its waves into the same numbers as the word; later designs do it differently, for example by turning each query and key according to its position (rotary position embeddings, Jianlin Su and colleagues, 2021). We keep the places in two numbers of their own so you can read them. And our clock repeats after six ticks: fine for four words, but it would mix up positions 1 and 7.</p>
+          <p>One caution: models that read strictly left to right (each word looking only at itself and earlier words) can pick up some sense of position even without positional encodings, as Adi Haviv and colleagues found in 2022. The order-blindness here is for self-attention that lets every word look at every word, like this toy.</p>
+        </details>
+        <details class="deep">
+          <summary>More than one head</summary>
+          <p>“Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions,” the 2017 paper says. Each head has its own recipes; their outputs are joined end to end and mixed by one more learned matrix (which this toy leaves out). The original transformer used 8 heads of 64 numbers each. In their tests one head did noticeably worse, but so did too many: more heads isn't automatically better.</p>
+        </details>
+        <details class="deep">
+          <summary>How big the real ones are</summary>
+          <p>This toy: four numbers per word, two heads, one layer, three dials per head. The original base transformer (2017): 512 numbers per word, 8 heads of 64 numbers each, 6 encoder and 6 decoder layers, about 65 million learned numbers. BERT-base (2019): 768 numbers per word, 12 heads, 12 layers, 110 million. GPT-3 (2020): 12,288 numbers per word, 96 heads of 128, 96 layers, 175 billion. The idea is the same; everything else is vastly larger, and learned rather than set by hand.</p>
+          <p>Does a grid like this explain what a big model is doing? It shows where each head looked. The 2017 paper said self-attention “could yield more interpretable models”, and researchers still argue about how far attention weights explain a model's decisions (see Toy 12.1).</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Transformer networks are §12.2.5: the self-attention module §12.2.5.2, positional information §12.2.5.3, multihead attention §12.2.5.5.</li>
+            <li>Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser and Illia Polosukhin, “Attention is all you need,” <i>NIPS 30</i> (2017), <a href="https://papers.nips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf">NeurIPS proceedings</a>.</li>
+            <li>Chulhee Yun and colleagues, “Are transformers universal approximators of sequence-to-sequence functions?”, ICLR 2020, <a href="https://arxiv.org/abs/1912.10077">arXiv:1912.10077</a>. Shows a transformer block without positions is permutation equivariant.</li>
+            <li>Adi Haviv, Ori Ram, Ofir Press, Peter Izsak and Omer Levy, “Transformer language models without positional encodings still learn positional information,” Findings of EMNLP 2022, <a href="https://arxiv.org/abs/2203.16634">arXiv:2203.16634</a>.</li>
+            <li>Jacob Devlin, Ming-Wei Chang, Kenton Lee and Kristina Toutanova, “BERT,” NAACL 2019, <a href="https://aclanthology.org/N19-1423/">ACL Anthology</a>; Tom Brown and colleagues, “Language models are few-shot learners” (2020), <a href="https://arxiv.org/abs/2005.14165">arXiv:2005.14165</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Places and heads, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library. The attention itself (<code>selfAttend</code>) is in <code>attention.js</code>, shown on Toy 12.1's page. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="heads.js, the code the toy runs"><code>{code}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>heads.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 2017</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">Twelve hours on one machine.</h2>
+          <p style="margin-top:8px">In June 2017 eight researchers posted a paper with a cheeky title, “Attention Is All You Need”. It proposed “a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely.” Recurrent networks, then common in translation, read a sentence one word at a time; the transformer let every word look at every word at once.</p>
+          <p>Their base model trained “for a total of 100,000 steps or 12 hours” on “one machine with 8 NVIDIA P100 GPUs.” Three years later GPT-3 used the same kind of design, attention with places and many heads, with about 2,700 times as many learned numbers as that base model.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/self-attention/toy.js";
+</script>

@@ -1,0 +1,146 @@
+/* styles/widgets/words.css · the words widget (a map of word arrows), and Toy 3.5 built on it
+   v0.1 · 24DEC2026 · Flame Johnson (attention builder)
+
+   Practical: the widget part (.wmap*) is generic: a square SVG with the origin in the middle,
+   faint rings, word shapes, labels with leader lines, trails, rays and the nudge overlay. Group
+   colours come from classes g-<group>; Toy 3.5's are meal (orange), play (purple), nap (green)
+   and new (gold), each with a shape too, so the colours are never the only clue. Label colours
+   are darker shades of the same hues, so small type passes contrast on the paper.
+   Below the widget: Toy 3.5's stage, panels and challenge (w2v-*).
+
+   Philosophical: ink on graph paper. The rings are the notebook's grid bent round the middle,
+   because on this map the middle is the one place that means something: no direction at all. */
+
+/* ---------- the widget ---------- */
+.wmap { position: relative; width: 100%; max-width: 520px; margin: 0 auto; aspect-ratio: 1; }
+.wmap__svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; -webkit-user-select: none; user-select: none; background: var(--paper); border: 1px solid var(--hair); }
+.wmap .ring { fill: none; stroke: rgba(155, 125, 173, 0.32); stroke-width: 1; }
+.wmap .axis { stroke: rgba(155, 125, 173, 0.45); stroke-width: 1; }
+.wmap .origin { fill: var(--purple); }
+.wmap .scale { font: 400 10.5px var(--mono); fill: var(--ink-soft); }
+.wmap .trail { fill: none; stroke-width: 1.4; opacity: 0.28; stroke-linejoin: round; }
+.wmap .pt { cursor: pointer; }
+.wmap .pt .hit { fill: transparent; }
+.wmap .pt .mark { stroke: #fff; stroke-width: 1.2; }
+.wmap .pt.picked .mark { stroke: var(--night); stroke-width: 2; }
+.wmap .pt.near .mark { stroke: var(--night); stroke-width: 1.2; }
+.wmap .ray { stroke-width: 2; stroke-linecap: round; }
+.wmap .ray.picked { stroke: var(--night); }
+.wmap .ray.near { stroke: var(--ink-soft); stroke-dasharray: 4 4; }
+.wmap .ctx-ray { stroke: var(--ink-soft); stroke-width: 1; stroke-dasharray: 2 3; }
+.wmap .ctx { fill: #fff; stroke-width: 1.8; }
+.wmap .nudge-ray { stroke-width: 1.2; stroke-dasharray: 2 3; }
+.wmap .nudge-ray.pull { stroke: var(--green-ink); }
+.wmap .nudge-ray.push { stroke: var(--orange-lg); }
+.wmap .nudge-ctx { fill: none; stroke-width: 2.4; }
+.wmap .nudge-ctx.pull { stroke: var(--green-ink); }
+.wmap .nudge-ctx.push { stroke: var(--orange-lg); }
+.wmap .move { stroke: var(--green-ink); stroke-width: 3; stroke-linecap: round; }
+.wmap .head { fill: var(--green-ink); }
+.wmap .pt.moved .mark { stroke: var(--green-ink); stroke-width: 2.4; }
+.wmap .lab { font: 700 13px var(--mono); paint-order: stroke; stroke: var(--paper); stroke-width: 3.5px; stroke-linejoin: round; pointer-events: none; }
+.wmap .lab.picked { font-size: 14.5px; text-decoration: underline; }
+.wmap .leader { stroke: var(--ink-soft); stroke-width: 0.8; opacity: 0.6; }
+.wmap__labels, .wmap__rays, .wmap__ctx, .wmap__nudge, .wmap__trails { pointer-events: none; }
+
+/* group colours: marks bright, labels dark enough for small type */
+.g-meal { --g: #e07a1a; --gt: #9a4d06; }
+.g-play { --g: #4a0873; --gt: #4a0873; }
+.g-nap { --g: #47993a; --gt: #2c6420; }
+.g-new { --g: #c99a10; --gt: #6f5000; }
+.wmap .pt .mark, .wmap .ctx, .mk { fill: var(--g); }
+.wmap .ctx { fill: #fff; stroke: var(--g); }
+.wmap .trail { stroke: var(--g); }
+.wmap .lab { fill: var(--gt); }
+.mk { stroke: #fff; stroke-width: 0.8; }
+
+@media (prefers-reduced-motion: reduce) { .wmap * { transition: none !important; } }
+
+/* ---------- Toy 3.5: the stage ---------- */
+.w2v-stage { padding: 14px 14px 12px; }
+.w2v-map { max-width: 500px; }
+.w2v-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin-top: 8px; font: 400 13px var(--mono); color: var(--ink); }
+.w2v-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.w2v-legend svg { width: 16px; height: 16px; }
+.w2v-legend .w2v-ours { flex-basis: 100%; color: var(--ink-soft); font-size: 12.5px; }
+.w2v-legend [hidden] { display: none; }
+.w2v-status { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font: 400 13.5px var(--mono); color: var(--ink); border-top: 1px dashed var(--hair); padding-top: 8px; }
+.w2v-status b { color: var(--purple); }
+.w2v-transport { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.w2v-transport .btn { padding: 9px 14px; font-size: 15px; }
+.w2v-transport [hidden], .w2v-tracker[hidden] { display: none; }
+.w2v-tracker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.w2v-tracker .k { font-weight: 700; color: var(--purple); margin-right: 4px; }
+.w2v-badge { position: relative; display: inline-block; font: 700 13px var(--mono); color: var(--purple); border: 1.5px solid var(--purple); background: #fff; padding: 4px 22px 4px 8px; }
+.w2v-badge i { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--ink-soft); }
+.w2v-badge[data-now="true"] { background: var(--lilac-pale); }
+.w2v-badge[data-found="true"] { border-color: var(--green-lg); color: var(--green-ink); }
+.w2v-badge[data-found="true"] i { border-color: var(--green-lg); background: var(--green-lg); }
+#job-count { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
+
+/* ---------- Toy 3.5: the panels ---------- */
+.w2v-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.w2v-pick label { font-weight: 650; color: var(--purple); }
+.w2v-pick select { font: 600 15px var(--sans); color: var(--purple); border: 1.5px solid var(--purple); background: #fff; padding: 6px 8px; }
+.w2v-read { font-size: 15.5px; line-height: 1.5; margin-top: 8px; color: var(--ink); }
+.w2v-table { border-collapse: collapse; margin-top: 8px; width: 100%; font-size: 15px; }
+.w2v-table th, .w2v-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--hair); }
+.w2v-table th { font: 700 12px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--purple); border-bottom: 2px solid var(--purple); }
+.w2v-table td:nth-child(n+2) { font-family: var(--mono); color: var(--purple); }
+.w2v-table td.g-meal, .w2v-table td.g-play, .w2v-table td.g-nap { color: var(--gt); font-weight: 700; }
+.w2v-nudge tr.pull td:first-child { border-left: 0; }
+.w2v-nudge small { color: var(--ink-soft); font-size: 12.5px; display: block; }
+.w2v-nudge tr.pull b { color: var(--green-ink); }
+.w2v-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.w2v-add__k { font: 700 12.5px var(--mono); color: var(--gt); width: 52px; text-transform: uppercase; letter-spacing: .05em; }
+.w2v-line-btn { padding: 6px 10px; font-size: 14px; font-weight: 650; }
+.w2v-mylines { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 4px; }
+.w2v-mylines li { font: 400 14.5px var(--mono); color: var(--night); background: #fff; border: 1px solid var(--hair); padding: 4px 8px; display: flex; justify-content: space-between; gap: 8px; }
+.w2v-mylines .link-btn { font-size: 13.5px; }
+.w2v-diary { margin: 6px 0 0; padding-left: 3em; max-height: 220px; overflow-y: auto; font: 400 14px/1.6 var(--mono); color: var(--night); border: 1px solid var(--hair); background: #fff; }
+.w2v-diary .little { color: var(--ink-soft); font-style: italic; } /* 5.4:1 on white: grey enough to skip, dark enough to read */
+.w2v-diary li[data-lit="true"] { background: var(--lilac-pale); font-weight: 700; }
+.w2v-diary--mine { max-height: none; margin-top: 4px; border-top: 0; }
+.w2v-diary--mine:empty { display: none; }
+.w2v-diary .w2v-mine { color: var(--gt, #6f5000); --gt: #6f5000; }
+
+/* the goal card */
+.w2v-goal-lines { font: 400 13px/1.5 var(--mono); color: var(--night); margin-top: 6px; }
+.w2v-goal-maps { display: flex; gap: 10px; margin-top: 6px; }
+.w2v-goal-maps figure { margin: 0; text-align: center; }
+.w2v-goal-maps svg { width: 96px; height: 96px; background: var(--paper); border: 1px solid var(--hair); }
+.w2v-goal-maps figcaption { font: 400 12px var(--mono); color: var(--ink-soft); }
+
+/* the challenge rows */
+.w2v-row__mk { width: 48px; height: 48px; }
+.w2v-map-table td:nth-child(2) { white-space: nowrap; }
+
+.w2v-narrow { display: none; }
+@media (max-width: 960px) {
+  /* the pinned stage: the map as big as the screen can spare, then one compact row of buttons, the
+     way the plane toys do it, so Siggy's card still has room below */
+  .w2v-stage { display: block; padding: 6px 8px; }
+  .w2v-map { width: min(100%, 42vh); max-width: none; }
+  .w2v-legend { margin-top: 4px; font-size: 12px; gap: 2px 10px; justify-content: center; }
+  .w2v-legend .w2v-ours { display: none; }
+  .w2v-status { margin-top: 4px; padding-top: 4px; font-size: 12.5px; gap: 2px 10px; justify-content: center; }
+  .w2v-status .w2v-seed { display: none; }
+  .w2v-transport { margin-top: 6px; gap: 6px; justify-content: center; }
+  .w2v-transport .btn { padding: 7px 10px; font-size: 14px; }
+  .w2v-tracker { margin-top: 6px; padding-top: 4px; }
+  .w2v-stage figcaption { display: none; }
+}
+@media (max-width: 560px) {
+  .w2v-legend { display: none; }
+  .w2v-narrow { display: inline; }
+  .w2v-transport { flex-wrap: nowrap; gap: 4px; }
+  .w2v-transport .btn { padding: 6px 7px; font-size: 13px; white-space: nowrap; }
+  .w2v-badge { font-size: 12px; padding: 3px 20px 3px 6px; }
+  .w2v-add__k { width: 100%; }
+  .w2v-map-table td:nth-child(2) { white-space: normal; }
+}
+html.instructor .w2v-map { max-width: 640px; }
+
+/* the goal card: a small picture beside the words */
+.goal-with-pic { display: flex; align-items: center; gap: 10px; }
+.goal-with-pic img { width: 56px; height: 56px; flex: none; }
