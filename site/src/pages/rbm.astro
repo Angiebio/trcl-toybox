@@ -1,7 +1,11 @@
 ---
 // rbm.astro · Toy 7.2, "Dream a Little Dream": a restricted Boltzmann machine learns handwriting
 // and dreams new digits.
-// v0.1 · 24DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (GPT's and Gemini's reviews, reviews/rbm-v1/): one step size per look for every pile (the
+//   old code gave 3 lessons 3.3 times as much); "new" alone isn't learning, since an unstudied
+//   machine dreams one blurry average that's new too, so variety is measured and asked for; the
+//   picture's chances and their judging explained; the CD rule, biases and the reader's limits.
 //
 // Practical: the nine-part page from BUILDING-A-TOY.md around the pixel widget: the goal (with real
 // lessons and real dreams, computed at build time by the toy's own code), Siggy's tour, the pile
@@ -16,16 +20,15 @@ import ToyShell from "../components/ToyShell.astro";
 import TourCard from "../components/TourCard.astro";
 import { STEPS } from "../toys/rbm/steps.js";
 import { pileOf, study, dreamOf, judgeDream, studySeed, HIDDEN, TURNS, LOOKS, COUNTS, DIGITS, NEW_MIN, COPY_MAX, GOAL } from "../toys/rbm/world.js";
-import { dreamTally, allDigits, parameters } from "../toys/rbm/claims.js";
+import { dreamTally, allDigits, unstudied, parameters } from "../toys/rbm/claims.js";
 import rbmSrc from "../toys/rbm/rbm.js?raw";
 import "../styles/widgets/pixels.css";
 import "../styles/widgets/pixels-memory.css";
 
 // The claims, from the toy's own code with fixed seeds.
 const t3 = dreamTally(7, 3), t10 = dreamTally(7, 10), t30 = dreamTally(7, 30), t100 = dreamTally(7, 100);
-const every = allDigits(), nine3 = dreamTally(9, 3);
-const others = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => !every.mostlyCopies.includes(d));
-if (t3.new !== 0 || t30.copy !== 0 || t30.newRead !== t30.new || t100.copy !== 0 || every.mostlyCopies.length !== 8 || !every.allNewReadRight || every.maxCopiesMany > 2) {
+const every = allDigits(), pre30 = unstudied(7, 30);
+if (t3.new !== 0 || t30.copy !== 0 || t30.newRead !== t30.new || t100.copy !== 0 || every.maxDifferentPre > 1 || every.maxDifferentFew > 1 || every.minDifferentMany < 3 || !every.allNewReadRight) {
   throw new Error(`WIRING FAILURE: the page's dream claims no longer hold: ${JSON.stringify({ t3, t30, t100 })}`);
 }
 const n = (x: number) => x.toLocaleString("en-US");
@@ -38,8 +41,8 @@ const rects = (v: number[]) => v.map((x, i) => (x > 0.04 ? `<rect x="${i % 16}" 
 const codeLines = rbmSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="rbm"
-  goal="teach Siggy some handwritten digits, then catch her dreaming new ones."
-  lead="Her dreaming machine is a restricted Boltzmann machine: picture squares on one side, hidden units on the other, learning from real handwriting by dreaming a little and comparing. Press Start, then Study and Dream. Later you'll find out why a handful of lessons usually isn't enough."
+  goal="teach Siggy some handwritten digits, then catch her dreaming three different ones that nobody wrote."
+  lead="Her dreaming machine is a restricted Boltzmann machine: picture squares on one side, hidden units on the other, learning from real handwriting by dreaming a little and comparing. Press Start, then Dream, Study and Dream again. A dream counts when it's 8 or more squares different from every lesson, and from the other dreams you've caught."
   together="Playing together? One of you picks a digit and how many lessons; the other guesses whether her dream will be new or a copy before pressing Dream."
   description="A free toy about a restricted Boltzmann machine: teach Siggy real handwritten digits, watch contrastive divergence at work, and catch her dreaming new digits, or copying when she has too few lessons.">
   <div slot="goal" class="goal-card label mm-goal" aria-label="The goal: teach Siggy real handwritten digits and catch her dreaming new ones. Pictured: four of the real 7s she learns from, and three of her dreams after studying thirty of them.">
@@ -78,9 +81,9 @@ const codeLines = rbmSrc.trimEnd().split("\n").length;
           </div>
           <figcaption class="mm-foot">
             <p class="mm-status" id="status" aria-live="off"></p>
-            <span class="mm-track rb-track" role="list" aria-label="Digits caught dreaming something new">
-              <span class="k"><span class="wide-label">New dreams:</span><span class="short-label">New:</span></span>
-              {DIGITS.map((d) => <span class="rb-tick" role="listitem" data-tick={d}>{d}</span>)}
+            <span class="mm-track rb-track" role="list" aria-label="Different new dreams caught">
+              <span class="k"><span class="wide-label">Caught <span id="slot-digit">7</span>s:</span><span class="short-label">Caught:</span></span>
+              {Array.from({ length: GOAL }, (_, k) => <span class="rb-slot" role="listitem" data-slot={k}><canvas aria-hidden="true"></canvas></span>)}
               <b id="goal-count">0 of {GOAL}</b>
             </span>
           </figcaption>
@@ -133,7 +136,7 @@ const codeLines = rbmSrc.trimEnd().split("\n").length;
           <fieldset class="group" data-group="dreams">
             <legend>Her dreams <span>· the latest eight, judged</span></legend>
             <ol class="rb-gallery" id="gallery"></ol>
-            <p class="rule">Each dream is rounded to ink or paper and checked against every lesson: within {COPY_MAX} squares of one is a copy, {NEW_MIN} or more from all of them is new, in between is nearly a copy. Then the digit reader from Toy 1.9, which never saw her dreams, says what it reads.</p>
+            <p class="rule">These are the dreams as judged: each square inked where its chance was over a half. Within {COPY_MAX} squares of a lesson is a copy, {NEW_MIN} or more from all of them is new, in between is nearly a copy. Then the digit reader from Toy 1.9, another machine trained on the same collection of digits, makes its best guess. It must pick one of ten digits even for nonsense and can be confidently wrong, so look for yourself too.</p>
           </fieldset>
           <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
         </div>
@@ -145,14 +148,13 @@ const codeLines = rbmSrc.trimEnd().split("\n").length;
     <section class="band alt" id="try" aria-labelledby="try-h">
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
-        <h2 class="h2" id="try-h" style="margin-top:6px">Three digits, <em>dreamed anew.</em></h2>
-        <p class="lead">Catch Siggy dreaming new handwriting for any three digits. A dream counts when it's {NEW_MIN} or more squares different from every lesson, and the digit reader reads it as the digit she studied. Only a Study you pressed counts.</p>
-        <div class="rb-rows" role="list">
+        <h2 class="h2" id="try-h" style="margin-top:6px">Three dreams, <em>all different.</em></h2>
+        <p class="lead">Catch Siggy dreaming three different dreams of one digit that nobody wrote. Each must be new ({NEW_MIN} or more squares different from every lesson), {NEW_MIN} or more squares different from the others you've caught, and read as that digit by the digit reader. Only a Study you pressed counts.</p>
+        <div class="rb-caught" role="list" aria-label="Caught dreams, by digit">
           {DIGITS.map((d) => (
             <div class="rb-row" role="listitem" data-row={d}>
               <span class="mm-num" aria-hidden="true">{d}</span>
-              <p class="name">A new {d}</p>
-              <p class="check" data-check aria-label="not yet">·</p>
+              <p class="name" data-caught>no {d}s caught yet</p>
             </div>
           ))}
         </div>
@@ -164,7 +166,7 @@ const codeLines = rbmSrc.trimEnd().split("\n").length;
           <li>Study the same pile twice (Study again). Is the second machine the same as the first? Do its dreams match?</li>
           <li>Watch the first ten turns of a dream closely. How fast does the static turn into a digit?</li>
           <li>Teach her 1s. Why might a 1 be harder to dream “new” than an 8?</li>
-          <li>Teach her just 3 nines, and dream. Copies again? (Not quite: 9s surprised us.)</li>
+          <li>Teach her just 3 nines, and dream a lot. Some dreams aren't copies. Are they different from each other?</li>
         </ul>
       </div>
     </section>
@@ -173,18 +175,19 @@ const codeLines = rbmSrc.trimEnd().split("\n").length;
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">A machine that learned what handwriting looks like.</h2>
-        <p style="margin-top:14px">Nobody showed Siggy's machine a rule for a 7. It studied real ones by dreaming one quick step away from each and nudging its links, so the real pictures got more likely and its own quick dreams less. Afterwards, rolling dice back and forth between the picture and the hidden units turns static into something 7-shaped, with nothing looked up and nothing copied, when there were enough lessons.</p>
-        <p>With a handful there usually aren't enough. After studying 3 sevens, {t3.copy} of {t3.dreams} dreams were copies of a lesson and none were new; after 30, none of {t30.dreams} were copies and {t30.new} were new, every one of them read as a 7 by the digit reader. Learning what a 7 looks like, rather than remembering three 7s, takes variety.</p>
+        <p style="margin-top:14px">Nobody showed Siggy's machine a rule for a 7. It studied real ones by dreaming one quick step away from each and nudging its links, so the real pictures got more likely and its own quick dreams less. Afterwards, rolling dice back and forth between the picture and the hidden units turns static into something 7-shaped, with nothing looked up and nothing copied.</p>
+        <p>Before studying, all it could dream was one blurry average 7, the same every time. After studying 3 sevens, {t3.copy} of {t3.dreams} dreams were copies of a lesson. After 30, none were copies, {t30.new} were new, and in a single study's 20 dreams, {t30.firstDifferent} were different from each other by {NEW_MIN} squares or more. Dreaming many different 7s, rather than one average or three copies, takes variety in the lessons.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>a picture square, ink or paper</td><td>vᵢ = 1 or 0</td><td>a visible unit</td></tr>
             <tr><td>a hidden unit, on or off</td><td>hⱼ = 1 or 0</td><td>a hidden unit (a feature detector)</td></tr>
             <tr><td>a link</td><td>wᵢⱼ</td><td>a weight (only between the layers: “restricted”)</td></tr>
-            <tr><td>a hidden unit's chance of switching on</td><td>σ(cⱼ + Σᵢ vᵢ wᵢⱼ)</td><td>the conditional probability P(hⱼ = 1 | v)</td></tr>
-            <tr><td>dream and compare</td><td>Δw ∝ ⟨vh⟩real − ⟨vh⟩dream</td><td>contrastive divergence (CD-1)</td></tr>
+            <tr><td>a square's starting tendency to be inky</td><td>bᵢ</td><td>a visible bias</td></tr>
+            <tr><td>a hidden unit's chance of switching on</td><td>pⱼ = σ(cⱼ + Σᵢ vᵢ wᵢⱼ)</td><td>the conditional probability P(hⱼ = 1 | v); σ is the S-curve from Toy 1.1</td></tr>
+            <tr><td>dream and compare</td><td>Δwᵢⱼ ∝ vᵢ pⱼ − v′ᵢ p′ⱼ</td><td>contrastive divergence (CD-1): the lesson against one quick step</td></tr>
             <tr><td>dreaming</td><td>v → h → v → …</td><td>alternating Gibbs sampling</td></tr>
-            <tr><td>a copy, and a new dream</td><td></td><td>memorizing, and generalizing</td></tr>
+            <tr><td>copies, one average, many different new dreams</td><td></td><td>memorizing, and signs of generalizing (not proof)</td></tr>
           </tbody>
         </table>
       </div>
@@ -203,20 +206,20 @@ const codeLines = rbmSrc.trimEnd().split("\n").length;
         </details>
         <details class="deep">
           <summary>Dream and compare: contrastive divergence</summary>
-          <p>The exact rule for making the lessons more likely needs the machine's average over everything it could dream, which means running its dice to the end, a very long time. Geoffrey Hinton's 2002 shortcut, contrastive divergence, runs them one step: look at a real picture (v), let the hidden units roll (h), redraw the picture (v′), look again (h′), and change each link by a little times vᵢhⱼ − v′ᵢh′ⱼ. Siggy's version follows Hinton's practical guide: the hidden units roll real dice when driven by a lesson, and the quick dream uses ink chances rather than dice.</p>
+          <p>The exact rule for making the lessons more likely needs an average over everything the machine could dream, each weighted by how likely it is. That gets expensive fast as machines grow; long runs of dice-rolling can estimate it. Geoffrey Hinton's 2002 shortcut, contrastive divergence, starts at a lesson and takes one step: look at a real picture v and find each hidden unit's chance pⱼ of switching on; roll dice for the hidden units; redraw the picture's ink chances v′; find the new chances p′; and change each link by a little times vᵢpⱼ − v′ᵢp′ⱼ (each square's bias by vᵢ − v′ᵢ, each hidden bias by pⱼ − p′ⱼ). That follows Hinton's practical guide: dice for the hidden units when a lesson drives them, chances everywhere else. Each look nudges by the same 0.01 times its difference, the nudges of ten lessons added and made together.</p>
           <p>It's a shortcut, and its inventor says so. Hinton wrote that it works well “even though it is only crudely approximating” the slope of the lessons' likelihood, and that it “is not even following” the slope of the quantity it's named after. Miguel Carreira-Perpiñán and Hinton found its answers are biased, though the bias is “typically very small”; Ilya Sutskever and Tijmen Tieleman showed the one-step update “is not the gradient of any function.” And how well the quick dreams match the lessons is a poor way to watch it learn; Hinton's advice on that number: “Use it but don't trust it.”</p>
         </details>
         <details class="deep">
           <summary>Copies or new: what we measured</summary>
-          <p>We studied each pile three times (study numbers 1 to 3) and dreamed 20 dreams from each machine, {TURNS} turns each, for the 7s:</p>
+          <p>We studied each pile three times (study numbers 1 to 3) and dreamed 20 dreams from each machine, {TURNS} turns each, for the 7s. “Different” counts the new dreams of study 1 that are {NEW_MIN} or more squares from each other:</p>
           <ul class="refs">
+            <li>Before studying (30 lessons): {pre30.new} of {pre30.dreams} new, all read as 7, but {pre30.different} different: the same blurry average every time.</li>
             <li>3 lessons: {t3.copy} copies, {t3.close} nearly copies, {t3.new} new.</li>
-            <li>10 lessons: {t10.copy} copies, {t10.close} nearly copies, {t10.new} new ({t10.newRead} read as 7).</li>
-            <li>30 lessons: {t30.copy} copies, {t30.close} nearly copies, {t30.new} new ({t30.newRead} read as 7).</li>
-            <li>100 lessons: {t100.copy} copies, {t100.close} nearly copies, {t100.new} new ({t100.newRead} read as 7).</li>
+            <li>10 lessons: {t10.copy} copies, {t10.close} nearly copies, {t10.new} new.</li>
+            <li>30 lessons: {t30.copy} copies, {t30.close} nearly copies, {t30.new} new ({t30.newRead} read as 7); {t30.firstDifferent} different.</li>
+            <li>100 lessons: {t100.copy} copies, {t100.close} nearly copies, {t100.new} new ({t100.newRead} read as 7); {t100.firstDifferent} different.</li>
           </ul>
-          <p>Every pile was studied for the same {n(LOOKS)} looks, so the small piles weren't studied less; each of their lessons was seen far more often. Our reading of why: three pictures are few enough for 16 hidden units to simply remember; thirty are not, so the units have to learn pieces that many 7s share, and pieces can be put together in ways no lesson was.</p>
-          <p>It isn't the same for every digit. Doing the same for all ten (60 dreams each): with 3 lessons, most dreams were copies for {every.mostlyCopies.length} of the ten digits, but not for {others.join(" or ")}; with just 3 nines, {nine3.new} of {nine3.dreams} dreams were new. With 30 lessons, no digit had more than {every.maxCopiesMany} copies in 60, and the digit reader read every new dream as the digit studied.</p>
+          <p>Every pile got the same {n(LOOKS)} looks with the same nudge per look, so the small piles weren't studied less, or harder; each of their lessons was simply seen more often. Across all ten digits, with piles of 30, an unstudied machine dreamed at most {every.maxDifferentPre} different new dream in 20; after 3 lessons, at most {every.maxDifferentFew}; after 30, between {every.minDifferentMany} and {Math.max(...every.many.map((t) => t.firstDifferent))}, and no digit had more than {every.maxCopiesMany} copy in 60. (With 3 lessons, the 1s and 9s each gave about 20 new dreams in 60, but always one picture, the average of their three lessons.) Learning strokes that many 7s share is one possible explanation; what we measured is copies, one average, or variety.</p>
           <p>Before building this, we tried teaching the machine a handful of tidy cat faces drawn from three swappable parts. With so few exact pictures it learned the faces, not the parts: nearly all its dreams were faces we had taught it. That's the same lesson the choice of pile size teaches, found the hard way.</p>
         </details>
         <details class="deep">

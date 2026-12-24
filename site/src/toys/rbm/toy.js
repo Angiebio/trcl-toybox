@@ -1,5 +1,7 @@
 // toy.js · the bench for "Dream a Little Dream": a pile of real handwriting in, dreams out.
-// v0.1 · 24DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (the reviews): three different new dreams of one digit, caught into slots; the gallery shows
+//   each dream as judged, with its pile size; the tiles on one fixed scale; honest captions.
 //
 // Practical: the left canvas is the lesson pile (real digits, world.js), the right one is Siggy's
 // latest dream. Study runs world.js's studier a few rounds per frame (rbm.js's learn(), CD-1), so
@@ -20,8 +22,10 @@ import { create, hiddenGiven, pictureGiven } from "./rbm.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import {
   SIDE, N, HIDDEN, TURNS, COUNTS, DIGITS, LOOKS, NEW_MIN, COPY_MAX, GOAL, pileOf, studier, dreamOf, judgeDream,
-  studySeed, newProgress, solvedCount, judgeChallenge,
+  studySeed, newProgress, solvedCount, judgeChallenge, round01,
 } from "./world.js";
+
+const blankDream = new Array(256).fill(0);
 
 const KEY = "trcl-toys:rbm";
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -96,14 +100,15 @@ function paintPile() {
   pileCanvas.setAttribute("aria-label", `The lesson pile: ${state.count} real handwritten ${state.digit}s. Lesson ${state.picked + 1} is picked.`);
 }
 const gridOf = (vals) => { const g = createGrid(SIDE, SIDE); g.v.set(vals); return g; };
+// One fixed colour scale for the tiles (full colour at a link of ±TILE_MAX), so the tiny random
+// links before studying really do look nearly blank, and you can watch them grow (the reviews).
+const TILE_MAX = 0.6;
 function paintTiles() {
   const W = state.machine.W;
-  let top = 1e-9;
-  for (let i = 0; i < N; i++) for (let j = 0; j < HIDDEN; j++) top = Math.max(top, Math.abs(W[i][j]));
   tiles.forEach((t, j) => {
     const g = createGrid(SIDE, SIDE);
     for (let i = 0; i < N; i++) g.v[i] = W[i][j];
-    paintGrid($("canvas", t), g, { signed: true, max: top * 0.8, gamma: 0.7, cell: 4, lines: false });
+    paintGrid($("canvas", t), g, { signed: true, max: TILE_MAX, gamma: 0.8, cell: 4, lines: false });
   });
 }
 
@@ -153,7 +158,9 @@ function render() {
     el.setAttribute("aria-label", `Hidden unit ${j + 1}: ${pct(h[j])} chance of switching on`);
   });
   const on = h.filter((x) => x > 0.5).length;
-  need("#lights-cap").textContent = `Lesson ${state.picked + 1} of the pile: ${on} of ${HIDDEN} hidden units are more likely on than off.${state.studied ? "" : " Before studying, every unit sits near a coin toss."}`;
+  need("#lights-cap").textContent = state.studied
+    ? `Lesson ${state.picked + 1} of the pile: ${on} of ${HIDDEN} hidden units are more likely on than off.`
+    : `Lesson ${state.picked + 1} of the pile. Before studying, every hidden unit sits near a coin toss, 50/50.`;
 
   // dream and compare, one lesson slowly
   const c = state.cmp;
@@ -162,14 +169,14 @@ function render() {
   paintGrid(need("#cmp-dream"), gridOf(c ? c.v1 : blank), { cell: 8, lines: false });
   paintGrid(need("#cmp-diff"), gridOf(c ? c.v0.map((x, i) => x - c.v1[i]) : blank), { cell: 8, lines: false, signed: true, max: 1 });
   need("#cmp-cap").textContent = c
-    ? `Lesson ${c.k + 1}. ${c.off} of 256 squares differ by more than half between the real ${state.digit} and the quick dream. Orange: ink the dream missed. Lilac: ink the dream added.`
+    ? `Lesson ${c.k + 1}. ${c.off} of 256 squares differ by more than half between the real ${state.digit} and the quick dream. Orange: ink the quick dream missed. Lilac: ink it added. Showing one changes nothing; studying makes these nudges, 3,000 times.`
     : "Press Show me one.";
 
   // the tiles
   paintTiles();
   need("#tiles-cap").textContent = state.studied
-    ? `After studying ${state.count} ${state.digit}s.`
-    : "Before studying: the links are tiny and random, so the tiles are nearly blank.";
+    ? `After studying ${state.count} ${state.digit}s. Full colour is a link of ±${TILE_MAX} or more.`
+    : `Before studying: the links are tiny and random (about ±0.01), so on this scale, where full colour is ±${TILE_MAX}, the tiles are nearly blank.`;
 
   // the gallery
   const gal = need("#gallery");
@@ -179,9 +186,9 @@ function render() {
     const cv = document.createElement("canvas");
     cv.className = "px-view";
     cv.setAttribute("aria-hidden", "true");
-    paintGrid(cv, gridOf(g.p), { cell: 4, lines: false });
+    paintGrid(cv, gridOf(g.v), { cell: 4, lines: false });
     const cap = document.createElement("span");
-    cap.textContent = `no. ${g.number}: ${{ copy: "a copy", close: "nearly a copy", new: "new" }[g.judged.kind]}, reads ${g.judged.reads}`;
+    cap.textContent = `no. ${g.number} · ${g.count} ${g.count === 1 ? "lesson" : "lessons"}${g.studied ? "" : ", unstudied"}: ${{ copy: "a copy", close: "nearly a copy", new: "new" }[g.judged.kind]}, reads ${g.judged.reads}${g.caught ? ", caught" : ""}`;
     li.dataset.kind = g.judged.kind;
     li.append(cv, cap);
     gal.append(li);
@@ -194,22 +201,24 @@ function render() {
 
   // the tracker and the challenge
   const p = state.progress;
-  $$("[data-tick]").forEach((el) => {
-    const k = +el.dataset.tick;
-    el.dataset.done = String(p.digits[k]);
-    el.setAttribute("aria-label", `${k}${p.digits[k] ? ": caught a new one" : ": not yet"}`);
+  const mine = p.caught[state.digit];
+  need("#slot-digit").textContent = String(state.digit);
+  $$("[data-slot]").forEach((el) => {
+    const k = +el.dataset.slot;
+    paintGrid($("canvas", el), gridOf(mine[k] || blankDream), { cell: 2, lines: false });
+    el.dataset.done = String(Boolean(mine[k]));
+    el.setAttribute("aria-label", mine[k] ? `Caught dream ${k + 1} of ${state.digit}s` : `Slot ${k + 1}: empty`);
   });
   $$("[data-row]").forEach((row) => {
-    const k = +row.dataset.row;
-    row.dataset.done = String(p.digits[k]);
-    $("[data-check]", row).textContent = p.digits[k] ? "\u2713" : "\u00b7";
-    $("[data-check]", row).setAttribute("aria-label", p.digits[k] ? "caught" : "not yet");
+    const k = +row.dataset.row, c = p.caught[k].length;
+    row.dataset.done = String(c >= GOAL);
+    $("[data-caught]", row).textContent = c ? `${c} of ${GOAL} different new ${k}s caught` : `no ${k}s caught yet`;
   });
   const got = solvedCount(p);
-  need("#goal-count").textContent = `${Math.min(got, GOAL)} of ${GOAL}`;
+  need("#goal-count").textContent = `${mine.length} of ${GOAL}`;
   need("#challenge-status").textContent = got >= GOAL
-    ? `${got} digits caught. Siggy is delighted: you've watched a machine learn handwriting well enough to dream it.`
-    : `${got} of ${GOAL} digits caught so far.`;
+    ? "Three different new dreams of one digit. Siggy is delighted: you've watched a machine learn handwriting well enough to dream it, more than one way."
+    : `Best so far: ${got} of ${GOAL} different new dreams of one digit.`;
   bench.dataset.solved = String(got >= GOAL);
 }
 
@@ -229,12 +238,15 @@ function card({ mode, step }) {
   return {
     face,
     say: solvedCount(state.progress) >= GOAL
-      ? "Three digits! Try teaching me 10 lessons: am I copying, or dreaming? Somewhere in between, maybe."
+      ? "Three different dreams! Try teaching me 10 lessons: am I copying, or dreaming? Somewhere in between, maybe."
       : "Everything's yours: pick a digit and a pile, study, dream. The tracker under the grids still counts.",
   };
 }
 
-function saveProgress() { tour.save({ digits: state.progress.digits, ...(solvedCount(state.progress) >= GOAL ? { solved: true } : {}) }); }
+// Caught dreams are saved as hex strings, 64 characters each, so they come back on the next visit.
+const toHex = (v) => Array.from({ length: 64 }, (_, k) => parseInt(v.slice(4 * k, 4 * k + 4).join(""), 2).toString(16)).join("");
+const fromHex = (h) => h.split("").flatMap((c) => parseInt(c, 16).toString(2).padStart(4, "0").split("").map(Number));
+function saveProgress() { tour.save({ caught: state.progress.caught.map((list) => list.map(toHex)), ...(solvedCount(state.progress) >= GOAL ? { solved: true } : {}) }); }
 
 // ---------- studying and dreaming ----------
 let raf = 0;
@@ -278,10 +290,11 @@ function startDream(number, again = false) {
     state.dreaming = false;
     state.dream.shown = TURNS - 1;
     state.dream.judged = judged;
-    const earned = state.studied && judgeChallenge(state.progress, { judged, digit: state.digit, own: state.studied });
+    const picture = round01(frames[frames.length - 1]);
+    const earned = state.studied && judgeChallenge(state.progress, { judged, digit: state.digit, own: state.studied, picture });
     state.dream.earned = earned;
     if (!again) {
-      state.gallery.unshift({ number, p: frames[frames.length - 1], judged, digit: state.digit });
+      state.gallery.unshift({ number, v: picture, judged, digit: state.digit, count: state.count, studied: state.studied, caught: earned });
       state.gallery = state.gallery.slice(0, 8);
     }
     if (earned) saveProgress();
@@ -354,7 +367,9 @@ pileCanvas.addEventListener("keydown", (e) => {
 
 const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
 const saved = tour.load();
-if (Array.isArray(saved.digits) && saved.digits.length === 10) state.progress.digits = saved.digits.map(Boolean);
+if (Array.isArray(saved.caught) && saved.caught.length === 10) {
+  state.progress.caught = saved.caught.map((list) => (Array.isArray(list) ? list.filter((h) => typeof h === "string" && /^[0-9a-f]{64}$/.test(h)).slice(0, GOAL).map(fromHex) : []));
+}
 freshMachine();
 tour.start();
 export { COPY_MAX, NEW_MIN, COUNTS, DIGITS };

@@ -1,9 +1,9 @@
 # tests/e2e/play_rbm.py · play Toy 7.2 end to end in Chromium: study, dream, copy, dream anew.
-# v0.1 · 24DEC2026 · Flame Johnson
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: three different new dreams of one digit fill the slots)
 # Run: pnpm build, serve dist/ (python -m http.server 4422 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_rbm.py 4422
 # It walks the tour, studies 30 sevens and dreams new ones, replays a dream by its number, studies
-# 3 sevens and catches a copy, meets the challenge with three digits, checks the keyboard path and
+# 3 sevens and catches a copy, fills the three slots with different new 4s, checks the keyboard path and
 # a phone, and exits non-zero on any failed check or page error.
 # Philosophical: the toy's claim is about what happens when you press the buttons, so the test
 # presses the buttons, waits for the dreams like a learner would, and reads what the page says.
@@ -48,7 +48,7 @@ with sync_playwright() as p:
     check("Studied 30 7s" in pg.inner_text("#status"), f"Study finishes: {pg.inner_text('#status')}")
     st = dream(pg)
     check(": new," in st and "reads it as 7" in st, f"a dream after studying 30 is new and reads as 7: {st}")
-    check(pg.get_attribute('[data-tick="7"]', "data-done") == "true", "the 7 is ticked")
+    check(pg.get_attribute('[data-slot="0"]', "data-done") == "true" and pg.inner_text("#goal-count") == "1 of 3", "the new 7 fills the first slot")
 
     pg.click("#tour-next"); pg.wait_for_timeout(150)
     box = pg.locator("#pile").bounding_box()
@@ -75,15 +75,19 @@ with sync_playwright() as p:
     check(copies >= 3, f"from 3 lessons her dreams are copies ({copies} of 4)")
 
     pg.click("#tour-next"); pg.wait_for_timeout(150)
-    check(pg.inner_text("#tour-title") == "Your turn" and "30 real 4s" in pg.inner_text("#status"), "the challenge step sets 30 fours")
-    for d in [4, 0]:
-        if d != 4: pg.click(f'[data-digit="{d}"]'); pg.wait_for_timeout(80)
-        study(pg)
-        for _ in range(6):
-            dream(pg)
-            if pg.get_attribute(f'[data-tick="{d}"]', "data-done") == "true": break
-        check(pg.get_attribute(f'[data-tick="{d}"]', "data-done") == "true", f"a new {d} is caught")
-    check(pg.inner_text("#goal-count") == "3 of 3" and "Siggy is delighted" in pg.inner_text("#challenge-status"), f"three digits: {pg.inner_text('#goal-count')}")
+    check(pg.inner_text("#tour-title") == "Your turn" and "3 real 4s" in pg.inner_text("#status"), "the challenge step sets 3 fours")
+    study(pg)
+    for _ in range(4): dream(pg)
+    check(pg.inner_text("#goal-count") == "0 of 3", f"3 lessons fill no slots: {pg.inner_text('#goal-count')}")
+    pg.check('input[name="count"][value="30"]', force=True); pg.wait_for_timeout(100)
+    check("30 real 4s" in pg.inner_text("#status"), "choosing 30 lessons starts a fresh pile")
+    study(pg)
+    for _ in range(40):
+        dream(pg)
+        if pg.inner_text("#goal-count") == "3 of 3": break
+    check(pg.inner_text("#goal-count") == "3 of 3" and "Siggy is delighted" in pg.inner_text("#challenge-status"), f"three different new 4s: {pg.inner_text('#goal-count')}")
+    check("3 of 3 different new 4s caught" in pg.inner_text('[data-row="4"]'), "the row below says so")
+    check("30 lessons" in pg.inner_text("#gallery"), "the gallery labels each dream with its pile")
     check("blep" in (pg.get_attribute("#tour-face", "src") or ""), "Siggy bleps")
 
     print("keyboard")
