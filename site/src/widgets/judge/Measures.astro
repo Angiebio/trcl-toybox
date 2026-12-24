@@ -1,0 +1,30 @@
+---
+// widgets/judge/Measures.astro · the five measures, each as a plain question first, its textbook
+// name beside it, then a count out of a count and the percent.
+// v0.1 · 23DEC2026 · Flame Johnson
+// Practical: tables.js fillMeasures() writes the numbers; `m` prints true ones before scripts
+// run. Each row carries data-group so a tour can reveal them a few at a time: "rates"
+// (sensitivity, specificity), "predictive" (PPV, NPV), "accuracy".
+// Philosophical: every one of these is "of THESE cats, how many?" The only thing that changes
+// from row to row is which cats you start from, and that choice is the whole lesson.
+import { pct } from "./display.js";
+type Frac = { n: number; d: number };
+interface Props { id: string; m: Record<"sensitivity" | "specificity" | "ppv" | "npv" | "accuracy", Frac> }
+const { id, m } = Astro.props;
+const f = (n: number) => n.toLocaleString("en-US");
+const ROWS = [
+  { k: "sensitivity", group: "rates", q: "Sick cats caught", name: "sensitivity" },
+  { k: "specificity", group: "rates", q: "Healthy cats cleared", name: "specificity" },
+  { k: "ppv", group: "predictive", q: "Flagged cats truly sick", name: "positive predictive value" },
+  { k: "npv", group: "predictive", q: "Cleared cats truly healthy", name: "negative predictive value" },
+  { k: "accuracy", group: "accuracy", q: "Right overall", name: "accuracy" },
+] as const;
+---
+<dl class="jd-nums" id={id}>
+  {ROWS.map((r) => (
+    <div class="jd-num" data-measure={r.k} data-group={r.group}>
+      <dt>{r.q} <small>{r.name}</small></dt>
+      <dd><b data-pct>{pct(m[r.k].n, m[r.k].d)}</b> <span data-frac>{f(m[r.k].n)} of {f(m[r.k].d)}</span></dd>
+    </div>
+  ))}
+</dl>
