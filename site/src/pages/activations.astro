@@ -1,0 +1,238 @@
+---
+// activations.astro · Toy 1.4, "Pick Your Activation": seven shapes, one question each.
+// v0.2 · 23DEC2026 · Flame Johnson (fact desk: research/toy-1.4-1.5-1.6-facts.md and toy-01-facts.md)
+//   v0.2 (reviews/activations-v1/, Flame's verdicts): a jargon-free goal; the "never goes flat"
+//   button under the graph where learners look for it; flat spots weaken learning signals rather
+//   than stop all learning; a dying ReLU "can stay stuck"; undefined slopes said as undefined;
+//   word error rate described exactly; Keras's default named for its layer.
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the curves widget. toy.js wires the
+// bench; this file lays it out. The specimen lines and the flat spots in the challenge rows are
+// computed here at build time from activations.js (through shapes.js), and the page refuses to
+// build if the hunt's promise ("exactly one never goes flat") stops being true.
+//
+// Philosophical: the code a learner peeks at is imported from the very file the toy runs. If the
+// page and the program ever disagree, the program wins, visibly.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/curves.css";
+import { STEPS } from "../toys/activations/steps.js";
+import { ACTS, KEYS, LINE, NEVER, profile, describeSpots, describeSteepest, sparkPath, sparkZero, LEAK, FLAT } from "../toys/activations/shapes.js";
+import { slopes } from "../toys/activations/activations.js";
+import code from "../toys/activations/activations.js?raw";
+
+if (NEVER.length !== 1 || NEVER[0] !== "leaky") {
+  throw new Error(`WIRING FAILURE: the hunt says exactly one shape never goes flat (leaky ReLU), but found ${JSON.stringify(NEVER)}`);
+}
+const prof = Object.fromEntries(KEYS.map((k) => [k, profile(k)]));
+const codeLines = code.trimEnd().split("\n").length;
+const sigPeak = slopes.sigmoid(0), tanhPeak = slopes.tanh(0);
+---
+<ToyShell slug="activations"
+  goal="find a spot on each of Siggy's answer shapes where a nudge barely changes her answer, and catch the one shape where that never happens."
+  lead="Those shapes are called activations: the last step of an artificial neuron, where its total becomes an answer. Drag along each one and you'll see its range, its slope, and the flat spots where learning stalls."
+  description="A free toy about activation functions: step, sign, sigmoid, tanh, hard tanh, ReLU and leaky ReLU, side by side. Drag along each, read its slope, and hunt for the flat spots where learning stalls.">
+  <div slot="goal" class="goal-card label spark-goal" aria-label="The goal: seven shapes, step, sign, sigmoid, tanh, hard tanh, ReLU and leaky ReLU. Find where each goes flat; one never does.">
+    <div class="goal-group"><b>SEVEN SHAPES</b>
+      <div class="spark-grid">
+        {ACTS.map((a) => (
+          <figure><svg viewBox="0 0 40 24" width="56" height="34" aria-hidden="true"><path class="spark-zero" d={sparkZero(a.key)} /><path d={sparkPath(a.key)} /></svg><figcaption>{a.name}</figcaption></figure>
+        ))}
+      </div>
+    </div>
+    <div class="goal-group"><b>FIND</b>
+      <p class="spark-goal__find">where each one goes flat. One never does.</p>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig cv-stage">
+          <p class="cv-head"><span class="k">On the bench</span> <b id="r-name">Sigmoid</b></p>
+          <svg id="plot" class="cv-plot" aria-describedby="plot-cap"></svg>
+          <p class="cv-readout" aria-live="off">
+            <span>total <b id="r-z">1.00</b></span><span class="arrow" aria-hidden="true">→</span><span>answer <b id="r-y">0.731</b></span><span class="sep" aria-hidden="true">·</span><span>slope <b id="r-slope">0.1966</b></span>
+            <span class="cv-flat" id="r-flat" data-flat="false">not flat</span>
+          </p>
+          <div class="cv-tracker" data-group="hunt">
+            <span class="k">Flat spots</span>
+            {ACTS.map((a) => (
+              <span class="cv-badge" data-found-key={a.key} data-found="false" role="img" aria-label={`${a.name}: not yet`}>
+                <svg viewBox="0 0 40 24" aria-hidden="true"><path class="spark-zero" d={sparkZero(a.key)} /><path d={sparkPath(a.key)} /></svg><i aria-hidden="true"></i>
+              </span>
+            ))}
+            <b id="found-count">0 of 7</b>
+            <button class="btn cv-never" id="never" type="button">This one never goes flat</button>
+          </div>
+          <figcaption id="plot-cap"><b>Fig. 1.</b> The shape on the bench. Across: Siggy's total, from −6 to 6. Up: her answer. The orange marker is where she is now; the green dash is the slope there, how much a small nudge to her total changes her answer. A little arrow at the top means the answer keeps climbing past 2; every shape also carries on left and right past −6 and 6. The two axes use different scales, so read the slope from its number, not from the dash's angle.</figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="pick">
+            <legend>Shape <span>· the activation, a = f(z)</span></legend>
+            <div class="acts">
+              {ACTS.map((a) => <label><input type="radio" name="act" value={a.key} /><span>{a.name}</span></label>)}
+              <label data-after-solve hidden><input type="radio" name="act" value="line" /><span>{LINE.name}</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="compare">
+            <legend>Show <span>· on the graph</span></legend>
+            <label class="cv-check"><input type="checkbox" id="compare" /> <span>Show the others faintly</span></label>
+            <label class="cv-check" data-group="flat"><input type="checkbox" id="shade" /> <span>Shade the flat spots (slope under {FLAT})</span></label>
+          </fieldset>
+          <div class="label cv-spec" data-group="label">
+            <b>SPECIMEN · <span id="spec-name">SIGMOID</span></b>
+            <span><em>Looks like</em> <span id="spec-looks"></span></span>
+            <span><em>Answers</em> <span id="spec-range"></span></span>
+            <span><em>Steepest slope</em> <span id="spec-steep"></span></span>
+            <span><em>Flat (slope under {FLAT})</em> <span id="spec-flat"></span></span>
+          </div>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">The flat-spot hunt: <em>seven shapes.</em></h2>
+        <p class="lead">A flat spot is where the slope is under {FLAT}: a nudge to her total barely moves her answer, so it barely tells a learning computer which way to adjust. Six shapes have one; park the marker on it for each. One shape never goes flat anywhere; catch it with the “This one never goes flat” button under the graph. Finds count from the tour's last step on, or in free play, and the tracker and the rows below tick as you go.</p>
+        <div class="challenge" role="list">
+          {ACTS.map((a) => (
+            <div class="trow cv-row" role="listitem" data-hunt-row={a.key}>
+              <svg class="cv-row__spark" viewBox="0 0 40 24" aria-hidden="true"><path class="spark-zero" d={sparkZero(a.key)} /><path d={sparkPath(a.key)} /></svg>
+              <div>
+                <p class="name">{a.name}</p>
+                <p class="clues">{a.looks} · answers {a.range}</p>
+                <button class="link-btn" type="button" data-load-act={a.key}>Put it on the bench</button>
+              </div>
+              <p class="verdict"><small>{prof[a.key].steepest === 0 ? "slope 0 except at the jump" : `steepest slope ${Math.round(prof[a.key].steepest * 1e6) / 1e6}`}</small></p>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="hunt-status" aria-live="polite"></p>
+        <div class="surprise label cv-surprise" data-after-solve hidden>
+          <svg viewBox="0 0 40 24" aria-hidden="true"><path d="M3 21 L37 3" /></svg>
+          <div>
+            <p class="k"><b>Something new on the bench</b></p>
+            <h3>The straight line.</h3>
+            <p>No activation at all: the answer is just the total. It never goes flat either, and its slope is 1 everywhere. So why not always use it? <button class="link-btn" type="button" data-load-act="line">Put it on the bench</button></p>
+            <details class="deep">
+              <summary>Why the bend matters</summary>
+              <p>Feed one straight-line neuron into another and the result is still a straight line, however many you stack. A whole network without bends can only ever draw one straight boundary, and some problems need more than that. Toy 1.8, The XOR Heartbreak, is the famous one. The shapes in this toy all bend somewhere, and that bend is what lets layers of neurons do more together than one can alone. Aggarwal's §1.5, The Importance of Nonlinearity, is about this.</p>
+            </details>
+          </div>
+        </div>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Which shapes can give a negative answer? Which ones have a floor, and which a ceiling?</li>
+          <li>Which shape gives a smooth score between 0 and 1? Which gives a plain no or yes? (A score between 0 and 1 isn't automatically a chance: Toy 1.1 explains why.)</li>
+          <li>Park the marker at 5 and switch through all seven. How many are flat there? Now try −0.5.</li>
+          <li>Tick “Show the others faintly”. Near zero, hard tanh and tanh look like twins. Compare their answers at 0.5, then at 1.5. Where do they part ways, and why?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You compared the shapes that <em>finish a neuron.</em></h2>
+        <p style="margin-top:14px">In Toy 1.1's neuron, each clue was multiplied by a weight, and those were added up with a bias to make a total. The last step puts that total through a shape, an activation, to get the neuron's answer, which in a bigger network becomes another neuron's clue. The shape decides what the answer can look like: a switch (step, sign), a smooth score (sigmoid, tanh), or a ramp (ReLU and its leaky cousin).</p>
+        <p>The slope is the part that matters for learning. Networks learn by nudging their numbers in whichever direction makes their mistakes smaller, and they work out that direction from slopes. Where a shape deep inside a network is nearly flat, the learning signal passing back through it gets weak; where it's exactly flat, that path passes back nothing for that example, though other paths can still learn. Step and sign are flat almost everywhere, which is why they can't be trained that way. The S-shapes go nearly flat far out. ReLU is exactly flat for every negative total. Leaky ReLU has a slope on both sides of its corner, 0.1 below and 1 above, which is the whole reason it exists.</p>
+        <p>Two kinds of flat are worth telling apart. Some shapes are exactly flat, slope 0 (the switches, ReLU below zero, hard tanh beyond ±1): nothing passes back there at all. The S-shapes never quite reach 0; once their slope drops under 0.01, this toy calls them flat, and learning through them crawls. That line at 0.01 is ours, for the hunt. A slope of 0.01, like the original leaky ReLU's, still passes a signal back, because it isn't zero.</p>
+        <p>So why not use leaky ReLU everywhere? Because a shape's job depends on where it sits. For a network's final answer, you pick the shape whose range fits the answer you need, like the sigmoid for a score between 0 and 1 (and the usual way of scoring its mistakes cancels out its flat ends). Inside a deep network, ramps like ReLU and leaky ReLU help keep the learning signal alive from layer to layer. And why not skip the shape and keep the straight line? Because stacked straight lines are still one straight line: without a bend, more layers can't learn anything a single one couldn't (Toy 1.8).</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>her total</td><td>z</td><td>the pre-activation (weighted sum plus bias)</td></tr>
+            <tr><td>the shape</td><td>f</td><td>the activation function</td></tr>
+            <tr><td>her answer</td><td>a = f(z)</td><td>the activation (the neuron's output)</td></tr>
+            <tr><td>the slope</td><td>f′(z)</td><td>the derivative of f (one factor in the learning gradient)</td></tr>
+            <tr><td>a flat spot</td><td>f′(z) ≈ 0</td><td>saturation</td></tr>
+            <tr><td>a sharp corner</td><td></td><td>a point where f isn't differentiable</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the formulas and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the formulas or the history.</p>
+        <details class="deep">
+          <summary>The seven formulas</summary>
+          <p class="math">step(z) = 1 if z &gt; 0, else 0<br />sign(z) = −1 if z &lt; 0, 0 if z = 0, +1 if z &gt; 0<br />σ(z) = 1 / (1 + e<sup>−z</sup>)<br />tanh(z) = 2σ(2z) − 1<br />hardtanh(z) = max(−1, min(1, z))<br />ReLU(z) = max(0, z)<br />leaky(z) = z if z &gt; 0, else {LEAK}·z</p>
+          <p>Their slopes: the sigmoid's is σ(z)(1 − σ(z)), at most {sigPeak} at z = 0; tanh's is 1 − tanh²(z), at most {tanhPeak}, four times as steep. ReLU's is 0 below zero and 1 above; leaky ReLU's is {LEAK} below and 1 above. Hard tanh's is 1 strictly between −1 and 1 and 0 outside. Step and sign have slope 0 everywhere except the jump. At a jump (step and sign at 0) or a sharp corner (ReLU and leaky ReLU at 0, hard tanh at −1 and 1) there is no single slope, and the toy doesn't count those spots as flat.</p>
+          <p>Within this toy's range (−6 to 6), the flat spots, slope under {FLAT}, are: {ACTS.map((a) => `${a.name}: ${describeSpots(prof[a.key].spots)}`).join("; ")}. All of those are computed from the code below.</p>
+        </details>
+        <details class="deep">
+          <summary>Why a switch can't learn by nudging</summary>
+          <p>The usual way to train a network, gradient descent, nudges each number in whichever direction makes the error smaller, and it finds that direction from slopes. A step or sign has slope 0 almost everywhere, so it gives no direction at all. That's why the perceptron, which uses a switch (a sign or a step), has its own learning rule, and why networks trained by slopes use shapes that have one, like the sigmoid, tanh and ReLU. Toy 2.3, Downhill in the Fog, is about gradient descent.</p>
+        </details>
+        <details class="deep">
+          <summary>Flat spots in real networks</summary>
+          <p>Deep inside a network, a sigmoid or tanh unit pushed far out on its flat end passes back almost no signal, and learning can crawl: part of the vanishing-gradient problem (Toy 4.2). (At a network's very last step it's different: pairing a sigmoid with log loss cancels the flatness out, which Toy 1.6 shows.) ReLU doesn't flatten for big positive totals, one reason it made deep networks easier to train. In 2012 the AlexNet team reported that their ReLU network trained “several times faster” than the same network with tanh.</p>
+          <p>ReLU's own flat side brings a different trouble. If a unit's total is negative for every example, it answers 0 with slope 0, so its own incoming weights get no learning signal through it, and it can stay stuck: a “dying” ReLU (Toy 4.4). Changes elsewhere in the network can sometimes wake it up again. Leaky ReLU keeps a trickle of slope below zero so a switched-off unit can still learn its way back. The paper that introduced it found it performed about the same as plain ReLU in their speech recognizer (see Rummage's drawer), and libraries don't agree on the leak: PyTorch's LeakyReLU layer defaults to 0.01, Keras's LeakyReLU layer to 0.3 (as of December 2026). In 2015, a variant called PReLU let the network learn the leak itself.</p>
+        </details>
+        <details class="deep">
+          <summary>Hard tanh, and why straight lines are cheap</summary>
+          <p>Hard tanh replaces tanh's curve with straight pieces. Ronan Collobert and colleagues used it in a 2011 language model because it is “slightly cheaper to compute (compared to the exact hyperbolic tangent), while leaving the generalization performance unchanged”. It keeps the useful parts of the S (a range from −1 to 1, steepest in the middle) and gives up the smoothness.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Choice of activation function is §1.3.1, the importance of nonlinearity §1.5, derivatives of activations §2.4.1, activation choice for deep networks §4.4.1, and dying neurons and leaky ReLU §4.4.2–4.4.2.1.</li>
+            <li>Andrew L. Maas, Awni Y. Hannun and Andrew Y. Ng, “Rectifier nonlinearities improve neural network acoustic models” (2013), <a href="https://ai.stanford.edu/~amaas/papers/relu_hybrid_icml2013_final.pdf">PDF</a>. The leaky ReLU, with a slope of 0.01.</li>
+            <li>Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun, “Delving deep into rectifiers,” ICCV 2015, <a href="https://doi.org/10.1109/ICCV.2015.123">doi:10.1109/ICCV.2015.123</a>. PReLU, a leak the network learns.</li>
+            <li>Ronan Collobert and colleagues, “Natural language processing (almost) from scratch,” <i>JMLR</i> 12 (2011): 2493–2537, <a href="https://jmlr.org/papers/v12/collobert11a.html">jmlr.org</a>. Hard tanh.</li>
+            <li>Alex Krizhevsky, Ilya Sutskever and Geoffrey E. Hinton, “ImageNet classification with deep convolutional neural networks,” NeurIPS 2012, <a href="https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf">PDF</a>. ReLU versus tanh.</li>
+            <li>Lu Lu, Yeonjong Shin, Yanhui Su and George Em Karniadakis, “Dying ReLU and initialization: theory and numerical examples,” <i>Communications in Computational Physics</i> 28 (2020): 1671–1706, <a href="https://doi.org/10.4208/cicp.OA-2020-0165">doi:10.4208/cicp.OA-2020-0165</a>.</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), <a href="https://www.deeplearningbook.org/contents/mlp.html">ch. 6, free online</a>. Hidden units and their activations, §6.3.</li>
+            <li>The sigmoid, tanh and ReLU histories are in Toy 1.1's science section, <a href="/pounce/">To Pounce or Not to Pounce</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">All seven shapes, and the straight line, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: plain JavaScript you can read top to bottom. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="activations.js, the code the toy runs"><code>{code}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>activations.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 2013</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The leak that barely mattered, and the paper that said so.</h2>
+          <p style="margin-top:8px">In 2013, Andrew Maas, Awni Hannun and Andrew Ng at Stanford were building networks for speech recognition, turning recorded talk into words. They worried about ReLU's flat side: a unit stuck below zero has slope 0, so the usual nudges get no signal through it, and it can stay stuck. So they let a trickle through, a slope of 0.01 below zero, and called it the leaky rectifier.</p>
+          <p>Then they measured, and reported what they found: the choice between the two “appears unimportant.” Their biggest leaky and plain networks scored almost the same word error rate, 23.7 and 23.6 errors per 100 spoken words (missing, extra and wrong words all count), though the leaky ones learned slightly faster. Leaky ReLU caught on anyway, and it's still a standard option. A good reminder that a fix that makes sense isn't always a fix that matters, and that saying so is part of the science.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/activations/toy.js";
+</script>
