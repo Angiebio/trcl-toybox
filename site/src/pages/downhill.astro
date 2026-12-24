@@ -63,7 +63,7 @@ const kitMark = (k: number) => {
             <strong class="walk-status" id="walk-status" data-state="ready">Ready</strong>
             <span class="notes" aria-label="Siggy's field notes">
               <span class="k">Field notes</span>
-              {NOTES.map((n) => <span class="note" data-note={n.key} data-done="false" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
+              {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
               <b class="count" id="notes-count">0 of {NOTES.length}</b>
             </span>
             <span class="ls-legend"><b>Fig. 1.</b> The hill of guesses: each spot is one line, and lower ground misses less. <span class="sw ring"></span>her cushion (typical miss {CUSHION_MISS} g or less) · <span class="sw"></span>her path · <span class="sw ghost"></span>the walk before · green arrow: her next step.</span>

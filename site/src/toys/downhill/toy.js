@@ -155,7 +155,7 @@ function render() {
   const got = NOTES.filter((n) => state.notes[n.key]).length;
   NOTES.forEach((n) => {
     for (const chip of $$(`[data-note="${n.key}"]`)) {
-      chip.dataset.done = String(state.notes[n.key]);
+      chip.dataset.done = state.notes[n.key] ? "true" : ""; // not found yet is neutral, never a "no"
       chip.setAttribute("aria-label", `${n.name}: ${state.notes[n.key] ? "found" : "not yet"}`);
     }
   });

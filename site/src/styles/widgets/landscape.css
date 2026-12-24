@@ -28,6 +28,7 @@
 .ls__tick--x1 { justify-self: end; }
 .ls__paw { position: absolute; top: 0; left: 0; width: 24px; height: 24px; color: var(--purple); pointer-events: none; }
 .ls__paw svg { display: block; fill: currentColor; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff); }
+.ls__goal { position: absolute; top: 0; left: 0; width: clamp(20px, 7.5%, 40px); height: auto; pointer-events: none; opacity: .92; filter: drop-shadow(0 0 1.5px #fff); }
 .ls__walker { position: absolute; top: 0; left: 0; width: clamp(34px, 13%, 62px); height: auto; pointer-events: none;
   filter: drop-shadow(0 0 2px #fff) drop-shadow(0 1px 1px rgba(29, 11, 38, .35)); transition: transform .24s ease-in-out, opacity .3s; will-change: transform; }
 .ls__walker.is-instant { transition: none; }
@@ -51,8 +52,9 @@
 .note[data-done="true"] { border-color: var(--green-lg); color: var(--green-ink); }
 .note[data-done="true"] i { border-color: var(--green-lg); color: var(--green-ink); }
 .note[data-done="true"] i::after { content: "\2713"; }
-.note[data-done="false"] { border-color: var(--orange-lg); color: var(--orange-lg); }
-.note[data-done="false"] i { border-color: var(--orange-lg); color: var(--orange-lg); }
+/* a check that has failed (Toy 2.4): the orange darkened to pass 4.5:1 for small type on cream */
+.note[data-done="false"] { --orange-ink: #a65208; border-color: var(--orange-ink); color: var(--orange-ink); }
+.note[data-done="false"] i { border-color: var(--orange-ink); color: var(--orange-ink); }
 .note[data-done="false"] i::after { content: "\2717"; }
 .notes .count { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
 .note .ns { display: none; }
@@ -99,7 +101,7 @@
 .kit-key svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 3px; overflow: visible; }
 
 /* ---------- goal card ---------- */
-.goal-hill { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: 14px 40px 14px 14px; max-width: 380px; }
+.goal-hill { display: grid; grid-template-columns: auto minmax(190px, 1fr); gap: 14px; align-items: center; padding: 14px 40px 14px 14px; max-width: 460px; }
 .goal-hill p { font: 400 13px/1.5 var(--mono); color: var(--purple); }
 .goal-hill p b { display: block; letter-spacing: .06em; }
 .goal-hill .pair { display: flex; align-items: center; gap: 6px; }
@@ -109,6 +111,19 @@
 .ht-line { fill: none; stroke: rgba(74, 8, 115, .32); stroke-width: 1; }
 .ht-cushion { fill: rgba(245, 132, 31, .18); stroke: var(--orange-lg); stroke-width: 1.8; stroke-dasharray: 4 3; }
 .ht-paw { fill: var(--purple); }
+
+.goal-squash { max-width: 480px; }
+/* global.css caps a head label at 330px; the goal card needs room for its picture and three lines */
+.toy-head .label.goal-hill { max-width: 470px; }
+.toy-head .label.goal-squash { max-width: 500px; }
+@media (max-width: 960px) { .toy-head .label.goal-hill, .toy-head .label.goal-squash { max-width: none; } }
+.goal-squash .pair { gap: 8px; }
+
+/* ---------- Toy 2.6: the ruler and the hill tracker ---------- */
+.ruler-switches { display: grid; gap: 10px; margin-top: 6px; }
+.hill-note b { font: 700 12.5px var(--mono); color: var(--purple); }
+.hill-note[data-here="true"] { border-color: var(--purple); background: #fff; }
+.hill-rows .verdict b { font: 700 18px var(--mono); color: var(--purple); }
 
 /* ---------- below the bench ---------- */
 .kv { font: 400 14px var(--mono); color: var(--ink-soft); }
@@ -144,6 +159,9 @@
   .hill-rows .trow { grid-template-columns: 64px minmax(0, 1fr) 34px; }
   .hill-rows .hill-thumb { width: 64px; height: 64px; }
   .goal-hill { grid-template-columns: minmax(0, 1fr); }
+  .goal-hill p { min-width: 0; }
+  .hill-note { font-size: 10px; gap: 3px; padding: 2px 4px 2px 3px; }
+  .hill-note b { font-size: 10.5px; }
 }
 
 html.instructor .ls-stage .ls { max-width: 680px; }

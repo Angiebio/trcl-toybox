@@ -8,7 +8,8 @@
 //   and one img.ls__walker per walker (made on demand, so the optimizer race can bring six).
 //   map.set({ surface, ring, walkers, ghost, arrows, fog, start }) updates any of those and redraws.
 //   walkers: [{ path, face, status, color }]  ghost: an older path, drawn faint  arrows: [{ from,
-//   vec, color, dashed }] in weight units. Tapping the map (a finger tap or a click, not a scroll)
+//   vec, color, dashed }] in weight units. An optional img.ls__goal sits at the hill's bottom (Siggy's
+//   cushion), or at surface.goal for hills that aren't bowls. Tapping the map (a finger tap or a click, not a scroll)
 //   calls opts.onPick(w); arrow keys on the focused map call opts.onPick with a nudged start.
 //
 // Philosophical: the fog is the lesson. Gradient descent never sees the hill; it feels the ground
@@ -33,6 +34,7 @@ export function createLandscape(root, opts = {}) {
   const heat = need(root, ".ls__heat");
   const ink = need(root, ".ls__ink");
   const paw = need(root, ".ls__paw");
+  const goal = root.querySelector(".ls__goal"); // optional: a picture at the bottom of the hill (her cushion)
   const fogCanvas = document.createElement("canvas");
   const s = {
     surface: opts.surface, ring: opts.ring ?? null, gap: opts.gap ?? null,
@@ -182,6 +184,11 @@ export function createLandscape(root, opts = {}) {
   function drawMarkers({ instant = false } = {}) {
     paw.hidden = !s.start;
     if (s.start) place(paw, s.start, { instant: true });
+    if (goal) {
+      const at = s.surface.goal ?? s.surface.best; // a bowl knows its bottom; other hills can say where the goal is
+      goal.hidden = !at;
+      if (at) place(goal, at, { instant: true });
+    }
     while (faces.length < s.walkers.length) {
       const img = document.createElement("img");
       img.className = "ls__walker"; img.alt = ""; img.setAttribute("aria-hidden", "true");
