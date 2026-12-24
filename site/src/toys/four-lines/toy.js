@@ -182,8 +182,8 @@ function card({ mode, step }) {
   if (mode !== "free") return { face: !c.split ? "puzzled" : "happy" };
   return {
     face: !c.split ? "puzzled" : "happy",
-    say: !c.split ? "No line can split these points. Pick a teacher for the ink and see what bargain it struck."
-      : "Everything's yours: drag points, add them, and pick whose line goes in ink.",
+    say: !c.split ? "No line can split these points. Pick whose line is drawn thick and see what bargain it struck."
+      : "Everything's yours: drag points, add them, and pick whose line is drawn thick.",
   };
 }
 

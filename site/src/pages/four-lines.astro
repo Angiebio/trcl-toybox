@@ -60,7 +60,7 @@ const TEACH = [
     <div class="bench__in">
       <div class="stage-col">
         <Plane x={AXES.x} y={AXES.y} points={POINTS} names={NAMES} fig={1}
-          caption="Siggy's map, with four teachers' lines. The thick line is the teacher in ink: on its orange side it says “toy”, on its lilac side “not a toy”. A halo shows how hard a point tugs on the inked line.">
+          caption="Siggy's map, with four teachers' lines. The thick line is the teacher you picked: on its orange side it says “toy”, on its lilac side “not a toy”. A halo shows how hard a point tugs on the thick line.">
           <Fragment slot="legend"><span><span class="sw-halo" aria-hidden="true"></span>a tug</span> <span><span class="sw-arrow" aria-hidden="true"></span>least squares pulls toward it</span></Fragment>
           <div class="plane-status" aria-live="off">
             <strong id="st-mistakes">…</strong>
@@ -97,8 +97,8 @@ const TEACH = [
             <p class="rule">“Moved” is the farthest any part of a line, inside the map, ends up from where it was when you grabbed the point. The map is 1 across.</p>
           </fieldset>
           <fieldset class="group" data-group="pick">
-            <legend>Ink and wash <span>· whose line is drawn thick, with its sides shaded</span></legend>
-            <div class="acts tight teacher-pick" role="radiogroup" aria-label="Whose line is in ink">
+            <legend>Drawn thick <span>· whose line is drawn thick, with its two sides shaded</span></legend>
+            <div class="acts tight teacher-pick" role="radiogroup" aria-label="Whose line is drawn thick">
               {TEACH.map((x) => <label><input type="radio" name="teacher" value={x.t} /><span>{x.short === "SVM" ? "SVM" : x.name}</span></label>)}
             </div>
             <p class="points-acts">
@@ -107,8 +107,8 @@ const TEACH = [
             </p>
           </fieldset>
           <fieldset class="group" data-group="tugs">
-            <legend>Halos <span>· who the inked teacher listens to</span></legend>
-            <p class="rule" style="margin-top:2px"><span class="sw-halo" aria-hidden="true"></span>A wider halo means that teacher's ouch for the point is more sensitive to the point's score, right now: the point tugs harder on the inked line. It can't tell you exactly how far the line will move if you drag the point. For the SVM, no halo means no say: the point could move anywhere beyond the street and the line wouldn't change.</p>
+            <legend>Halos <span>· who the thick-line teacher listens to</span></legend>
+            <p class="rule" style="margin-top:2px"><span class="sw-halo" aria-hidden="true"></span>A wider halo means that teacher's ouch for the point is more sensitive to the point's score, right now: the point tugs harder on the thick line. It can't tell you exactly how far the line will move if you drag the point. For the SVM, no halo means no say: the point could move anywhere beyond the street and the line wouldn't change.</p>
             <p class="rule"><span class="sw-arrow" aria-hidden="true"></span>An arrow means least squares is pulling its line toward that point, because the point is past +1 or −1, too far on its own side.</p>
           </fieldset>
           <fieldset class="group" data-group="street">
@@ -147,21 +147,21 @@ const TEACH = [
           <div class="trow plane-row" role="listitem" data-row="ignore">
             <p class="num" aria-hidden="true">2</p>
             <div><p class="name">Find a point the SVM ignores</p>
-              <p class="how">In one drag, move a point at least {IGNORE_DRAG} across the map without ever moving the SVM's line {IGNORE_STILL} or more, while least squares' line moves at least {IGNORE_LS}. The table shows both as you drag. The yarn is a good choice; not every point moves least squares that much.</p></div>
+              <p class="how">Drag a point a long way while the SVM's line stays perfectly still and least squares' line moves. (Exactly: one drag of at least {IGNORE_DRAG} across the map; the SVM's line never moves {IGNORE_STILL}; least squares' moves at least {IGNORE_LS}. The table shows both as you drag.) The yarn is a good choice.</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow plane-row" role="listitem" data-row="apple">
             <p class="num" aria-hidden="true">3</p>
             <div><p class="name">One bad apple</p>
-              <p class="how">Make the points impossible for any straight line to split, in a way that costs least squares more mistakes than the SVM. A toy deep among the not-toys is a good start.</p></div>
+              <p class="how">Move things so that no straight line can put every toy on one side and every not-toy on the other, in a way that costs least squares more mistakes than the SVM. A toy deep among the not-toys is a good start.</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
         </div>
         <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
-          <li>Put logistic regression in ink and drag the yarn into the toy corner. Watch its halo shrink as it goes. Its line moves too, just a little: about {r3(f.flinch.logistic)} by the corner, against least squares' {r3(f.flinch.squares)}.</li>
-          <li>With the SVM in ink and halos on, drag a support vector (a point with a halo) off the street's edge, deeper into its own side. Now the street has to find new edges. Which points become the new support vectors?</li>
+          <li>Make logistic regression's line the thick one and drag the yarn into the toy corner. Watch its halo shrink as it goes. Its line moves too, just a little: about {r3(f.flinch.logistic)} by the corner, against least squares' {r3(f.flinch.squares)}.</li>
+          <li>With the SVM's line thick and halos on, drag a support vector (a point with a halo) off the street's edge, deeper into its own side. Now the street has to find new edges. Which points become the new support vectors?</li>
           <li>Drag a not-toy right into the middle of the SVM's street. Watch the street narrow, or let the point stay inside it and pay. The SVM's price for each trespass is set by one number, C = {C}; a smaller C would let trespassers in sooner.</li>
           <li>Make the bad apple even worse: drag the yarn all the way into the top-left corner. At ({f.apple2.at.join(", ")}) least squares gets {f.apple2.squares} wrong, against {f.apple2.svm} for the SVM. Where does logistic regression stand?</li>
           <li>No mouse? The map takes the keyboard too: arrow keys move a cursor, G picks up the nearest point, the arrows carry it, and G puts it down.</li>
