@@ -1,7 +1,13 @@
 ---
 // temperature.astro · Toy 12.3, "Next Word, Please": how a language model picks its next word, with a
 // made-up word table eleven words wide, the dice, the temperature dial, and the cuts.
-// v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder; fact desk: research/toy-4.8-12.3-5.6-facts.md)
+// v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder; fact desk: research/toy-4.8-12.3-5.6-facts.md)
+//   v0.2 (GPT's and Gemini's reviews, reviews/temperature-v1/): shares printed one by one; the nucleus
+//   at p = 1 keeps every word; a cold temperature approaches greedy for any gap, just slowly for small
+//   ones; the nondeterminism story is rounding, not batch norm; Siggy sees only her last word, and
+//   big models don't always loop; long shots defined with their conditions; read the sentence aloud;
+//   the stopping rule; a worked nucleus; the moon's seed given; shares are an estimate, not a score.
+// v0.1: first build.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the bars widget (fixed scores, Toy
 // 1.5's temperature slider). toy.js wires the bench; this file lays it out. Every rate the copy
@@ -16,7 +22,7 @@ import "../styles/widgets/bars.css";
 import "../styles/widgets/bars-checks.css";
 import "../styles/widgets/bars-temperature.css";
 import { STEPS } from "../toys/temperature/steps.js";
-import { FIRST, LONG_SHOT, RANGES, SETTINGS0, HOT, TIDY_WORDS, writeSentence, sentenceText, greedySentence, repeats, rates } from "../toys/temperature/world.js";
+import { FIRST, LONG_SHOT, RANGES, SETTINGS0, HOT, TIDY_WORDS, MAX_WORDS, writeSentence, sentenceText, greedySentence, repeats, rates, seedFor } from "../toys/temperature/world.js";
 import { GOAL } from "../toys/temperature/guide.js";
 import code from "../widgets/bars/sampler.js?raw";
 
@@ -30,11 +36,13 @@ const stuck = sentenceText(g.picks.slice(0, 9)) + "…";
 const wild = sentenceText(writeSentence(4, { ...SETTINGS0, temperature: 4 }).picks);
 const right = sentenceText(writeSentence(3, SETTINGS0).picks);
 const codeLines = code.trimEnd().split("\n").length;
+const moonSeed = seedFor("Siggy chased the moon.");
+if (!moonSeed) throw new Error("WIRING FAILURE: no dice seed writes the moon sentence any more");
 ---
 <ToyShell slug="temperature"
-  together="Playing together? One of you sets the temperature; the other predicts the next word before the dice roll."
+  together="Playing together? Once Siggy rolls the dice, one of you sets the temperature; the other predicts the next word."
   goal={GOAL}
-  lead="Underneath is how a language model picks each next word: always the top choice, or a roll of the dice weighted by softmax's shares; a temperature dial that sharpens or evens out those shares; and cuts that trim off the unlikely tail. Siggy's word table is tiny and made up. The decisions are the real ones."
+  lead="Underneath is how a language model picks each next word from a list of scores: always the top choice, or a roll of the dice weighted by each word's share (softmax turns scores into shares, as in Toy 1.5). Then a temperature dial, and cuts that trim the unlikely tail. Siggy's word table is tiny and made up; the decisions are the real ones."
   description="A free toy about how a language model picks its next word: greedy versus sampling, the temperature dial, top-k and nucleus cuts, and seeded dice you can replay, with a tiny made-up word table.">
   <div slot="goal" class="goal-card label nw-goal" aria-label={`The goal: not stuck, like "${stuck}"; not wild, like "${wild}"; just right, like "${right}"`}>
     <div class="goal-group"><b>NOT STUCK</b><p class="nw-goal-s">{stuck}</p></div>
@@ -63,7 +71,7 @@ const codeLines = code.trimEnd().split("\n").length;
             <span class="tick" data-tick="tidy"><i></i>hot but tidy</span>
             <b id="tracker-count">0 of 3</b>
           </div>
-          <figcaption><b>Fig. 1.</b> Siggy's sentence so far, and the ruler her last word was rolled on: each word owns a stretch as long as its share, and the dart is where the dice landed. Long shots, words with a share under {LONG_SHOT} at temperature 1, are underlined with dots.</figcaption>
+          <figcaption><b>Fig. 1.</b> Siggy's sentence so far, and a ruler of shares: before her first word, the next word's ruler; after that, the ruler her last word came from, with the dart where the dice landed (no dart when she takes the top word). Each word owns a stretch as long as its share. A long shot, a word with a share under {LONG_SHOT} after that word at temperature 1 with every word kept, is underlined with dots in the sentence and striped on the ruler.</figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
       </div>
@@ -122,7 +130,7 @@ const codeLines = code.trimEnd().split("\n").length;
           <div class="trow num-row" role="listitem" data-row="fresh">
             <p class="num" aria-hidden="true">1</p>
             <div><p class="name">Out of the loop</p>
-              <p class="how">Finish a sentence (it ends with a full stop) with no long shots in it, that always-the-top could never write.</p></div>
+              <p class="how">Finish a sentence (only a full stop counts) with no long shots in it, that always-the-top could never write. Then read it aloud: does it really make sense? Likely words one at a time don't promise a sensible sentence. Can you find one that earns the tick and still sounds silly?</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow num-row" role="listitem" data-row="runaway">
@@ -143,8 +151,8 @@ const codeLines = code.trimEnd().split("\n").length;
         <ul class="more">
           <li>Set “Keep the top k” to k = 1 and roll the dice. Who does that remind you of?</li>
           <li>Keep the nucleus at 0.5, then turn the temperature from 1 up to 5. Watch how many words the nucleus keeps after “the”. Why does it grow?</li>
-          <li>Turn the temperature down to 0.2 and roll. Does Siggy always write the loop now? (Look at “and”: “chased” and “napped” are close, and cold only sharpens a gap that's there.)</li>
-          <li>Find a dice seed that writes “Siggy chased the moon.” at temperature 1. How unlikely was “moon” after “the”?</li>
+          <li>Turn the temperature down to 0.2 and roll. Does Siggy always write the loop now? (Look at “and”: “chased” scores 2.4 and “napped” 2.1. Softmax divides that 0.3 gap by the temperature, and 0.3 ÷ 0.2 is still a small gap. It would take a much colder setting to lock onto the leader.)</li>
+          <li>Pause after “the”. What share does “moon” have? Turn the temperature up: how does it change? (Dice seed {moonSeed} writes “Siggy chased the moon.” at temperature 1, if you'd like to see it happen.)</li>
           <li>Playing together: agree on a seed and settings, then each press “Finish the sentence” on your own device. Do you get the same sentence?</li>
         </ul>
       </div>
@@ -160,9 +168,9 @@ const codeLines = code.trimEnd().split("\n").length;
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>her word table</td><td>z = f(context)</td><td>the language model's logits for the next token</td></tr>
-            <tr><td>a word's share</td><td>p<sub>i</sub> = softmax(z / T)<sub>i</sub></td><td>the next-token probability distribution</td></tr>
-            <tr><td>always the top</td><td>argmax p</td><td>greedy decoding</td></tr>
-            <tr><td>roll the dice</td><td>i ~ p</td><td>sampling (ancestral sampling)</td></tr>
+            <tr><td>a word's share</td><td>P<sub>i</sub> = softmax(z / T)<sub>i</sub></td><td>the next-token probability distribution</td></tr>
+            <tr><td>always the top</td><td>argmax P</td><td>greedy decoding</td></tr>
+            <tr><td>roll the dice</td><td>i ~ P</td><td>sampling (ancestral sampling)</td></tr>
             <tr><td>temperature</td><td>T</td><td>temperature (T → 0 approaches greedy)</td></tr>
             <tr><td>keep the top k</td><td>k</td><td>top-k sampling</td></tr>
             <tr><td>the nucleus</td><td>p</td><td>nucleus (top-p) sampling</td></tr>
@@ -179,23 +187,24 @@ const codeLines = code.trimEnd().split("\n").length;
         <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the formulas or the history.</p>
         <details class="deep">
           <summary>The rules, exactly</summary>
-          <p>Given scores z₁ … z<sub>V</sub> for every word in the vocabulary and temperature T, the shares are p<sub>i</sub> = e<sup>z<sub>i</sub>/T</sup> / Σ<sub>j</sub> e<sup>z<sub>j</sub>/T</sup>, the softmax of Toy 1.5. Greedy picks the largest p<sub>i</sub>. Sampling draws a number u evenly between 0 and 1 and picks the first word whose running total of shares passes u, so word i is picked with probability exactly p<sub>i</sub>.</p>
+          <p>Given scores z₁ … z<sub>V</sub> for every word in the vocabulary and temperature T, the shares are P<sub>i</sub> = e<sup>z<sub>i</sub>/T</sup> / Σ<sub>j</sub> e<sup>z<sub>j</sub>/T</sup>, the softmax of Toy 1.5. Greedy picks the largest P<sub>i</sub>. Sampling draws a number u evenly between 0 and 1 and picks the first word whose running total of shares passes u, so word i is picked with probability exactly P<sub>i</sub>: with the dice, a 0.6 share wins about 60 rolls in 100; with always the top, the biggest share wins every time. Siggy starts every sentence; she adds up to {MAX_WORDS} more words, and only a full stop counts as finishing.</p>
           <p>Top-k keeps the k largest shares and divides each by their total. The nucleus keeps “the smallest set such that” the kept shares add up to at least p, then does the same (Holtzman and colleagues' definition). Here, as in the Hugging Face library, the temperature comes first and the cut second, so a hot temperature makes the nucleus hold more words. Other software may order the steps differently.</p>
-          <p>A temperature of exactly 0 would mean dividing by zero. Services that offer “temperature 0” treat it as greedy. As T gets close to 0, sampling gets close to greedy, but only where there's a real gap: Siggy's table has near ties (after “and”, “chased” and “napped” score 2.4 and 2.1), so even at 0.2 she sometimes leaves the loop.</p>
+          <p>A temperature of exactly 0 would mean dividing by zero. Services that offer “temperature 0” treat it as greedy. As T gets close to 0, sampling gets close to greedy for any gap between the top two scores, however small; only an exact tie stays split. But small gaps need very cold settings: after “and”, “chased” and “napped” score 2.4 and 2.1, and at T = 0.2 that gap of 0.3 becomes 1.5, which still leaves “napped” about 18% of the rolls. So at 0.2 Siggy still often leaves the loop.</p>
         </details>
         <details class="deep">
           <summary>Why not always take the top?</summary>
           <p>In 2020, Ari Holtzman, Jan Buys, Li Du, Maxwell Forbes and Yejin Choi studied how text comes out of a large language model (GPT-2). They found that choosing the likeliest words leads to “output text that is bland, incoherent, or gets stuck in repetitive loops”, and that sampling straight from the shares goes wrong the other way, because of “the unreliable tail of the probability distribution”: tens of thousands of unlikely words that add up to a lot. Their fix was the nucleus. Earlier, in 2018, Angela Fan, Mike Lewis and Yann Dauphin had generated stories by sampling “from the k = 10 most likely candidates”, top-k.</p>
+          <p>Siggy loops forever because her table looks only at her last word: once she's back at “and”, the same words always follow. Big models read everything written so far, so always taking the top doesn't doom them to a loop; OpenAI's documentation describes low temperatures as making replies “more focused and deterministic”. But Holtzman's team found that likeliest-word text is often bland or repetitive.</p>
           <p>Holtzman's team also pointed out a weakness of a fixed k: sometimes the shares are spread across many reasonable words, and sometimes one word has nearly all of them, so no single k suits both. The nucleus adapts, keeping one word in a peaked moment and many in a flat one. You can see that here: at temperature 1, a nucleus of 0.8 keeps only “the” after “chased”, but three words after “the”.</p>
         </details>
         <details class="deep">
           <summary>Temperature isn't a creativity knob</summary>
           <p>Temperature is often described as making a chatbot “more creative”. A 2024 study (Max Peeperkorn, Tom Kouwenhoven, Dan Brown and Anna Jordanous) tested that on story writing and found temperature “weakly correlated with novelty, and unsurprisingly, moderately correlated with incoherence”. That fits what you saw: heat gives long shots more chances, and some long shots are delightful (“Siggy chased the moon.”) while more are nonsense. Temperature adds no knowledge; it reshapes the same shares.</p>
-          <p>And the shares themselves are a score, not a promise. They say what tends to come next in text like the model's training data, not how likely a word is to be true. Toy 1.5 makes the same point about softmax.</p>
+          <p>And the shares are an estimate of what tends to come next in text like the model's training data, not a promise about what's true. Toy 1.5 makes the same point about softmax.</p>
         </details>
         <details class="deep">
           <summary>Seeds, and why chatbots still vary</summary>
-          <p>Siggy's dice are a little program that turns a seed into a long, fixed list of numbers that look random. The same seed gives the same list, so the same settings write the same sentence: the toy's replay. Real services are less tidy. OpenAI's own documentation says of its seed setting: “Determinism is not guaranteed.” In 2025, researchers at Thinking Machines Lab asked one model for the same reply 1,000 times at temperature 0, which should mean greedy every time, and got 80 different completions. The cause was how the servers group many people's requests together: the arithmetic changed slightly with the size of the group. Their example of an operation whose answer depends on its neighbours is batch normalization, from Toy 4.8.</p>
+          <p>Siggy's dice are a little program that turns a seed into a long, fixed list of numbers that look random. The same seed gives the same list, so the same settings write the same sentence: the toy's replay. Real services are less tidy. OpenAI's own documentation says of its seed setting: “Determinism is not guaranteed.” In 2025, researchers at Thinking Machines Lab asked one model for the same reply 1,000 times at temperature 0, which should mean greedy every time, and got 80 different completions. The cause was how the servers group many people's requests together: changing the size of the group changed the order of the arithmetic inside, the tiny rounding differences that come with it could flip a close race between two words, and after one different word the rest of the reply can go its own way.</p>
         </details>
         <details class="deep">
           <summary>Words, tokens, and how big real models are</summary>
@@ -210,7 +219,7 @@ const codeLines = code.trimEnd().split("\n").length;
             <li>Max Peeperkorn, Tom Kouwenhoven, Dan Brown and Anna Jordanous, “Is temperature the creativity parameter of large language models?” (2024), <a href="https://arxiv.org/abs/2405.00492">arXiv:2405.00492</a>.</li>
             <li>Horace He and Thinking Machines Lab, “Defeating nondeterminism in LLM inference” (2025), <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/">Connectionism blog</a>.</li>
             <li>Claude E. Shannon, “A mathematical theory of communication,” <i>Bell System Technical Journal</i> 27 (1948): 379–423, <a href="https://doi.org/10.1002/j.1538-7305.1948.tb01338.x">doi:10.1002/j.1538-7305.1948.tb01338.x</a>.</li>
-            <li>Rico Sennrich, Barry Haddow and Alexandra Birch, “Neural machine translation of rare words with subword units” (2016), <a href="https://arxiv.org/abs/1508.07909">arXiv:1508.07909</a>. Where word-piece tokens come from.</li>
+            <li>Rico Sennrich, Barry Haddow and Alexandra Birch, “Neural machine translation of rare words with subword units” (2016), <a href="https://arxiv.org/abs/1508.07909">arXiv:1508.07909</a>. Where subword tokens (byte-pair encoding) come from.</li>
           </ul>
         </details>
       </div>

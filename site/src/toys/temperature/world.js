@@ -1,10 +1,14 @@
 // world.js · Toy 12.3's little world: Siggy's word table, a made-up "language model" eleven words wide.
-// v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+// v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+//   v0.2 (GPT's and Gemini's reviews, reviews/temperature-v1/): the stopping rule said plainly (Siggy
+//   starts, then up to MAX_WORDS more words); the moon's seed found for the page.
+// v0.1: first build.
 //
 // Practical: every sentence starts "Siggy". At each step the table gives a score to every word in
 // the vocabulary, looking only at the last word (a real model reads everything written so far, with
 // billions of numbers instead of this table, and picks pieces of words called tokens). sampler.js
-// turns the scores into shares and picks. A sentence ends at "." or after MAX_WORDS words.
+// turns the scores into shares and picks. "Siggy" starts every sentence; she adds up to MAX_WORDS
+// more words, and only a full stop counts as finishing.
 // The dice are seeded: the k-th pick of a sentence uses the k-th roll of seeded(seed), so the same
 // seed and the same settings always write the same sentence (the toy's "replay").
 // A "long shot" is a word whose share at temperature 1, before any cut, is under LONG_SHOT: the
@@ -92,6 +96,11 @@ export function sentenceText(picks) {
   let out = FIRST;
   for (const q of picks) out += q.index === END ? "." : " " + WORDS[q.index].label;
   return out;
+}
+/** The first dice seed (from 1) that writes this sentence at these settings, or 0 within `upto` seeds. */
+export function seedFor(text, s = SETTINGS0, upto = 3000) {
+  for (let seed = 1; seed <= upto; seed++) if (sentenceText(writeSentence(seed, s).picks) === text) return seed;
+  return 0;
 }
 /** The sentence always-the-top writes (the same every time). */
 export const greedySentence = () => writeSentence(1, { ...SETTINGS0, by: "top" });

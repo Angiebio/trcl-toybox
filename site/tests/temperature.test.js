@@ -1,6 +1,6 @@
 // tests/temperature.test.js · the sampler (widgets/bars/sampler.js), Siggy's word table, and every promise
 // Toy 12.3 makes.
-// v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+// v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder; v0.2: the reviews' catches, tested)
 // Philosophical: the page says "always the top falls into a loop", "a 0.3 share owns 0.3 of the
 // ruler", "same seed, same sentence", "heat lets long shots win", "a cut keeps them off". Each is a
 // claim about code, and the "usually"s are counted over many dice seeds.
@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { softmax, shares, cut, greedy, draw, pick } from "../src/widgets/bars/sampler.js";
-import { WORDS, FIRST, END, CONTEXTS, MAX_WORDS, LONG_SHOT, TEMPS, RANGES, SETTINGS0, HOT, TIDY_WORDS, scoresAfter, pickAfter, longShot, writeSentence, sentenceText, greedySentence, repeats, judge, rateOf, rates, wordCount, finished } from "../src/toys/temperature/world.js";
+import { WORDS, FIRST, END, CONTEXTS, MAX_WORDS, LONG_SHOT, TEMPS, RANGES, SETTINGS0, HOT, TIDY_WORDS, scoresAfter, pickAfter, longShot, writeSentence, sentenceText, greedySentence, repeats, judge, rateOf, rates, wordCount, finished, seedFor } from "../src/toys/temperature/world.js";
 import { STEPS, START_SEED } from "../src/toys/temperature/steps.js";
 import { GOAL, temperatureGuide } from "../src/toys/temperature/guide.js";
 import { RANGES as SOFTMAX_RANGES } from "../src/toys/softmax/world.js";
@@ -50,6 +50,9 @@ describe("sampler.js", () => {
       hits.forEach((h, i) => expect(Math.abs(h / N - s[i])).toBeLessThan(1.5 / N + 1e-9));
     }
   });
+  it("a nucleus of p = 1 keeps every word, even the slivers (the reviews' catch)", () => {
+    for (const c of CONTEXTS) for (const T of [0.2, 1]) expect(cut(sh(c, T), { p: 1 }).every((v) => v > 0)).toBe(true);
+  });
   it("a cut word never gets the dart, even at the ruler's very end", () => {
     const c = cut(sh("the", 3), { k: 2 });
     for (let k = 0; k < 1000; k++) expect(c[draw(c, k / 1000)]).toBeGreaterThan(0);
@@ -81,7 +84,11 @@ describe("Siggy's word table", () => {
     expect(s[idx("chased")]).toBe(2.4);
     expect(s[idx("napped")]).toBe(2.1);
   });
-  it("even at temperature 0.2, sampling sometimes leaves the loop (cold sharpens a gap; it can't make one)", () => {
+  it("after \"and\" at temperature 0.2, napped still gets about 18% (the page's worked number); colder approaches greedy", () => {
+    expect(sh("and", 0.2)[idx("napped")]).toBeCloseTo(0.182, 2);
+    expect(sh("and", 0.02)[idx("napped")]).toBeLessThan(1e-6); // any gap goes greedy, given cold enough
+  });
+  it("even at temperature 0.2, sampling often leaves the loop", () => {
     const g = sentenceText(greedySentence().picks);
     let left = 0;
     for (let seed = 1; seed <= 300; seed++) if (sentenceText(writeSentence(seed, { ...SETTINGS0, temperature: 0.2 }).picks) !== g) left++;
@@ -107,10 +114,9 @@ describe("Siggy's word table", () => {
     const n = (T) => cut(sh("the", T), { p: 0.5 }).filter((v) => v > 0).length;
     expect(n(5)).toBeGreaterThan(n(1));
   });
-  it("some dice seed writes \"Siggy chased the moon.\" at temperature 1 (More to try)", () => {
-    let found = 0;
-    for (let seed = 1; seed <= 3000 && !found; seed++) if (sentenceText(writeSentence(seed, SETTINGS0).picks) === "Siggy chased the moon.") found = seed;
-    expect(found).toBeGreaterThan(0);
+  it("dice seed 7 writes \"Siggy chased the moon.\" at temperature 1 (More to try gives the seed)", () => {
+    expect(seedFor("Siggy chased the moon.")).toBe(7);
+    expect(sentenceText(writeSentence(7, SETTINGS0).picks)).toBe("Siggy chased the moon.");
   });
 });
 
@@ -194,6 +200,7 @@ describe("the tour and the page", () => {
   it("step 1's ask is the goal's first move, and the button says exactly that", () => {
     const page = readFileSync(new URL("../src/pages/temperature.astro", import.meta.url), "utf8");
     expect(GOAL).toContain("Next word");
+    expect(GOAL).toContain("Press Start");
     expect(STEPS[0].task).toContain("Next word");
     expect(page).toContain(">Next word</button>");
     expect(page).toContain("goal={GOAL}");
@@ -203,6 +210,12 @@ describe("the tour and the page", () => {
     const c = STEPS.find((s) => s.id === "cut");
     expect(c.task).toMatch(/temperature 3/);
     expect(c.task).toMatch(/k = 2/);
+    expect(c.note).toMatch(/0\.44/); expect(c.note).toMatch(/0\.29/);
+    expect(sh("the")[idx("yarn")].toFixed(2)).toBe("0.44");
+    expect(sh("the")[idx("mouse")].toFixed(2)).toBe("0.29");
+    expect(cut(sh("the"), { p: 0.5 }).filter((v) => v > 0)).toHaveLength(2);
+    expect(STEPS.find((s) => s.id === "temp").task).toMatch(/Start over/);
+    expect(STEPS[0].say).toMatch(/only looks at my last word/);
     expect(TEMPS).toContain(3);
   });
   it("the AI-helper guide describes this page: goal, tour, table and rates", () => {

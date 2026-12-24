@@ -1,6 +1,8 @@
 // sampler.js: picking the next word from a list of scores, the
 // code behind "Next Word, Please". No libraries.
-// v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+// v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+// (v0.2: a nucleus of p = 1 keeps every word, as it should: GPT's
+// and Gemini's reviews caught a rounding guard that cut slivers.)
 
 import { softmax } from "./softmax.js";
 export { softmax };
@@ -19,7 +21,7 @@ export function cut(sh, { k = null, p = null } = {}) {
   const order = sh.map((_, i) => i).sort((a, b) => sh[b] - sh[a] || a - b);
   let keep = order.length;
   if (k !== null) keep = Math.min(keep, Math.max(1, k));
-  if (p !== null) {
+  if (p !== null && p < 1) { // p = 1 keeps every word
     let sum = 0, n = 0;
     while (n < order.length && sum < p - 1e-12) sum += sh[order[n++]];
     keep = Math.min(keep, Math.max(1, n));

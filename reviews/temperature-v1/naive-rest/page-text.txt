@@ -1,0 +1,336 @@
+All toys › Chapter 12: Attention, forgers and maps
+
+Toy 12.3 · Aggarwal §12.2.6
+
+Next Word, Please
+
+Your goal: help Siggy write a sentence one word at a time that's lively but still makes sense, by choosing how she picks each next word. Start by pressing “Next word”.
+
+Underneath is how a language model picks each next word: always the top choice, or a roll of the dice weighted by softmax's shares; a temperature dial that sharpens or evens out those shares; and cuts that trim off the unlikely tail. Siggy's word table is tiny and made up. The decisions are the real ones.
+
+Start
+Playing together? One of you sets the temperature; the other predicts the next word before the dice roll.
+
+NOT STUCK
+
+Siggy chased the yarn and chased the yarn and chased…
+
+NOT WILD
+
+Siggy moon box yarn chased the mouse chased spoon and in and napped
+
+JUST RIGHT
+
+Siggy napped in the yarn.
+
+Siggy's sentence
+
+Siggy
+
+Not started.
+
+The ruler for the next word, after “Siggy”. Each word owns a stretch as long as its share.
+
+chased
+napped
+
+0
+0.5
+1
+
+Fig. 1. Siggy's sentence so far, and the ruler her last word was rolled on: each word owns a stretch as long as its share, and the dart is where the dice landed. Long shots, words with a share under 0.05 at temperature 1, are underlined with dots.
+
+Step 6 of 7 · Siggy says
+
+Trim the tail
+
+The 2020 study blamed the long tail of unlikely words for sampled text going strange. So cut the tail off before rolling: keep only my top few words (top-k), or keep the fewest top words whose shares add up to at least p (the nucleus, or top-p). The words left share the whole ruler between them.
+
+At temperature 3, choose “Keep the top k” with k = 2, and finish a sentence. Then try the nucleus at 0.5.
+
+Here, as in some popular libraries, the temperature is applied first and the cut second. So a hot temperature makes the nucleus wider: more words are needed to reach the same p.
+
+Back
+Skip to free play
+Next
+HER WORD TABLE · a score for every word, after “Siggy”
+Score · from her table
+Share · of the next ruler
+chased
+3.0
+0.61
+top
+napped
+2.5
+0.37
+the
+−2.5
+0.01
+yarn
+−2.5
+0.00
+mouse
+−2.5
+0.00
+box
+−2.5
+0.00
+in
+−1.0
+0.01
+and
+−2.5
+0.00
+. (end)
+−2.5
+0.00
+moon
+−3.0
+0.00
+spoon
+−3.5
+0.00
+Temperature
+1.0
+
+cooler: sharper
+warmer: more even
+
+Shares add up to 1, as printed (a 0.00 is a sliver, never zero).
+
+WRITE · one word at a time
+
+Next word
+Finish the sentence
+Start over
+
+PICK BY · greedy or sampling
+Always the top
+Roll the dice
+THE DICE · seeded, so a run can be replayed
+
+Dice seed 3
+New dice
+
+“Start over” keeps the seed: same seed and same settings, same sentence.
+
+KEEP · cut the tail before rolling (top-k, nucleus)
+Every word
+The top k
+The nucleus (top-p)
+
+Every word keeps its share of the ruler.
+
+Start the tour again
+
+Try this
+
+Three sentences: fresh, runaway, tidy.
+
+Write each one with the controls next to Siggy. They count from the tour's last step on, or in free play, and stay ticked once written.
+
+1
+
+Out of the loop
+
+Finish a sentence (it ends with a full stop) with no long shots in it, that always-the-top could never write.
+
+·
+
+2
+
+Runaway
+
+Write a sentence with two or more long shots in it.
+
+·
+
+3
+
+Hot but tidy
+
+With every word rolled at a temperature of 2.5 or hotter, finish a sentence at least 4 words long (counting “Siggy”) with no long shots. Over a thousand dice seeds with nothing cut, only 3% of sentences at 2.5 manage it. Something on the bench changes that.
+
+·
+
+0 of 3 written.
+
+More to try
+Set “Keep the top k” to k = 1 and roll the dice. Who does that remind you of?
+Keep the nucleus at 0.5, then turn the temperature from 1 up to 5. Watch how many words the nucleus keeps after “the”. Why does it grow?
+Turn the temperature down to 0.2 and roll. Does Siggy always write the loop now? (Look at “and”: “chased” and “napped” are close, and cold only sharpens a gap that's there.)
+Find a dice seed that writes “Siggy chased the moon.” at temperature 1. How unlikely was “moon” after “the”?
+Playing together: agree on a seed and settings, then each press “Finish the sentence” on your own device. Do you get the same sentence?
+
+What just happened
+
+You were the part of a chatbot that picks.
+
+At each step Siggy's word table scored every word she knows, and softmax turned the scores into shares. Then something had to pick one word. Always taking the top share (greedy) is predictable, and here it fell into a loop. Rolling dice weighted by the shares (sampling) gave variety: the top word still won most often, but runners-up got their turn. The dice followed a seed, so any run could be replayed exactly.
+
+Temperature reshaped the shares before the roll: cold made the top words win more of the rolls, hot gave the long shots more chances. At temperature 1 with nothing cut, 9% of a thousand sentences had two or more long shots; at 2.5, 64% did. The cuts trimmed the unlikely tail before rolling: keeping the top 2 words, 49% of sentences at 2.5 came out finished and tidy, against 3% with nothing cut. None of these knobs changed what Siggy knows. They only changed how her picks were drawn from the same scores.
+
+ON THE BENCH	SYMBOL	IN THE TEXTBOOKS
+her word table	z = f(context)	the language model's logits for the next token
+a word's share	pi = softmax(z / T)i	the next-token probability distribution
+always the top	argmax p	greedy decoding
+roll the dice	i ~ p	sampling (ancestral sampling)
+temperature	T	temperature (T → 0 approaches greedy)
+keep the top k	k	top-k sampling
+the nucleus	p	nucleus (top-p) sampling
+the dice seed		the random seed
+
+The science below · optional
+
+For the curious: the rules, and the sources.
+
+You don't need any of this to play. Open a section if you want the formulas or the history.
+
+The rules, exactly
+
+Given scores z₁ … zV for every word in the vocabulary and temperature T, the shares are pi = ezi/T / Σj ezj/T, the softmax of Toy 1.5. Greedy picks the largest pi. Sampling draws a number u evenly between 0 and 1 and picks the first word whose running total of shares passes u, so word i is picked with probability exactly pi.
+
+Top-k keeps the k largest shares and divides each by their total. The nucleus keeps “the smallest set such that” the kept shares add up to at least p, then does the same (Holtzman and colleagues' definition). Here, as in the Hugging Face library, the temperature comes first and the cut second, so a hot temperature makes the nucleus hold more words. Other software may order the steps differently.
+
+A temperature of exactly 0 would mean dividing by zero. Services that offer “temperature 0” treat it as greedy. As T gets close to 0, sampling gets close to greedy, but only where there's a real gap: Siggy's table has near ties (after “and”, “chased” and “napped” score 2.4 and 2.1), so even at 0.2 she sometimes leaves the loop.
+
+Why not always take the top?
+
+In 2020, Ari Holtzman, Jan Buys, Li Du, Maxwell Forbes and Yejin Choi studied how text comes out of a large language model (GPT-2). They found that choosing the likeliest words leads to “output text that is bland, incoherent, or gets stuck in repetitive loops”, and that sampling straight from the shares goes wrong the other way, because of “the unreliable tail of the probability distribution”: tens of thousands of unlikely words that add up to a lot. Their fix was the nucleus. Earlier, in 2018, Angela Fan, Mike Lewis and Yann Dauphin had generated stories by sampling “from the k = 10 most likely candidates”, top-k.
+
+Holtzman's team also pointed out a weakness of a fixed k: sometimes the shares are spread across many reasonable words, and sometimes one word has nearly all of them, so no single k suits both. The nucleus adapts, keeping one word in a peaked moment and many in a flat one. You can see that here: at temperature 1, a nucleus of 0.8 keeps only “the” after “chased”, but three words after “the”.
+
+Temperature isn't a creativity knob
+
+Temperature is often described as making a chatbot “more creative”. A 2024 study (Max Peeperkorn, Tom Kouwenhoven, Dan Brown and Anna Jordanous) tested that on story writing and found temperature “weakly correlated with novelty, and unsurprisingly, moderately correlated with incoherence”. That fits what you saw: heat gives long shots more chances, and some long shots are delightful (“Siggy chased the moon.”) while more are nonsense. Temperature adds no knowledge; it reshapes the same shares.
+
+And the shares themselves are a score, not a promise. They say what tends to come next in text like the model's training data, not how likely a word is to be true. Toy 1.5 makes the same point about softmax.
+
+Seeds, and why chatbots still vary
+
+Siggy's dice are a little program that turns a seed into a long, fixed list of numbers that look random. The same seed gives the same list, so the same settings write the same sentence: the toy's replay. Real services are less tidy. OpenAI's own documentation says of its seed setting: “Determinism is not guaranteed.” In 2025, researchers at Thinking Machines Lab asked one model for the same reply 1,000 times at temperature 0, which should mean greedy every time, and got 80 different completions. The cause was how the servers group many people's requests together: the arithmetic changed slightly with the size of the group. Their example of an operation whose answer depends on its neighbours is batch normalization, from Toy 4.8.
+
+Words, tokens, and how big real models are
+
+Real models don't pick whole words. They pick tokens: “a character, part of a word, a whole word, or punctuation”, in OpenAI's words, with vocabularies of tens of thousands or more. And their scores don't come from a table of “after this word, that word”: a large network reads everything written so far and scores every token afresh. Siggy's table looks only at her last word, a little like the word-by-word chains Claude Shannon built by hand in 1948 (see the history drawer below). The picking, though, is the same.
+
+Read more
+Charu C. Aggarwal, Neural Networks and Deep Learning: A Textbook, 2nd ed. (Springer, 2023), doi:10.1007/978-3-031-29642-0. Transformer-based pre-trained language models are §12.2.6 (p. 451; GPT-n, §12.2.6.1); an RNN language model predicting the next word is §8.2.1; softmax §1.3.2.
+Ari Holtzman, Jan Buys, Li Du, Maxwell Forbes and Yejin Choi, “The curious case of neural text degeneration,” ICLR 2020, arXiv:1904.09751.
+Angela Fan, Mike Lewis and Yann Dauphin, “Hierarchical neural story generation,” ACL 2018, doi:10.18653/v1/P18-1082.
+Max Peeperkorn, Tom Kouwenhoven, Dan Brown and Anna Jordanous, “Is temperature the creativity parameter of large language models?” (2024), arXiv:2405.00492.
+Horace He and Thinking Machines Lab, “Defeating nondeterminism in LLM inference” (2025), Connectionism blog.
+Claude E. Shannon, “A mathematical theory of communication,” Bell System Technical Journal 27 (1948): 379–423, doi:10.1002/j.1538-7305.1948.tb01338.x.
+Rico Sennrich, Barry Haddow and Alexandra Birch, “Neural machine translation of rare words with subword units” (2016), arXiv:1508.07909. Where word-piece tokens come from.
+
+Peek at the code
+
+Picking a word, in 56 lines.
+
+This is the exact code the toy runs, with no machine-learning library: plain JavaScript you can read top to bottom. The made-up word table is in toys/temperature/world.js. You don't need either to play.
+
+Show the code
+// sampler.js: picking the next word from a list of scores, the
+// code behind "Next Word, Please". No libraries.
+// v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+
+import { softmax } from "./softmax.js";
+export { softmax };
+
+// 1. Temperature: divide every score by it, then share out with
+// softmax (Toy 1.5). Cold sharpens the shares; hot evens them.
+export const shares = (scores, temperature) =>
+  softmax(scores, temperature);
+
+// 2. A cut (optional): drop the unlikely words, then share out
+// again among the ones left, so they still add up to 1.
+//   top-k:   keep the k words with the biggest shares
+//   nucleus: keep the fewest top words whose shares add up to
+//            at least p (top-p, Holtzman and colleagues, 2020)
+export function cut(sh, { k = null, p = null } = {}) {
+  const order = sh.map((_, i) => i).sort((a, b) => sh[b] - sh[a] || a - b);
+  let keep = order.length;
+  if (k !== null) keep = Math.min(keep, Math.max(1, k));
+  if (p !== null) {
+    let sum = 0, n = 0;
+    while (n < order.length && sum < p - 1e-12) sum += sh[order[n++]];
+    keep = Math.min(keep, Math.max(1, n));
+  }
+  const kept = new Set(order.slice(0, keep));
+  const total = order.slice(0, keep).reduce((s, i) => s + sh[i], 0);
+  return sh.map((v, i) => (kept.has(i) ? v / total : 0));
+}
+
+// 3a. Greedy: always the biggest share (the first one, if tied).
+export const greedy = (sh) => sh.indexOf(Math.max(...sh));
+
+// 3b. Sampling: roll a number u between 0 and 1, lay the shares
+// end to end along a ruler from 0 to 1, and pick the word whose
+// stretch of the ruler u lands in. A word with a share of 0.3
+// owns 0.3 of the ruler, so it's picked 3 times in 10, on
+// average. (A cut word owns none of it.)
+export function draw(sh, u) {
+  let edge = 0;
+  for (let i = 0; i < sh.length; i++) {
+    edge += sh[i];
+    if (u < edge && sh[i] > 0) return i;
+  }
+  // u landed past the last edge by a rounding hair: the last
+  // word that owns any of the ruler gets it
+  for (let i = sh.length - 1; i >= 0; i--) if (sh[i] > 0) return i;
+  throw new Error("No word owns any of the ruler");
+}
+
+// One pick: the shares it used, and the word it chose.
+export function pick(scores, { by, temperature, k, p }, u) {
+  const sh = cut(shares(scores, temperature), { k, p });
+  return { shares: sh, index: by === "top" ? greedy(sh) : draw(sh, u) };
+}
+
+Fig. 2. sampler.js, imported into this page from the same file the bench uses.
+
+From Rummage's history drawer · 1948
+
+Next word, by hand, from a book.
+
+In 1948 Claude Shannon, at Bell Labs, wanted to show how text could be built one piece at a time from chances alone. For letters, he wrote, “one opens a book at random and selects a letter at random on the page. This letter is recorded. The book is then opened to another page and one reads until this letter is encountered. The succeeding letter is then recorded.” Each next letter came up as often as it really follows the last one: sampling, with a book for dice. He did the same with words.
+
+His word-by-word sample begins “THE HEAD AND IN FRONTAL ATTACK ON AN ENGLISH WRITER THAT THE CHARACTER OF THIS POINT IS THEREFORE ANOTHER METHOD FOR THE LETTERS…”. Not sense, but closer to English than a jumble, and the stretch “attack on an English writer that the character of this”, he noted, “is not at all unreasonable.” Seventy-odd years later, chatbots still pick their next piece by rolling dice on the shares. Their shares are just much, much better.
+
+Using an AI helper?
+
+Give it this toy's guide.
+
+Lots of people learn with an AI assistant beside them. This guide tells it what you're trying to do, the exact code and the science, and asks it to help you find the answer rather than hand it over.
+
+Paste this link into your assistant
+https://toybox.therealcat.ai/temperature/agents.md
+
+Copy the link
+Read the guide
+·
+Source on GitHub
+
+That's the newest toy
+Back to all toys
+
+Chapter 12 · Advanced Topics in Deep Learning
+
+12.1
+Where to Look
+coming
+12.2
+Queries, Keys and Values
+coming
+12.3
+Next Word, Please
+you're here
+12.4
+Fool the Reader
+coming
+12.5
+Forger and Detective
+coming
+12.6
+A Map That Sorts Itself
+coming

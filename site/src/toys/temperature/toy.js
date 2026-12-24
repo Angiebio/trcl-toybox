@@ -1,5 +1,10 @@
 // toy.js · the bench for Toy 12.3, "Next Word, Please": a word table, a ruler of shares, seeded dice.
-// v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+// v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+//   v0.2 (GPT's and Gemini's reviews): shares printed one by one (two words with the same score
+//   print the same share; under 0.01 prints as <0.01), not forced to add up to 1.00; the ruler says
+//   which moment it shows (the next word's, or the last roll's, and no dice when picking the top);
+//   the nucleus shows its running total; the stopping rule said plainly.
+// v0.1: first build.
 //
 // Practical: one state object, one render(). The rows are the bars widget with fixed scores (the
 // table gives them) and Toy 1.5's temperature slider; its transform is sampler.js (temperature,
@@ -15,7 +20,6 @@
 // that owns a long stretch of the ruler gets hit often; a sliver gets hit rarely, but sometimes.
 
 import { createBars } from "../../widgets/bars/bars.js";
-import { roundShares } from "../../widgets/bars/display.js";
 import { softmax, cut } from "../../widgets/bars/sampler.js";
 import { seeded } from "../../widgets/plane/mlp.js";
 import { WORDS, FIRST, END, MAX_WORDS, TEMPS, SETTINGS0, scoresAfter, pickAfter, longShot, sentenceText, judge, finished, longCount, repeats } from "./world.js";
@@ -55,8 +59,12 @@ const hunting = () => tour.mode === "free" || tour.step.id === "challenge";
 const sig = () => JSON.stringify({ seed: state.seed, ...state.s });
 
 // ---------- the bars ----------
-/** Shares as printed: two decimals adding up to 1.00 (largest remainder), and "cut" for a cut word. */
-const printShares = (vals) => roundShares(vals, 2).map((v, i) => (vals[i] === 0 ? "cut" : f2(v)));
+/**
+ * Shares as printed, each on its own: two decimals, "<0.01" for a sliver, "cut" for a cut word. (Forcing
+ * printed shares to add up to 1.00 would print two words with the same score differently: Gemini and
+ * GPT caught that. They add up to 1 before rounding, and the page says so.)
+ */
+const printShares = (vals) => vals.map((v) => (v === 0 ? "cut" : v < 0.005 ? "<0.01" : f2(v)));
 const bars = createBars(need("#bars"), {
   items: WORDS.map((w) => ({ key: w.key, label: w.label })),
   scores: scoresAfter(FIRST), range: { min: -4, max: 4, step: 0.5 },
@@ -127,7 +135,7 @@ function render() {
   });
   const nLong = longCount(picks);
   need("#nw-status").textContent = finished(picks) ? `Finished, ${picks.length} picks.${nLong ? ` ${nLong} long ${nLong === 1 ? "shot" : "shots"}.` : " No long shots."}`
-    : picks.length >= MAX_WORDS ? `Stopped at ${MAX_WORDS} words, still going.${repeats(picks) ? " It's repeating itself." : ""}`
+    : picks.length >= MAX_WORDS ? `Stopped after ${MAX_WORDS} more words, still going.${repeats(picks) ? " It's repeating itself." : ""}`
     : picks.length ? `${picks.length} ${picks.length === 1 ? "word" : "words"} so far${nLong ? `, ${nLong} long ${nLong === 1 ? "shot" : "shots"}` : ""}.` : "Not started.";
 
   // the ruler: the last pick's, with the dart; or, before any pick, the next one's
@@ -149,9 +157,9 @@ function render() {
   dart.hidden = !(lp && lp.by === "dice");
   if (lp && lp.by === "dice") dart.style.left = `${lp.u * 100}%`;
   const hitW = lp ? spoken(lp.index) : "";
-  need("#roll").textContent = !lp ? `The ruler for the next word, after ${q(ctxLabel)}. Each word owns a stretch as long as its share.`
-    : lp.by === "dice" ? `After ${q(ctxLabel)}, the dice rolled ${f2(lp.u)}: the dart landed in ${lp.index === END ? hitW : q(hitW)}, which owns ${f2(lp.shares[lp.index])} of the ruler.`
-    : `After ${q(ctxLabel)}, always the top: ${lp.index === END ? hitW : q(hitW)}, with ${f2(lp.shares[lp.index])} of the ruler.`;
+  need("#roll").textContent = !lp ? `The next word's ruler, after ${q(ctxLabel)}: each word owns a stretch as long as its share.`
+    : lp.by === "dice" ? `Last roll, after ${q(ctxLabel)}: the dice rolled ${f2(lp.u)}, and the dart landed in ${lp.index === END ? hitW : q(hitW)}, which owns ${f2(lp.shares[lp.index])} of the ruler.`
+    : `Last pick, after ${q(ctxLabel)}: always the top, so no dice. ${lp.index === END ? hitW[0].toUpperCase() + hitW.slice(1) : q(hitW)} had the biggest share, ${f2(lp.shares[lp.index])}.`;
 
   // the controls
   $$('input[name="by"]').forEach((r) => { r.checked = r.value === state.s.by; });
@@ -161,13 +169,18 @@ function render() {
   need("#k").value = String(state.s.k); need("#k-out").textContent = String(state.s.k);
   need("#p").value = String(state.s.p); need("#p-out").textContent = f2(state.s.p);
   const kept = nx.filter((v) => v > 0).length;
-  need("#cut-note").textContent = state.s.cut === "none" ? "Every word keeps its share of the ruler." : `${finished(picks) ? "For that last roll" : "For the next roll"}, ${kept} of ${WORDS.length} words are kept; they share the whole ruler.`;
+  // the cut, worked out in words: which ones it keeps, and (for the nucleus) the running total
+  const hot = softmax(scoresAfter(last), state.s.temperature);
+  const order = hot.map((v, i) => i).filter((i) => nx[i] > 0).sort((a, b) => hot[b] - hot[a]);
+  const lbl = (i) => (i === END ? "the full stop" : WORDS[i].label);
+  const when = `${finished(picks) ? "For that last roll" : "For the next roll"}, after ${q(last === FIRST ? FIRST : WORDS.find((w) => w.key === last).label)}`;
+  need("#cut-note").textContent = state.s.cut === "none" ? "Every word keeps its share of the ruler."
+    : state.s.cut === "p" ? `${when}: ${order.map((i) => `${lbl(i)} ${f2(hot[i])}`).join(" + ")} = ${f2(order.reduce((a, i) => a + hot[i], 0))}, which reaches ${f2(state.s.p)}, so ${kept} of ${WORDS.length} words are kept. They share the whole ruler.`
+    : `${when}: the top ${kept} (${order.map(lbl).join(", ")}) are kept. They share the whole ruler.`;
   need("#seed").textContent = String(state.seed);
   need("#next").disabled = over();
   need("#finish").disabled = over();
-  need("#sum-note").textContent = nx.some((v) => v === 0)
-    ? "Shares add up to 1, as printed. A cut word owns none of the ruler."
-    : "Shares add up to 1, as printed (a 0.00 is a sliver, never zero).";
+  need("#sum-note").textContent = `Shares add up to 1 before rounding; a sliver under 0.01 shows as <0.01.${nx.some((v) => v === 0) ? " A cut word owns none of the ruler." : ""} A dotted word is a long shot here: under 0.05 after this word, at temperature 1 with every word kept.`;
 
   // the challenge
   const d = state.done, n = Object.values(d).filter(Boolean).length;
@@ -193,7 +206,7 @@ function card({ mode, step }) {
   if (e?.kind === "done" && (id === "challenge" || id === "free")) {
     const n = Object.values(state.done).filter(Boolean).length;
     const said = {
-      fresh: "Out of the loop! A sensible sentence my always-the-top self could never write.",
+      fresh: "Out of the loop! No long shots, and nothing my always-the-top self could write. Now read it aloud: does it really make sense? Likely words, one at a time, don't guarantee that.",
       runaway: "Runaway! Long shots everywhere. That's what a hot temperature with nothing cut can do.",
       tidy: "Hot but tidy! Plenty of heat, and the cut kept the long shots off the ruler.",
     };
