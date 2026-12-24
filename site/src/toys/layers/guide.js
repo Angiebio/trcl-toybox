@@ -1,5 +1,5 @@
 // guide.js · Toy 1.7's briefing for a learner's AI helper, served as /layers/agents.md.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson (v0.2: graded scores, lines multiply, from the outside reviews)
 // Practical: everything here is read from the toy's own files or checked by tests/layers.test.js.
 
 import { TOYS } from "../registry.js";
@@ -19,7 +19,7 @@ export function layersGuide(code) {
     tutoring: [
       "Ask before telling. \"Which clue do the mouse and the feather both have?\" works better than the answer.",
       "Don't hand over a full setting unless they ask outright. There are many. A hint ladder: helper A works with a positive pull on \"wiggle\", a negative pull on \"huge\" and a sleepy (negative) mood, so the breezy sock stays dark (squeak is optional); helper B works with just a positive pull on \"huge\" and a negative mood; Siggy works with a positive pull on A, a negative pull on B and usually a slightly negative mood, because her helpers are never fully dark (an S never reaches 0).",
-      "A helper \"lights up\" when its total is above zero, which for the S means an answer above 0.5. Siggy pounces by the same rule.",
+      "A helper \"lights up\" when its total is above zero, which for the S means a score above 0.5. Siggy pounces by the same rule. But helpers aren't on/off switches: Siggy receives their graded scores, so even a dark helper's 0.2 still pushes on her total.",
       "Every circle and line is tappable: a line sets a pull (weight), a helper or Siggy sets a mood (bias), a clue sets that clue. Tapping a helper writes its sum out, the same way Toy 1.1 did.",
       "The challenge step starts blank (every pull and mood at zero), and no tour step solves it. Credit only counts settings the learner made.",
       `Step 6 removes the helpers' bend (activation "none"): the network then equals one neuron, and the toy shows its pulls live. For the tour's helpers that's pulls ${one.pull.join(", ")} and mood ${one.mood}. This is a preview of Toy 1.8: without a nonlinearity, layers add nothing a single neuron couldn't do.`,
@@ -35,7 +35,7 @@ export function layersGuide(code) {
 ${THINGS.map(row).join("\n")}
 
 The network: 3 clues → 2 helpers (sigmoid, or "none" in step 6) → Siggy (sigmoid). A neuron lights up when its total is above zero.`,
-    glow: "Lines are pulls: orange pulls toward lighting up, lilac holds back, thicker is harder, a dashed hairline is zero. A circle fills orange as its answer rises (inputs fill more faintly). Siggy's face is the output neuron, with her answer under it. \"Run it forward\" lights the layers one at a time: clues, then helpers, then Siggy.",
+    glow: "Every circle's number is a score from 0 to 1 (with the S); a circle lights up above 0.50, which is the same as its total being above zero. Each line multiplies what passes along it: orange lines by a positive pull, lilac by a negative one, thicker for a bigger pull, a dashed hairline for zero. So a lilac line usually holds a neuron back, but with the S switched off a helper can send a negative number, and negative times negative adds. Each neuron's mood is printed under it. Siggy's face is the output neuron, with her score under it. \"Run it forward\" lights the layers one at a time, and the moving dashes take the colour of what each line adds.",
     science: [
       "Helper j: h_j = σ(w_j1·x1 + w_j2·x2 + w_j3·x3 + b_j). Siggy: ŷ = σ(v1·h1 + v2·h2 + c). In matrix form, a layer is h = σ(Wx + b).",
       "Without a nonlinearity, layers collapse: v·(Wx + b) + c = (vW)·x + (v·b + c), one neuron. Goodfellow et al. §6.1: \"Clearly, we must use a nonlinear function to describe the features.\"",

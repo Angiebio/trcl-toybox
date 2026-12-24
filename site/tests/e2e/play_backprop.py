@@ -1,5 +1,5 @@
 # tests/e2e/play_backprop.py · play Toy 2.2 end to end in Chromium, the way a learner would.
-# v0.1 · 23DEC2026 · Flame Johnson
+# v0.2 · 23DEC2026 · Flame Johnson (v0.2: the step waits for the blanks; mood nudge checks)
 # Run: pnpm build, serve dist/ (python -m http.server 4403 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_backprop.py [base-url]
 # The lines to read: the eight tour titles, the blame appearing stage by stage, a nudge check that
@@ -57,6 +57,7 @@ with sync_playwright() as p:
     # the challenge: the dog, blame hidden, four blanks, halve the ouch
     pg.click("#tour-next"); pg.wait_for_timeout(400)
     print("challenge:", pg.inner_text("#ex-name"), "| answer", pg.inner_text("#out-val"), "| line blames:", blames(pg), "|", pg.inner_text("#challenge-status"))
+    print("step waits for the blanks:", pg.is_disabled("#take-step"), "|", pg.inner_text("#step-wait"))
     pg.fill("#blank-dOut", "0.5"); pg.wait_for_timeout(60)
     print("wrong answer:", pg.inner_text('[data-blank="dOut"] .mark'))
     pg.fill("#blank-dOut", "abc"); pg.wait_for_timeout(60)

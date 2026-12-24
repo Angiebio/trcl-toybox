@@ -1,5 +1,9 @@
 // toy.js · the bench for Toy 2.2, "Backprop by Hand": walk the blame back, check it, step downhill.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (reviews/backprop-v1/): moods on the diagram; a neuron's blame is labelled "blame at
+//   total"; written-out multiplications use four significant figures and "≈", so the shown numbers
+//   multiply to the shown result; the nudge check uses backprop.js for moods too, and says a clue
+//   can't be checked; "Take a step" waits in the challenge until the four blanks are done.
 //
 // Practical: one state object, one render(). The net widget draws the 2-2-1 network in backward
 // mode; `state.stage` says how far the blame has walked (the tour sets it, one layer per step).
@@ -12,8 +16,7 @@
 // next to the thing it belongs to. Backprop by hand should feel like following a recipe, not
 // solving a riddle.
 
-import { backward, step, nudgeCheck, ouch } from "../../widgets/net/backprop.js";
-import { forward } from "../../widgets/net/forward.js";
+import { backward, step, nudgeCheck } from "../../widgets/net/backprop.js";
 import { createNet, createEditor, fmt, key } from "../../widgets/net/view.js";
 import { NAMES, HELPER, CLUE, TOUR, CHALLENGE, RANGES, BLANKS, net, closeEnough, readNumber } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
@@ -27,6 +30,9 @@ const need = (sel) => {
   return el;
 };
 const f3 = (v) => fmt(v, 3), f2 = (v) => fmt(v, 2);
+// four significant figures for the numbers being multiplied, so that multiplying what's shown
+// gives (to the three decimals shown) the result that's shown
+const p4 = (v) => (v === 0 ? "0" : fmt(Number(v.toPrecision(4)), Math.max(0, 3 - Math.floor(Math.log10(Math.abs(v))))).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""));
 const paren = (v) => (v < 0 ? `(${f2(v)})` : f2(v));
 const EXAMPLES = { tour: TOUR, challenge: CHALLENGE };
 
@@ -54,9 +60,9 @@ const view = createNet(need("#net"), {
   // each line's label sits near its start, where lines are still apart: the pull, and under it
   // (once the walk reaches it) its blame. The space under each helper is left for its own blame.
   w: 480, h: 304, pad: { l: 96, r: 56, t: 52, b: 60 }, maxGap: 136,
-  weightT: [0.3, 0.46], gradBelow: true,
-  narrow: { w: 344, h: 320, pad: { l: 40, r: 44, t: 62, b: 64 }, maxGap: 136, weightT: [0.3, 0.6], gradBelow: true },
-  valueDigits: 3, weightDigits: 2,
+  weightT: [0.3, 0.5], gradBelow: true, tagOffset: [0, 22],
+  narrow: { w: 344, h: 320, pad: { l: 40, r: 44, t: 62, b: 64 }, maxGap: 136, weightT: [0.3, 0.55], gradBelow: true, tagOffset: [0, 24] },
+  valueDigits: 3, weightDigits: 2, showMood: true, blameLabel: "at total",
   face: "/art/siggy-face-happy.webp",
   onPick: (pick, how) => {
     state.picked = key(state.picked) === key(pick) ? null : pick;
@@ -85,7 +91,7 @@ const who = (l, j) => (l === 0 ? CLUE[j] : l === 1 ? `helper ${HELPER[j]}` : "Si
 function sum(l, j, b) {
   const L = state.layers[l - 1], prev = b.answers[l - 1];
   const terms = prev.map((x, i) => `${who(l - 1, i)} ${f3(x)} × ${paren(L.pull[j][i])}`);
-  return `${terms.join(" + ")} + mood ${paren(L.mood[j])} = ${f3(b.totals[l - 1][j])} → S → <b>${f3(b.answers[l][j])}</b>`;
+  return `${terms.join(" + ")} + mood ${paren(L.mood[j])} = ${f3(b.totals[l - 1][j])} → S → score <b>${f3(b.answers[l][j])}</b>`;
 }
 // st: how far the blame has walked (what's on screen), so the words never get ahead of the drawing
 function explain(p, b, st) {
@@ -93,13 +99,13 @@ function explain(p, b, st) {
   if (p.kind === "node" && p.l === 2) {
     const o = b.out[0], sl = o * (1 - o);
     let t = `<b>Siggy</b>: ${sum(2, 0, b)}.`;
-    if (st >= 1) t += ` <span class="bk">Her miss: ${f3(o)} − ${y} = ${f3(o - y)}. Her slope: ${f3(o)} × (1 − ${f3(o)}) = ${f3(sl)}. Blame at her total: ${f3(o - y)} × ${f3(sl)} = <b>${f3(b.blameTotal[1][0])}</b>.</span>`;
+    if (st >= 1) t += ` <span class="bk">Her miss: ${f3(o)} − ${y} = ${f3(o - y)}, and that's the blame on her score. Her S's slope: ${f3(o)} × (1 − ${f3(o)}) = ${f3(sl)}. Blame at her total: ${p4(o - y)} × ${p4(sl)} ≈ <b>${f3(b.blameTotal[1][0])}</b>.</span>`;
     return t;
   }
   if (p.kind === "node" && p.l === 1) {
     const h = b.answers[1][p.j], v = state.layers[1].pull[0][p.j], up = b.blameTotal[1][0] * v;
     let t = `<b>Helper ${HELPER[p.j]}</b>: ${sum(1, p.j, b)}.`;
-    if (st >= 3) t += ` <span class="bk">Blame on its answer: ${f3(b.blameTotal[1][0])} × ${f2(v)} (its pull into Siggy) = ${f3(up)}. Its slope: ${f3(h)} × (1 − ${f3(h)}) = ${f3(h * (1 - h))}. Blame at its total: ${f3(up)} × ${f3(h * (1 - h))} = <b>${f3(b.blameTotal[0][p.j])}</b>.</span>`;
+    if (st >= 3) t += ` <span class="bk">Blame on its score: ${p4(b.blameTotal[1][0])} × ${f2(v)} (its pull into Siggy) ≈ ${f3(up)}. Its S's slope: ${f3(h)} × (1 − ${f3(h)}) = ${f3(h * (1 - h))}. Blame at its total: ${p4(up)} × ${p4(h * (1 - h))} ≈ <b>${f3(b.blameTotal[0][p.j])}</b>.</span>`;
     return t;
   }
   if (p.kind === "node") return `<b>${CLUE[p.j]}</b> = ${f2(state.x[p.j])}, a clue from 0 (not at all) to 1 (very).`;
@@ -108,23 +114,20 @@ function explain(p, b, st) {
   const shown = (p.l === 1 && st >= 2) || (p.l === 0 && st >= 4);
   if (shown) {
     const into = p.l === 1 ? "Siggy's" : `helper ${HELPER[p.j]}'s`;
-    t += ` <span class="bk">Its blame: blame at ${into} total × ${who(p.l, p.i)} = ${f3(b.blameTotal[p.l][p.j])} × ${f3(b.answers[p.l][p.i])} = <b>${f3(b.blamePull[p.l][p.j][p.i])}</b>.</span>`;
+    t += ` <span class="bk">Its blame: blame at ${into} total × ${who(p.l, p.i)} = ${p4(b.blameTotal[p.l][p.j])} × ${p4(b.answers[p.l][p.i])} ≈ <b>${f3(b.blamePull[p.l][p.j][p.i])}</b>.</span>`;
   } else if (st > 0) t += " The walk backward hasn't reached it yet.";
   return t;
 }
 
-// The honest test: nudge the picked number up and down by a hair and watch the ouch.
+// The honest test, with the code the page shows (backprop.js's nudgeCheck): a line checks its
+// pull; a neuron checks its mood, whose blame equals the blame at its total (a mood adds straight
+// in). A clue isn't one of Siggy's settings, so there's nothing to check there.
 function nudgeFor(p) {
-  const h = 1e-5, L = state.layers, x = state.x, y = state.y;
-  if (p.kind === "edge") return nudgeCheck(L, x, y, p.l, p.j, p.i, h);
-  const at = (d) => {
-    if (p.l === 0) return ouch(forward(L, x.map((v, i) => (i === p.j ? v + d : v))).out, y);
-    const L2 = L.map((layer, k) => (k !== p.l - 1 ? layer : { ...layer, mood: layer.mood.map((m, j) => (j === p.j ? m + d : m)) }));
-    return ouch(forward(L2, x).out, y);
-  };
-  return (at(h) - at(-h)) / (2 * h);
+  const L = state.layers, x = state.x, y = state.y;
+  if (p.kind === "edge") return nudgeCheck(L, x, y, p.l, p.j, p.i);
+  return nudgeCheck(L, x, y, p.l - 1, p.j, "mood");
 }
-const blameFor = (p, b) => (p.kind === "edge" ? b.blamePull[p.l][p.j][p.i] : p.l === 0 ? b.blameInput[p.j] : b.blameTotal[p.l - 1][p.j]);
+const blameFor = (p, b) => (p.kind === "edge" ? b.blamePull[p.l][p.j][p.i] : b.blameTotal[p.l - 1][p.j]);
 
 // ---------- the history of the ouch, one dot per step ----------
 function restartHistory() {
@@ -173,6 +176,10 @@ function render() {
     const s = specFor(state.picked);
     editor.sync(s.get());
   }
+  // in the challenge, a step waits for the blanks: it would change the numbers they're about
+  const wait = inChallenge && !allBlanks;
+  need("#take-step").disabled = wait;
+  need("#step-wait").hidden = !wait;
   need("#rate").value = state.rate;
   need("#rate-out").textContent = state.rate.toFixed(1);
   drawHistory();
@@ -239,12 +246,20 @@ function apply(st) {
 need("#run-forward").addEventListener("click", () => view.pulse());
 need("#walk-back").addEventListener("click", () => { if (state.stage < 4 && tour.mode === "free") state.stage = 4; tour.draw(); view.sweep(state.stage); });
 need("#check-nudge").addEventListener("click", () => {
-  if (!state.picked) return;
+  const p = state.picked;
+  if (!p) return;
+  if (p.kind === "node" && p.l === 0) {
+    need("#check-out").textContent = "A clue comes from the world, not from Siggy's settings, so there's nothing to check here. Tap a line or a neuron.";
+    return;
+  }
   const b = backward(state.layers, state.x, state.y);
-  const m = nudgeFor(state.picked), g = blameFor(state.picked, b);
-  need("#check-out").innerHTML = `The nudge measures <b>${fmt(m, 6)}</b>; the walk backward says <b>${fmt(g, 6)}</b>.`;
+  const m = nudgeFor(p), g = blameFor(p, b);
+  const what = p.kind === "edge" ? "this pull" : `${who(p.l, p.j)}'s mood`;
+  const said = p.kind === "edge" ? "its blame" : "the blame at its total";
+  need("#check-out").innerHTML = `Nudging ${what} a hair up and down measures <b>${fmt(m, 6)}</b>; the walk backward says ${said} is <b>${fmt(g, 6)}</b>.`;
 });
 need("#take-step").addEventListener("click", () => {
+  if (need("#take-step").disabled) return;
   const b = backward(state.layers, state.x, state.y);
   state.layers = step(state.layers, b, state.rate);
   state.history.push(backward(state.layers, state.x, state.y).loss);
@@ -272,6 +287,10 @@ $$("[data-blank-input]").forEach((inp) => inp.addEventListener("input", () => {
   else mark.textContent = "not yet: check each number in the formula";
   tour.draw();
 }));
+$("[data-goto-challenge]")?.addEventListener("click", () => {
+  tour.goto(STEPS.length - 1, { user: true });
+  bench.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+});
 const tour = createTour({ steps: STEPS, storageKey: "trcl-toys:backprop", apply, render, card });
 for (const k of tour.load().done || []) state.done.add(k);
 tour.start();

@@ -1,6 +1,9 @@
 ---
 // layers.astro · Toy 1.7, "Layers of Whiskers": stack neurons into a hidden layer and decide from features.
-// v0.1 · 23DEC2026 · Flame Johnson (brief from Flame's batch plan; facts from research/toy-1.7-2.1-2.2-facts.md)
+// v0.2 · 23DEC2026 · Flame Johnson (brief from Flame's batch plan; facts from research/toy-1.7-2.1-2.2-facts.md)
+//   v0.2: the outside reviews (reviews/layers-v1/): a plain goal; a key to the numbers beside the
+//   diagram; moods on the diagram; targets labelled as targets; hints and a way into the challenge;
+//   narrower claims (feed-forward, not "every deep network"; the approximation theorem's sum).
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md. The bench is the net widget
 // (src/widgets/net/): an SVG network you can tap, with Toy 1.1's clues and things feeding two
@@ -29,10 +32,12 @@ const codeLines = forwardSrc.trimEnd().split("\n").length;
 const pic = (k: string) => `/art/thing-${k}.webp`;
 ---
 <ToyShell slug="layers"
-  goal="give Siggy two helper neurons, a toy spotter and a danger spotter, and teach her to decide from what they say."
-  lead="On the way you'll stack neurons into layers and watch clues flow forward through a small network: the shape of every deep network, in miniature."
+  goal="build Siggy two helpers, a toy spotter and a danger spotter, then teach her to pounce on the toys using only what her helpers tell her."
+  lead="On the way you'll stack neurons into layers and watch clues flow forward through a small feed-forward network, the basic shape behind deep networks. A short tour first, then the challenge."
+  together="Playing together? One of you predicts which helper will light up; the other puts the thing in the grass."
   description="A free toy about hidden layers: give Siggy the lab kitten two helper neurons that turn clues into features, and watch a small network think layer by layer.">
-  <div slot="goal" class="goal-card label layers-goal" aria-label="The goal: helper A lights up for the toy mouse and the feather wand; helper B lights up for the robot vacuum and the big dog; Siggy pounces on the mouse and the feather only">
+  <div slot="goal" class="goal-card label layers-goal" aria-label="Your targets for the challenge: helper A lights up for the toy mouse and the feather wand; helper B lights up for the robot vacuum and the big dog; Siggy pounces on the mouse and the feather only, and leaves the sock alone">
+    <p class="goal-card__k">YOUR TARGETS, FOR THE CHALLENGE</p>
     {PARTS.map((p) => (
       <div class="goal-group"><b>{p.key === "toy" ? "HELPER A LIGHTS FOR" : p.key === "danger" ? "HELPER B LIGHTS FOR" : "SIGGY POUNCES ON"}</b>
         <div class="goal-pics">{p.lightsFor.map((k) => <figure><img src={pic(k)} width="220" height="220" alt="" /><figcaption>{k}</figcaption></figure>)}</div>
@@ -63,6 +68,7 @@ const pic = (k: string) => `/art/thing-${k}.webp`;
               {PARTS.map((p) => <span class="tk" data-part={p.key}><span>{p.short}</span><i aria-hidden="true"></i></span>)}
               <b id="tracker-count">0 of 3</b>
             </span>
+            <span class="legend">Each number is a score from 0 to 1; a circle lights up above 0.50 · Each line multiplies what passes along it: orange by a positive pull, lilac by a negative one · Tap anything to see its sum</span>
           </figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
@@ -98,6 +104,7 @@ const pic = (k: string) => `/art/thing-${k}.webp`;
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Build the spotters, <em>then let her decide.</em></h2>
         <p class="lead">Three parts, checked for every thing in the grass: helper A lights for the toys only, helper B lights for danger only, and Siggy pounces on the toys only. The last step of the tour hands you a blank network to start from.</p>
+        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Take me to the challenge</button></p>
         <div class="challenge layers-grid" role="table" aria-label="Every thing, checked against each part of the challenge">
           <div class="lg-head" role="row">
             <span role="columnheader">Thing</span>
@@ -123,11 +130,22 @@ const pic = (k: string) => `/art/thing-${k}.webp`;
           ))}
         </div>
         <p class="status" id="challenge-status" aria-live="polite"></p>
+        <details class="deep hints">
+          <summary>Stuck? Hints, one at a time</summary>
+          <ol class="refs">
+            <li>A pull says how much a clue counts. Bigger means it matters more; negative means it argues against lighting up.</li>
+            <li>A mood is a head start added to the total, whatever the clues say. A negative mood means a helper needs strong clues before it lights up.</li>
+            <li>Start with helper B: it only needs “huge”, plus a sleepy mood so small things stay dark.</li>
+            <li>Helper A: both toys wiggle a lot, and nothing huge is a toy. The breezy sock wiggles a little, so A's mood has to be sleepy enough to ignore it.</li>
+            <li>Then Siggy: pull toward A, away from B. Her helpers are never completely dark (an S never reaches 0), so a slightly sleepy mood keeps the sock from tempting her.</li>
+          </ol>
+        </details>
         <h3 style="margin-top:34px;font-size:21px;font-weight:850">More to try</h3>
         <ul class="more">
           <li>Solve it with helper A looking only at “wiggle” and “huge”. Is “squeak” needed at all?</li>
+          <li>Once it's solved, set Siggy's pull on helper B to zero. Does she still get everything right? What does helper B add?</li>
           <li>Swap the jobs: make A the danger spotter and B the toy spotter. Which of Siggy's pulls had to change?</li>
-          <li>Once it's solved, switch the helpers' bend to “none”. Does Siggy still get all five right? Why might she, this time? (Toy 1.1 could do these five with one neuron.)</li>
+          <li>Once it's solved, switch the helpers' bend to “none”. Does Siggy start pouncing on the sock? (Look at helper B: with no S, its score for the sock goes negative, and a negative times Siggy's negative pull adds.) Can you set the pulls again so she gets all five right with no S? Toy 1.1 did these five with one neuron, so it can be done.</li>
           <li>Make helper B light up for the sock and nothing else. What kind of feature is that?</li>
           <li>Playing together? One of you names a feature (“noisy”, “still”, “tiny”), the other builds a helper that spots it.</li>
         </ul>
@@ -139,18 +157,18 @@ const pic = (k: string) => `/art/thing-${k}.webp`;
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You built a network with a hidden layer.</h2>
         <p style="margin-top:14px">Each helper was a neuron, just like Siggy in Toy 1.1: clues times pulls, plus a mood, through the S. But Siggy stopped looking at the clues herself. She listened to her helpers instead, so their answers became her clues. That's what a layer does: it turns the clues it's given into new ones, features, that make the next decision easier.</p>
-        <p>You also saw why the S matters. With no bend, helpers only add and scale, and adding and scaling twice is still just adding and scaling: the whole network folded into one neuron with pulls of {one.pull.map((v) => (v < 0 ? "\u2212" : "") + Math.abs(v)).join(", ")} for the tour's helpers. These five things are easy enough for one neuron (Toy 1.1 showed that), so here the helpers mostly make the decision easier to read. In Toy 1.8 you'll meet a puzzle where layers, with their bend, are the only way.</p>
-        <p>In real networks nobody sets the helpers' pulls by hand. Training does, and the helpers find their own features. That's Chapter 2.</p>
+        <p>You also saw why the S matters. With no bend, helpers only multiply and add, and multiplying and adding twice is still just multiplying and adding: the whole network folded into one neuron with pulls of {one.pull.map((v) => (v < 0 ? "\u2212" : "") + Math.abs(v)).join(", ")} for the tour's helpers. These five things are easy enough for one neuron (Toy 1.1 showed that), so here the helpers mostly make the decision easier to read. In Toy 1.8 you'll meet a puzzle that one neuron working on the original clues can't solve, and helpers with an S can.</p>
+        <p>Here you designed the helpers' features yourself. In real networks nobody sets the pulls by hand: training adjusts them, and the helpers end up with features of their own. That's Chapter 2.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>a clue</td><td>xᵢ</td><td>an input feature</td></tr>
-            <tr><td>a helper</td><td>hⱼ</td><td>a hidden unit (a neuron in a hidden layer)</td></tr>
+            <tr><td>a helper</td><td>unit j</td><td>a hidden unit (a neuron in a hidden layer)</td></tr>
             <tr><td>a helper's pull on a clue</td><td>wⱼᵢ</td><td>a weight in the first layer</td></tr>
             <tr><td>a helper's mood</td><td>bⱼ</td><td>its bias</td></tr>
-            <tr><td>a helper's answer</td><td>hⱼ = σ(Σᵢ wⱼᵢxᵢ + bⱼ)</td><td>a hidden activation, a learned feature</td></tr>
+            <tr><td>a helper's score</td><td>hⱼ = σ(Σᵢ wⱼᵢxᵢ + bⱼ)</td><td>a hidden activation, a feature (set by hand here; learned in training)</td></tr>
             <tr><td>Siggy's pulls on her helpers</td><td>vⱼ</td><td>the output layer's weights</td></tr>
-            <tr><td>the bend</td><td>σ</td><td>the activation function (the nonlinearity)</td></tr>
+            <tr><td>the S (the bend)</td><td>σ</td><td>the activation function (here a nonlinear one, the sigmoid)</td></tr>
             <tr><td>clues flowing left to right</td><td>x → h → ŷ</td><td>the forward pass of a feed-forward network</td></tr>
           </tbody>
         </table>
@@ -179,7 +197,7 @@ const pic = (k: string) => `/art/thing-${k}.webp`;
         </details>
         <details class="deep">
           <summary>How many helpers does a network need?</summary>
-          <p>There's a famous result from 1989, proved separately by George Cybenko and by Kurt Hornik, Maxwell Stinchcombe and Halbert White: with enough hidden units, even a single hidden layer with an S-shaped bend can get as close as you like to any smooth pattern, over a bounded range of inputs.</p>
+          <p>There's a famous result from 1989, proved separately by George Cybenko and by Kurt Hornik, Maxwell Stinchcombe and Halbert White: with enough hidden units with an S-shaped bend, a weighted sum of their answers can get as close as you like to any continuous pattern, over a bounded range of inputs. (That sum has no S of its own; Siggy's final S just keeps her score between 0 and 1.)</p>
           <p>It's often misquoted as “neural networks can learn anything.” It says no such thing. It's about what a network can represent, not what training will find, and Hornik and colleagues were plain about the gap: “Our results do not address the issue of how many units are needed.” The number could be huge, and finding the right pulls is a separate problem. That's what the rest of the book is about.</p>
         </details>
         <details class="deep">
@@ -221,9 +239,9 @@ const pic = (k: string) => `/art/thing-${k}.webp`;
         <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
         <div class="label">
           <p class="k"><b>From Rummage's history drawer</b> · 1986</p>
-          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The network that sorted out a family tree by itself.</h2>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The network whose helpers found their own features.</h2>
           <p style="margin-top:8px">In 1986, David Rumelhart, Geoffrey Hinton and Ronald Williams trained a small network on facts about two made-up families, one English and one Italian, twelve people each: who is whose father, aunt, nephew and so on. (One of their examples has two right answers, “because Colin has two aunts.”)</p>
-          <p>Nobody told the hidden units what to look for. Afterwards, one was mostly about English versus Italian, one tracked which generation a person belonged to, and one tracked which branch of the family they came from. The network had been trained on 100 of the 104 possible facts, and it got the four it had never seen right, because its hidden features had captured how a family is put together.</p>
+          <p>Training adjusted the network's weights, and nobody told the hidden units what to look for. Afterwards, one was mostly about English versus Italian, one tracked which generation a person belonged to, and one tracked which branch of the family they came from. The network had been trained on 100 of the 104 possible facts, and it got the four it had never seen right, because its hidden features had captured how a family is put together.</p>
           <p>You built your helpers' features by hand. Theirs built themselves, with a method you'll meet in Chapter 2: backpropagation.</p>
         </div>
       </div>

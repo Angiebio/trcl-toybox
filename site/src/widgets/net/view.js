@@ -5,10 +5,12 @@
 // draw(state) paints numbers onto them. It knows nothing about any one toy:
 //   opts   sizes [3, 2, 1]; names (per layer, per node); w, h, pad, r (the wide shape's viewBox);
 //          narrow (the same, for phones; used below narrowAt px of width); face (an image href
-//          for the output node, Siggy); valueDigits, weightDigits; weightT, gradT (where along a
+//          for the output node, Siggy); valueDigits, weightDigits; showMood (each neuron's mood
+//          printed under it); blameLabel (the word before a neuron's blame); weightT, gradT (where along a
 //          line its labels sit, per layer or one for all); gradOffset (blame tags beside their
 //          line instead of on it, per layer); gradBelow (blame tag right under the pull tag, one
-//          two-line label near the line's start); all of those can differ in the narrow shape;
+//          two-line label near the line's start); tagOffset (labels lifted above their lines, per
+//          layer, for lines that converge); all of those can differ in the narrow shape;
 //          pickable(pick) and onPick(pick, how) for taps and keys.
 //   state  { layers, run, back, stage, picked, off, show }
 //          layers  [{ pull, mood, bend }]  (forward.js's shape)
@@ -39,12 +41,20 @@ const el = (tag, attrs = {}, parent) => {
 };
 export const fmt = (v, d = 2) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(d);
 export const fmtSigned = (v, d = 3) => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(d);
+// An S's answer never reaches 0 or 1, so it's never printed as if it had: 0.9999 shows as ">0.99".
+export function fmtScore(a, d = 2) {
+  const t = 10 ** -d;
+  if (a < 1 && a >= 1 - t / 2) return `>${(1 - t).toFixed(d)}`;
+  if (a > 0 && a < t / 2) return `<${t.toFixed(d)}`;
+  return fmt(a, d);
+}
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const key = (p) => (p ? (p.kind === "edge" ? `e${p.l}:${p.j}:${p.i}` : `n${p.l}:${p.j}`) : "");
 
 export function createNet(svg, opts) {
   const {
     sizes, names = [], face = null, valueDigits = 2, weightDigits = 1,
+    showMood = false, blameLabel = "blame",
     pickable = () => true, onPick = () => {},
     narrow = null, narrowAt = 480,
   } = opts;
@@ -54,14 +64,14 @@ export function createNet(svg, opts) {
   // Two shapes of the same drawing: the wide one, and (if given) a narrow one for phones, with
   // the clue names above their circles instead of beside them, so the text stays big enough to
   // read on a 360-px screen. The widget picks by its own container's width.
-  const WIDE = { w: 440, h: 300, r: 25, rOut: 31, pad: { l: 96, r: 44, t: 46, b: 30 }, maxGap: 96, weightT: 0.3, gradT: 0.7, gradOffset: 0, gradBelow: false, inputNames: "left" };
+  const WIDE = { w: 440, h: 300, r: 25, rOut: 31, pad: { l: 96, r: 44, t: 46, b: 30 }, maxGap: 96, weightT: 0.3, gradT: 0.7, gradOffset: 0, gradBelow: false, tagOffset: 0, inputNames: "left" };
   const shapes = { wide: { ...WIDE, ...opts }, narrow: narrow ? { ...WIDE, ...opts, inputNames: "above", ...narrow } : null };
   let shapeName = null, G = null, edges = [], nodes = [], pos = [];
 
   function build(name) {
     shapeName = name;
     G = shapes[name];
-    const { w, h, r, rOut, pad, maxGap, weightT, gradT, gradOffset, gradBelow } = G;
+    const { w, h, r, rOut, pad, maxGap, weightT, gradT, gradOffset, gradBelow, tagOffset } = G;
     const per = (v, l) => (Array.isArray(v) ? v[l] : v); // a label setting for all layers, or one per layer
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
     svg.dataset.shape = name;
@@ -106,10 +116,20 @@ export function createNet(svg, opts) {
           // where its pull is written (near its start, where lines are still apart).
           const lg = el("g", { class: "edge-label", "data-knob": key(pick) }, gLabels);
           const tW = per(weightT, l);
-          const [kx, ky] = at(tW);
-          const knob = el("circle", { class: "knob", cx: kx, cy: ky, r: 5.5 }, lg);
+          const [lx0, ly0] = at(tW);
+          // Lines that meet at one neuron can have their labels set beside them (tagOffset), always
+          // on the upper side of the line: for the top line that's open paper, for the lower one
+          // it's the gap between the lines, and the space under the neuron stays free for its own
+          // words. The knob stays on the line; its tap target follows the label.
+          let kx = lx0, ky = ly0;
+          const tOff = per(tagOffset, l);
+          if (tOff) {
+            const [nx, ny] = ux >= 0 ? [uy, -ux] : [-uy, ux]; // the normal that points up the page
+            kx = lx0 + nx * tOff; ky = ly0 + ny * tOff;
+          }
+          const knob = el("circle", { class: "knob", cx: lx0, cy: ly0, r: 5.5 }, lg);
           const tag = (cls, t) => {
-            const [tx, ty] = at(t);
+            const [tx, ty] = t === tW ? [kx, ky] : at(t);
             const tg = el("g", { class: `tag ${cls}`, transform: `translate(${tx.toFixed(1)} ${ty.toFixed(1)})` }, lg);
             return { g: tg, rect: el("rect", { y: -9, height: 18, rx: 3 }, tg), text: el("text", { y: 4.5, "text-anchor": "middle" }, tg) };
           };
@@ -169,8 +189,11 @@ export function createNet(svg, opts) {
           ? el("text", { class: "name", x, y: y + R + 17, "text-anchor": "middle" }, g)
           : el("text", { class: "name", x, y: y - R - (kind === "output" && face ? 9 : 8), "text-anchor": "middle" }, g);
       name.textContent = nm;
-      const blame = el("text", { class: "blame", x, y: kind === "output" && face ? y + R + 34 : y + R + 16, "text-anchor": "middle" }, g);
-      const n = { pick, g, halo, body, img, val, name, blame, kind, nm };
+      // under a neuron: its mood (if shown), then its blame. Under Siggy's face her answer comes first.
+      const under = kind === "output" && face ? y + R + 17 : y + R;
+      const moodT = showMood && kind !== "input" ? el("text", { class: "mood", x, y: under + 16, "text-anchor": "middle" }, g) : null;
+      const blame = el("text", { class: "blame", x, y: under + (moodT ? 32 : 16) + (kind === "output" && face && !moodT ? 1 : 0), "text-anchor": "middle" }, g);
+      const n = { pick, g, halo, body, img, val, name, moodT, blame, kind, nm };
       if (pickable(pick)) wireUp(g, pick);
       else g.classList.add("fixed");
       return n;
@@ -227,6 +250,11 @@ export function createNet(svg, opts) {
       const wv = layers[l].pull[j][i];
       const isOff = off.has(`${l}:${i}`) || off.has(`${l + 1}:${j}`);
       const isPicked = key(picked) === key(e.pick);
+      // what this line adds right now (input × pull): the forward pass's dashes take its colour,
+      // because a lilac line carrying a negative number adds, it doesn't hold back
+      const adds = ans[l][i] * wv;
+      e.g.classList.toggle("adds-neg", adds < 0);
+      e.g.classList.toggle("adds-none", adds === 0);
       for (const g of [e.g, e.lg]) {
         g.classList.toggle("pos", wv > 0);
         g.classList.toggle("neg", wv < 0);
@@ -261,9 +289,11 @@ export function createNet(svg, opts) {
       const k = isOff || dim ? 0 : Math.max(0, Math.min(1, Math.abs(a)));
       n.halo.style.opacity = (k * (n.kind === "input" ? 0.4 : 0.85)).toFixed(3);
       n.body.style.setProperty("--k", k.toFixed(3));
-      n.val.textContent = dim ? "\u00b7" : isOff ? "off" : fmt(a, valueDigits);
+      const bent = l > 0 && layers[l - 1].bend === "sigmoid";
+      n.val.textContent = dim ? (n.kind === "output" && face ? "" : "\u00b7") : isOff ? "off" : bent ? fmtScore(a, valueDigits) : fmt(a, valueDigits);
+      if (n.moodT) n.moodT.textContent = dim ? "" : `mood ${fmt(layers[l - 1].mood[j], weightDigits)}`;
       const zb = back && l > 0 && zShown(l - 1) ? back.blameTotal[l - 1][j] : null;
-      n.blame.textContent = zb === null || dim ? "" : `blame ${fmtSigned(zb)}`;
+      n.blame.textContent = zb === null || dim ? "" : `${blameLabel} ${fmtSigned(zb)}`;
       const what = l === 0 ? "clue" : l === L ? "answer" : "answer";
       n.g.setAttribute("aria-label", `${n.nm || (l === 0 ? `input ${j + 1}` : `neuron ${j + 1}`)}: ${what} ${dim ? "not yet worked out" : fmt(a, valueDigits)}` +
         (l > 0 ? `, mood ${fmt(layers[l - 1].mood[j], 1)}` : "") + (zb !== null ? `, blame at its total ${fmtSigned(zb)}` : ""));

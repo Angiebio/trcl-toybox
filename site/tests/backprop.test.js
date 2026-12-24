@@ -25,14 +25,15 @@ describe("what Siggy says on the walk backward", () => {
     expect(n(SAID.dA)).toBeCloseTo(nudgeMood(L, x, y, 0, 0), 3);
     expect(n(SAID.dW11)).toBeCloseTo(nudgeCheck(L, x, y, 0, 0, 0), 3);
   });
-  it("step 1: her answer and ouch, and the card's ½ × answer² rounds to the ouch it states", () => {
+  it("step 1: her score and ouch, and the card's ½ × score² gives the ouch it states, to the digits shown", () => {
     const b = solveOf(TOUR);
-    expect(SAID.o).toBe(b.out[0].toFixed(2));
-    expect((0.5 * n(SAID.o) ** 2).toFixed(2)).toBe(SAID.L);
+    expect(SAID.o).toBe(b.out[0].toFixed(3));
+    expect((0.5 * n(SAID.o) ** 2).toFixed(3)).toBe(SAID.L);
+    expect(b.loss.toFixed(3)).toBe(SAID.L);
     expect(b.out[0]).toBeGreaterThan(0.5); // she leans toward pouncing on the vacuum: a real mistake
   });
-  it("each multiplication on the card, done with the card's own rounded numbers, lands on the card's next number", () => {
-    const near = (a, b) => expect(Math.abs(a - b)).toBeLessThanOrEqual(0.0015);
+  it("each multiplication on the card, done with the card's own rounded numbers, gives the card's next number to the digits shown", () => {
+    const near = (a, b) => expect(a.toFixed(3)).toBe(b.toFixed(3));
     near(n(SAID.miss) * n(SAID.slopeO), n(SAID.dOut));
     near(n(SAID.dOut) * n(SAID.hA), n(SAID.dV1));
     near(n(SAID.dOut) * n(SAID.vA), n(SAID.toA));
@@ -121,5 +122,30 @@ describe("reading answers", () => {
     expect(closeEnough(0.160, 0.148)).toBe(false);
     expect(closeEnough(0.029, 0.027)).toBe(true); // 0.002 absolute on a small number
     expect(closeEnough(0.032, 0.027)).toBe(false);
+  });
+});
+
+// v0.2 · the claims added after the outside reviews (reviews/backprop-v1/)
+describe("what the tour says now", () => {
+  const L = net(TOUR.start), x = TOUR.x, y = TOUR.y, b = solveOf(TOUR);
+  it("step 3: raising the pull from A by 0.01 raises the ouch by about the stated amount", () => {
+    const L2 = L.map((layer, k) => (k !== 1 ? layer : { ...layer, pull: [[layer.pull[0][0] + 0.01, layer.pull[0][1]]] }));
+    const moved = backward(L2, x, y).loss - b.loss;
+    expect(Math.abs(moved - n(SAID.dV1x))).toBeLessThan(0.00002);
+  });
+  it("step 7: at rate 2 the pull from A becomes 2.00 − 2 × 0.085 = 1.83, and the toy's step agrees", () => {
+    expect((n(SAID.vA2) - n(SAID.rate) * n(SAID.dV1)).toFixed(2)).toBe(SAID.newVA);
+    expect(step(L, b, n(SAID.rate))[1].pull[0][0].toFixed(2)).toBe(SAID.newVA);
+  });
+  it("step 6: the nudge check on a neuron's mood measures the blame at its total", () => {
+    expect(nudgeCheck(L, x, y, 0, 0, "mood")).toBeCloseTo(b.blameTotal[0][0], 8);
+    expect(nudgeCheck(L, x, y, 1, 0, "mood")).toBeCloseTo(b.blameTotal[1][0], 8);
+  });
+  it("the science: a confidently wrong score gets less blame at her total than a mildly wrong one (the squared ouch goes numb)", () => {
+    const at = (c) => backward(net({ ...TOUR.start, c }), x, y);
+    const mild = at(-1), sure = at(6);
+    expect(sure.out[0]).toBeGreaterThan(0.99);
+    expect(sure.loss).toBeGreaterThan(mild.loss);
+    expect(sure.blameTotal[1][0]).toBeLessThan(mild.blameTotal[1][0]);
   });
 });

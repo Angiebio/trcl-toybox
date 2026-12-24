@@ -64,14 +64,17 @@ export function step(layers, back, rate) {
   }));
 }
 
-// Check one pull's blame the slow way: nudge it a tiny bit up,
-// then down, and see how far the ouch moves (a centered
-// difference). If backprop is right, the two agree.
+// Check one pull's blame the slow way (or a mood's, with i set
+// to "mood"): nudge it a hair up, then a hair down, and divide
+// how far the ouch moved by the distance between the two (a
+// centered difference). If backprop is right, the two agree.
 export function nudgeCheck(layers, inputs, want, l, j, i, h = 1e-5) {
   const tweak = (d) => layers.map((layer, k) => k !== l ? layer : {
     ...layer,
     pull: layer.pull.map((row, jj) =>
       row.map((w, ii) => (jj === j && ii === i ? w + d : w))),
+    mood: layer.mood.map((b, jj) =>
+      (jj === j && i === "mood" ? b + d : b)),
   });
   const up = ouch(forward(tweak(h), inputs).out, want);
   const down = ouch(forward(tweak(-h), inputs).out, want);

@@ -113,3 +113,46 @@ describe("the challenge", () => {
     expect(solved(net({ ...SOLUTION, pullS: [4, -6], moodS: 0 }))).toBe(false);
   });
 });
+
+// v0.2 · the claims added after the outside reviews (reviews/layers-v1/)
+describe("what the tour says now", () => {
+  const mouse = THINGS.find((t) => t.key === "mouse").clues;
+  it("step 2: A's mood −2, the squeak adds 0.90 × 4 = 3.60, total 1.60, score 0.83", () => {
+    const r = forward(net(SQUEAK_AND_SIZE), mouse);
+    expect(SQUEAK_AND_SIZE.moodA).toBe(-2);
+    expect(mouse[1] * SQUEAK_AND_SIZE.pullA[1]).toBeCloseTo(3.6, 12);
+    expect(r.totals[0][0]).toBeCloseTo(1.6, 12);
+    expect(r.answers[1][0].toFixed(2)).toBe("0.83");
+  });
+  it("step 5: the squeak spotter scores the feather 0.12", () => {
+    const f = THINGS.find((t) => t.key === "feather").clues;
+    expect(forward(net(SQUEAK_AND_SIZE), f).answers[1][0].toFixed(2)).toBe("0.12");
+  });
+  it("step 4: a dark helper still counts (its graded score moves Siggy's total)", () => {
+    const r = forward(net(SQUEAK_AND_SIZE), mouse);
+    expect(r.totals[0][1]).toBeLessThan(0); // B is dark for the mouse...
+    expect(r.answers[1][1] * SQUEAK_AND_SIZE.pullS[1]).toBeLessThan(-0.3); // ...and still subtracts from her total
+  });
+  it("step 6: with no S, B can send a negative score, and negative × Siggy's negative pull adds", () => {
+    const r = forward(net({ ...SQUEAK_AND_SIZE, bend: "none" }), mouse);
+    expect(r.answers[1][1]).toBeLessThan(0);
+    expect(r.answers[1][1] * SQUEAK_AND_SIZE.pullS[1]).toBeGreaterThan(5);
+  });
+  it("More to try: a solved network, with the S switched off, starts pouncing on the sock", () => {
+    const rows = judge(net({ ...SOLUTION, bend: "none" }));
+    expect(rows.find((x) => x.key === "sock").does).toBe(true);
+  });
+  it("More to try: with no S, the pulls can be set again (within the sliders) to get all five right", () => {
+    // one helper does Toy 1.1's job, Siggy just follows it: 1.1's solution, inside these sliders
+    const s = { pullA: [3, 1, -6], moodA: -1, pullB: [0, 0, 0], moodB: 0, pullS: [1, 0], moodS: 0, bend: "none" };
+    const rows = judge(net(s));
+    expect(rows.every((x) => x.does === x.pounce)).toBe(true);
+  });
+  it("More to try: once solved, Siggy can do without helper B (setting her pull on it to zero)", () => {
+    const rows = judge(net({ ...SOLUTION, pullS: [4, 0], moodS: -2.5 }));
+    expect(rows.every((x) => x.does === x.pounce)).toBe(true);
+  });
+  it("the blank network puts every helper at 0.50 for everything (step 7's 'on the fence')", () => {
+    for (const t of THINGS) expect(forward(net(BLANK), t.clues).answers[1]).toEqual([0.5, 0.5]);
+  });
+});

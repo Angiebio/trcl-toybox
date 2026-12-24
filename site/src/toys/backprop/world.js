@@ -1,5 +1,5 @@
 // world.js · Toy 2.2's world: a 2-2-1 network, one example to walk backward, one to do by hand.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson (v0.2: "score" in the blank formulas, as on the bench)
 //
 // Practical: two clues from Toy 1.1 (wiggle, huge), two helpers, Siggy; every neuron uses the S.
 // The ouch is half the squared miss, as in the 1986 backprop paper (backprop.js).
@@ -41,11 +41,11 @@ export const RANGES = {
 
 // The four blanks, in the order blame travels. `of(b)` reads the true value from backward().
 export const BLANKS = [
-  { key: "dOut", label: "Blame at Siggy's total", formula: "miss × her slope = (answer − 0) × answer × (1 − answer)",
+  { key: "dOut", label: "Blame at Siggy's total", formula: "miss × her S's slope = (score − 0) × score × (1 − score)",
     of: (b) => b.blameTotal[1][0] },
-  { key: "dV1", label: "Blame on the pull from helper A to Siggy", formula: "blame at her total × helper A's answer",
+  { key: "dV1", label: "Blame on the pull from helper A to Siggy", formula: "blame at her total × helper A's score",
     of: (b) => b.blamePull[1][0][0] },
-  { key: "dA", label: "Blame at helper A's total", formula: "blame at her total × that pull × A's slope, A × (1 − A)",
+  { key: "dA", label: "Blame at helper A's total", formula: "blame at her total × that pull × A's S slope, A's score × (1 − A's score)",
     of: (b) => b.blameTotal[0][0] },
   { key: "dW11", label: "Blame on the pull from wiggle to helper A", formula: "blame at A's total × wiggle",
     of: (b) => b.blamePull[0][0][0] },

@@ -129,3 +129,15 @@ describe("a step downhill", () => {
     expect(net[0].pull[1][0]).not.toBe(s[0].pull[1][0]); // the original is untouched
   });
 });
+
+describe("nudgeCheck on moods (v0.2: the page's nudge check uses the shown code for moods too)", () => {
+  it("matches backward's mood blame in several shapes", () => {
+    const r = rng(77);
+    for (const sizes of [[2, 2, 1], [3, 4, 2], [2, 3, 3, 1]]) {
+      const net = randNet(sizes, r);
+      const x = Array.from({ length: sizes[0] }, () => r()), y = Array.from({ length: sizes.at(-1) }, () => (r() > 0.5 ? 1 : 0));
+      const b = backward(net, x, y);
+      net.forEach((L, l) => L.mood.forEach((_, j) => expect(nudgeCheck(net, x, y, l, j, "mood")).toBeCloseTo(b.blameMood[l][j], 7)));
+    }
+  });
+});

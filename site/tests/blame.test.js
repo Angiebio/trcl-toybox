@@ -117,3 +117,56 @@ describe("the missions", () => {
     }
   });
 });
+
+// v0.2 · the claims added after the outside reviews (reviews/blame-v1/)
+import { SAID } from "../src/toys/blame/steps.js";
+import { fmtSigned } from "../src/widgets/graph/view.js";
+
+describe("what the tour says now", () => {
+  it("step 4: multiplying the slopes as shown lands on the blame as shown", () => {
+    const shown = SAID.road.map(Number).reduce((p, x) => p * x, 1);
+    expect(shown.toFixed(3)).toBe(SAID.bw);
+    expect(SAID.bw).toBe(work("relay", START.relay).blame.w.toFixed(3));
+  });
+  it("step 4: a +0.001 nudge moves the ouch about 0.000125, which divided by 0.001 is the blame", () => {
+    const f = feel(RELAY, START.relay, "w", 0.001, "L");
+    expect(f.moved.L.toFixed(6)).toBe("0.000125");
+    expect((f.moved.L / 0.001).toFixed(3)).toBe(SAID.bw);
+  });
+  it("step 3: into clue × pull, the pull's arrow passes on the clue and the clue's arrow the pull", () => {
+    const w = work("relay", START.relay);
+    expect(w.local.m).toEqual([START.relay.x, START.relay.w]); // [∂m/∂w, ∂m/∂x]
+    expect(SAID.x).toBe("0.60");
+    expect(SAID.w).toBe("3.00");
+  });
+  it("step 5: of her own settings, her mood moves the ouch more than her pull (its road ends ×1, the pull's ×0.6)", () => {
+    const b = work("relay", START.relay).blame;
+    expect(b.b).toBeGreaterThan(b.w);
+    expect(b.w / b.b).toBeCloseTo(START.relay.x, 12);
+  });
+  it("step 6: fear is 0.60² = 0.36 and its arrow passes on ×1.20", () => {
+    const r = work("roads", START.roads);
+    expect(r.value.f.toFixed(2)).toBe("0.36");
+    expect(r.local.f[0].toFixed(2)).toBe("1.20");
+  });
+  it("More to try: at s = 1 both a louder and a quieter squeak lower the urge (a top, not just flat)", () => {
+    const u = (s) => work("roads", { s }).value.u;
+    expect(u(1.05)).toBeLessThan(u(1));
+    expect(u(0.95)).toBeLessThan(u(1));
+  });
+  it("mission 3 can't be won with mission 2's trick (clue at 0, a big mood)", () => {
+    expect(meets({ relay: { x: 0, w: 3, b: 3, y: 0 }, roads: START.roads }).numb).toBe(false);
+    expect(meets({ relay: { x: 0.5, w: 6, b: 4, y: 0 }, roads: START.roads }).numb).toBe(true); // the flat end
+  });
+  it("mission 1 needs a toy in the grass: with the vacuum (should 0), no reachable setting makes the pull's blame negative", () => {
+    for (let wi = -12; wi <= 12; wi++) for (let bi = -8; bi <= 8; bi++) for (let xi = 0; xi <= 20; xi++) {
+      expect(work("relay", { x: xi / 20, w: wi / 2, b: bi / 2, y: 0 }).blame.w).toBeGreaterThanOrEqual(0);
+    }
+  });
+  it("a tiny blame never prints as an exact zero", () => {
+    expect(fmtSigned(0.0000908)).toBe("+0.000091");
+    expect(fmtSigned(-0.0004)).toBe("\u22120.00040");
+    expect(fmtSigned(0)).toBe("0.000");
+    expect(fmtSigned(0.125354)).toBe("+0.125");
+  });
+});

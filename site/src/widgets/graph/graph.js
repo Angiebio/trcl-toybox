@@ -86,7 +86,9 @@ export function roads(graph, { local }, from, end) {
 
 // Nudge one step by a little and see how far the end moves.
 // Divide by the nudge and you have a measured slope to compare
-// with the blame: they agree when the nudge is small.
+// with the blame. Where things curve smoothly, a small nudge
+// lands close; at a sharp corner (ReLU at 0), or with a nudge so
+// tiny that rounding takes over, it can miss.
 export function feel(graph, inputs, id, by, end) {
   const before = run(graph, inputs).value;
   const after = run(graph, inputs, { [id]: by }).value;

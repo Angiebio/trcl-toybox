@@ -1,5 +1,7 @@
 // toy.js · the bench for Toy 1.7, "Layers of Whiskers": tap a line or a circle, watch clues flow.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (reviews/layers-v1/): moods printed on the diagram; the one-neuron box compares totals and
+//   scores, and says its pulls can outrun the sliders; a button into the challenge.
 //
 // Practical: one state object, one render(). The net widget draws the network; this file decides
 // what a tap means (a line is a pull, a helper or Siggy is a mood, a clue is a clue), writes the
@@ -15,7 +17,7 @@
 // out, clue by clue, the way Toy 1.1 wrote Siggy's.
 
 import { forward, lit } from "../../widgets/net/forward.js";
-import { createNet, createEditor, fmt, key } from "../../widgets/net/view.js";
+import { createNet, createEditor, fmt, fmtScore, key } from "../../widgets/net/view.js";
 import { CLUES, THINGS, NAMES, RANGES, PARTS, net, judge, parts, collapse } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
@@ -46,10 +48,11 @@ const bench = need("[data-bench]");
 const view = createNet(need("#net"), {
   sizes: [3, 2, 1],
   names: NAMES,
-  w: 440, h: 288,
-  pad: { l: 92, r: 50, t: 44, b: 52 },
+  w: 440, h: 300,
+  pad: { l: 92, r: 50, t: 44, b: 64 },
+  showMood: true,
   // phones: clue names above their circles, so the drawing can be narrow and its text big
-  narrow: { w: 340, h: 296, pad: { l: 36, r: 40, t: 54, b: 48 }, maxGap: 86 },
+  narrow: { w: 340, h: 304, pad: { l: 36, r: 40, t: 54, b: 54 }, maxGap: 104 },
   face: "/art/siggy-face-happy.webp",
   onPick: (pick, how) => {
     state.picked = key(state.picked) === key(pick) ? null : pick;
@@ -102,7 +105,7 @@ function sumLine(names, xs, ws, mood, z, a, bend) {
   return terms.join('<span class="op">+</span>') +
     `<span class="op">+</span><span class="term ${sign(mood)}"><span class="who">mood</span> ${paren(mood)}</span>` +
     `<span class="op">=</span><b class="total ${z > 0 ? "pos" : "neg"}">${fmt(z)}</b>` +
-    `<span class="op">→ ${bent} →</span><b class="ans">${fmt(a)}</b>`;
+    `<span class="op">→ ${bent} →</span><b class="ans">${bend === "none" ? fmt(a) : fmtScore(a)}</b>`;
 }
 function explain(p) {
   if (!p) return "";
@@ -146,7 +149,7 @@ function render() {
   const pounce = lit(r.totals[1][0]);
   need("#decision").textContent = pounce ? "POUNCE!" : "Stays put.";
   need("#decision").dataset.pounce = String(pounce);
-  need("#answer-readout").textContent = `answer ${fmt(r.out[0])}`;
+  need("#answer-readout").textContent = `score ${fmtScore(r.out[0])}`;
   if (lastDecision !== null && lastDecision !== pounce) need("#announce").textContent = pounce ? "Siggy pounces." : "Siggy stays put.";
   lastDecision = pounce;
 
@@ -156,7 +159,7 @@ function render() {
     // Compare totals, not answers: with big pulls both answers round to 1.000, which proves little.
     const one = collapse(L);
     const single = forward([{ pull: [one.pull], mood: [one.mood], bend: "sigmoid" }], state.clues);
-    need("#collapse").innerHTML = `One neuron with pulls <b>${one.pull.map((v) => fmt(v, 1)).join(", ")}</b> and mood <b>${fmt(one.mood, 1)}</b> gets a total of <b>${fmt(single.totals[0][0])}</b> for what's in the grass. Siggy's total, through her helpers, is <b>${fmt(r.totals[1][0])}</b>. The same, whatever you put in the grass: without a bend, the helpers fold away.`;
+    need("#collapse").innerHTML = `One neuron with pulls <b>${one.pull.map((v) => fmt(v, 1)).join(", ")}</b> and mood <b>${fmt(one.mood, 1)}</b> gets a total of <b>${fmt(single.totals[0][0])}</b> (score <b>${fmtScore(single.out[0])}</b>) for what's in the grass. Siggy's total, through her helpers: <b>${fmt(r.totals[1][0])}</b> (score <b>${fmtScore(r.out[0])}</b>). They match whatever's in the grass: without the S, two layers do only what one neuron could. (That neuron's pulls can be bigger than the sliders go.)`;
   } else {
     need("#collapse").innerHTML = "With the S on, the helpers' bends don't fold away, so there's no shortcut like this. Switch the bend to “none” and this box finds the one neuron the network turns into.";
   }
@@ -233,6 +236,10 @@ $$("[data-load-thing]").forEach((b) => b.addEventListener("click", () => {
   bench.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
 }));
 need("#run-forward").addEventListener("click", () => view.pulse());
+$("[data-goto-challenge]")?.addEventListener("click", () => {
+  tour.goto(STEPS.length - 1, { user: true });
+  bench.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+});
 bench.addEventListener("change", (e) => {
   if (e.target.name !== "bend") return;
   state.bend = e.target.value;

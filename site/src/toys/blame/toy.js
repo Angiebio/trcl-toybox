@@ -1,5 +1,8 @@
 // toy.js · the bench for Toy 2.1, "Pass the Blame": tap a step, nudge it, pass the blame back.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (reviews/blame-v1/): each factor in the written-out multiplication is labelled by its
+//   arrow (from → to) and shown to four significant figures, so multiplying what's on screen gives
+//   what's on screen; the two-roads relay says "slope" (it has no ouch); a way into the challenge.
 //
 // Practical: one state object, one render(). Two graph widgets (the vacuum relay and two roads),
 // one inspector under them for whichever step is picked: its value, a slider (inputs), the nudge
@@ -16,6 +19,8 @@ import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
+// what the green numbers measure: the vacuum relay ends at an ouch (blame), two roads at an urge
+const WORD = { relay: "blame", roads: "slope" };
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const need = (sel) => {
   const el = $(sel);
@@ -43,7 +48,7 @@ const SHAPES = {
     narrow: { w: 344, h: 270, col: 106, row: 92, x0: 66, y0: 38, r: 24 } },
 };
 const views = Object.fromEntries(Object.keys(GRAPHS).map((g) => [g, createGraph(need(`#graph-${g}`), {
-  graph: GRAPHS[g], look: LOOK[g], end: ENDS[g], ...SHAPES[g],
+  graph: GRAPHS[g], look: LOOK[g], end: ENDS[g], ...SHAPES[g], blameWord: WORD[g],
   onPick: (id, how) => {
     state.picked = state.picked === id ? null : id;
     state.nudge = null;
@@ -53,6 +58,8 @@ const views = Object.fromEntries(Object.keys(GRAPHS).map((g) => [g, createGraph(
 })]));
 
 // ---------- the inspector ----------
+// four significant figures: enough that multiplying the shown slopes lands on the shown result
+const p4 = (v) => (Number.isInteger(v) ? fmt(v, 0) : fmt(Number(v.toPrecision(4)), Math.max(0, 3 - Math.floor(Math.log10(Math.abs(v)))))).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
 const look = (id) => LOOK[state.graph][id];
 const label = (id) => look(id).name;
 const isInput = (id) => GRAPHS[state.graph].find((n) => n.id === id).op === "input";
@@ -64,10 +71,13 @@ function roadLines(id, w) {
   if (id === end) return `The ${label(end)} starts the blame at <b>1</b>: it moves exactly as much as itself.`;
   const rs = roads(GRAPHS[state.graph], w, id, end);
   const one = (r) => {
-    const parts = r.slopes.map((s, k) => `<span class="f">${fmt(s)}<small>${label(r.path[k + 1])}</small></span>`).reverse();
-    return `${parts.join('<span class="op">×</span>')}<span class="op">=</span><b>${fmt(r.product, 3)}</b>`;
+    // each slope belongs to an arrow, so it's named by the arrow: from → to
+    const parts = r.slopes.map((s, k) => `<span class="f">${p4(s)}<small>${label(r.path[k])} → ${label(r.path[k + 1])}</small></span>`).reverse();
+    // "≈" only when the shown slopes were rounded; whole numbers multiply exactly
+    const exact = r.slopes.every((x) => Number(p4(x).replace("\u2212", "-")) === x);
+    return `${parts.join('<span class="op">×</span>')}<span class="op">${exact ? "=" : "≈"}</span><b>${fmt(r.product, 3)}</b>`;
   };
-  if (rs.length === 1) return `<span class="lead-in">Blame on the ${label(id)} =</span> ${one(rs[0])}`;
+  if (rs.length === 1) return `<span class="lead-in">${WORD[state.graph] === "blame" ? "Blame" : "Slope"} on the ${label(id)} =</span> ${one(rs[0])}`;
   const sum = rs.reduce((t, r) => t + r.product, 0);
   return rs.map((r, k) => `<span class="road"><span class="lead-in">Road ${k + 1}, via ${label(r.path[1])}:</span> ${one(r)}</span>`).join("") +
     `<span class="road total-line"><span class="lead-in">Together:</span> ${rs.map((r) => fmt(r.product, 3)).join(" + ").replace(/\+ −/g, "− ")} = <b>${fmt(sum, 3)}</b></span>`;
@@ -86,7 +96,7 @@ function inspect(show, w) {
   }
   const lk = look(id), v = w.value[id];
   head.innerHTML = `<b>${lk.name}</b> <span class="note">${lk.note}</span> = <b class="v">${fmt(v, 3)}</b>` +
-    (show.includes("blame") ? ` <span class="bl">blame ${fmtSigned(w.blame[id])}</span>` : "");
+    (show.includes("blame") ? ` <span class="bl">${WORD[state.graph]} ${fmtSigned(w.blame[id])}</span>` : "");
   // inputs get their control: a slider, or for "should", two choices
   row.hidden = !(isInput(id) && RANGES[id]);
   should.hidden = id !== "y";
@@ -107,7 +117,7 @@ function inspect(show, w) {
     const d = Math.abs(f.moved[end]) < 0.001 ? 6 : 4;
     felt.innerHTML = `Nudged the ${lk.name} by <b>+${state.nudge.by}</b>: the ${label(end)} moved by <b>${fmtSigned(f.moved[end], d)}</b>. ` +
       `That's <b>${fmt(f.perNudge, 4)}</b> per unit of nudge` +
-      (show.includes("line") || show.includes("blame") ? `, and the blame says <b>${fmt(w.blame[id], 4)}</b>.` : ".");
+      (show.includes("line") || show.includes("blame") ? `, and the ${WORD[state.graph]} says <b>${fmt(w.blame[id], 4)}</b>.` : ".");
   } else felt.textContent = "";
   line.hidden = !show.includes("line");
   line.innerHTML = line.hidden ? "" : roadLines(id, w);
@@ -200,6 +210,10 @@ $$('input[name="graph"]').forEach((i) => i.addEventListener("change", () => {
   state.graph = i.value; state.picked = null; state.nudge = null; tour.draw();
 }));
 need("#pass-back").addEventListener("click", () => { views[state.graph].sweep(); });
+$("[data-goto-challenge]")?.addEventListener("click", () => {
+  tour.goto(STEPS.length - 1, { user: true });
+  bench.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+});
 $$("[data-goto-graph]").forEach((b) => b.addEventListener("click", () => {
   if (tour.mode === "tour" && tour.step.id !== "challenge") tour.leave();
   state.graph = b.dataset.gotoGraph; state.picked = null; state.nudge = null;

@@ -1,6 +1,10 @@
 ---
 // backprop.astro · Toy 2.2, "Backprop by Hand": one example through a 2-2-1 network, walked backward.
-// v0.1 · 23DEC2026 · Flame Johnson (facts from research/toy-1.7-2.1-2.2-facts.md)
+// v0.2 · 23DEC2026 · Flame Johnson (facts from research/toy-1.7-2.1-2.2-facts.md)
+//   v0.2: the outside reviews (reviews/backprop-v1/): a plain goal that keeps finding the blames
+//   (backprop) apart from using them (learning); the goal card's path follows the real chain; moods
+//   on the diagram; RHW's subscripts back; "downhill nearby", not a guarantee; the squared ouch's
+//   numbness named, with log loss as the usual fix.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the net widget in backward mode. The
 // tour walks the robot vacuum's mistake back one layer per step with real numbers; then a nudge
@@ -29,15 +33,16 @@ const f3 = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(3);
 const codeLines = backpropSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="backprop"
-  goal="walk Siggy's mistake backward through a small network, one number at a time, then take one step that makes her less wrong."
-  lead="On the way you'll do backpropagation by hand: the method nearly every neural network uses to learn, with every number on screen and nothing harder than one multiplication at a time."
+  goal="walk Siggy's mistake backward through a small network to find how far her ouch would move if each number changed, then take one step that makes her less wrong."
+  lead="On the way you'll do backpropagation by hand, the way nearly every neural network works out those numbers before it learns, with every pull, mood and score on screen. A short tour first; then you check a blame with a nudge, work out four by hand on a new example, and take steps."
+  together="Playing together? One of you guesses which line will get the most blame; the other walks the blame back to check."
   description="A free toy about backpropagation: walk Siggy the lab kitten's mistake backward through a 2-2-1 network with real numbers, check it with a nudge, and take a step downhill.">
   <div slot="goal" class="goal-card label bp-goal" aria-label={`The goal: Siggy's answer for the robot vacuum was ${SAID.o}; she should have said 0. Find each pull's blame, then step downhill.`}>
     <div class="goal-group"><b>SHE SAID {SAID.o}, SHOULD BE 0</b>
       <div class="goal-pics"><figure><img src="/art/thing-vacuum.webp" width="220" height="220" alt="" /><figcaption>vacuum</figcaption></figure></div>
     </div>
-    <div class="goal-group"><b>WALK IT BACK</b>
-      <p class="bp-goal__path">her miss <span>→</span> her pulls <span>→</span> her helpers <span>→</span> their pulls <span>→</span> one step</p>
+    <div class="goal-group"><b>WALK IT BACK, THEN STEP</b>
+      <p class="bp-goal__path">her miss <span>→</span> her total <span>→</span> her pulls, and her helpers <span>→</span> their totals <span>→</span> their pulls <span>→</span> one step</p>
     </div>
   </div>
 
@@ -56,9 +61,10 @@ const codeLines = backpropSrc.trimEnd().split("\n").length;
             <p class="bp-check" data-group="check"><button class="chip" id="check-nudge" type="button">Check with a nudge</button> <span id="check-out" aria-live="polite"></span></p>
             <details class="bp-edit"><summary>Change this number</summary><div id="editor" hidden></div></details>
           </div>
+          <p class="bp-key">Green on a line: that pull's blame. Green under a neuron, “at total”: the blame at its total (the same as its mood's blame).</p>
           <figcaption class="net-foot bp-foot">
             <span class="bp-ex"><img id="ex-img" src="/art/thing-vacuum.webp" width="220" height="220" alt="" /><span><span class="k">In the grass</span><b id="ex-name">the robot vacuum</b></span></span>
-            <span class="bp-readout"><span class="k">answer</span> <b id="out-val">…</b> <span class="k">should be</span> <b id="should-val">0</b> <span class="k">ouch</span> <b id="ouch-val" class="ouch">…</b></span>
+            <span class="bp-readout"><span class="k">score</span> <b id="out-val">…</b> <span class="k">should be</span> <b id="should-val">0</b> <span class="k">ouch</span> <b id="ouch-val" class="ouch">…</b></span>
             <span class="tracker" id="tracker" data-group="blanks" role="group" aria-label="The challenge, part by part">
               {BLANKS.map((bk, i) => <span class="tk" data-part={bk.key} aria-label={`${bk.label}: not yet`}><span>{i + 1}</span><i aria-hidden="true"></i></span>)}
               <span class="tk" data-part="halve" aria-label="Halve the ouch: not yet"><span>½</span><i aria-hidden="true"></i></span>
@@ -84,7 +90,7 @@ const codeLines = backpropSrc.trimEnd().split("\n").length;
                 </div>
               ))}
             </div>
-            <p class="blank-note">Round as you go if you like: three decimals is plenty. Answers within about 4% count.</p>
+            <p class="blank-note">The network shows numbers rounded to three decimals (the toy keeps every digit), so work from those and round as you go if you like. Answers within about 4% count.</p>
           </fieldset>
 
           <fieldset class="group" data-group="step">
@@ -99,6 +105,7 @@ const codeLines = backpropSrc.trimEnd().split("\n").length;
               <label><input type="radio" name="should" value="1" /><span>pounce (1)</span></label>
             </div>
             <p class="bp-steps"><button class="btn orange" id="take-step" type="button">Take a step</button> <button class="link-btn" id="start-over" type="button">Start over</button></p>
+            <p class="step-wait" id="step-wait" hidden>Do the four blanks first: a step changes the numbers they're about.</p>
             <figure class="fig bp-hist">
               <svg id="hist" viewBox="0 0 320 120" role="img" aria-labelledby="hist-cap"></svg>
               <figcaption id="hist-cap"><b>Fig. 1.</b> Siggy's ouch after each step: <span id="hist-text">no steps yet</span>.</figcaption>
@@ -117,7 +124,8 @@ const codeLines = backpropSrc.trimEnd().split("\n").length;
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Be the backprop: <em>four blanks and a step.</em></h2>
-        <p class="lead">The last step of the tour puts the big dog in the grass, with different pulls and the blame hidden. Work out four blames by hand from the numbers on the network (a calculator is fine), then take steps until Siggy's ouch is half what it started at. The tracker under the network ticks each part.</p>
+        <p class="lead">The last step of the tour switches to a new example, the big dog next door, with different pulls and the blame hidden. Work out four blames by hand from the numbers on the network (a calculator is fine), then take steps until Siggy's ouch is half what it started at, or less. The tracker under the network ticks each part.</p>
+        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Take me to the challenge</button></p>
         <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:28px;font-size:21px;font-weight:850">More to try</h3>
         <ul class="more">
@@ -125,7 +133,7 @@ const codeLines = backpropSrc.trimEnd().split("\n").length;
           <li>Which gets more blame, helper A or helper B? Change Siggy's pull from helper B and see if that changes.</li>
           <li>Take one step with a learning rate of 0.5, then start over and take one with 5. How does the size of the step change the ouch?</li>
           <li>In free play, tap the clues to make the toy mouse (wiggle 0.8, huge 0.05) and set “She should” to pounce. Which way does each pull's blame point now? (Toy 2.1's first mission is the same idea.)</li>
-          <li>Playing together? One of you does a blank by hand while the other checks it with a nudge.</li>
+          <li>Playing together? In free play, one of you works out a line's blame by hand while the other checks it with a nudge.</li>
         </ul>
       </div>
     </section>
@@ -134,8 +142,8 @@ const codeLines = backpropSrc.trimEnd().split("\n").length;
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You did backpropagation by hand.</h2>
-        <p style="margin-top:14px">You ran one example forward, measured how wrong Siggy was, and walked the mistake backward one layer at a time. At each neuron the blame went through its S (times its slope); at each pull it split off (times what came in along that pull); and at each helper the blame from Siggy arrived through her pull. Every pull and mood ended up with a blame: how much the ouch would move per tiny nudge of that number.</p>
-        <p>Then you used the blame. Moving every number a little against its blame lowered the ouch: for the vacuum, one step at a learning rate of {RANGES.rate.start} took it from {f3(tourB.loss)} to {f3(oneStep)}. Repeat that over many examples, many times, and a network learns. That's nearly all of training.</p>
+        <p style="margin-top:14px">You ran one example forward, measured how wrong Siggy was, and walked the mistake backward one layer at a time. At each neuron, the blame went through its S: times the S's slope. From the blame at a neuron's total came two different products: times what came in along a pull gave that pull's blame, and times the pull gave the blame on the helper that sent it. Every pull and mood ended up with a blame: how far the ouch would move per tiny nudge of that number. Working all of them out is backpropagation.</p>
+        <p>Then you used the blames, which is learning. Moving every number a little against its blame lowered the ouch: for the vacuum, one step at a learning rate of {RANGES.rate.start} took it from {f3(tourB.loss)} to {f3(oneStep)}. Repeat that over many examples, many times, and a network learns. That's the heart of training.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -161,7 +169,7 @@ const codeLines = backpropSrc.trimEnd().split("\n").length;
           <summary>The walk backward, in symbols</summary>
           <p>Helpers hⱼ = σ(wⱼ₁x₁ + wⱼ₂x₂ + bⱼ); Siggy ŷ = σ(v₁h₁ + v₂h₂ + c); ouch L = ½(ŷ − y)². Walking back:</p>
           <p class="math">δ<sub>out</sub> = (ŷ − y) · ŷ(1 − ŷ)<br />∂L/∂vⱼ = δ<sub>out</sub> · hⱼ &nbsp;&nbsp; ∂L/∂c = δ<sub>out</sub><br />δⱼ = δ<sub>out</sub> · vⱼ · hⱼ(1 − hⱼ)<br />∂L/∂wⱼᵢ = δⱼ · xᵢ &nbsp;&nbsp; ∂L/∂bⱼ = δⱼ</p>
-          <p>These are the equations in Rumelhart, Hinton and Williams's 1986 paper, written their way as ∂E/∂y = y − d, then ∂E/∂x = ∂E/∂y · y(1 − y), then ∂E/∂w = ∂E/∂x · y for the unit below. They used the same half-squared error. The half is a convenience: it makes the very first blame the miss itself, instead of twice the miss (Toy 2.1 left the half out, so its first slope was twice the miss).</p>
+          <p>These are the equations in Rumelhart, Hinton and Williams's 1986 paper, written their way as ∂E/∂yⱼ = yⱼ − dⱼ, then ∂E/∂xⱼ = ∂E/∂yⱼ · yⱼ(1 − yⱼ), then ∂E/∂wⱼᵢ = ∂E/∂xⱼ · yᵢ, where xⱼ is unit j's total and yᵢ the answer of unit i below it. They used the same half-squared error. The half is a convenience: it makes the very first blame the miss itself, instead of twice the miss (Toy 2.1 left the half out, so its first slope was twice the miss).</p>
           <p>With more than one output, a helper's blame adds up over every pull leaving it: δⱼ = hⱼ(1 − hⱼ) · Σₖ δₖvₖⱼ. That sum is Toy 2.1's “roads add”.</p>
         </details>
         <details class="deep">
@@ -171,7 +179,8 @@ const codeLines = backpropSrc.trimEnd().split("\n").length;
         </details>
         <details class="deep">
           <summary>What backprop doesn't promise</summary>
-          <p>Each step goes downhill from where you are, which isn't the same as finding the lowest point there is. The 1986 paper said so plainly: “the error-surface may contain local minima so that gradient descent is not guaranteed to find a global minimum.” The authors were also clear that it isn't a model of the brain: the procedure, “in its current form, is not a plausible model of learning in brains.”</p>
+          <p>The blames say which way is downhill near where you are; the learning rate decides how far you go. These two examples get better even with big steps, but in general a step that's too big can overshoot and make things worse (Toy 2.3 is about that). And going downhill from where you are isn't the same as finding the lowest point there is. The 1986 paper said so plainly: “the error-surface may contain local minima so that gradient descent is not guaranteed to find a global minimum.” The authors were also clear that it isn't a model of the brain: the procedure, “in its current form, is not a plausible model of learning in brains.”</p>
+          <p>Squaring the miss has a weak spot too: when an S at the very end is confidently wrong (a score of 0.99 that should be 0), it's out on its flat end, so very little blame gets through. Networks that answer yes-or-no questions usually score with log loss instead (Toy 1.6, The Ouch Meter), which doesn't go numb there.</p>
           <p>With a single example, like here, it's easy to drive the ouch close to zero. The hard part of real training is getting a network to do well on examples it has never seen. That's Chapter 5.</p>
         </details>
         <details class="deep">

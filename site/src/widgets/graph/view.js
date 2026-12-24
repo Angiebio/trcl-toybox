@@ -9,6 +9,8 @@
 //          wide     { w, h, col, row, x0, y0, r } the grid in viewBox units (narrow: the same, for
 //                   phones; the widget switches by its own width, at narrowAt)
 //          end      the step whose blame starts at 1 (the ouch)
+//          blameWord  what to call it on screen ("blame" for an ouch; a graph that ends somewhere
+//                   else, like Toy 2.1's urge, can say "slope")
 //          onPick(id, how)  a step was tapped or chosen with Enter/Space
 //   state  { run, blame, show: { blame, local }, picked, moved, path }
 //          run      graph.js run()        values on every step, local slopes on every edge
@@ -31,14 +33,18 @@ const el = (tag, attrs = {}, parent) => {
   return e;
 };
 export const fmt = (v, d = 2) => (Object.is(v, -0) ? 0 : v) < 0 ? "\u2212" + Math.abs(v).toFixed(d) : Math.abs(v).toFixed(d);
+// Signed, and never a fake zero: a tiny blame like 0.000091 keeps enough digits to show it isn't 0,
+// so "exactly zero" on screen only ever means exactly zero.
 export const fmtSigned = (v, d = 3) => {
-  const t = Math.abs(v).toFixed(d);
-  return Number(t) === 0 ? t : (v > 0 ? "+" : "\u2212") + t;
+  if (v === 0) return (0).toFixed(d);
+  const a = Math.abs(v);
+  const dd = a < 0.5 * 10 ** -d ? Math.min(10, Math.ceil(-Math.log10(a)) + 1) : d;
+  return (v > 0 ? "+" : "\u2212") + a.toFixed(dd);
 };
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function createGraph(svg, opts) {
-  const { graph, look = {}, end, onPick = () => {}, narrowAt = 520 } = opts;
+  const { graph, look = {}, end, onPick = () => {}, narrowAt = 520, blameWord = "blame" } = opts;
   const WIDE = { w: 560, h: 280, col: 112, row: 120, x0: 52, y0: 92, r: 24, lh: 16 };
   const shapes = { wide: { ...WIDE, ...opts.wide }, narrow: opts.narrow ? { ...WIDE, ...opts.narrow } : null };
   svg.classList.add("gr");
@@ -149,7 +155,7 @@ export function createGraph(svg, opts) {
       const v = run.value[n.id];
       N.val.textContent = fmt(v, Math.abs(v) >= 10 ? 1 : 2);
       const showB = show.blame && blame && (!revealed || revealed.has(n.id));
-      N.blame.textContent = showB ? `blame ${fmtSigned(blame[n.id])}` : "";
+      N.blame.textContent = showB ? `${blameWord} ${fmtSigned(blame[n.id])}` : "";
       N.g.classList.toggle("picked", picked === n.id);
       N.g.classList.toggle("on-path", onPath.has(n.id));
       const dv = moved ? moved[n.id] : 0;
@@ -166,7 +172,7 @@ export function createGraph(svg, opts) {
         N.tagRect.setAttribute("width", w.toFixed(1));
       }
       N.g.setAttribute("aria-label", `${N.lk.name || n.id}${N.lk.note ? ` (${N.lk.note})` : ""}: ${fmt(v, 3)}` +
-        (showB ? `, blame ${fmtSigned(blame[n.id])}` : "") + (felt ? `, moved ${fmtSigned(dv, 5)}` : ""));
+        (showB ? `, ${blameWord} ${fmtSigned(blame[n.id])}` : "") + (felt ? `, moved ${fmtSigned(dv, 5)}` : ""));
     }
     for (const e of edges) {
       const lv = run.local[e.to][e.k];

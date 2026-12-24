@@ -1,6 +1,9 @@
 ---
 // blame.astro · Toy 2.1, "Pass the Blame": the chain rule as a relay of tiny calculations.
-// v0.1 · 23DEC2026 · Flame Johnson (facts from research/toy-1.7-2.1-2.2-facts.md)
+// v0.2 · 23DEC2026 · Flame Johnson (facts from research/toy-1.7-2.1-2.2-facts.md)
+//   v0.2: the outside reviews (reviews/blame-v1/): blame is sensitivity, said in the goal and early;
+//   finding blames (backprop) is kept apart from using them (learning); a nudge's move is divided
+//   by the nudge before it's compared; the two-roads relay measures an urge, not an ouch.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the graph widget
 // (src/widgets/graph/). Two relays: Siggy's one-clue decision about the robot vacuum (a chain),
@@ -29,15 +32,16 @@ const measured = (by: number) => f3(feel(RELAY, START.relay, "w", by, "L").perNu
 const codeLines = graphSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="blame"
-  goal="find out who's to blame for Siggy's mistake: nudge each number in her decision and see how much the ouch feels it."
-  lead="On the way you'll meet the chain rule, the idea that lets a neural network work out which of its many numbers to change, and how much."
+  goal="nudge each number in Siggy's decision and see how far her ouch moves, then learn the trick that tells you without nudging."
+  lead="On the way you'll meet the chain rule, the idea that lets a neural network work out, for all of its numbers at once, how far its ouch would move if each one changed. A seven-step tour with Siggy, then four missions."
+  together="Playing together? One of you predicts which number will move the ouch most; the other nudges it to check."
   description="A free toy about the chain rule: Siggy the lab kitten pounced on the robot vacuum, and a relay of tiny calculations passes the blame back to the numbers that caused it.">
-  <div slot="goal" class="goal-card label blame-goal" aria-label="The goal: Siggy pounced on the robot vacuum and her ouch was big. Find how much of the blame belongs to her clue, her pull and her mood.">
+  <div slot="goal" class="goal-card label blame-goal" aria-label="The goal: Siggy pounced on the robot vacuum and her ouch was big. Find which of her numbers moves the ouch most: her pull, her mood, or the clue.">
     <div class="goal-group"><b>SIGGY POUNCED ON</b>
       <div class="goal-pics"><figure><img src="/art/thing-vacuum.webp" width="220" height="220" alt="" /><figcaption>vacuum</figcaption></figure></div>
     </div>
-    <div class="goal-group"><b>OUCH {num.L}. WHO'S TO BLAME?</b>
-      <p class="blame-goal__who">her clue <span>·</span> her pull <span>·</span> her mood</p>
+    <div class="goal-group"><b>OUCH {num.L}. WHICH NUMBER MOVES IT MOST?</b>
+      <p class="blame-goal__who">her pull <span>·</span> her mood <span>·</span> the clue</p>
     </div>
   </div>
 
@@ -58,8 +62,8 @@ const codeLines = graphSrc.trimEnd().split("\n").length;
             <p class="gi-head" id="gi-head">Tap any step in the relay to look at it.</p>
             <div class="row" id="gi-row" hidden><label id="gi-label" for="gi-slider">value</label><input id="gi-slider" type="range" /><output id="gi-out" for="gi-slider"></output></div>
             <div class="acts gi-should" id="gi-should" hidden role="radiogroup" aria-label="What should Siggy have done?">
-              <label><input type="radio" name="should" value="0" /><span>should stay put (0)</span></label>
-              <label><input type="radio" name="should" value="1" /><span>should pounce (1)</span></label>
+              <label><input type="radio" name="should" value="0" /><span>a thing to leave alone (0)</span></label>
+              <label><input type="radio" name="should" value="1" /><span>a toy (1)</span></label>
             </div>
             <p class="gi-nudge" id="gi-nudge" hidden><span class="k">Nudge it by</span>
               <button type="button" class="chip" data-nudge="0.1">+0.1</button>
@@ -96,7 +100,8 @@ const codeLines = graphSrc.trimEnd().split("\n").length;
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Four missions, <em>all about blame.</em></h2>
-        <p class="lead">Each one checks itself as you change the relay, and stays ticked once you've done it. The last step of the tour starts you from Siggy's vacuum mistake again.</p>
+        <p class="lead">Each one checks itself as you change the relay, and stays ticked once you've done it. Anything you set yourself counts, during the tour or after it. The last step of the tour starts you from Siggy's vacuum mistake again.</p>
+        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Take me to the missions</button></p>
         <ol class="missions" role="list">
           {MISSIONS.map((m, i) => (
             <li class="mission" data-mission-row={m.key}>
@@ -116,7 +121,7 @@ const codeLines = graphSrc.trimEnd().split("\n").length;
         <ul class="more">
           <li>Before you press “Pass the blame back”, guess which input will get the most blame. Then check.</li>
           <li>Set the pull to zero. Now nudge the clue. Who feels it? Why does the clue get no blame?</li>
-          <li>Find the squeak where Siggy's urge is biggest. What is the squeak's blame there? (That's how a slope finds the top of a hill.)</li>
+          <li>Find the squeak where the two roads cancel. Now try a little louder, and a little quieter. Both lower her urge, so this flat spot is a top. (A slope of zero alone can't tell you that: the bottom of a valley is flat too.)</li>
           <li>Nudge by +0.1, then +0.01, then +0.001. Which one matches the blame best, and why do you think the big nudge drifts?</li>
           <li>Playing together? One of you picks a step and predicts its blame; the other passes the blame back and reads it off.</li>
         </ul>
@@ -127,19 +132,20 @@ const codeLines = graphSrc.trimEnd().split("\n").length;
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You used the chain rule.</h2>
-        <p style="margin-top:14px">Siggy's decision was a relay of tiny steps, and each step only knew its own slope: how much its answer moves when its input moves a little. To find how much the ouch feels any one number, you multiply the slopes along the road from that number to the ouch. When a number takes more than one road, you add the roads. That's the chain rule, the whole of it.</p>
-        <p>Passing the blame back from the ouch does all of that in one sweep. Each runner multiplies the blame it receives by its own slope and hands it on, so no road is worked out twice. In a real network with millions of numbers, that one backward sweep is what makes learning possible. Toy 2.2 does it on a small network, by hand.</p>
+        <p style="margin-top:14px">Siggy's decision was a relay of tiny steps, and each step only knew its own slopes, one for each arrow coming in: how much its answer moves when that input moves a little. To find how far the ouch moves per nudge of any one number (its blame), you multiply the slopes along the road from that number to the ouch. When a number takes more than one road, you add the roads. That's the chain rule, the whole of it.</p>
+        <p>Passing the blame back from the ouch does all of that in one sweep. Each step multiplies the blame it receives by its own slope and hands it on, so no road is worked out twice. That's backpropagation. It doesn't change anything by itself: learning is the next move, using the blames to nudge the pull and mood the right way, and in a real network with millions of numbers it's the one backward sweep that makes that practical. Toy 2.2 does both on a small network, by hand.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>a relay of tiny steps</td><td></td><td>a computational graph</td></tr>
-            <tr><td>a step's local slope</td><td>∂z/∂m</td><td>a local (partial) derivative</td></tr>
+            <tr><td>clue, pull, mood, the S</td><td>x, w, b, σ</td><td>an input, a weight, a bias, the sigmoid</td></tr>
+            <tr><td>an arrow's local slope</td><td>∂z/∂m</td><td>a local (partial) derivative</td></tr>
             <tr><td>the ouch</td><td>L</td><td>the loss</td></tr>
-            <tr><td>a number's blame</td><td>∂L/∂w</td><td>the derivative of the loss with respect to that number (its gradient)</td></tr>
+            <tr><td>a number's blame</td><td>∂L/∂w</td><td>the partial derivative of the loss with respect to that number (one entry of the gradient)</td></tr>
             <tr><td>slopes multiply along a road</td><td>∂L/∂w = ∂L/∂a · ∂a/∂z · ∂z/∂m · ∂m/∂w</td><td>the chain rule</td></tr>
             <tr><td>roads add</td><td>∂u/∂s = Σ over roads</td><td>the multivariable chain rule</td></tr>
             <tr><td>pass the blame back</td><td></td><td>backpropagation (reverse-mode differentiation)</td></tr>
-            <tr><td>a nudge</td><td>(L(w+h) − L(w))/h</td><td>a finite difference</td></tr>
+            <tr><td>a nudge's measured slope</td><td>(L(w+h) − L(w))/h</td><td>a finite difference</td></tr>
           </tbody>
         </table>
       </div>
@@ -158,12 +164,13 @@ const codeLines = graphSrc.trimEnd().split("\n").length;
           <p class="math">∂L/∂w = 2(a − y) · σ(z)(1 − σ(z)) · 1 · x</p>
           <p>At the tour's start (x = 0.6, w = 3, b = 0, y = 0), her answer is {num.a}, the ouch is {num.L}, the S's slope is {num.sl}, and the blame on her pull is {num.bw}. The blame on her clue is {num.bx}, bigger, because the clue's road ends with “times the pull” (3), while the pull's road ends with “times the clue” (0.6).</p>
           <p>This toy squares the miss. Toy 2.2 uses half the squared miss, as the 1986 backpropagation paper did; the half just makes the first slope the miss itself instead of twice it.</p>
+          <p>Mission 3's numbness comes partly from that squaring. Score a yes-or-no answer with log loss instead (Toy 1.6, The Ouch Meter) and a confidently wrong S at the very end still gets plenty of blame. S-bends deeper inside a network can still go numb, which is where Toy 4.2 picks this up.</p>
         </details>
         <details class="deep">
-          <summary>Two roads: why blame adds</summary>
-          <p>With squeak s, interest i = 2s, fear f = s², urge u = i − f. The squeak reaches the urge two ways:</p>
-          <p class="math">∂u/∂s = (∂u/∂i)(∂i/∂s) + (∂u/∂f)(∂f/∂s) = (1)(2) + (−1)(2s) = 2 − 2s</p>
-          <p>The roads cancel at s = 1, which is also where her urge is biggest. A blame of zero means a small nudge either way barely changes anything, and that's what the top of a hill (or the bottom of a valley) looks like.</p>
+          <summary>Two roads: why slopes add</summary>
+          <p>With squeak s, curiosity c = 2s, fear f = s², urge u = c − f. The squeak reaches the urge two ways:</p>
+          <p class="math">∂u/∂s = (∂u/∂c)(∂c/∂s) + (∂u/∂f)(∂f/∂s) = (1)(2) + (−1)(2s) = 2 − 2s</p>
+          <p>The roads cancel at s = 1. A slope of zero says you're at a flat spot: the top of a hill, the bottom of a valley, or a level shelf. Here a little more squeak or a little less both lower the urge, so it's the top: her urge is biggest at s = 1. (This relay ends at an urge, not an ouch, so its green numbers are slopes of the urge, not blame for a mistake. The arithmetic is the same.)</p>
           <p>Aggarwal states this as a rule about paths (his slides call it pathwise aggregation): multiply the local slopes along each path from a variable to the output, then add up the paths. Rumelhart, Hinton and Williams wrote the same step in 1986, adding up the blame from every connection leaving a unit.</p>
         </details>
         <details class="deep">
@@ -174,7 +181,7 @@ const codeLines = graphSrc.trimEnd().split("\n").length;
         </details>
         <details class="deep">
           <summary>Why a nudge is close, but not exact</summary>
-          <p>A nudge measures a slope by trying it: move a number by h and see how far the ouch moves. That's only exactly right for a straight line. Siggy's S curves, so a big nudge (0.1) lands a little off the blame, and smaller nudges (0.01, then 0.001) land closer. For the tour's pull, +0.1 measures {measured(0.1)}, +0.001 measures {measured(0.001)}, and the blame is {num.bw}.</p>
+          <p>A nudge measures a slope by trying it: move a number by h, see how far the ouch moves, and divide by h. That's only exactly right for a straight line. Siggy's S and the squaring both curve, so a big nudge (0.1) lands a little off the blame, and smaller nudges (0.01, then 0.001) land closer. For the tour's pull, +0.1 measures {measured(0.1)}, +0.001 measures {measured(0.001)}, and the blame is {num.bw}.</p>
           <p>Programmers use exactly this to check their backpropagation code. A careful check nudges both ways, (L(w + h) − L(w − h)) / 2h, which is much more accurate; Toy 2.5, Check Your Homework, is about that.</p>
         </details>
         <details class="deep">

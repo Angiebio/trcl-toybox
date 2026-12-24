@@ -32,6 +32,8 @@ svg.net text { font-family: var(--mono); }
 .net .edge-label.dim .knob { opacity: .45; }
 .net .edge .flow { stroke: var(--orange); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 5 15; opacity: 0; pointer-events: none; }
 .net .edge.flowing .flow { opacity: .95; animation: net-flow .45s linear infinite; }
+.net .edge.adds-neg .flow { stroke: var(--cool); }   /* the dashes show what the line adds: lilac when it subtracts */
+.net .edge.adds-none.flowing .flow { opacity: 0; }
 @keyframes net-flow { to { stroke-dashoffset: -20; } }
 .net .edge .grad { stroke: var(--green-lg); stroke-dasharray: 6 4; stroke-linecap: butt; opacity: 0; pointer-events: none; transform: translate(0, 0); }
 .net .edge.has-grad .grad { opacity: .95; }
@@ -61,6 +63,7 @@ svg.net text { font-family: var(--mono); }
 .net .node .val { font-size: 14px; font-weight: 700; fill: var(--purple); pointer-events: none; }
 .net .node .val.beside { font-size: 15px; }
 .net .node .name { font-family: var(--sans); font-size: 14.5px; font-weight: 750; fill: var(--purple); pointer-events: none; }
+.net .node .mood { font-size: 12px; font-weight: 700; fill: var(--ink-soft); pointer-events: none; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
 .net .node .blame { font-size: 12.5px; font-weight: 700; fill: var(--green-ink); pointer-events: none; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
 /* not reached yet by the forward pass: the circle fades, its words stay readable (contrast) */
 .net .node.dim .body, .net .node.dim .rim, .net .node.dim .val, .net .node.dim image { opacity: .5; }
@@ -99,8 +102,9 @@ svg.net text { font-family: var(--mono); }
 .tk i { position: relative; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink-soft); font: 900 12px/15px var(--sans); text-align: center; font-style: normal; }
 .tk[data-right="true"] i { border-color: var(--green-lg); color: var(--green-ink); }
 .tk[data-right="true"] i::after { content: "\2713"; }
-.tk[data-right="false"] i { border-color: var(--orange-lg); color: var(--orange-lg); }
-.tk[data-right="false"] i::after { content: "\2717"; }
+/* not done yet is an empty circle, not a cross: nothing's wrong, it's just not there yet */
+.tk[data-right="false"] i { border-color: var(--ink-soft); }
+.tk[data-right="false"] i::after { content: ""; }
 .tracker > b { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
 
 .net-actions { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; }
@@ -108,6 +112,12 @@ svg.net text { font-family: var(--mono); }
 .net-actions .hint { font-size: 14.5px; color: var(--ink-soft); flex: 1 1 14rem; }
 .collapse { font-size: 15.5px; line-height: 1.55; }
 .collapse b { font-family: var(--mono); color: var(--purple); }
+
+/* the goal card's heading: these are targets, not what the bench shows right now */
+.goal-card__k { font: 700 12px var(--mono); letter-spacing: .08em; color: var(--green-ink); margin: 0; }
+html.instructor .goal-card__k { display: none; }
+.hints { margin-top: 18px; max-width: 760px; }
+.hints ol { margin-top: 6px; }
 
 /* ---------- Toy 1.7's challenge table: every thing, every part ---------- */
 .layers-grid { display: grid; }
@@ -150,9 +160,6 @@ svg.net text { font-family: var(--mono); }
 .bp-readout b { font: 700 16px var(--mono); color: var(--purple); margin-right: 6px; }
 .bp-readout b.ouch { color: var(--purple); font-size: 19px; box-shadow: inset 0 -4px 0 var(--warm); padding: 0 2px; }
 .bp-foot .tracker > span.tk > span { min-width: 10px; }
-/* a blank not done yet isn't wrong, so it's an empty circle here, not Toy 1.1's ✗ */
-.bp-foot .tk[data-right="false"] i { border-color: var(--ink-soft); }
-.bp-foot .tk[data-right="false"] i::after { content: ""; }
 .bp-actions { margin-top: 6px; }
 .bp-actions .hint { font-size: 13.5px; }
 .net-actions .bp-back { background: var(--green-ink); }
@@ -172,6 +179,8 @@ svg.net text { font-family: var(--mono); }
 .bp-should { margin: 6px 0 2px; }
 .bp-should span { padding: 6px 10px; font-size: 14px; }
 .bp-steps { display: flex; gap: 14px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.bp-key { font: 400 12.5px/1.45 var(--mono); color: var(--green-ink); margin-top: 6px; }
+.step-wait { font-size: 14px; color: var(--ink-soft); margin-top: 6px; }
 .bp-hist { margin-top: 10px; }
 .bp-hist svg { width: 100%; max-width: 420px; height: auto; background: var(--paper); border: 1px solid var(--hair); display: block; }
 .bp-hist .axis { stroke: var(--lilac); stroke-width: 1; }
