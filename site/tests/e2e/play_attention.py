@@ -72,7 +72,7 @@ with sync_playwright() as p:
             print("step 6 tracker:", pg.inner_text("#target-count"))
             # a wrong aim: the mouse is top but short of 0.70, so it says how far and to lengthen
             aim(pg, 0.6, 1.0)
-            print("  wrong:", status_has(pg, "Not yet: the mouse gets"), "| stage line:", pg.inner_text(".stage-say"))
+            print("  wrong:", status_has(pg, "Not yet: mouse 0.56, needs 0.70 (0.14 to go)."), "| stage line:", pg.inner_text(".stage-say"))
             assert "to go). Make the arrow longer." in pg.inner_text("#challenge-status")
             aim(pg, -1.0, 1.0)
             print("  wrong, other way:", status_has(pg, "Aim closer to the mouse"))
@@ -89,6 +89,7 @@ with sync_playwright() as p:
             print("  fast, wrong:", status_has(pg, "Each needs 0.40 to 0.50"))
             aim(pg, 0, 2.0)
             print("  fast:", shares(pg), "|", pg.inner_text("#target-count"), "| say:", pg.inner_text("#tour-say")[:70])
+            pg.wait_for_selector("#win-banner", state="visible", timeout=3000)  # it shows a beat after the last find
             print("status:", pg.inner_text("#challenge-status"), "| banner:", pg.is_visible("#win-banner"))
             assert pg.is_visible("#win-banner")
             pg.check('input[name="ending"][value="squeaked"]'); pg.wait_for_timeout(60)

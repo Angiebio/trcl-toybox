@@ -169,7 +169,7 @@ function verdict() {
   const i = t.key === "hungry" ? SIGGY : MOUSE, who = t.key === "hungry" ? "Siggy" : "the mouse";
   const top = p[i] >= Math.max(...p);
   const tip = top && canGrow ? "Make the arrow longer." : `Aim closer to ${who}.`;
-  return `Not yet: ${who} gets ${s2(p[i])}, needs 0.70 (${s2(0.7 - p[i])} to go). ${tip}`;
+  return `Not yet: ${who === "Siggy" ? "Siggy" : "mouse"} ${s2(p[i])}, needs 0.70 (${s2(0.7 - p[i])} to go). ${tip}`;
 }
 
 // What Siggy says beyond the step's words.
