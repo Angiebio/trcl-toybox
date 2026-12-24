@@ -289,6 +289,9 @@ export function fourLinesModel({ C = 100, lambda = 0.1, rounds = 1000 } = {}) {
   return m;
 }
 
+/** True while every kind's numbers are identical (a fresh start): a dead heat everywhere, no guess yet. */
+export const deadHeat = (c) => c.w.every((w, k) => w[0] === c.w[0][0] && w[1] === c.w[0][1] && c.b[k] === c.b[0]);
+
 /** Each kind's territory (where its score wins) inside the map, and the borders between them. */
 export function territories(c) {
   const K = c.b.length;
@@ -336,7 +339,7 @@ export function softmaxModel({ kinds = 3, rate = 2, lambda = 0.001, solvedLoss =
     speeds: { slow: 3, medium: 12, fast: 60 },
     reset() { m.c = SM.makeClassifier(m.kinds); m.steps = 0; m.loss = NaN; },
     predict: (x) => SM.winner(m.c, x),
-    isWrong: (p) => SM.isWrong(m.c, p),
+    isWrong: (p) => !deadHeat(m.c) && SM.isWrong(m.c, p), // no rings before there's any guess
     shares: (x) => SM.shares(SM.scores(m.c, x)),
     regions: () => territories(m.c),
     edges: () => borders(territories(m.c)),
@@ -366,7 +369,7 @@ export function mcPerceptronModel({ kinds = 3 } = {}) {
     speeds: { slow: 2, medium: 8, fast: 400 },
     reset() { m.c = SM.makeClassifier(m.kinds); m.cursor = 0; m.streak = 0; m.nudges = 0; m.passes = 0; m.focus = -1; },
     predict: (x) => SM.winner(m.c, x),
-    isWrong: (p) => SM.isWrong(m.c, p),
+    isWrong: (p) => !deadHeat(m.c) && SM.isWrong(m.c, p), // no rings before there's any guess
     regions: () => territories(m.c),
     edges: () => borders(territories(m.c)),
     extra: [],

@@ -1,0 +1,200 @@
+// toy.js · the bench for Toy 3.2, "More Than Two Kinds": three scores, three territories, one probe.
+// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+//
+// Practical: two brains on one map through the plane widget (models.js):
+//   softmax      softmaxModel: one score per kind, gradient descent on log ouch (rate, λ in world.js)
+//   perceptron   mcPerceptronModel: raise the right kind, lower the wrong winner, one thing per beat
+// Territories and borders are exact polygons (models.js territories()). The probe brush reads the
+// map without adding a point; the shares there show as bars. The challenge:
+//   sort    softmax, trained by the learner, solves the points (all right, average ouch < SOLVED_LOSS)
+//   tie     with softmax solved, the probe sits where every kind's share is at least TIE
+//   island  a thing sits inside another kind's rubber band and softmax has trained WATCH_STEPS
+//           steps since the points last changed (it can't fix that thing: territories are convex)
+// Presets never train (a fresh brain has 0 steps), so every tick is the learner's.
+//
+// Philosophical: the probe is the honest instrument here. It lets a learner put a finger anywhere
+// on the map and ask "how sure are you, here?", and then notice that "sure" is a fact about scores,
+// not about the world.
+
+import { createPlane } from "../../widgets/plane/plane.js";
+import { softmaxModel, mcPerceptronModel } from "../../widgets/plane/models.js";
+import { hull, insideHull } from "../../widgets/plane/geometry.js";
+import { scores } from "../../widgets/plane/softmax.js";
+import { NAMES, SHORT, POINTS, NET, SOLVED_LOSS, WATCH_STEPS, TIE, percents } from "./world.js";
+import { STEPS, SHOW_ALL } from "./steps.js";
+import { createTour } from "../../lib/tour.js";
+
+const KEY = "trcl-toys:multiclass";
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const need = (sel) => {
+  const el = $(sel);
+  if (!el) throw new Error(`toy.js: the page is missing ${sel}`);
+  return el;
+};
+const fmt = (n, d = 2) => (n < 0 ? "\u2212" : "") + Math.abs(n).toFixed(d);
+
+const state = {
+  brain: "softmax",
+  touched: false,      // the learner added, moved or removed a point since the last preset
+  stepsAtChange: 0,    // the softmax's step count when the points last changed
+  bands: false,
+  done: { sort: false, tie: false, island: false },
+};
+
+const fresh = () => (state.brain === "softmax"
+  ? softmaxModel({ kinds: 3, rate: NET.rate, lambda: NET.lambda, solvedLoss: SOLVED_LOSS })
+  : mcPerceptronModel({ kinds: 3 }));
+let tour = null;
+const plane = createPlane({ root: need("[data-plane]"), points: POINTS, model: fresh(), names: NAMES, onUpdate });
+plane.brush = "probe";
+
+function onUpdate(evt) {
+  if (evt.kind === "points" && evt.change !== "drop") {
+    state.touched = true;
+    state.stepsAtChange = plane.model.steps || 0;
+  }
+  tour?.draw();
+}
+const sinceChange = () => (plane.model.id === "softmax" ? plane.model.steps - state.stepsAtChange : 0);
+const svg = need(".plane-svg");
+
+function setBrain(brain) {
+  state.brain = brain;
+  plane.setModel(fresh());
+  state.stepsAtChange = 0;
+  plane.clearMarks();
+}
+
+// ---------- the rubber bands, remembered per arrangement ----------
+let memo = { sig: "", hulls: [], hidden: -1 };
+function bands(points) {
+  const sig = points.map((p) => `${p.x[0].toFixed(4)},${p.x[1].toFixed(4)},${p.c}`).join(";");
+  if (sig !== memo.sig) {
+    const hulls = [0, 1, 2].map((k) => hull(points.filter((p) => p.c === k).map((p) => p.x)));
+    // a thing strictly inside another kind's rubber band: no straight-bordered sort can get it right
+    const hidden = points.findIndex((p) => hulls.some((h, k) => k !== p.c && insideHull(h, p.x)));
+    memo = { sig, hulls, hidden };
+  }
+  return memo;
+}
+
+// ---------- render ----------
+function render() {
+  const show = tour.mode === "free" ? SHOW_ALL : tour.step.show;
+  $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
+  plane.showModel = show.includes("line");
+  plane.editable = show.includes("points");
+  const pts = plane.points;
+  const m = plane.model;
+  const B = bands(pts);
+  m.extra = state.bands && show.includes("bands") ? B.hulls.map((h, k) => ({ kind: "poly", pts: h, cls: `band k${k}` })).filter((o) => o.pts.length >= 2) : [];
+  svg.classList.toggle("probing", plane.brush === "probe");
+  plane.draw();
+
+  const isSoft = m.id === "softmax";
+  const wrong = m.mistakes(pts);
+  const solved = isSoft && m.done(pts);
+  const trained = isSoft ? m.steps > 0 : m.nudges > 0 || m.passes > 0;
+  $$('input[name="brain"]').forEach((r) => { r.checked = r.value === state.brain; });
+  $$('input[name="brush"]').forEach((r) => { r.checked = r.value === plane.brush; });
+  need("#show-bands").checked = state.bands;
+
+  // numbers
+  $$("[data-for]").forEach((row) => { row.hidden = row.dataset.for !== (isSoft ? "soft" : "perc"); });
+  if (isSoft) {
+    need("#n-steps").textContent = String(m.steps);
+    // four decimals: "solved under 0.15" happens at 0.1499…, which three would print as 0.150
+    need("#n-ouch").textContent = m.steps ? m.avgOuch(pts).toFixed(4) : "–";
+  } else {
+    need("#n-nudges").textContent = String(m.nudges);
+    need("#n-rounds").textContent = String(m.passes);
+  }
+  need("#n-wrong").textContent = trained ? String(wrong) : "–";
+
+  // the probe's read-out
+  const at = plane.probe;
+  const s = at ? scores(m.c, at) : null;
+  need("#probe-where").textContent = !at ? "Tap the map with “Read the map” on to put the probe down." : `At the probe: moves ${at[0].toFixed(2)}, loud ${at[1].toFixed(2)}.`;
+  const q = s ? m.shares?.(at) : null;
+  const tied = s && Math.max(...s) - Math.min(...s) < 1e-12;
+  const pc = q ? percents(q) : null;
+  [0, 1, 2].forEach((k) => {
+    const row = need(`[data-share="${k}"]`);
+    $("i", row).style.width = q ? `${(q[k] * 100).toFixed(2)}%` : "0%";
+    $("output", row).textContent = !s ? "–" : isSoft ? (tied ? "1/3" : `${pc[k]}%`) : fmt(s[k]);
+  });
+  need("#share-head").textContent = isSoft ? "Softmax's shares" : "The perceptron's three scores (it has no shares: the biggest score just wins)";
+  const win = s ? s.indexOf(Math.max(...s)) : -1;
+  need("#probe-verdict").textContent = !s ? "" : tied ? "A dead heat: every score is the same." : `Here ${NAMES[win]} wins${isSoft && q ? ` (with ${pc[win]}%)` : ""}.`;
+
+  // the status line
+  const st = need("#st-mistakes");
+  st.textContent = !plane.showModel ? `${pts.length} things on the map` : !trained ? "No guess yet" : wrong === 0 ? "No mistakes" : `${wrong} ${wrong === 1 ? "mistake" : "mistakes"} now`;
+  st.dataset.good = String(plane.showModel && trained && wrong === 0);
+  need("#st-more").textContent = !plane.showModel ? ""
+    : isSoft ? (solved ? `solved in ${m.steps} steps` : trained && wrong === 0 ? `every thing right; getting surer (ouch ${m.avgOuch(pts).toFixed(4)}, solved under ${SOLVED_LOSS})` : `softmax · ${m.steps} steps`)
+    : m.done(pts) ? `settled after ${m.nudges} nudges` : `perceptron · ${m.nudges} nudges · ${m.passes} rounds`;
+
+  // the challenge
+  const d = state.done;
+  const kinds = new Set(pts.map((p) => p.c)).size;
+  if (isSoft && solved && kinds === 3) d.sort = true;
+  if (isSoft && solved && q && Math.min(...q) >= TIE) d.tie = true;
+  if (isSoft && state.touched && B.hidden >= 0 && sinceChange() >= WATCH_STEPS && wrong >= 1) d.island = true;
+  const n = Object.values(d).filter(Boolean).length;
+  for (const k of Object.keys(d)) {
+    $$(`[data-tick="${k}"]`).forEach((el) => { el.dataset.done = String(d[k]); });
+    const row = $(`[data-row="${k}"]`);
+    if (row) {
+      row.dataset.right = String(d[k]);
+      $("[data-check]", row).textContent = d[k] ? "\u2713" : "\u00b7";
+      $("[data-check]", row).setAttribute("aria-label", d[k] ? "done" : "not yet");
+    }
+  }
+  need("#tracker-count").textContent = `${n} of 3`;
+  need("#challenge-status").textContent = n === 3
+    ? "All three. One score per kind, straight borders, shares that aren't promises, and territories without holes."
+    : `${n} of 3 done.`;
+  const saved = tour.load();
+  if (JSON.stringify(saved.done || {}) !== JSON.stringify(d) || (n === 3 && !saved.solved)) tour.save({ done: { ...d }, ...(n === 3 ? { solved: true } : {}) });
+  cardNow = { isSoft, solved, trained, wrong, tied, q, hidden: B.hidden, since: sinceChange(), settled: !isSoft && m.done(pts), steps: isSoft ? m.steps : 0, pc };
+}
+
+let cardNow = {};
+function card({ mode, step }) {
+  const c = cardNow;
+  if (mode === "tour" && step.id === "scores" && c.tied && c.q) return { face: "blep", say: "A third, a third, a third. All my numbers are still zero, so every kind's score is zero everywhere, and softmax splits it evenly. I haven't learned a thing yet." };
+  if (mode === "tour" && step.id === "train" && c.solved) return { face: "blep", say: `Solved in ${c.steps} steps: all twelve in their own territories, and sure enough that my average ouch is under ${SOLVED_LOSS}. Three straight borders, meeting at one spot.` };
+  if (mode === "tour" && (step.id === "borders" || step.id === "shares") && !c.trained) return { face: "puzzled", say: "I haven't been trained yet, so there are no borders to find. Go back a step and press Play, or press Play here." };
+  if (mode === "tour" && step.id === "shares" && c.solved && c.q && Math.min(...c.q) >= TIE) return { face: "amazed", say: `There: ${c.pc.join("%, ")}%. Right next to where my three borders meet. Here I'm torn three ways.` };
+  if (mode === "tour" && step.id === "island" && c.hidden >= 0 && c.since >= WATCH_STEPS && c.wrong >= 1) return { face: "puzzled", say: "See? I keep training and that toy stays wrong. To give it an island, my nap territory would need a hole, and a territory made of straight-line scores can't have one." };
+  if (mode === "tour" && step.id === "perceptron" && c.settled) return { face: "happy", say: "Settled: no mistakes in a whole round, so the perceptron stops. Its borders are straight, but they sit wherever its first working sort happened to land, and it has no shares to give, only a winner." };
+  if (mode !== "free" && step.id !== "challenge") return {};
+  const face = c.solved || (c.trained && c.wrong === 0) ? "blep" : "happy";
+  if (mode !== "free") return { face };
+  return { face, say: c.isSoft ? "Softmax: press Play, then read the map with the probe." : "The multiclass perceptron: press Play and watch it settle." };
+}
+
+function apply(step) {
+  const set = step.set || {};
+  plane.pause();
+  if (set.points === "start") { plane.setPoints(POINTS); state.touched = false; }
+  if (set.brain) state.brain = set.brain;
+  if (set.fresh) setBrain(state.brain);
+  if (set.brush) plane.brush = set.brush;
+  if ("bands" in set) state.bands = set.bands;
+  if (set.points === "start") plane.probe = null;
+  plane.clearMarks();
+}
+
+// ---------- wiring ----------
+$$('input[name="brain"]').forEach((r) => r.addEventListener("change", () => { if (r.checked) { plane.pause(); setBrain(r.value); tour.draw(); } }));
+$$('input[name="brush"]').forEach((r) => r.addEventListener("change", () => { if (r.checked) { plane.brush = r.value; tour.draw(); } }));
+need("#show-bands").addEventListener("change", (e) => { state.bands = e.target.checked; tour.draw(); });
+need("#restore-points").addEventListener("click", () => { plane.setPoints(POINTS); state.touched = false; setBrain(state.brain); tour.draw(); });
+
+tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
+const saved = tour.load();
+if (saved.done) Object.assign(state.done, saved.done);
+tour.start();
