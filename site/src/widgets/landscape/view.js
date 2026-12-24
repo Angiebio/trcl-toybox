@@ -205,7 +205,8 @@ export function createLandscape(root, opts = {}) {
     }
     if (s.ringSegs.length) {
       ctx.save();
-      ctx.strokeStyle = ORANGE; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]);
+      // solid: a traced ring is hundreds of tiny segments, and a dash pattern restarts on each one
+      ctx.strokeStyle = ORANGE; ctx.lineWidth = 2.2;
       ctx.beginPath();
       for (const [a, b] of s.ringSegs) { const p = toPx(a), q = toPx(b); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
       ctx.stroke();

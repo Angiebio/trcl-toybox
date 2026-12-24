@@ -1,0 +1,298 @@
+All toys › Chapter 4: Why deep is hard, and the fixes
+
+Toy 4.3 · Aggarwal §4.3.2, 4.5.6
+
+Cliffs and Valleys
+
+Your goal: get Siggy from the paw print on the high ground, down past a cliff, to her cushion in 8 steps or fewer, by choosing how strongly she follows the slope and how long a leash she wears.
+
+Near a cliff the ground is so steep that one ordinary step flings her off the map. On the way you'll meet exploding steps, and gradient clipping, the leash that keeps a step's direction but caps its length.
+
+Start
+Playing together? One of you sets the learning rate; the other picks a leash and calls whether she'll be flung before you press Walk.
+
+THE GOAL
+Paw print → past the cliff → cushion in 8 steps or fewer.
+You choose two things: her learning rate and her leash.
+Then collect four field notes.
+
+↑ setting 2
+
+5
+−5
+−5
+5
+
+setting 1 →
+
+Steps walked
+0
+Steepness here
+1.62
+Learning rate
+0.8
+Leash
+10
+Ready
+Field notes
+Flung off
+Tiptoe
+Short leash
+Home in 8
+0 of 4
+They count for walks from the paw print with settings you picked.
+Fig. 1. The hill seen from above: purple rings join spots with the same ouch, crowded together where the cliff is. her cushion · her path · the walk before · green arrow: her next step · dashed orange arrow: the step the slope wanted, before the leash · dotted circle: the leash's reach.
+
+Step 6 of 7 · Siggy says
+
+How long a leash?
+
+Now a long leash: 10. On the cliff's face it lets a step be 0.8 × 10 = 8 long, and the map is only 10 wide. A leash that long hardly holds anything.
+
+Press Walk. Then drag the leash shorter until I stay on the map. Then much shorter: what happens to my steps on the gentle plateau?
+
+Back
+Skip to free play
+Next
+WALK · one step at a time, or let her go
+Step
+Walk
+Back to the paw print
+LEARNING RATE · how strongly she follows the slope (η)
+Learning rate
+0.8
+
+tiptoe
+bold
+
+Each step goes straight downhill, and its length is learning rate × steepness.
+
+LEASH · the steepest slope she'll act on (gradient clipping)
+Leash
+10
+
+off · long
+short
+
+If the slope is steeper than the leash, she keeps its direction and shrinks it to the leash's length. Longest possible step: 0.8 × 10 = 8.00.
+
+0.1
+1
+10
+100
+step →
+steepness under her paws
+Fig. 2. How steep the ground was where each step started, counted in tens (each gridline is ten times the one below). The dashed line is the leash; orange dots are steps it cut. Latest: no steps yet.
+
+Start the tour again
+
+Try this
+
+Past the cliff in 8 steps, and four field notes.
+
+Get her home in 8 first. Then collect the four notes over different walks. Each walk starts at the paw print; pick the learning rate and the leash yourself with the sliders beside Siggy, and the notes tick themselves, under the map and here.
+
+Flung off
+
+A walk flung off the map.
+
+·
+
+Tiptoe
+
+A walk reaching her cushion with no leash at all, however long it takes.
+
+·
+
+Short leash
+
+A walk with a leash so short it cuts a step on gentle ground, off the cliff's face.
+
+·
+
+Home in 8
+
+A walk on her cushion in 8 steps or fewer.
+
+·
+
+0 of 4 field notes so far.
+
+More to try
+Turn the leash off and find the boldest learning rate that still gets her home. Then add a leash and try the next one up.
+With a leash of 1 or shorter, watch Fig. 2: the leash cuts steps on the plateau too. Is a short leash just a smaller learning rate in disguise?
+In free play, tap a start down in the valley, right under the cliff. Can she still get flung from there?
+Tap a start right at the top edge of the cliff with no leash and learning rate 0.4. Does she make it? Now try a start a little to one side.
+
+What just happened
+
+You put gradient descent on a leash.
+
+Siggy follows the same rule as in Toy 2.3: step straight downhill, as far as the learning rate times the steepness. That's a fine rule on gentle ground. On a cliff's face the steepness is about 28 times bigger, so a step there can be about 28 times longer, and she's thrown far past her cushion and off the map.
+
+You found two ways out. A tiny learning rate makes even the cliff's step short, but then every other step is tiny too. Or keep a bold learning rate and add a leash: whenever the slope is steeper than the leash, shrink it to the leash's length, keeping its direction. That's gradient clipping. The leash only has to be long enough not to slow her on gentle ground and short enough to hold her on the cliff.
+
+Real networks have cliffs too, especially networks that feed their own output back into themselves, and people still put a leash on training: the big language model GPT-3 was trained with its slope's length capped at 1.
+
+ON THE BENCH	SYMBOL	IN THE TEXTBOOKS
+steepness	‖g‖	the gradient's norm (its length)
+how strongly she follows the slope	η	the learning rate
+a cliff		a cliff, or a wall, in the loss surface
+a step flung off the map		an exploding gradient's update
+the leash	v	the clipping threshold
+shrinking the slope to the leash	g ← v·g / ‖g‖	gradient clipping by norm
+
+The science below · optional
+
+For the curious: the math and the sources.
+
+You don't need any of this to play. Open a section if you want the formulas, the real cliff, or where the leash came from.
+
+Why the cliff flings her
+
+A gradient descent step is w ← w − η g, where g is the slope (the gradient). Its length is η × ‖g‖, the learning rate times the steepness. At the paw print ‖g‖ is 1.62; at the steepest part of the face it's about 45.5. With η = 0.8, that's a step of up to 36.4 on a map 10 wide.
+
+Goodfellow, Bengio and Courville describe exactly this: “On the face of an extremely steep cliff structure, the gradient update step can move the parameters extremely far, usually jumping off the cliff structure altogether.” And they add the key idea behind the fix: “the gradient specifies not the optimal step size, but only the optimal direction within an infinitesimal region.”
+
+The leash, exactly
+
+Pascanu, Mikolov and Bengio wrote the rule in 2013 as five lines of pseudo-code, “Algorithm 1: Pseudo-code for norm clipping”:
+
+ĝ ← ∂E/∂θ
+if ‖ĝ‖ ≥ threshold then
+  ĝ ← (threshold / ‖ĝ‖) ĝ
+end if
+
+Shrinking the whole slope by one positive number keeps its direction. Goodfellow and colleagues: renormalizing every parameter's slope together “has the advantage of guaranteeing that each step is still in the gradient direction”. An older version, clipping each slope separately (by value), changes the direction a little; “experiments suggest that both forms work similarly.”
+
+It isn't free. A leash is one more setting to choose, and clipping one mini-batch's slope at a time “introduces a heuristic bias that we know empirically to be useful” (Goodfellow et al.).
+
+Where real cliffs come from
+
+Our hill is made up. Real cliffs come from multiplying many numbers together: when a network applies the same weight again and again, as a recurrent network does once per time step, tiny changes to that weight get multiplied many times over. Goodfellow and colleagues: “Cliff structures are most common in the cost functions for recurrent neural networks, because such models involve a multiplication of many factors, with one factor for each time step.”
+
+4.4
+5.4
+Fig. 4. Not made up: the error of Pascanu, Mikolov and Bengio's one-neuron loop, recomputed here from their equation (8). Start at x = 0.5; fifty times, x ← w·σ(x) + b; the error is (σ(x) − 0.7)². Left to right is w, from 4.4 to 5.4; bottom to top is b, from −2.9 to −1.9. Purple lines join equal error; where they crowd together is the wall.
+
+That surface is their Figure 6, which they describe as “the error surface of a single hidden unit recurrent network, highlighting the existence of high curvature walls.” They proposed that when slopes explode, the curvature does too, building a wall, and called it a hypothesis: the success of clipping “provides some indirect empirical evidence towards the validity of our hypothesis, though further investigations are required.” Their analysis is about recurrent networks.
+
+Goodfellow and colleagues also note the cliff “can be dangerous whether we approach it from above or from below.” In Pascanu's figure the walk hits the wall from the valley floor; in this toy Siggy comes at it from above.
+
+How long should the leash be?
+
+Pascanu and colleagues suggest watching how steep the slope usually is: “One good heuristic for setting this threshold is to look at statistics on the average norm over a sufficiently large number of updates. In our experience values from half to ten times this average can still yield convergence, though convergence speed can be affected.” (That's the published ICML version; the arXiv preprint words it differently.) In their own experiments they used a threshold of 1.
+
+Leashes are still standard. OpenAI's GPT-3 paper: “we clip the global norm of the gradient at 1.0” (Brown et al. 2020, Appendix B).
+
+Tiptoeing versus a leash
+
+A fixed learning rate has to be small enough for the steepest ground the walk will ever meet, and then it's too small for everywhere else. That's why the quickest no-leash walk here takes 20 steps and the quickest leashed one takes 4. Zhang, He, Sra and Jadbabaie (2020) made this precise for hills whose curvature grows with their slope, and proved that clipped gradient descent can “converge arbitrarily faster than gradient descent with fixed stepsize” there.
+
+Read more
+Charu C. Aggarwal, Neural Networks and Deep Learning: A Textbook, 2nd ed. (Springer, 2023), doi:10.1007/978-3-031-29642-0. Vanishing and exploding gradients are §4.3.2, cliffs and valleys §4.3.3, gradient clipping §4.5.6. (The 1st edition numbers these differently.)
+Razvan Pascanu, Tomas Mikolov and Yoshua Bengio, “On the difficulty of training recurrent neural networks,” Proceedings of the 30th ICML, PMLR 28(3) (2013): 1310–1318, proceedings page; preprint arXiv:1211.5063.
+Ian Goodfellow, Yoshua Bengio and Aaron Courville, Deep Learning (MIT Press, 2016), §8.2.4 “Cliffs and Exploding Gradients” and §10.11.1 “Clipping Gradients,” free online: chapter 8, chapter 10.
+Tomáš Mikolov, Statistical Language Models Based on Neural Networks, PhD thesis, Brno University of Technology (2012), §3.3.2, PDF.
+Jingzhao Zhang, Tianxing He, Suvrit Sra and Ali Jadbabaie, “Why Gradient Clipping Accelerates Training: A Theoretical Justification for Adaptivity,” ICLR 2020, arXiv:1905.11881.
+Tom B. Brown and colleagues, “Language Models are Few-Shot Learners,” NeurIPS 2020, arXiv:2005.14165, Appendix B.
+
+Peek at the code
+
+The whole leash, in 38 lines.
+
+This is the exact code the toy runs to measure the steepness, put the slope through the leash and take a step, with no machine-learning library. You don't need it to play.
+
+Show the code
+// leash.js: the leash in "Cliffs and Valleys".
+// This is the real code the toy runs, shown as it is. No libraries.
+
+// Steepness: how steep the ground is under her paws, the size of
+// the slope. (In the textbooks: the length, or norm, of the
+// gradient.)
+export const steepness = (g) => Math.hypot(g[0], g[1]);
+
+// The leash (gradient clipping by norm, the rule Pascanu, Mikolov
+// and Bengio wrote down in 2013): if the slope is steeper than
+// the leash, shrink it to the leash's length. Same direction,
+// just shorter. If it's gentler, leave it alone.
+export function leash(g, max) {
+  const s = steepness(g);
+  if (s <= max) return g;
+  return [(g[0] * max) / s, (g[1] * max) / s];
+}
+
+// One step, as in Toy 2.3: straight downhill, learning rate times
+// the slope, but the slope goes through the leash first. So no
+// step can ever be longer than learning rate × leash.
+export function step(w, g, rate, max = Infinity) {
+  const s = leash(g, max);
+  return [w[0] - rate * s[0], w[1] - rate * s[1]];
+}
+
+// The same step, packed for the map's walker. When the leash cuts,
+// it keeps a note of how steep the ground really was.
+export function leashed({ rate, max = Infinity }) {
+  return {
+    name: "leashed",
+    init: () => ({}),
+    next(w, g, state) {
+      const cut = steepness(g) > max ? steepness(g) : null;
+      return { w: step(w, g, rate, max), state, size: rate, note: cut };
+    },
+  };
+}
+
+Fig. 5. leash.js, imported into this page from the same file the bench uses.
+
+From Rummage's history drawer · 2012
+
+Between −15 and 15.
+
+In 2012 Tomáš Mikolov, a PhD student in Brno, was training recurrent networks to predict the next word. Now and then, he wrote in his thesis, the slopes would “explode,” growing “to such large values that the weights of the network get rewritten with meaningless values, causing the training to fail.” His fix was blunt: “I did limit maximum size of gradients of errors that get accumulated in the hidden neurons to be in a range < −15; 15 >.” Without it, he wrote, “it would not be possible to train RNN LMs successfully on large data sets.”
+
+The next year Mikolov, Razvan Pascanu and Yoshua Bengio asked why it worked. Their answer was the cliff, and their version of the leash shrinks the slope's whole length instead of each number on its own, so the direction stays put. They were modest about it: “We regard this work as an investigation of why clipping works. In practice both variants behave similarly.”
+
+Using an AI helper?
+
+Give it this toy's guide.
+
+Lots of people learn with an AI assistant beside them. This guide tells it what you're trying to do, the exact code and the science, and asks it to help you find the answer rather than hand it over.
+
+Paste this link into your assistant
+https://toybox.therealcat.ai/cliffs/agents.md
+
+Copy the link
+Read the guide
+·
+Source on GitHub
+
+That's the newest toy
+Back to all toys
+
+Chapter 4 · Deep Learning: Principles and Training Algorithms
+
+4.1
+Why Go Deep?
+coming
+4.2
+The Fading Signal
+coming
+4.3
+Cliffs and Valleys
+you're here
+4.4
+Dying ReLUs
+coming
+4.5
+Skip the Queue
+coming
+4.6
+The Optimizer Race
+coming
+4.7
+Newton's Shortcut
+coming
+4.8
+Keep It Steady
+coming

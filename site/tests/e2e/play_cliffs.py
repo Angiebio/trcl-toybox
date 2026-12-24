@@ -1,5 +1,5 @@
 # tests/e2e/play_cliffs.py · play Toy 4.3 end to end in Chromium, the way a learner would.
-# v0.1 · 23DEC2026 · Flame Johnson
+# v0.2 · 23DEC2026 · Flame Johnson (v0.2: the leash slider runs short to long; Tiptoe needs 0.1 or less)
 # Run: pnpm build, serve dist/ (python -m http.server 4412 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_cliffs.py 4412
 # It prints what a learner would see at each beat; the lines to read are the tour titles, the
@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 PORT = sys.argv[1] if len(sys.argv) > 1 else "4412"
 U = f"http://127.0.0.1:{PORT}"
 RATES = [0.05, 0.1, 0.2, 0.4, 0.6, 0.8, 1, 1.2]
-LEASHES = [0, 30, 10, 5, 3, 2, 1, 0.5, 0.25]
+LEASHES = [0.25, 0.5, 1, 2, 3, 5, 10, 30, 0]
 fails = []
 
 
@@ -87,7 +87,7 @@ with sync_playwright() as p:
     # the challenge, with settings the learner picks
     pg.click("[data-dot]:nth-child(7)"); pg.wait_for_timeout(150)
     check(pg.inner_text("#tour-title") == "Your turn", "the last step is the challenge")
-    plays = [(0.8, 0, "flew"), (0.4, 0, "tiptoe"), (0.8, 0.5, "short"), (0.8, 2, "right")]
+    plays = [(0.8, 0, "flew"), (0.05, 0, "tiptoe"), (0.8, 0.5, "short"), (0.8, 2, "right")]
     for rate, m, key in plays:
         slide(pg, "#rate", RATES.index(rate)); slide(pg, "#leash", LEASHES.index(m))
         s, n = walk(pg)

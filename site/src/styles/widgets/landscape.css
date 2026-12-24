@@ -195,7 +195,8 @@ html.instructor .walk-status { font-size: 30px; }
 @media (prefers-reduced-motion: reduce) {
   .ls__token { transition: none !important; }
 }
-.ht-ring { fill: none; }
+.ht-ring { fill: none; stroke-dasharray: none; }
+.ls-legend .sw.ring-solid { border-top: 2.5px solid var(--orange-lg); }
 .ht-mark circle { fill: var(--orange); stroke: #fff; stroke-width: 1.5; }
 .ht-mark text { font: 700 9px var(--mono); fill: var(--purple); paint-order: stroke; stroke: #fff; stroke-width: 2.5px; }
 .ht-axes text { font: 400 8px var(--mono); fill: var(--ink-soft); }
@@ -207,3 +208,26 @@ html.instructor .walk-status { font-size: 30px; }
 .grid-map td.win { font-weight: 800; color: var(--green-ink); }
 .real-cliff { margin: 16px 0; }
 .real-cliff svg { width: min(100%, 320px); height: auto; }
+
+/* ---------- Toy 4.6: the race ---------- */
+.goal-race { grid-template-columns: minmax(0, 1fr); }
+.race-thumbs { display: flex; gap: 6px; flex-wrap: wrap; }
+.race-thumbs .hill-thumb { width: 52px; height: 52px; }
+.hill-acts span { padding: 7px 10px; font-size: 14px; }
+.read b.hill-name { font-family: var(--sans); font-size: 15px; font-weight: 750; }
+.board { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 0; }
+.board li { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--hair); }
+.board .tok { width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid var(--tok); color: var(--tok); background: #fff; font: 800 11px/23px var(--sans); text-align: center; }
+.board .who b { display: block; font-size: 15px; color: var(--purple); line-height: 1.25; }
+.board .who small { display: block; font: 400 11.5px/1.3 var(--mono); color: var(--ink-soft); }
+.board .what { font: 400 13px/1.35 var(--mono); color: var(--ink); }
+.board li[data-kind="home"] .tok { background: var(--tok); color: #fff; }
+.board li[data-kind="home"] .what { color: var(--green-ink); font-weight: 700; }
+.board li[data-kind="flew"] .what, .board li[data-kind="out"] .what { color: #a65208; }
+.board li[data-winner="true"] { background: rgba(91, 181, 69, .12); }
+.board li[data-winner="true"] .who b::after { content: " · winner"; color: var(--green-ink); font-weight: 800; }
+@media (max-width: 560px) {
+  .board li { grid-template-columns: 30px minmax(0, 1fr); }
+  .board .what { grid-column: 2; }
+  .read b.hill-name { font-size: 13px; }
+}

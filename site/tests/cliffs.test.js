@@ -44,11 +44,11 @@ describe("the hill and its sliders", () => {
     expect(Math.round(found.ratio)).toBe(28);
     expect(HILL.part(PAW)).toBe("plateau");
   });
-  it("has 8 learning rates and 9 leashes, smallest to largest learning rate, longest to shortest leash", () => {
+  it("has 8 learning rates and 9 leashes; both sliders run small to big, and the leash ends at 'off'", () => {
     expect(RATES).toHaveLength(8); expect(LEASHES).toHaveLength(9);
     for (let i = 1; i < RATES.length; i++) expect(RATES[i]).toBeGreaterThan(RATES[i - 1]);
-    for (let i = 2; i < LEASHES.length; i++) expect(LEASHES[i]).toBeLessThan(LEASHES[i - 1]);
-    expect(LEASHES[0]).toBe(0);
+    for (let i = 1; i < LEASHES.length - 1; i++) expect(LEASHES[i]).toBeGreaterThan(LEASHES[i - 1]);
+    expect(LEASHES.at(-1)).toBe(0);
     expect(() => indexOf(RATES, 0.33, "rate")).toThrow(/slider/);
   });
 });
@@ -67,6 +67,18 @@ describe("what every setting does from the paw print (the page's 'What we found'
     expect(found.fewest.arrivedAt).toBe(4);
     expect([found.fewest.rate, found.fewest.max]).toEqual([1, 2]);
   });
+  it("0.05 and 0.1 are never flung from 164 starts around the paw print; 0.2 and 0.4 are, often; 0.6 and up always are", () => {
+    const L = Object.fromEntries(found.luck.map((l) => [l.rate, l.flung]));
+    expect(found.luck[0].of).toBe(164);
+    expect(L[0.05]).toBe(0); expect(L[0.1]).toBe(0);
+    expect(L[0.2]).toBeGreaterThan(20); expect(L[0.4]).toBeGreaterThan(60);
+    for (const r of [0.6, 0.8, 1, 1.2]) expect(L[r]).toBe(164);
+  });
+  it("the long-leash demo cuts a step of about 23 to 8, and she's still flung", () => {
+    expect(Math.round(found.long.wanted)).toBe(23);
+    expect(found.long.allowed).toBe(8);
+    expect(found.long.status).toBe("flew");
+  });
   it("every no-leash fling happens on a step that started on the cliff's face", () => {
     for (const w of found.noLeash.filter((x) => x.status === "flew")) {
       const walk = walkFrom(PAW, w.rate, 0).run();
@@ -78,7 +90,7 @@ describe("what every setting does from the paw print (the page's 'What we found'
   });
   it("tiptoe and short leash mean what they say", () => {
     for (const w of found.walks) {
-      if (w.notes.tiptoe) { expect(w.max).toBe(0); expect(w.status).toBe("arrived"); }
+      if (w.notes.tiptoe) { expect(w.max).toBe(0); expect(w.status).toBe("arrived"); expect(w.rate).toBeLessThanOrEqual(0.1); }
       if (w.notes.short) expect(w.max).toBeLessThan(found.plateau + 1e-9); // only a leash shorter than gentle ground can cut there
     }
   });
@@ -88,7 +100,7 @@ describe("the tour", () => {
   it("never hands over the challenge: no preset gets her home in 8 from the paw print", () => {
     for (const st of STEPS) {
       expect(st.set.paw, st.id).toBe(true);
-      expect(notesFor(walkFrom(PAW, st.set.rate, st.set.leash).run(), st.set.leash).right, st.id).toBe(false);
+      expect(notesFor(walkFrom(PAW, st.set.rate, st.set.leash).run(), st.set.leash, st.set.rate).right, st.id).toBe(false);
     }
   });
   it("sets only values on the sliders and shows only known groups, in 5 to 8 steps", () => {

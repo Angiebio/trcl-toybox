@@ -1,5 +1,8 @@
 // toy.js · the bench for "Cliffs and Valleys": a learning rate and a leash in, a walk past a cliff out.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (reviews/cliffs-v1/): Tiptoe needs the learning rate too; the step's length rule under the
+//   leash names the leash.
+// v0.1: first bench.
 //
 // Practical: one state object, one render(). A walk (widgets/landscape/walker.js, with the leash
 // from leash.js as its optimizer) starts at the paw print, or wherever the learner taps; Step takes
@@ -161,7 +164,7 @@ function render() {
 
   // field notes: from the paw print, with settings the learner chose
   if (state.touched && atPaw()) {
-    const earned = notesFor(walk, state.max);
+    const earned = notesFor(walk, state.max, state.rate);
     for (const n of NOTES) if (earned[n.key]) state.notes[n.key] = true;
     if (Object.values(earned).some(Boolean)) tour.save({ notes: state.notes, ...(state.notes.right ? { solved: true } : {}) });
   }
