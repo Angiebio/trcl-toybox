@@ -1,0 +1,64 @@
+/* styles/widgets/bars-batchnorm.css · Toy 4.8 "Keep It Steady" on the bars widget
+   v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+
+   Practical: the stage is the next neuron's S-curve (an SVG drawn at build time, the things placed
+   by toy.js), its read-outs, and the challenge tracker. A file of its own, so batch 3's other
+   builders and this toy never edit the same lines. The bars rows themselves are bars.css.
+
+   Philosophical: the S is drawn in purple ink and its steep middle in a pale wash: the one place
+   where small differences survive. Nothing else on the stage competes with it. */
+
+.bn-stage { padding: 14px 16px 12px; }
+.bn-s { display: block; width: 100%; max-width: 620px; height: auto; margin: 0 auto; overflow: visible; }
+.bn-s text { font: 400 12px var(--mono); fill: var(--ink-soft); }
+.bn-s .bn-title { font: 700 13px var(--sans); fill: var(--purple); }
+.bn-s .bn-k { font-weight: 700; fill: var(--purple); }
+.bn-s .bn-note { font: italic 650 12px var(--sans); fill: var(--green-ink); }
+.bn-axis { stroke: var(--purple); stroke-width: 1.5; }
+.bn-band { fill: rgba(91, 181, 69, 0.13); }
+.bn-curve { fill: none; stroke: var(--purple); stroke-width: 3; stroke-linecap: round; }
+#bn-things image { transition: x 0.3s, y 0.3s; }
+.bn-read { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--hair); font-size: 15px; }
+.bn-read b { font: 800 19px var(--sans); color: var(--purple); letter-spacing: -0.01em; }
+.bn-read b[data-good="false"] { color: var(--orange-lg); }
+.bn-read b[data-good="true"] { color: var(--green-ink); }
+.bn-read .bn-range b { font: 700 15px var(--mono); }
+.bn-moment { margin-left: auto; font: 400 13px var(--mono); color: var(--ink-soft); }
+.bn-tracker { margin-top: 8px; }
+
+/* the controls */
+.bn-stats { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 8px; font-size: 14.5px; color: var(--ink); }
+.bn-stats b { font: 700 14.5px var(--mono); color: var(--purple); }
+.bn-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.bn-acts .btn { padding: 9px 14px; font-size: 15px; }
+.bn-acts .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.bn-check { display: flex; gap: 10px; align-items: flex-start; font-size: 15.5px; color: var(--purple); font-weight: 650; cursor: pointer; }
+.bn-check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--purple); flex: none; }
+.bn-how { margin-top: 10px; align-items: center; flex-wrap: wrap; }
+.bn-how .k { font-size: 13px; margin-right: 4px; }
+#run-line b { font-family: var(--mono); color: var(--purple); }
+
+/* the goal card's two little S-curves */
+.bn-goal .goal-group { min-width: 0; }
+.bn-goal-s { display: block; width: 150px; height: auto; background: var(--paper); border: 1px solid var(--hair); margin-top: 4px; }
+.bn-goal-cap { display: block; font: 400 12px var(--mono); color: var(--ink-soft); margin-top: 3px; max-width: 150px; }
+.bn-map td:nth-child(2) { overflow-wrap: anywhere; }
+
+@media (prefers-reduced-motion: reduce) {
+  #bn-things image { transition: none; }
+}
+@media (max-width: 960px) {
+  /* the pinned stage: the S, its read-out and the tracker; the caption waits below */
+  .stage.bn-stage { display: block; padding: 6px 10px 8px; }
+  .bn-s { max-height: 30vh; width: auto; max-width: 100%; }
+  .bn-stage > figcaption { display: none; }
+  .bn-read { font-size: 13.5px; margin-top: 2px; padding-top: 4px; gap: 0 12px; }
+  .bn-read b { font-size: 16px; }
+  .bn-tracker { margin-top: 4px; }
+}
+@media (max-width: 560px) {
+  .bn-moment { margin-left: 0; }
+  .bn-goal-s, .bn-goal-cap { width: 130px; max-width: 130px; }
+}
+html.instructor .bn-read { font-size: 19px; }
+html.instructor .bn-read b { font-size: 24px; }

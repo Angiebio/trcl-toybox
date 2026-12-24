@@ -1,0 +1,29 @@
+/* styles/widgets/bars-checks.css · the challenge tracker and numbered challenge rows, for the bars toys
+   v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+
+   Practical: the same tracker (ticks under the stage) and numbered rows the plane toys use
+   (plane.css), for Toys 4.8 and 12.3, which don't load the plane's styles. Same look, so a learner
+   moving between toys meets the same checklist.
+   Philosophical: a tick is a promise kept. It should look the same wherever it's earned. */
+
+.tracker { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 8px; font: 400 13px var(--mono); color: var(--ink-soft); }
+.tracker .k { font-weight: 700; color: var(--purple); }
+a.k { text-decoration: underline; text-underline-offset: 3px; }
+.tick { display: inline-flex; align-items: center; gap: 5px; }
+.tick i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--ink-soft); background: #fff; font: 900 12px/15px var(--sans); text-align: center; font-style: normal; color: var(--green-ink); }
+.tick[data-done="true"] i { border-color: var(--green-lg); }
+.tick[data-done="true"] i::after { content: "\2713"; }
+.tracker b { margin-left: auto; font: 700 14px var(--mono); color: var(--purple); }
+.trow.num-row { grid-template-columns: 48px minmax(0, 1fr) 44px; }
+.trow .num { font: 900 30px var(--sans); color: var(--purple); text-align: center; }
+.trow .how { font-size: 15px; color: var(--ink); margin-top: 2px; }
+/* a challenge not done yet isn't a mistake: keep its mark neutral */
+.trow.num-row[data-right="false"] .check { color: var(--ink-soft); }
+@media (max-width: 960px) {
+  .tracker { justify-content: center; margin-top: 4px; }
+  .tracker b { margin-left: 4px; }
+}
+@media (max-width: 560px) {
+  .tracker > .k { display: none; }
+  .tracker { gap: 4px 8px; }
+}
