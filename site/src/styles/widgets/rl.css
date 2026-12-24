@@ -126,6 +126,7 @@
   .rl-long { display: none; }
   .rl-short { display: inline; }
   .rl-status p small, .rl-stage .rl-meta { display: none; }
+  .rl-pop { top: 14px; }
   .rl-jar__btn { max-width: 60px; }
   .rl-bar { height: 44px; }
   .rl-bar__true span { font-size: 10px; top: -16px; }

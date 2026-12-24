@@ -179,8 +179,8 @@ function render() {
   const L = state.log[trips - 1];
   const lp = state.lastPay;
   need("#status").innerHTML = state.moves > 0
-    ? `Trip ${trips + 1}, move ${state.moves}: paid ${fmt(state.paid)} so far.<small>Last move paid ${fmt(lp.r, 2)}${lp.ate ? " (she ate!)" : lp.hint > 0 ? " (hint)" : lp.hint < 0 ? " (hint, charged)" : ""}. ${state.habit ? "Her habit: no exploring." : "Learning: exploring one move in five."}</small>`
-    : L ? `Trip ${trips} ${L.end === "B" ? "ended at the bowl: she ate" : "ended in a nap: no treats eaten"}. Pay: ${fmt(L.paid)}.<small>${state.habit ? "Her habit: no exploring." : "Learning: exploring one move in five."}</small>`
+    ? `Trip ${trips + 1}, move ${state.moves}: paid ${fmt(state.paid)} so far.<small>Last move paid ${fmt(lp.r, 2)}${lp.ate ? " (she ate!)" : lp.hint > 0 ? " (hint)" : lp.hint < 0 ? " (hint, charged)" : ""}. ${state.habit ? "Her habit: no exploring, no learning, just watching." : "Learning: exploring one move in five."}</small>`
+    : L ? `Trip ${trips} ${L.end === "B" ? "ended at the bowl: she ate" : "ended in a nap: no treats eaten"}. Pay: ${fmt(L.paid)}.<small>${state.habit ? "Her habit: no exploring, no learning, just watching." : "Learning: exploring one move in five."}</small>`
     : `A brand-new Siggy at the door.<small>She knows nothing yet. Press Step, Play or Fast-forward.</small>`;
   need("#t-trips").textContent = String(trips);
   need("#t-ate").textContent = recent.length ? `${ate} of ${recent.length}` : "–";
