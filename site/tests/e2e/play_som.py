@@ -1,5 +1,6 @@
 # tests/e2e/play_som.py · play Toy 12.6 end to end in Chromium: train, step, read, hurry, untwist.
-# v0.1 · 24DEC2026 · Flame Johnson (somrec builder)
+# v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
+#   v0.2: the challenge keeps the hurried map; the shelf's "again" button; v0.2's words.
 # Run: pnpm build, serve dist/ (python -m http.server 4437 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_som.py 4437
 # It walks the tour, trains and steps maps, reads squares by tap and by keyboard, makes two maps
@@ -64,7 +65,8 @@ with sync_playwright() as p:
     for _ in range(3): pg.click("#step")
     wait_text(pg, "#t-now", "^3$")
     st = pg.inner_text("#status")
-    check(st.startswith("Crayon:") and "Best match: row" in st and "moved 0.50 of the way" in st, f"Step shows one crayon and its pull: {st}")
+    check(st.startswith("Crayon:") and "Best match: row" in st and "went 0.50 of its way" in st and "of its own way" in st, f"Step shows one crayon and its pull: {st}")
+    check(pg.inner_text("#reach-now") == "5.0" and pg.inner_text("#pull-now") == "0.50", "the reach and pull shown are the step just taken")
     check(pg.inner_text("#train") == "Keep going", "after stepping, Train says Keep going")
     check(pg.eval_on_selector(".som-reach", "g => g.style.display !== 'none'"), "the reach circle shows after a step")
 
@@ -79,7 +81,7 @@ with sync_playwright() as p:
     train_done(pg)
 
     pg.click("#tour-next"); wait_text(pg, "#tour-step", "Step 4 of 7")
-    check(tw(pg) == 0 and "orange bottom left" in pg.inner_text("#layout-read"), f"step 4: map no. 1, trained, no twisted crayons: {pg.inner_text('#layout-read')}")
+    check(tw(pg) == 0 and "orange toward the top right" in pg.inner_text("#layout-read") and "corner squares themselves" in pg.inner_text("#layout-read"), f"step 4: map no. 1, trained, no twisted crayons: {pg.inner_text('#layout-read')}")
     pg.click('#map td[data-i="0"]')
     wait_text(pg, "#pick-read", "^Row 1, column 1:")
     check("Home to" in pg.inner_text("#pick-read") and "pink" in pg.inner_text("#pick-read"), f"tapping a square reads it: {pg.inner_text('#pick-read')}")
@@ -91,7 +93,7 @@ with sync_playwright() as p:
     check(pg.is_visible("#newmap") and pg.is_visible('[data-group="shelf"]'), "step 5 brings out New map and the shelf")
     pg.click("#newmap"); wait_text(pg, "#seed-now", "^2$")
     train_done(pg)
-    check(tw(pg) == 0 and "orange top left" in pg.inner_text("#layout-read"), f"map no. 2 is sorted too, orange somewhere else: {pg.inner_text('#layout-read')}")
+    check(tw(pg) == 0 and "orange toward the top left" in pg.inner_text("#layout-read"), f"map no. 2 is sorted too, orange somewhere else: {pg.inner_text('#layout-read')}")
     check(pg.get_attribute('[data-item="two"]', "data-done") == "false", "one map of your own isn't two right answers yet")
     pg.click("#newmap"); wait_text(pg, "#seed-now", "^3$")
     train_done(pg)
@@ -99,25 +101,22 @@ with sync_playwright() as p:
     check(pg.locator("#shelf li").count() >= 3, f"the shelf holds the maps ({pg.locator('#shelf li').count()})")
 
     pg.click("#tour-next"); wait_text(pg, "#tour-step", "Step 6 of 7")
-    check(pg.is_visible('[data-group="dials"]') and pg.inner_text("#seed-now") == "4", "step 6 brings out the dials, on map no. 4")
+    check(pg.is_visible('[data-group="dials"]') and pg.inner_text("#seed-now") == "10", "step 6 brings out the dials, on map no. 10")
     set_range(pg, "#order", "Home")
     wait_text(pg, "#order-out", "^10 steps$")
     train_done(pg)
     n = tw(pg)
-    check(n >= 10 and pg.get_attribute('[data-item="twisted"]', "data-done") == "true", f"hurried to 10 steps, map no. 4 twists ({n} crayons): ticked")
+    check(n >= 10 and pg.get_attribute('[data-item="twisted"]', "data-done") == "true", f"hurried to 10 steps, map no. 10 twists ({n} crayons): ticked")
     check(pg.locator(".som-twists line.ink").count() > 0, "dark lines join the twisted crayons' best squares")
     check("puzzled" in (pg.get_attribute("#tour-face", "src") or "") or "blep" in (pg.get_attribute("#tour-face", "src") or ""), "Siggy reacts to the twisted map")
 
     pg.click("#tour-next"); wait_text(pg, "#tour-step", "Step 7 of 7")
-    check(pg.inner_text("#tour-title") == "Your turn" and pg.inner_text("#seed-now") == "7", "the challenge step, on map no. 7")
-    check(pg.inner_text("#order-out") == "1,000 steps", "the preset puts the dials back")
-    set_range(pg, "#order", "Home")
-    train_done(pg)
-    check(tw(pg) >= 10, f"map no. 7 hurried twists ({tw(pg)})")
+    check(pg.inner_text("#tour-title") == "Your turn" and pg.inner_text("#seed-now") == "10", "the challenge step keeps the hurried map no. 10")
+    check(pg.inner_text("#order-out") == "10 steps" and tw(pg) >= 10, "and its dials and its twists")
     set_range(pg, "#order", "Home", presses=6)
     wait_text(pg, "#order-out", "^1,000 steps$")
     train_done(pg)
-    check(tw(pg) == 0 and pg.get_attribute('[data-item="untwisted"]', "data-done") == "true", "the same map no. 7, slower: untwisted, ticked")
+    check(tw(pg) == 0 and pg.get_attribute('[data-item="untwisted"]', "data-done") == "true", "the same map no. 10, slower: untwisted, ticked")
     check(pg.inner_text("#goal-count") == "3 of 3" and "All three" in pg.inner_text("#challenge-status"), f"all three found: {pg.inner_text('#goal-count')}")
     check("blep" in (pg.get_attribute("#tour-face", "src") or ""), "Siggy bleps at the find")
 
@@ -128,6 +127,9 @@ with sync_playwright() as p:
     pg.keyboard.press("ArrowDown")
     wait_text(pg, "#pick-read", "^Row 2, column 1:")
     check(True, "arrow keys move the square being read")
+    pg.click("#newmap"); wait_text(pg, "#seed-now", "^11$")
+    pg.click('#shelf [data-again="10"]'); wait_text(pg, "#seed-now", "^10$")
+    check(pg.inner_text("#t-now") == "0", "the shelf brings map no. 10 back, messy, to train again")
     set_range(pg, "#start", "Home")
     wait_text(pg, "#start-out", "^1 square$")
     check(pg.inner_text("#t-now") == "0", "moving a dial starts the map again from its messy start")

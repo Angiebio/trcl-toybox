@@ -36,6 +36,7 @@
 .som-net__svg { display: block; width: 100%; height: auto; background: var(--paper); border: 1px solid var(--hair); }
 .som-net .frame { fill: none; stroke: var(--hair); }
 .som-net .ax { font: 400 10.5px var(--mono); fill: var(--ink-soft); }
+.som-net .ax.lg { font-size: 9px; fill: var(--purple); }
 .som-net .data circle { stroke: rgba(29, 11, 38, .25); stroke-width: .5; }
 .som-net .data circle.marked { stroke: var(--night); stroke-width: 1.8; r: 4.2px; }
 .som-net .lines line { stroke: var(--purple); stroke-width: 1.1; opacity: .6; }

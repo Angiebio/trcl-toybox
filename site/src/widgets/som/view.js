@@ -1,6 +1,7 @@
 // widgets/som/view.js · the self-organizing map widget's pictures: the map as squares, the map as
 // a net over its data, and the schedule of reach and pull.
-// v0.1 · 24DEC2026 · Flame Johnson (somrec builder)
+// v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
+//   v0.2 (reviews/som-v1/): the net carries its own legend (`legend`), since a phone hides captions.
 //
 // Practical: three views, each built once into a root element and redrawn with draw():
 //
@@ -13,7 +14,7 @@
 //                                                      from a crayon's best square to its runner-up).
 //                                                      Tap a square, or focus the table and use the
 //                                                      arrow keys, to pick one: onPick(i).
-//   createNet(root, { side, data, axes, ariaLabel })   the same map drawn the way Kohonen drew his:
+//   createNet(root, { side, data, axes, ariaLabel, legend })  the same map drawn the way Kohonen drew his:
 //     .draw({ map, best, marked })                     each square a knot at two of its numbers
 //                                                      (axes, e.g. red across and blue up), tied to
 //                                                      its grid neighbors; the data as small dots in
@@ -141,7 +142,7 @@ export function createColorMap(root, { side = 10, onPick, caption = "The map" } 
 
 // ---------- the map as a net over its data ----------
 const NW = 260, NP = 22;
-export function createNet(root, { side = 10, data = [], axes = [0, 2], ariaLabel = "The map as a net" } = {}) {
+export function createNet(root, { side = 10, data = [], axes = [0, 2], ariaLabel = "The map as a net", legend = "" } = {}) {
   if (!root) throw new Error("som: createNet needs a root element");
   root.classList.add("som-net");
   root.replaceChildren();
@@ -152,6 +153,7 @@ export function createNet(root, { side = 10, data = [], axes = [0, 2], ariaLabel
   tx.textContent = "more red \u2192";
   const ty = el("text", { x: 6, y: NP - 7, class: "ax" }, svg);
   ty.textContent = "\u2191 more blue";
+  if (legend) { const lg = el("text", { x: NW - NP, y: NP - 7, "text-anchor": "end", class: "ax lg" }, svg); lg.textContent = legend; }
   const gData = el("g", { class: "data" }, svg);
   const dots = data.map((d) => el("circle", { cx: X(d[axes[0]]).toFixed(1), cy: Y(d[axes[1]]).toFixed(1), r: 2.4, fill: css(d) }, gData));
   const gLines = el("g", { class: "lines" }, svg);

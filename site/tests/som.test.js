@@ -1,6 +1,8 @@
 // tests/som.test.js · the self-organizing map and every promise the "A Map That Sorts Itself" page
 // makes.
-// v0.1 · 24DEC2026 · Flame Johnson (somrec builder)
+// v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
+//   v0.2: squares start at the crayons' green; hurrying to 20 steps sorts none of 200; the
+//   challenge step keeps the learner's map; the caveat that identical squares score zero.
 // Practical: the map's math (best two, the step, the schedule, what touches, what's twisted); the
 // stepper makes exactly train()'s draws; the crayon box; how a layout is read (all eight turnings
 // and flippings of a perfect map read as eight different layouts); the challenge's judge; each
@@ -40,7 +42,7 @@ const transform = (map, f) => Array.from({ length: N }, (_, i) => { const [r, c]
 describe("the map (som.js)", () => {
   it("finds the best match and the runner-up, the same as sorting every square by distance", () => {
     for (let s = 1; s <= 30; s++) {
-      const rand = seeded(s), map = randomMap(rand), x = [rand(), rand(), rand()];
+      const rand = seeded(s), map = randomMap(rand, 0.5), x = [rand(), 0.5, rand()];
       const order = map.map((m, i) => [gap2(m, x), i]).sort((a, b) => a[0] - b[0]);
       const { best, second, gap } = bestTwo(map, x);
       expect(best).toBe(order[0][1]);
@@ -49,7 +51,7 @@ describe("the map (som.js)", () => {
     }
   });
   it("a step moves the best match exactly `pull` of the way, a square `reach` away exp(−½) ≈ 0.61 as far, and farther squares less", () => {
-    const rand = seeded(5), map = randomMap(rand), before = map.map((c) => [...c]);
+    const rand = seeded(5), map = randomMap(rand, 0.5), before = map.map((c) => [...c]);
     const x = [0.9, 0.5, 0.1], reach = 3, pull = 0.4;
     const best = step(map, x, reach, pull);
     const moved = (i) => (map[i][0] - before[i][0]) / (x[0] - before[i][0]);
@@ -96,13 +98,21 @@ describe("the map (som.js)", () => {
     [m[0], m[99]] = [m[99], m[0]];
     expect(twisted(m, BOX).length).toBeGreaterThan(0);
   });
+  it("the page's caveat holds: a map of 100 identical squares scores zero too (ties go to squares 0 and 1)", () => {
+    const flat = Array.from({ length: N }, () => [0.5, GREEN / 255, 0.5]);
+    expect(twisted(flat, BOX)).toEqual([]);
+  });
+  it("the messy start has the crayons' green in every square", () => {
+    const run = newRun(3, DEFAULTS);
+    for (const c of run.map) expect(c[1] * 255).toBeCloseTo(GREEN, 9);
+  });
   it("the page's stepper makes exactly the draws train() makes", () => {
     for (const [seed, dials] of [[1, DEFAULTS], [4, { start: 5, order: 20 }], [9, { start: 1, order: 100 }]]) {
       const run = newRun(seed, dials);
       while (!run.done) run.next();
       expect(run.t).toBe(totalSteps(dials));
       const rand = seeded(seed);
-      const direct = train(randomMap(rand), BOX, dials, rand);
+      const direct = train(randomMap(rand, GREEN / 255), BOX, dials, rand);
       expect(run.map).toEqual(direct);
       expect(trainMap(seed, dials)).toEqual(direct);
     }
@@ -159,15 +169,15 @@ describe("the page's claims about many maps (claims.js)", () => {
     expect(Math.min(...counts)).toBeGreaterThanOrEqual(10); // "equally probable", roughly: no layout is rare
   });
   it("hurrying or starting small twists most maps (the numbers Siggy and the page give)", () => {
-    expect(h20.tidy).toBe(2);                 // step "hurry": "only 2 came out with no twisted crayons"
+    expect(h20.tidy).toBe(0);                 // step "hurry": "not one came out with no twisted crayons"
     expect(h10.tidy).toBe(0);
     expect(small.tidy).toBeLessThanOrEqual(20);
     expect(h10.twistedMaps).toBeGreaterThan(150);
     expect(small.twistedMaps).toBeGreaterThan(80);
   });
-  it("the textbook's edge-only count scores every sorted default map above zero", () => {
-    expect(d.edgeOnlyMin).toBeGreaterThanOrEqual(1);
+  it("the textbook's edge-only count scores half the sorted default maps above zero", () => {
     expect(d.edgeOnlyHalf).toBeGreaterThan(0);
+    expect(d.tidy).toBe(d.n); // while not one has a twisted crayon with corners counted
   });
   it("every map number from 1 to 40 can be twisted by the dials and untwisted by the usual ones", () => {
     for (let seed = 1; seed <= 40; seed++) {
@@ -185,7 +195,8 @@ describe("the tour (steps.js)", () => {
     expect(STEPS.length).toBeLessThanOrEqual(8);
     for (const s of STEPS) {
       for (const g of s.show) expect(SHOW_ALL).toContain(g);
-      expect(Object.keys(s.set).sort()).toEqual(["seed", "trained"]);
+      if (s.set.keep) expect(s.set).toEqual({ keep: true });   // the challenge keeps the learner's map
+      else expect(Object.keys(s.set).sort()).toEqual(["seed", "trained"]);
       if (s.focus) expect(s.show).toContain(s.focus);
     }
     // "net" shows the net picture (toy.js sets data-net on the bench); the rest are page parts
@@ -193,7 +204,7 @@ describe("the tour (steps.js)", () => {
   });
   it("no preset earns a tick: a preset's map is never the learner's own", () => {
     const p = newProgress();
-    for (const s of STEPS) {
+    for (const s of STEPS.filter((x) => !x.set.keep)) {
       const v = verdict(trainMap(s.set.seed, DEFAULTS));
       expect(judge(p, { seed: s.set.seed, count: v.count, key: v.key, layoutOk: v.layoutOk, own: false })).toEqual([]);
     }
@@ -209,12 +220,14 @@ describe("the tour (steps.js)", () => {
     expect(v1.count).toBe(0);                                        // step "check": "none of my 200 crayons is twisted"
     expect(byId("check").set).toEqual({ seed: 1, trained: true });
     const orange1 = v1.layout.corners.find((c) => c.name === "orange").where;
-    expect(orange1).toBe("bottom left");
-    expect(byId("many").say).toContain("Map no. 1 put orange in its bottom-left corner");
+    expect(orange1).toBe("top right");
+    expect(byId("many").say).toContain("Map no. 1 put orange toward its top-right corner");
     expect(byId("many").set).toEqual({ seed: 1, trained: true });
     const orange2 = verdict(trainMap(2, DEFAULTS)).layout.corners.find((c) => c.name === "orange").where;
     expect(orange2).not.toBe(orange1);                               // New map from no. 1 is no. 2: orange moves
-    expect(byId("hurry").say).toContain("only 2 came out");
+    expect(byId("hurry").say).toContain("not one came out");
+    expect(byId("step").task).toContain("about 61% as large a share of its way");
+    expect(byId("challenge").set).toEqual({ keep: true });
     expect(byId("hurry").say).toContain("Of 200 maps");
     expect(byId("challenge").say).toContain(`at least ${TWIST_MIN} crayons`);
   });
@@ -249,6 +262,6 @@ describe("the page and the AI-helper guide", () => {
     for (const jargon of ["self-organizing", "neuron", "vector", "Kohonen"]) expect(goal).not.toContain(jargon);
   });
   it("the code the page shows is short and readable: lines under 72 characters", () => {
-    for (const line of code.split("\n")) expect(line.length, line).toBeLessThanOrEqual(72);
+    for (const line of code.split(/\r?\n/)) expect(line.length, line).toBeLessThanOrEqual(72);
   });
 });

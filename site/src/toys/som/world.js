@@ -46,7 +46,7 @@ export const totalSteps = (dials) => dials.order + FINE;
 /** A map you can step through, one crayon at a time (the same draws as som.js's train). */
 export function newRun(seed, dials) {
   const rand = seeded(seed);
-  const map = randomMap(rand);
+  const map = randomMap(rand, GREEN / 255);
   const total = totalSteps(dials);
   let t = 0;
   return {
@@ -69,7 +69,7 @@ export function newRun(seed, dials) {
 /** A map trained all the way, straight from som.js (what the page's claims use). */
 export function trainMap(seed, dials) {
   const rand = seeded(seed);
-  return train(randomMap(rand), BOX, dials, rand);
+  return train(randomMap(rand, GREEN / 255), BOX, dials, rand);
 }
 
 /** How many crayons call each square home (it's their best match). */

@@ -1,6 +1,9 @@
 // toy.js · the bench for "A Map That Sorts Itself": a messy map, a box of crayons, and the rule
 // that sorts one into the other.
-// v0.1 · 24DEC2026 · Flame Johnson (somrec builder)
+// v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
+//   v0.2 (reviews/som-v1/): a neighbor closes a share of its own gap; the reach and pull shown are
+//   the last step's; corner squares read apart from the layout; a shelf map can be used again; the
+//   challenge keeps the learner's map; a preset's map says it isn't the learner's yet.
 //
 // Practical: one run at a time (world.js's newRun, the same draws as som.js's train). Train
 // animates it (all at once if the reader prefers less motion); Step shows one crayon, its best
@@ -63,7 +66,10 @@ const mapView = createColorMap(need("#map"), {
   caption: "The map: 10 rows of 10 squares. Each square is named for the nearest of 27 named colors.",
   onPick: (i) => { state.picked = i; if (!state.running) tour.draw(); else readPick(); },
 });
-const netView = createNet(need("#net"), { side: SIDE, data: BOX, axes: [0, 2], ariaLabel: "The map as a net over the crayons" });
+const netView = createNet(need("#net"), {
+  side: SIDE, data: BOX, axes: [0, 2], legend: "knot = square · dot = crayon",
+  ariaLabel: "The map as a net: each square is a knot placed by its red (across) and blue (up), tied to its grid neighbors; the dots are the crayons.",
+});
 const sched = createSchedule(need("#sched"), { schedule, maxReach: START.max, maxPull: 0.5 });
 
 // ---------- runs ----------
@@ -135,21 +141,26 @@ const EARNED = {
 };
 const corner = (layout, name) => layout.corners.find((c) => c.name === name)?.where;
 function doneWords(v) {
-  if (v.tidy) return `Done: none of the ${BOX.length} crayons is twisted.${v.layoutOk ? ` Orange landed ${corner(v.layout, "orange")}.` : ""}`;
+  if (v.tidy) return `Done: none of the ${BOX.length} crayons is twisted.${v.layoutOk ? ` Orange is toward the ${corner(v.layout, "orange")}.` : ""}`;
   return `Done: ${v.count} of ${BOX.length} crayons are twisted.${v.count >= TWIST_MIN ? " Look for the folds in the net." : ""}`;
 }
+// A square at grid distance d closes pull × exp(−d²/2·reach²) of ITS OWN gap to the crayon, so
+// the words give shares of each square's way, never "as far as the best match" (GPT's catch).
 function stepWords(s) {
   if (!s) return "";
   const c = BOX[s.k], [r, , b] = rgb255(c);
   const ring = s.pull * Math.exp(-0.5);
-  return `Crayon: ${nameOf(c)} (red ${r}, blue ${b}). Best match: ${where(s.best)}. It moved ${f2(s.pull)} of the way; squares on the circle, ${f1(s.reach)} away, moved ${f2(ring)}.`;
+  return `Crayon: ${nameOf(c)} (red ${r}, blue ${b}). Best match: ${where(s.best)}; its color went ${f2(s.pull)} of its way to the crayon. A square on the circle, ${f1(s.reach)} squares off, went ${f2(ring)} of its own way.`;
 }
 
 function readPick() {
   const map = state.run.map, i = state.picked;
   const h = homes(map)[i];
-  need("#pick-read").textContent = `${where(i)[0].toUpperCase()}${where(i).slice(1)}: ${say(map[i])}. Home to ${h} ${h === 1 ? "crayon" : "crayons"}.`;
+  const home = h === 0 ? "Home to no crayons: none is closest to it, and its neighbors' pulls set its color." : `Home to ${h} ${h === 1 ? "crayon" : "crayons"}.`;
+  need("#pick-read").textContent = `${where(i)[0].toUpperCase()}${where(i).slice(1)}: ${say(map[i])}. ${home}`;
 }
+const CORNERS = [[0, "top left"], [SIDE - 1, "top right"], [N - SIDE, "bottom left"], [N - 1, "bottom right"]];
+const cornerWords = (map) => CORNERS.map(([i, w]) => `${w} ${nameOf(map[i])}`).join(", ");
 
 // ---------- render ----------
 function render() {
@@ -192,16 +203,17 @@ function render() {
   need("#seed-now").textContent = String(state.seed);
   need("#t-now").textContent = n0(r.t);
   need("#t-total").textContent = n0(r.total);
-  const now = schedule(Math.min(r.t, r.total - 1), state.dials);
+  // the reach and pull shown are the last step's, so they match the words under the map
+  const now = s && !r.done ? { reach: s.reach, pull: s.pull } : schedule(Math.min(r.t, r.total - 1), state.dials);
   need("#reach-now").textContent = f1(now.reach);
   need("#pull-now").textContent = f2(now.pull);
   need("#tw-now").textContent = String(v.count);
   bench.dataset.result = state.verdict ? (state.verdict.tidy ? "tidy" : state.verdict.count >= TWIST_MIN ? "twisted" : "some") : "";
   const status = need("#status");
   if (state.running) status.textContent = `Training: step ${n0(r.t)}, reach ${f1(now.reach)}, pull ${f2(now.pull)}.`;
-  else if (state.verdict) status.textContent = doneWords(state.verdict);
+  else if (state.verdict) status.textContent = doneWords(state.verdict) + (!state.own && (free || tour.step.id === "challenge") ? " (A tour map: move a dial or press New map to make one yours.)" : "");
   else if (s) status.textContent = stepWords(s);
-  else status.textContent = `Map no. ${state.seed}, messy: every square a random color. Press Train${show.includes("step") ? " or Step" : ""}.`;
+  else status.textContent = `Map no. ${state.seed}, messy: every square a random mix of red and blue. Press Train${show.includes("step") ? " or Step" : ""}.`;
   const trainBtn = need("#train");
   trainBtn.textContent = state.running ? "Pause" : state.paused ? "Keep going" : r.done ? "Train again" : "Train";
   trainBtn.setAttribute("aria-pressed", String(state.running));
@@ -211,8 +223,10 @@ function render() {
   need("#codes").checked = state.showCodes;
   need("#show-twists").checked = state.showTwists;
   need("#layout-read").textContent = state.verdict
-    ? (state.verdict.layoutOk ? `Its corners: ${layoutWords(state.verdict.layout)}.` : "Its corners don't line up with the box's four corners: red and blue grow the same way.")
-    : "When the map is trained, its four corners are read here.";
+    ? (state.verdict.layoutOk
+      ? `Its layout, from which way red and blue grow across it: ${layoutWords(state.verdict.layout).replace(/(top|bottom) (left|right)/g, "toward the $1 $2")}. The corner squares themselves: ${cornerWords(map)}.`
+      : `Red and blue grow the same way across this map, so it has no layout by corners. Its corner squares: ${cornerWords(map)}.`)
+    : "When the map is trained, its layout and its corner squares are read here.";
   sched.draw({ dials: state.dials, total: r.total, t: r.t });
   need("#sched-now").textContent = `Step ${n0(r.t)} of ${n0(r.total)}: reach ${f1(now.reach)} squares, pull ${f2(now.pull)}.`;
   need("#start").value = String(state.dials.start);
@@ -263,7 +277,12 @@ function drawShelf() {
     head.textContent = `Map no. ${m.seed}`;
     txt.append(head, ` · start ${m.dials.start}, ordering ${n0(m.dials.order)} · ${m.count ? `${m.count} twisted` : "none twisted"}`, document.createElement("br"),
       m.ok ? `orange ${corner(m.layout, "orange")}, pink ${corner(m.layout, "pink")}` : "not laid out by corners");
-    li.append(cv, txt);
+    // bring this map number back, with the dials as they are now: the way to untwist a map
+    const again = document.createElement("button");
+    again.type = "button"; again.className = "link-btn"; again.dataset.again = String(m.seed);
+    again.textContent = `Map no. ${m.seed} again`;
+    again.setAttribute("aria-label", `Use map number ${m.seed} again, with the dials as they are now`);
+    li.append(cv, txt, again);
     li.dataset.tidy = String(m.count === 0);
     ol.append(li);
   }
@@ -291,6 +310,7 @@ function saveProgress() {
 // ---------- a tour step's presets ----------
 function apply(step) {
   const set = step.set || {};
+  if (set.keep) { if (!state.run) fresh(); return; } // the learner's map, dials and credit stay
   state.seed = set.seed ?? state.seed;
   state.dials = { ...DEFAULTS };
   state.own = false;
@@ -325,6 +345,15 @@ need("#order").addEventListener("input", (e) => {
   state.own = true;
   fresh();
   tour.draw();
+});
+need("#shelf").addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-again]");
+  if (!b) return;
+  state.seed = Number(b.dataset.again);
+  state.own = true;
+  fresh();
+  tour.draw();
+  need("#announce").textContent = `Map no. ${state.seed} again, from its messy start, with the dials as they are now. Press Train.`;
 });
 need("#codes").addEventListener("change", (e) => { state.showCodes = e.target.checked; tour.draw(); });
 need("#show-twists").addEventListener("change", (e) => { state.showTwists = e.target.checked; tour.draw(); });

@@ -1,14 +1,17 @@
 // som.js · a self-organizing map that sorts colors: the code Toy 12.6
 // runs, as the page shows it.
-// v0.1 · 24DEC2026 · Flame Johnson (somrec builder)
+// v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
+//   v0.2: squares start with the crayons' green (reviews/som-v1/).
 //
 // Practical: the map is SIDE × SIDE squares. Each square holds a color
-// as [red, green, blue], each from 0 to 1. Training shows the map one
-// crayon at a time. The square whose color is closest (the best match)
-// moves part of the way toward the crayon, and so do its neighbors on
-// the grid, less the farther away they are. Early on the pull is strong
-// and reaches far; later it is gentle and reaches only next door
-// (Kohonen's two phases: ordering, then fine-tuning).
+// as [red, green, blue], each from 0 to 1. The squares never move;
+// their colors do. Training shows the map one crayon at a time. The
+// square whose color is closest (the best match) changes its color a
+// share of the way toward the crayon; its neighbors on the grid each
+// change a smaller share of their own way, smaller the farther they
+// are. Early on the pull is strong and reaches far; later it's gentle
+// and reaches mostly next door (Kohonen's two phases: ordering, then
+// fine-tuning).
 //
 // Philosophical: nobody tells the map where any color goes. The order
 // comes from one small rule, applied thousands of times: be a little
@@ -22,9 +25,11 @@ export const PULL = [0.5, 0.05, 0.01];
 const row = (i) => Math.floor(i / SIDE);
 const col = (i) => i % SIDE;
 
-/** A map of random colors: the messy start. */
-export function randomMap(rand) {
-  return Array.from({ length: N }, () => [rand(), rand(), rand()]);
+/** The messy start: red and blue at random, green as given (the
+ *  crayons' green, so a square differs from them only where they
+ *  differ from each other). */
+export function randomMap(rand, green) {
+  return Array.from({ length: N }, () => [rand(), green, rand()]);
 }
 
 /** How far apart two colors are, squared (in red, green and blue). */
