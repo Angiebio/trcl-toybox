@@ -61,6 +61,8 @@ export function createTour({ steps, storageKey, apply, render, card }) {
     need("#tour-back").textContent = t.mode === "free" ? "Back to the tour" : "Back";
     need("#tour-next").hidden = t.mode === "free";
     need("#tour-next").textContent = t.step === steps.length - 1 ? "Free play" : "Next";
+    // On the last step Next already says "Free play", so the skip link would only repeat it.
+    need("#tour-free").hidden = t.mode === "free" || t.step === steps.length - 1;
     document.querySelectorAll("[data-dot]").forEach((d, i) => { d.dataset.on = String(t.mode === "tour" && i === t.step); });
     const bench = $("[data-bench]");
     if (bench) bench.dataset.mode = t.mode;
@@ -90,7 +92,14 @@ export function createTour({ steps, storageKey, apply, render, card }) {
   need("#tour-back").addEventListener("click", back);
   need("#tour-free").addEventListener("click", () => free(user));
   document.querySelectorAll("[data-dot]").forEach((d, i) => d.addEventListener("click", () => goto(i, user)));
-  $("#reset")?.addEventListener("click", () => goto(0, user));
+  // "Start the tour again" sits below the bench; on a wide screen, bring the toy back into view
+  // (the landscape builder's catch, 23 Dec). Phones already pin the stage, so they're left alone.
+  $("#reset")?.addEventListener("click", () => {
+    goto(0, user);
+    const bench = $("[data-bench]");
+    if (bench && !matchMedia("(max-width: 960px)").matches && bench.getBoundingClientRect().top < 0)
+      bench.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+  });
   document.addEventListener("keydown", (e) => {
     if (!document.documentElement.classList.contains("instructor") || e.target.matches("input, button, select, textarea")) return;
     if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); next(); }

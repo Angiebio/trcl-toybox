@@ -1,0 +1,187 @@
+/* styles/widgets/curves.css · the curves widget, and the toys built on it (1.4 activations, 1.6 loss)
+   v0.1 · 23DEC2026 · Flame Johnson
+
+   Practical: the widget part (.curves*) is generic: any page that calls createCurves() imports this
+   file. Curve colors come from a tone class (tone-purple, -orange, -green, -lilac, -gold) setting
+   --tone; dashes from .is-dashed, so a curve is never told apart by color alone. Below the widget
+   are the bench pieces Toys 1.4 and 1.6 share (cv-*), then each toy's own bits.
+
+   Philosophical: a graph in a lab notebook is ink on graph paper. The curve is the ink, the dot is
+   where the experiment is right now, and the green dash is the one annotation that matters. */
+
+/* ---------- the widget ---------- */
+.curves { display: block; width: 100%; height: auto; overflow: visible; cursor: ew-resize; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.curves:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+.tone-purple { --tone: var(--purple); }
+.tone-orange { --tone: var(--orange-lg); }
+.tone-green { --tone: var(--green-lg); }
+.tone-lilac { --tone: #7a5c8e; }   /* the brand lilac, darkened to 3:1 on paper for a thin line */
+/* (tones are page-wide on pages that import this file, so the meters and legend match the plot) */
+.tone-gold { --tone: var(--gold); }
+.curves__frame { fill: none; stroke: var(--hair); stroke-width: 1; }
+.curves__grid { stroke: rgba(155, 125, 173, 0.22); stroke-width: 1; }
+.curves__zero { stroke: var(--lilac); stroke-width: 1.2; }
+.curves__rail { stroke: var(--lilac); stroke-width: 4; stroke-linecap: round; opacity: 0.35; }
+.curves__tick { font: 400 10px var(--mono); fill: var(--ink-soft); }
+.curves__axis-label { font: 700 10.5px var(--mono); fill: var(--purple); }
+.curves__flat rect { fill: rgba(91, 181, 69, 0.13); }
+.curves__flat rect.is-exact { fill: rgba(91, 181, 69, 0.2); }
+.curves__line { fill: none; stroke: var(--tone, var(--purple)); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.curves__line.is-active { stroke-width: 3.4; }
+.curves__line.is-dashed { stroke-dasharray: 8 5; }
+.curves__line.is-faint { stroke: var(--lilac); stroke-width: 1.6; opacity: 0.5; }
+.curves__open { fill: var(--paper); stroke: var(--tone); stroke-width: 2; }
+.curves__shut { fill: var(--tone); }
+.curves__exit { fill: none; stroke: var(--tone); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.curves__guide { stroke: var(--orange); stroke-width: 1.5; stroke-dasharray: 2 3; opacity: 0.8; }
+.curves__tangent { stroke: var(--green-lg); stroke-width: 2.4; stroke-dasharray: 6 4; stroke-linecap: round; }
+.curves__dot { fill: var(--tone, var(--purple)); stroke: #fff; stroke-width: 2; }
+.curves[data-riders="active"] .curves__dot { fill: var(--orange); }
+.curves__dot.is-off { fill: var(--paper); stroke: var(--tone); stroke-width: 2.5; }
+.curves__label { font: 700 11px var(--sans); fill: var(--tone); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
+.curves__thumb circle { fill: var(--orange); stroke: #fff; stroke-width: 2.5; }
+.curves__thumb path { stroke: var(--night); stroke-width: 1.3; stroke-linecap: round; opacity: 0.7; }
+@media (prefers-reduced-motion: no-preference) {
+  .curves__dot, .curves__thumb { transition: none; } /* the dot follows the finger: no easing to lag behind it */
+}
+
+/* ---------- the bench pieces Toys 1.4 and 1.6 share ---------- */
+.cv-stage { padding: 14px 16px 12px; }
+.cv-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.cv-head b { font: 850 20px/1.2 var(--sans); color: var(--purple); letter-spacing: -0.015em; }
+.cv-plot { max-width: 620px; margin: 0 auto; }
+.cv-readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 8px; font: 400 14.5px/1.5 var(--mono); color: var(--ink); }
+.cv-readout b { color: var(--purple); font-weight: 700; }
+.cv-readout .arrow, .cv-readout .sep { color: var(--ink-soft); }
+.cv-flat { flex-basis: 100%; font: 650 14px/1.4 var(--sans); color: var(--ink-soft); }
+.cv-flat[data-flat="true"] { color: var(--green-ink); }
+.cv-flat[data-flat="true"]::before { content: "\2713  "; font-weight: 900; }
+#spec-flat[data-secret="true"] { font-style: italic; color: var(--ink-soft); }
+.cv-check { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 600; font-size: 15.5px; color: var(--purple); cursor: pointer; }
+.cv-check input { width: 20px; height: 20px; accent-color: var(--purple); margin: 0; flex: none; }
+.cv-spec { display: grid; gap: 4px; padding: 12px 40px 12px 14px; font: 400 14px/1.5 var(--sans); color: var(--ink); }
+.cv-spec > b { font: 700 12.5px var(--mono); letter-spacing: 0.08em; color: var(--purple); }
+.cv-spec > b span { color: var(--purple); }
+.cv-spec em { font: 700 12px var(--mono); font-style: normal; color: var(--ink-soft); display: inline-block; min-width: 13em; letter-spacing: 0.02em; }
+.cv-spec > span { color: var(--ink); }
+
+/* the hunt's tracker: a tiny picture of each shape, ticked when found */
+.cv-tracker { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--hair); }
+.cv-tracker .k { font-weight: 700; color: var(--purple); margin-right: 4px; }
+.cv-badge { position: relative; width: 40px; height: 26px; display: inline-block; background: #fff; border: 1px solid var(--hair); }
+.cv-badge svg { width: 100%; height: 100%; display: block; }
+.spark-zero { stroke: var(--lilac); stroke-width: 1; stroke-dasharray: 2 2; fill: none; }
+.cv-badge path:not(.spark-zero), .spark-grid path:not(.spark-zero), .cv-row__spark path:not(.spark-zero), .cv-surprise svg path { fill: none; stroke: var(--purple); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.cv-badge i { position: absolute; right: -6px; bottom: -6px; width: 17px; height: 17px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink-soft); font: 900 11px/14px var(--sans); text-align: center; font-style: normal; color: var(--ink-soft); }
+.cv-badge[data-found="true"] { border-color: var(--green-lg); }
+.cv-badge[data-found="true"] i { border-color: var(--green-lg); color: var(--green-ink); }
+.cv-badge[data-found="true"] i::after { content: "\2713"; }
+#found-count, #reading-count { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
+.cv-never { padding: 7px 12px; font-size: 14px; }  /* the hunt's one button, beside its tracker (the naive readers couldn't find it in the panel) */
+
+/* the goal card's seven little shapes */
+.spark-goal { max-width: 360px; }
+.spark-grid { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 6px 12px; margin-top: 6px; }
+.spark-grid figure { margin: 0; text-align: center; }
+.spark-grid svg { display: block; margin: 0 auto; background: #fff; }
+.spark-grid figcaption { font: 400 11.5px var(--mono); color: var(--ink-soft); white-space: nowrap; }
+.spark-goal__find { font: 650 15px/1.4 var(--sans); color: var(--purple); margin-top: 4px; max-width: 18rem; }
+
+/* the challenge rows: a shape where Toy 1.1 had a picture */
+.cv-row__spark { width: 64px; height: 40px; background: #fff; border: 1px solid var(--hair); }
+.cv-surprise svg { width: 120px; height: 72px; background: #fff; border: 1px solid var(--hair); }
+
+@media (max-width: 960px) {
+  /* the pinned stage: the graph and its numbers only; the caption is still read by screen readers */
+  .stage.cv-stage { display: block; padding: 8px 10px 8px; }
+  .cv-head, .cv-stage > figcaption { display: none; }
+  .cv-plot { max-height: 36vh; }
+  .cv-readout { font-size: 13.5px; margin-top: 4px; }
+  .cv-flat { font-size: 13.5px; }
+  .cv-tracker { margin-top: 4px; padding-top: 6px; gap: 4px; }
+  .cv-tracker .k { display: none; }
+  .cv-badge { width: 32px; height: 21px; }
+  .cv-badge i { width: 14px; height: 14px; font-size: 9.5px; line-height: 11px; right: -5px; bottom: -5px; }
+  #found-count, #reading-count { font-size: 13.5px; }
+  .cv-never { padding: 6px 10px; font-size: 13px; }
+}
+@media (max-width: 560px) {
+  .cv-plot { max-height: 31vh; }
+  .cv-readout { font-size: 12.5px; gap: 2px 6px; }
+  .cv-spec em { min-width: 0; display: block; }
+  .cv-row__spark { width: 48px; height: 30px; }
+  .cv-surprise svg { width: 90px; height: 54px; }
+  .spark-grid { grid-template-columns: repeat(4, minmax(0, auto)); gap: 4px 8px; }
+  .spark-grid svg { width: 48px; height: 29px; }
+  .cv-badge { width: 26px; height: 18px; }
+  .cv-tracker { gap: 4px 9px; }  /* room for each badge's tick, which hangs past its corner */
+}
+/* ---------- Toy 1.6: the ouch meters ---------- */
+.ouch-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-bottom: 8px; }
+.ouch-thing { display: flex; align-items: center; gap: 10px; }
+.ouch-thing img { width: 56px; height: 56px; flex: none; }
+.ouch-thing > span, .ouch-guess { display: grid; }
+.ouch-thing .k, .ouch-guess .k { font-size: 12.5px; }
+.ouch-thing b, .ouch-guess b { font: 800 17px/1.25 var(--sans); color: var(--purple); }
+.ouch-thing small { font: 400 12.5px var(--mono); color: var(--ink-soft); }
+.ouch-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px 10px; margin-bottom: 6px; }
+.ouch-meter { margin: 0; text-align: center; }
+.ouch-meter svg { display: block; width: 100%; max-width: 132px; height: auto; margin: 0 auto; overflow: visible; }
+.ouch-meter .dial { fill: none; stroke: var(--purple); stroke-width: 2; }
+.ouch-meter .tick { stroke: var(--purple); stroke-width: 1.5; }
+.ouch-meter .num { font: 400 9px var(--mono); fill: var(--ink-soft); }
+.ouch-meter .needle-line, .ouch-mini .needle-line { stroke: var(--tone); stroke-width: 3.2; stroke-linecap: round; }
+.ouch-meter.is-dashed .needle-line { stroke-dasharray: 7 3; }
+.ouch-meter .needle circle { fill: var(--tone); }
+.ouch-meter .over { font: 700 9.5px var(--mono); fill: var(--orange-lg); visibility: hidden; }
+.ouch-meter[data-over="true"] .over { visibility: visible; }
+@media (prefers-reduced-motion: no-preference) { .ouch-meter .needle { transition: transform 0.18s ease-out; } }
+.ouch-meter figcaption { margin-top: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 6px; font-size: 13px; line-height: 1.3; }
+.ouch-meter__name { font: 700 12.5px var(--sans); color: var(--tone); }
+.ouch-meter figcaption b { font: 800 18px var(--mono); color: var(--purple); margin: 0; }
+.ouch-meter[data-over="true"] figcaption b { color: var(--orange-lg); }
+.ouch-slope { flex-basis: 100%; font: 400 13.5px var(--mono); color: var(--ink-soft); }
+.ouch-slope b { color: var(--green-ink); }
+#r-m[data-sign="neg"] { color: var(--orange-lg); }
+#r-m[data-sign="pos"] { color: var(--green-ink); }
+.ouch-badge { position: relative; font: 700 12px/1.2 var(--sans); color: var(--ink-soft); background: #fff; border: 1.5px solid var(--hair); padding: 4px 13px 4px 8px; }
+.ouch-badge i { position: absolute; right: -7px; bottom: -7px; width: 17px; height: 17px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink-soft); font: 900 11px/14px var(--sans); text-align: center; font-style: normal; }
+.ouch-badge[data-now="true"] { border-color: var(--orange); }
+.ouch-badge[data-found="true"] { border-color: var(--green-lg); color: var(--green-ink); }
+.ouch-badge[data-found="true"] i { border-color: var(--green-lg); color: var(--green-ink); }
+.ouch-badge[data-found="true"] i::after { content: "\2713"; }
+.ouch-swatch { width: 34px; height: 10px; flex: none; }
+.ouch-swatch line { stroke: var(--tone); stroke-width: 3; stroke-linecap: round; }
+.ouch-swatch.is-dashed line { stroke-dasharray: 6 4; }
+.cv-check small { font-weight: 400; color: var(--ink-soft); }
+.ouch-goal { max-width: 360px; }
+.ouch-goal__meters { display: flex; gap: 6px; margin-top: 4px; }
+.ouch-mini .dial { fill: none; stroke: var(--purple); stroke-width: 2.4; }
+.ouch-goal__list { font: 650 14.5px/1.45 var(--sans); color: var(--purple); margin-top: 4px; max-width: 19rem; }
+.ouch-row__n { font: 700 26px var(--mono); color: var(--purple); text-align: center; }
+
+@media (max-width: 960px) {
+  /* the pinned stage: the meters fold into a row of numbers, the graph keeps its room */
+  .ouch-top { gap: 4px 14px; margin-bottom: 4px; }
+  .ouch-thing img { width: 36px; height: 36px; }
+  .ouch-thing b, .ouch-guess b { font-size: 14.5px; }
+  .ouch-thing small, .ouch-thing .k, .ouch-guess .k { display: none; }
+  .ouch-meters { grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 4px; margin-bottom: 2px; }
+  .ouch-meter svg { max-width: 84px; }
+  .ouch-meter .num { display: none; }
+  .ouch-meter figcaption b { font-size: 15px; }
+  .ouch-meter__name { font-size: 11.5px; }
+  .ouch-slope { font-size: 12.5px; }
+  .ouch-badge { font-size: 11px; padding: 3px 11px 3px 6px; }
+  .ouch-badge i { width: 14px; height: 14px; font-size: 9.5px; line-height: 11px; right: -6px; bottom: -6px; }
+}
+@media (max-width: 560px) {
+  .ouch-meter svg { max-width: 64px; }
+  .ouch-meter .over { font-size: 13px; }
+  .ouch-row__n { font-size: 20px; }
+}
+html.instructor .ouch-meter figcaption b { font-size: 24px; }
+
+html.instructor .cv-readout { font-size: 19px; }
+html.instructor .cv-flat { font-size: 18px; }
+html.instructor .cv-spec { font-size: 17px; }

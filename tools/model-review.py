@@ -1,12 +1,14 @@
 # trcl-toys · tools/model-review.py
-# v0.2 · 23DEC2026 · Flame Johnson (v0.2: runs on Angie's subscriptions, Codex and Antigravity,
-#                                    instead of OpenRouter credit, on her word the same evening)
+# v0.3 · 23DEC2026 · Flame Johnson (v0.3: any toy, from its built AI-helper guide; --root to review a
+#                                    builder's worktree before merging)
+# v0.2: runs on Angie's subscriptions, Codex and Antigravity, instead of OpenRouter credit.
 #
 # Practical: outside eyes on a toy, every time (Angie, 23 Dec 2026: "be sure gemini and gpt review
 # the technicals on the demos too, sometimes they help catch our framing, and a naive model checks
 # readability that we keep the goal simple and clear").
 #
-#   cd site && pnpm build && cd .. && python tools/model-review.py pounce v0.1 [--only naive|technical]
+#   cd site && pnpm build && cd .. && python tools/model-review.py <toy> <tag> [--only naive|technical]
+#                                    [--root <another checkout of this repo, e.g. a worktree>]
 #
 #   technical  GPT (codex exec, her ChatGPT subscription; model from ~/.codex/config.toml) and
 #              Gemini (agy -p, Antigravity, her Google subscription) read the page text, the whole
@@ -36,7 +38,10 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scrub_paths import scrub  # noqa: E402  (reviews cite screenshots by absolute path)
+
+ROOT = Path(sys.argv[sys.argv.index("--root") + 1]).resolve() if "--root" in sys.argv else Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 # Antigravity's CLI: $AGY, else on PATH, else its default Windows install folder.
 AGY = Path(os.environ.get("AGY") or shutil.which("agy") or Path.home() / "AppData" / "Local" / "agy" / "bin" / "agy.exe")
@@ -51,15 +56,15 @@ AUDIENCE = ("Audience: grad students outside computer science (pharmacy, medicin
 
 TECH_PROMPT = """You are reviewing an interactive teaching toy before it goes public. {audience}
 
-You get: the page's visible text, every step of its guided tour (only one shows at a time), the
-exact JavaScript that computes the neuron, the data for its little world, how the kitten's glow is
-driven by the numbers, and four screenshots (first screen, the sigmoid step, the challenge, a phone).
+You get: the page's visible text; the toy's guide for AI helpers, which holds every step of its
+guided tour (only one shows at a time), its little world, the exact JavaScript it runs and its
+science notes; and four screenshots (the first screen, a mid-tour step, the challenge, a phone).
 
 Review it as a careful ML educator from outside the team. Look for:
 1. Technical errors in any claim: math, code, history, neuroscience, cat facts.
 2. Framing that could build a misconception a learner must unlearn later (for example about what a
-   weight, a bias or an activation is; decision versus probability; what the sigmoid output means;
-   the glow mapping; the biology analogy; "training by hand").
+   weight, a bias or an activation is; decision versus probability; what an output score means;
+   what the picture shows versus what the math does; analogies that break; history).
 3. Teaching: order, gaps, overload, anything a non-CS adult would trip on.
 4. The goal: say in one sentence what the learner is meant to do or achieve, and whether a newcomer
    would see that goal early enough.
@@ -71,17 +76,8 @@ Keep it under 1,200 words. Reply with the review only.
 === PAGE TEXT (as rendered, all collapsible sections opened) ===
 {page}
 
-=== THE GUIDED TOUR, ALL STEPS ===
-{steps}
-
-=== THE WORLD (clue values per thing; `pounce` = what she should do) ===
-{things}
-
-=== HOW THE GLOW IS DRIVEN ===
-{glow}
-
-=== neuron.js (the code the toy runs, also shown on the page) ===
-{code}
+=== THE TOY'S GUIDE FOR AI HELPERS (tour, world, code, science) ===
+{guide}
 """
 
 PERSONAS = {
@@ -141,7 +137,7 @@ def capture(toy: str, out: Path) -> dict:
                 pg.click("#tour-next"); pg.wait_for_timeout(80)
             pg.evaluate("window.scrollTo(0, document.querySelector('[data-bench]').offsetTop - 8)"); pg.wait_for_timeout(500)
             shots["sigmoid-step"] = out / "sigmoid-step.png"; pg.screenshot(path=shots["sigmoid-step"])
-            pg.evaluate("document.querySelector('#try').scrollIntoView()"); pg.wait_for_timeout(300)
+            pg.evaluate("(document.querySelector('#try') || document.querySelector('.below')).scrollIntoView()"); pg.wait_for_timeout(300)
             shots["challenge"] = out / "challenge.png"; pg.screenshot(path=shots["challenge"])
             pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
             text = pg.inner_text("main")
@@ -181,7 +177,10 @@ def agy(prompt: str, model: str, cwd: Path) -> tuple[str, dict]:
     if not AGY.exists():
         raise SystemExit(f"WIRING FAILURE: no Antigravity CLI at {AGY}")
     t0 = time.time()
-    r = subprocess.run([str(AGY), "-p", prompt, "--model", model, "--mode", "plan", "--print-timeout", "1500s"],
+    # --add-dir: Antigravity sometimes works from its own scratch folder instead of cwd, and then a
+    # reader can't find the screenshot it's asked about (two v1 naive reads were blind that way).
+    r = subprocess.run([str(AGY), "-p", prompt, "--model", model, "--mode", "plan", "--print-timeout", "1500s",
+                        "--add-dir", str(cwd)],
                        cwd=cwd, capture_output=True, text=True, encoding="utf-8", timeout=1800)
     if r.returncode != 0 or not r.stdout.strip():
         raise RuntimeError(f"agy {model} failed rc={r.returncode}: {r.stderr[-800:]}")
@@ -197,13 +196,12 @@ def main() -> None:
     packet = out / "packet"
     packet.mkdir(parents=True, exist_ok=True)
     cap = capture(toy, packet)
-    steps = json.loads(node_json("m.STEPS.map(s => ({title: s.title, say: s.say, task: s.task, note: s.note}))", f"{toy}/steps.js"))
-    steps_txt = "\n\n".join(f"Step {i + 1}: {s['title']}\nSiggy: {s['say']}\nTry it: {s['task']}" + (f"\nNote: {s['note']}" if s.get("note") else "") for i, s in enumerate(steps))
-    things_txt = node_json("{clues: m.CLUES, things: m.THINGS}", f"{toy}/things.js")
-    code = (SITE / "src" / "toys" / toy / "neuron.js").read_text(encoding="utf-8")
-    glow = re.search(r"//   whisker row.*?That mapping", (SITE / "src" / "toys" / toy / "toy.js").read_text(encoding="utf-8"), re.S).group(0)
+    guide_file = SITE / "dist" / toy / "agents.md"
+    if not guide_file.exists():
+        raise SystemExit(f"WIRING FAILURE: no AI-helper guide at {guide_file}; every toy needs one")
+    guide = guide_file.read_text(encoding="utf-8")
     (packet / "page-text.txt").write_text(cap["text"], encoding="utf-8")
-    brief = TECH_PROMPT.format(audience=AUDIENCE, page=cap["text"], steps=steps_txt, things=things_txt, glow=glow, code=code)
+    brief = TECH_PROMPT.format(audience=AUDIENCE, page=cap["text"], guide=guide)
     (packet / "BRIEF.md").write_text(brief, encoding="utf-8")
 
     # The naive reader's first look happens in a folder holding nothing but the first screen.
@@ -217,41 +215,81 @@ def main() -> None:
     def tech_gpt():
         f = out / "technical-gpt.md"
         rec = codex(brief, [cap["shots"][k] for k in ("first-screen", "sigmoid-step", "challenge", "phone")], packet, f)
-        f.write_text("# technical · GPT via codex exec (model from ~/.codex/config.toml)\n\n" + f.read_text(encoding="utf-8"), encoding="utf-8")
+        f.write_text(scrub("# technical · GPT via codex exec (model from ~/.codex/config.toml)\n\n" + f.read_text(encoding="utf-8")), encoding="utf-8")
         return dict(rec, label="technical-gpt", model="codex default")
 
     def tech_gemini():
         # The brief goes inline (it's under Windows' 32k command-line limit): asked to read BRIEF.md,
         # Gemini reached for a shell command, which headless mode refuses. Viewing the PNGs works.
-        if len(brief) > 30000:
-            raise SystemExit("WIRING FAILURE: the brief is too long to pass inline; trim the page text")
-        text, rec = agy(brief + "\n\nThe four screenshots are first-screen.png, sigmoid-step.png, challenge.png "
-                        "and phone.png in this folder; look at them. Do not change any file.", GEMINI_TECH, packet)
-        (out / "technical-gemini.md").write_text(f"# technical · {GEMINI_TECH} via agy\n\n{text}\n", encoding="utf-8")
+        # Over the limit, trim only the page text: the guide already carries the tour and the code.
+        gbrief = brief
+        if len(gbrief) > 29000:
+            room = max(4000, len(cap["text"]) - (len(gbrief) - 29000))
+            gbrief = TECH_PROMPT.format(audience=AUDIENCE, page=cap["text"][:room] + "\n[page text trimmed for length]", guide=guide)
+        if len(gbrief) > 30500:
+            raise SystemExit("WIRING FAILURE: the brief is still too long to pass inline")
+        try:
+            text, rec = agy(gbrief + "\n\nThe four screenshots are first-screen.png, sigmoid-step.png, challenge.png "
+                        "and phone.png in this folder; look at them. You need no tools besides viewing those images: "
+                        "don't run commands or read other files. Do not change any file.", GEMINI_TECH, packet)
+        except RuntimeError as e:
+            # Gemini sometimes reaches for a shell command, which headless mode refuses. Retry once
+            # from an empty folder with the text alone: the page and the full guide carry the toy.
+            if "permission" not in str(e):
+                raise
+            blank = out / "gemini-text-only"; blank.mkdir(exist_ok=True)
+            text, rec = agy(gbrief + "\n\n(No screenshots this time: review from the text above. Use no tools at all.)",
+                            GEMINI_TECH, blank)
+            text = "*Text-only review: the screenshot pass was refused a tool and retried without images.*\n\n" + text
+        (out / "technical-gemini.md").write_text(scrub(f"# technical · {GEMINI_TECH} via agy\n\n{text}\n"), encoding="utf-8")
         return dict(rec, label="technical-gemini", model=GEMINI_TECH)
+
+    blind = re.compile(r"(couldn't|could not|can't|cannot|unable to) (find|see|locate|open)|wasn't found|not found|no such file", re.I)
+
+    def look(prompt, folder):
+        """Ask the naive reader; a reader that couldn't see the picture gets one more try, then fails loud."""
+        for attempt in (1, 2):
+            text, rec = agy(prompt, GEMINI_NAIVE, folder)
+            if not blind.search(text[:600]):
+                return text, rec
+        raise RuntimeError(f"naive reader couldn't see the screenshots in {folder.name} after two tries")
 
     def naive(name):
         persona = PERSONAS[name]
-        a, r1 = agy(NAIVE_FIRST.format(persona=persona), GEMINI_NAIVE, first_dir)
-        b, r2 = agy(NAIVE_REST.format(persona=persona, first=a), GEMINI_NAIVE, rest_dir)
-        (out / f"naive-{name}.md").write_text(f"# naive reader ({name}) · {GEMINI_NAIVE} via agy\n\n"
-                                              f"## First screen only\n\n{a}\n\n## After playing\n\n{b}\n", encoding="utf-8")
+        a, r1 = look(NAIVE_FIRST.format(persona=persona) + f"\n\n(The file is {first_dir / 'first-screen.png'}.)", first_dir)
+        b, r2 = look(NAIVE_REST.format(persona=persona, first=a), rest_dir)
+        (out / f"naive-{name}.md").write_text(scrub(f"# naive reader ({name}) · {GEMINI_NAIVE} via agy\n\n"
+                                              f"## First screen only\n\n{a}\n\n## After playing\n\n{b}\n"), encoding="utf-8")
         return {"label": f"naive-{name}", "model": GEMINI_NAIVE, "tool": "agy -p", "seconds": r1["seconds"] + r2["seconds"]}
 
     jobs = []
     if only in (None, "technical"):
         jobs += [tech_gpt, tech_gemini]
+    elif only == "gemini":  # a retry after Gemini alone failed
+        jobs += [tech_gemini]
     if only in (None, "naive"):
         jobs += [lambda: naive("nursing"), lambda: naive("teen")]
+    elif only == "naive-teen":
+        jobs += [lambda: naive("teen")]
+    elif only == "naive-nursing":
+        jobs += [lambda: naive("nursing")]
+    # One reviewer failing must not cost the others their work: each result stands alone.
     with cf.ThreadPoolExecutor(max_workers=4) as ex:
         futs = [ex.submit(j) for j in jobs]
-        recs = [f.result() for f in futs]
+        recs = []
+        for f in futs:
+            try:
+                recs.append(f.result())
+            except Exception as e:  # recorded, reported, and the run exits non-zero below
+                recs.append({"label": "FAILED", "model": "?", "tool": "?", "seconds": 0, "error": str(e)[-400:]})
     receipts = out / "receipts.json"
     old = json.loads(receipts.read_text(encoding="utf-8")) if receipts.exists() else []
     receipts.write_text(json.dumps(old + [dict(r, date=time.strftime("%Y-%m-%d %H:%M")) for r in recs], indent=2), encoding="utf-8")
     for r in recs:
         print(f"{r['label']:20s} {r['model']:24s} {r['tool']:11s} {r['seconds']}s")
     print(f"-> {out}")
+    if any(r["label"] == "FAILED" for r in recs):
+        raise SystemExit("some reviewers failed; see receipts.json")
 
 
 if __name__ == "__main__":

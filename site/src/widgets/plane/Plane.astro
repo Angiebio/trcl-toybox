@@ -1,0 +1,89 @@
+---
+// Plane.astro · the plane widget's markup: a map of two features, its training bar and its caption.
+// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+//
+// Practical: draws the parts that never move (graph paper, axes, the words at the ends of each
+// axis) and the starting points, so the page reads before any script runs. plane.js takes over
+// the SVG's live layers (regions, lines, knobs, points, Siggy's marker) and the bar's buttons.
+// Geometry is shared with plane.js through BOX below: data [0,1]² maps into the plot rectangle.
+// Philosophical: a notebook page with two rulers on it. The learner can draw on it, and so can
+// the learner's machine; both kinds of mark have to look like they belong on the page.
+import { BOX } from "./geometry.js";
+
+interface Pt { x: number[]; c: number; key?: string; name?: string }
+interface Props {
+  x: { label: string; low: string; high: string };
+  y: { label: string; low: string; high: string };
+  points: Pt[];
+  fig: number;
+  caption: string;
+  names: [string, string]; // [class 0, class 1], e.g. ["not a toy", "a toy"]
+  hand?: boolean;          // show the hand-line buttons (flip, bring back)
+}
+const { x, y, points, fig, caption, names, hand = false } = Astro.props;
+const X = (v: number) => BOX.left + v * BOX.size;
+const Y = (v: number) => BOX.top + (1 - v) * BOX.size;
+const grid = Array.from({ length: 11 }, (_, i) => i / 10);
+---
+<figure class="stage plane-stage paper fig">
+  <div class="plane-box" data-plane>
+    <canvas class="plane-wash" width="96" height="96" aria-hidden="true"></canvas>
+    <svg class="plane-svg" viewBox={`0 0 ${BOX.view} ${BOX.view + BOX.extra}`} tabindex="0" role="group"
+      aria-label={`The map. Across: ${x.label}. Up: ${y.label}. Tap to add a point, drag a point to move it.`}
+      aria-describedby="plane-summary plane-keys">
+      <g class="pl-regions" data-layer="regions"></g>
+      <g class="pl-grid" aria-hidden="true">
+        {grid.map((g) => <line x1={X(g)} x2={X(g)} y1={Y(0)} y2={Y(1)} class={g === 0.5 ? "mid" : ""} />)}
+        {grid.map((g) => <line y1={Y(g)} y2={Y(g)} x1={X(0)} x2={X(1)} class={g === 0.5 ? "mid" : ""} />)}
+      </g>
+      <g class="pl-axes" aria-hidden="true">
+        <line x1={X(0)} x2={X(1)} y1={Y(0)} y2={Y(0)} />
+        <line x1={X(0)} x2={X(0)} y1={Y(0)} y2={Y(1)} />
+        <text x={X(0) - 6} y={Y(0) + 16} text-anchor="end" class="zero">0</text>
+        <text x={X(0)} y={Y(0) + 22}>{x.low}</text>
+        <text x={X(1)} y={Y(0) + 22} text-anchor="end">{x.high}</text>
+        <text x={(X(0) + X(1)) / 2} y={Y(0) + 22} text-anchor="middle" class="title">{x.label} →</text>
+        <text x={X(0) - 6} y={Y(0) - 4} text-anchor="end">{y.low}</text>
+        <text x={X(0) - 6} y={Y(1) + 12} text-anchor="end">{y.high}</text>
+        <text x={X(0)} y={Y(1) - 10} class="title">↑ {y.label}</text>
+      </g>
+      <g data-layer="overlays"></g>
+      <g data-layer="ghost"></g>
+      <g data-layer="boundary"></g>
+      <g data-layer="knobs"></g>
+      <g data-layer="points">
+        {points.map((p) => p.c === 1
+          ? <circle class="pt pos" cx={X(p.x[0])} cy={Y(p.x[1])} r="9" />
+          : <rect class="pt neg" x={X(p.x[0]) - 8} y={Y(p.x[1]) - 8} width="16" height="16" />)}
+      </g>
+      <g data-layer="marker"></g>
+      <g data-layer="cursor"></g>
+    </svg>
+  </div>
+  <div class="train-bar" data-group="train">
+    <button class="btn" type="button" data-plane-step>Step</button>
+    <button class="btn orange" type="button" data-plane-play aria-pressed="false">Play</button>
+    <button class="btn ghosty" type="button" data-plane-reset>Reset</button>
+    <label class="speed"><span class="sr">Speed</span>
+      <select data-plane-speed>
+        <option value="slow">Slow</option>
+        <option value="medium" selected>Medium</option>
+        <option value="fast">Fast</option>
+      </select>
+    </label>
+  </div>
+  {hand && (
+    <p class="hand-bar" data-group="hand">
+      <span class="k">Drag a round knob to move the line yourself.</span>
+      <button class="link-btn" type="button" data-plane-flip>Flip sides</button>
+      <button class="link-btn" type="button" data-plane-recenter hidden>Bring the line back</button>
+    </p>
+  )}
+  <slot />
+  <figcaption>
+    <b>Fig. {fig}.</b> {caption}
+    <span class="pl-legend"><span class="sw pos" aria-hidden="true"></span>{names[1]} <span class="sw neg" aria-hidden="true"></span>{names[0]} <span class="sw wrong" aria-hidden="true"></span>a mistake (wrong side, or right on the line)</span>
+  </figcaption>
+  <p class="sr" id="plane-keys">Keyboard: arrow keys move a cursor (hold Shift for small moves); Enter adds a point there, or removes one when the eraser is on; Delete removes the nearest point.{hand && " When the line shows round knobs, comma and period turn it, and minus and equals slide it (unless it's stuck at the corner)."}</p>
+  <p class="sr" id="plane-summary" aria-live="polite"></p>
+</figure>
