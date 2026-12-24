@@ -81,6 +81,7 @@ const bestPt = curve.find((p: any) => p.step === M.bestStep);
 <ToyShell slug="next-letter"
   goal={GOAL}
   lead={`Language models like the ones behind chatbots spend their whole time guessing what comes next. Siggy's is tiny: a memory of ${UNITS} numbers, trained on ${N.piles.learn} short stories she wrote. Play Shannon's 1951 guessing game against it, open it up to see its memory and its bets letter by letter, then let it write and check how much it copied. A seven-step tour with Siggy, then four things to find.`}
+  bookWords="language modeling with a recurrent network · a character-level model · bits per character · sampling with a temperature"
   together="Playing together? Take turns at the guessing game: one of you guesses each letter, the other says what the model will guess, and keep score."
   description="A free toy about language models: play Shannon's guessing game against a tiny recurrent network trained on a kitten's stories, see its memory and its shares for the next letter, and measure how much of its writing is copied.">
   <div slot="goal" class="goal-card label" aria-label={`The goal: a story so far, "${goalText}", and the question: what comes next? You and a tiny model both guess. Its guess here is "${goalFav.c}".`}>

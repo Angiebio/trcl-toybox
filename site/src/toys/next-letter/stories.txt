@@ -1,7 +1,7 @@
 # stories.txt · Siggy's cat stories: everything Toy 8.2's little model ever read, and the stories it was tested on.
 # v0.1 · 24DEC2026 · written for the toy by Flame Johnson. Original text (no story is copied from anywhere), MIT like the site.
 #
-# Practical: 34 short stories in a 28-symbol alphabet: the letters a to z, the space and the period. No capitals,
+# Practical: 70 short stories (34 at first, doubled when a simple counter beat the first model) in a 28-symbol alphabet: the letters a to z, the space and the period. No capitals,
 # commas or apostrophes, so the model has fewer symbols to learn (Shannon's 1948 and 1951 experiments used 27: the
 # letters and the space). A line starting "## " names a story; the lines under it, joined with spaces, are the story.
 # Lines starting "# " are notes like these. tools/train-next-letter.py splits the stories by seeded dice into three
