@@ -62,10 +62,10 @@ export function cost(d) {
 }
 
 export const NOTES = [
-  { key: "leap", name: "One leap", short: "leap", says: "on the kittens' bowl, from a start you tapped, where Newton reaches the cushion in one step" },
-  { key: "wrong", name: "Wrong way", short: "pass", says: "on the double dip, from a start you tapped, where Newton stops on the pass between the dips while plain steps reach a dip" },
-  { key: "over", name: "Overshoot", short: "over", says: "on the soft valley, from a start you tapped, where Newton leaps clean off the map" },
-  { key: "big", name: "Too big", short: "big", says: "with the dial on a size whose curve wouldn't fit on a one-terabyte drive" },
+  { key: "leap", name: "One leap", short: "leap", says: "A walk on the kittens' bowl, from a start you tapped, where Newton reaches the cushion in one step." },
+  { key: "wrong", name: "Wrong way", short: "pass", says: "A walk on the double dip, from a start you tapped, where Newton stops on the pass between the dips while plain steps reach a dip." },
+  { key: "over", name: "Overshoot", short: "over", says: "A walk on the soft valley, from a start you tapped, where Newton leaps clean off the map." },
+  { key: "big", name: "Too big", short: "big", says: "Turn the dial yourself to a size whose curve wouldn't fit on a one-terabyte drive." },
 ];
 
 /** Which notes a finished pair of walks earns (toy.js adds "from a start you tapped"). */

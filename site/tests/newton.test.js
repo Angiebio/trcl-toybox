@@ -105,7 +105,7 @@ describe("the double dip", () => {
   it("saddle-free Newton reaches a dip from 30 of the 40 band starts, and from the paw print", () => {
     expect(f.dip.innerFixed).toBe(30);
     expect(f.paw.dip.saddleFree.status).toBe("arrived");
-    expect(STEPS.find((s) => s.id === "band").note).toContain("from 40 starts in the band, it reached a dip from 30");
+    expect(STEPS.find((s) => s.id === "band").note).toContain("From 40 starts in the band, it reached a dip from 30");
   });
   it("exactly on the middle line the slope points at the pass, so even GD ends there (More to try)", () => {
     const w = createWalker({ surface: h, start: [1.2, 0], optimizer: plain({ rate: GD_RATE.dip }), ring: h.ring, maxSteps: 400 }).run();
@@ -146,6 +146,22 @@ describe("the tour and the notes", () => {
     expect(f.paw.bowl.notes).toEqual({ leap: true, wrong: false, over: false });
     expect(f.paw.dip.notes).toEqual({ leap: false, wrong: true, over: false });
     expect(f.paw.soft.notes).toEqual({ leap: false, wrong: false, over: true });
+  });
+  it("a curve with no bend in some direction stops Newton with a note, instead of dividing by zero (v0.2)", () => {
+    const o = newton();
+    const r = o.next([0, 0.5773502691896258], [0, -1.54], {}, 0, { curve: () => [[2, 0], [0, 0]] });
+    expect(r.w).toEqual([0, 0.5773502691896258]);
+    expect(r.note).toBe("flat");
+  });
+  it("the soft valley and the pass ask for a guess before they explain (v0.2)", () => {
+    const withAfter = STEPS.filter((s) => s.after).map((s) => s.id);
+    expect(withAfter).toEqual(["soft", "pass"]);
+    expect(STEPS.find((s) => s.id === "pass").say).not.toMatch(/step \d/);
+    expect(STEPS.find((s) => s.id === "pass").after).toContain(`step ${f.paw.dip.gd.arrivedAt}`);
+  });
+  it("the dial's terabyte line falls at half a million settings, between two stops", () => {
+    expect(cost(5e5).bytes).toBe(1e12);
+    expect(cost(1e4).bytes).toBeLessThan(1e12);
   });
   it("Newton has no learning rate: the walker's optimizer reads only the slope and the curve", () => {
     const o = newton();

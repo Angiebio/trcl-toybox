@@ -1,7 +1,11 @@
 // toy.js · the bench for "Newton's Shortcut": a hill and a start in, two walks out (Newton's, which
 // reads the curve, and plain gradient descent's, which feels only the slope), plus the dial for what
 // the curve costs.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (reviews/newton-v1/, GPT): the soft valley and the pass explain only after the walk
+//   (`after`, for the paw-print walk the words describe); a curve with no bend in some direction
+//   stops Newton with a message instead of a division by zero.
+// v0.1: first bench.
 //
 // Practical: one state object, one render(). A pair of walks (world.js walkPair) steps together:
 // Step moves both once, Walk plays until both are done (home, flown, tired, or stopped on a flat
@@ -83,6 +87,7 @@ function play() {
 // how a walk is doing, in words (the readouts and the live region)
 function words(walk, who) {
   const h = hill();
+  if (walk.strides.at(-1)?.note === "flat") return `stuck at step ${walk.t}: the ground has no bend in one direction here, so there's no single leap (try a nearby start)`;
   if (walk.status === "arrived") return `on the cushion in ${walk.arrivedAt}`;
   if (walk.status === "flew") return `flew off the map at step ${walk.t}`;
   if (stopped(walk)) return h.key === "dip" && Math.hypot(walk.at[0] - h.saddle[0], walk.at[1] - h.saddle[1]) < 0.05 ? `stopped on the pass at step ${walk.t}` : `stopped on flat ground at step ${walk.t}`;
@@ -201,6 +206,8 @@ function render() {
 }
 
 function card({ mode, step }) {
+  // a tour walk is explained once it has happened, and only the paw-print walk the words describe
+  if (mode !== "free" && step.after) return state.pair.newton.t > 0 && finished(state.pair.newton) && atPaw() ? { say: step.after } : {};
   if (mode !== "free" && step.id !== "challenge") return {};
   const all = Object.values(state.notes).every(Boolean);
   const nw = state.pair.newton;

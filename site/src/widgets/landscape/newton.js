@@ -26,7 +26,7 @@ export function newtonStep(w, g, curve) {
 
 // The saddle-free version (Dauphin and colleagues, 2014): wherever
 // the ground curves down, pretend it curves up just as sharply, so
-// the step always heads downhill. Split the curve into its two
+// the step always points downhill. Split the curve into its two
 // main directions, make both curvatures positive, put it back.
 export function flipDown([[a, b], [, c]]) {
   const mid = (a + c) / 2, half = Math.hypot((a - c) / 2, b);
@@ -38,13 +38,18 @@ export function flipDown([[a, b], [, c]]) {
     [ab, big * si * si + small * co * co]];
 }
 
-// Packed for the map's walker: hill.curve(w) reads the curve.
+// Packed for the map's walker: hill.curve(w) reads the curve. If
+// the curve has no bend at all in some direction (det is 0), there
+// is no single flat point to jump to: stay put, and say so.
 export function newton({ saddleFree = false } = {}) {
   return {
     name: saddleFree ? "saddle-free" : "newton",
     init: () => ({}),
     next(w, g, state, t, hill) {
       const c = saddleFree ? flipDown(hill.curve(w)) : hill.curve(w);
+      const [[a, b], [, d]] = c;
+      const flat = Math.abs(a * d - b * b) < 1e-12;
+      if (flat) return { w, state, note: "flat" };
       return { w: newtonStep(w, g, c), state };
     },
   };
