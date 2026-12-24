@@ -128,7 +128,7 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
         <h2 class="h2" id="happened-h" style="margin-top:6px">You watched a gradient vanish, and explode.</h2>
         <p style="margin-top:14px">Learning needs a signal from the top of a network back to every layer: how far the top would move if that layer changed a little. On the way down, each layer multiplies the signal by its pull times its bend's slope. Multiply by less than 1 again and again and the signal shrinks away: an S's slope is never more than a quarter, so with a pull of 1 or less it shrinks at least four times per layer. Multiply by more than 1 and it grows without limit. The bottom layers of a deep network hear almost nothing, or a roar.</p>
         <p>A bigger pull doesn't rescue an S: it pushes the totals onto the flat ends, where the slope is nearly 0. ReLU removes the quarter (its slope is 1 when it's on), but the pull still multiplies, and a switched-off ReLU passes back nothing. Picking starting pulls so the signal keeps its size, on average, is what careful initialization does. Each is a partial fix. Toy 4.5, Skip the Queue, adds a shortcut that changes the multiplication itself.</p>
-        <table class="map">
+        <table class="map gr-map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>the signal at a layer</td><td>∂(top)/∂a<sub>k</sub></td><td>the backpropagated gradient</td></tr>

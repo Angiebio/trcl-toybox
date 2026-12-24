@@ -40,21 +40,16 @@ export function gap(a, b) {
 export function verdict(share) {
   if (share > 1e-2) return "probably wrong";
   if (share > 1e-4) return "uncomfortable";
-  if (share > 1e-7) return "too far for a smooth curve";
+  if (share > 1e-7) return "loose for a smooth curve";
   return "happy";
 }
 
 // The computer keeps about 16 significant digits of any number.
-// When two nearly equal numbers are subtracted, the leading
-// digits they share cancel, and only the rest are left.
+// Two numbers 1 part in a million apart agree on about 6 of
+// them (even across a carry, like 0.2500 and 0.2499...), and
+// subtracting cancels those, so at most about 10 are left.
 export function sharedDigits(a, b) {
   if (a === b) return 16; // every digit cancels: nothing is left
-  const [p, q] = [a, b].map((v) => Math.abs(v).toPrecision(16));
-  if (Math.sign(a) !== Math.sign(b) || p.length !== q.length) return 0;
-  let n = 0, seen = false;
-  for (let i = 0; i < p.length && p[i] === q[i]; i++) {
-    if (p[i] >= "1" && p[i] <= "9") seen = true;
-    if (seen && p[i] >= "0" && p[i] <= "9") n++;
-  }
-  return n;
+  const share = gap(a, b);
+  return Math.max(0, Math.min(16, Math.floor(-Math.log10(share))));
 }

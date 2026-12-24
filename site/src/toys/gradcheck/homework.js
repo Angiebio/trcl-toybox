@@ -5,8 +5,9 @@
 // rather than imported so this toy can't drift if that one changes. HOMEWORK is Siggy's own working-out of
 // four slopes, written as the formulas she used. Two are right. Two have bugs a check can catch:
 //   clue  she multiplied by the clue where the pull belongs (the × passes on the OTHER input; Toy 2.1)
-//   pull  she forgot the mood inside the S's slope, so it's right only while the mood is exactly 0: a bug
-//         that hides at a special point (CS231n's warning about checking at one point, F2.7)
+//   pull  she forgot the mood inside the S's slope. It hides wherever the S's slope comes out the same anyway:
+//         a mood of 0, a clue of 0, or a mood of −2 × pull × clue (the S's slope is symmetric). A bug that
+//         hides at special points (CS231n's warning about checking at one point, packet F2.3b)
 // The true slopes come from graph.js's backward sweep (blame), which the widget's tests check against nudges.
 // MISSIONS check themselves; tests/gradcheck.test.js proves each can be met and no tour preset meets one.
 //
@@ -35,9 +36,9 @@ export const LOOK = {
   m: { name: "clue × pull", note: "w × x", at: [1, 0], side: "up", atN: [1, 1], sideN: "right" },
   b: { name: "mood", note: "b", at: [1, 1], side: "down", atN: [0, 1.5], sideN: "left" },
   z: { name: "total", note: "+ mood", at: [2, 0], side: "up", atN: [1, 2], sideN: "right" },
-  a: { name: "answer", note: "S of total", at: [3, 0], side: "up", atN: [1, 3], sideN: "right" },
+  a: { name: "score", note: "S of total", at: [3, 0], side: "up", atN: [1, 3], sideN: "right" },
   y: { name: "should", note: "y", at: [3, 1], side: "down", atN: [0, 3.5], sideN: "left" },
-  L: { name: "ouch", note: "(answer − y)²", at: [4, 0], side: "up", atN: [1, 4], sideN: "right" },
+  L: { name: "ouch", note: "(score − y)²", at: [4, 0], side: "up", atN: [1, 4], sideN: "right" },
 };
 
 export const RANGES = {
@@ -69,7 +70,7 @@ export function work(inputs) {
   return { ...r, truth, hw };
 }
 
-/** Is Siggy's answer for `id` right at this setting? (The pull's is right only while the mood is 0.) */
+/** Is Siggy's slope for `id` right at this setting? (The pull's hides at a few special settings; see above.) */
 export const rightHere = (w, id) => gap(w.hw[id], w.truth[id]) < 1e-12;
 
 /** The check the learner is running: k picks the nudge (1 = a tenth ... 15 = a quadrillionth). */
@@ -88,25 +89,25 @@ export function valley(inputs, id) {
 }
 
 // The four missions. state: { inputs, picked, k, way, verdicts }. Missions 1 to 3 are about the nudge,
-// so they count only on an answer Siggy got right at that setting, and one that isn't zero (a zero slope
+// so they count only on a slope Siggy got right at that setting, and one that isn't zero (a zero slope
 // measured as zero would be a free pass). Mission 4 is the grading.
 const fair = (w, id) => CHECKABLE.includes(id) && rightHere(w, id) && Math.abs(w.hw[id]) >= 0.01;
 export const MISSIONS = [
   { key: "big", title: "Too big a nudge",
-    task: "Make a one-way check say “probably wrong” (off by more than 1 part in 100) about an answer Siggy got right.",
-    hint: "The answer and the mood are right everywhere. A one-way nudge that's too big cuts the corner of the S. Try a tenth.",
+    task: "Make a one-way check say “probably wrong” (off by more than 1 part in 100) about a slope Siggy got right.",
+    hint: "Her slopes for the score and the mood are right everywhere. A one-way nudge that's too big cuts the corner of the S. Try a tenth.",
     check: (s, w, c) => s.way === "one" && fair(w, s.picked) && c.gap > 1e-2 },
   { key: "small", title: "Too small a nudge",
-    task: "With a nudge of a billionth or smaller, make a check of a right answer land more than 1 part in 10,000 off.",
+    task: "With a nudge of a billionth or smaller, make a check of a right slope land more than 1 part in 10,000 off (“uncomfortable” or worse).",
     hint: "Keep shrinking the nudge. The computer keeps about 16 digits; when the two ouches share almost all of them, only rounding is left.",
     check: (s, w, c) => s.k >= 9 && fair(w, s.picked) && c.gap > 1e-4 },
   { key: "sweet", title: "The sweet spot",
-    task: "Check the pull or the mood (where Siggy's answer is right) and get the measured slope within 1 part in a billion.",
-    hint: "Both ways cancels most of the bend. Then look for the bottom of the valley on the chart.",
-    check: (s, w, c) => (s.picked === "w" || s.picked === "b") && fair(w, s.picked) && c.gap < 1e-9 },
+    task: "Check Siggy's slope for the mood and get the measured slope within 1 part in a billion.",
+    hint: "Both ways cancels most of the bend. Then look for the lowest point of the line on the chart.",
+    check: (s, w, c) => s.picked === "b" && fair(w, s.picked) && c.gap < 1e-9 },
   { key: "grade", title: "Grade the homework",
-    task: "Mark each of Siggy's four answers right or wrong on her homework sheet. Careful: a bug can hide at one setting and show at another.",
-    hint: "An answer is right if a good check matches it at every setting you try. Try the pull with a mood that isn't 0.",
+    task: "Mark each of Siggy's four slopes right or wrong on her homework sheet. Careful: a bug can hide at one setting and show at another.",
+    hint: "A check that passes builds confidence but proves nothing; one that fails at any setting means a mistake. Try each slope at more than one setting: the pull with a mood that isn't 0, for one.",
     check: (s) => CHECKABLE.every((id) => s.verdicts[id] === (HOMEWORK[id].right ? "right" : "wrong")) },
 ];
 

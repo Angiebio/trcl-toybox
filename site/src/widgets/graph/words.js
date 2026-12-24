@@ -40,11 +40,13 @@ export function sizeWords(v) {
   return sign + oneIn(a);
 }
 
-/** A gap between two slopes, as a share of the bigger one: "no gap at all", "off by 80%", "off by 1 part in 59". */
+/** A gap between two slopes, as a share of the bigger one: "no gap at all", "off by 80%", "off by 1 part in 59 (1.7%)". */
 export function gapWords(g) {
   if (g === 0) return "no gap at all";
   if (g >= 0.1) return `off by ${Math.round(g * 100)}%`;
-  return `off by ${oneIn(g).replace("1 in", "1 part in")}`;
+  // a percent beside "1 part in N" while the percent is still readable (0.29%, not 0.0000003%)
+  const pct = g >= 1e-4 ? ` (${Number((g * 100).toPrecision(2))}%)` : "";
+  return `off by ${oneIn(g).replace("1 in", "1 part in")}${pct}`;
 }
 
 /** A nudge size in words: 1e-6 → "a millionth" (the toy's slider offers 1e-1 to 1e-15). */

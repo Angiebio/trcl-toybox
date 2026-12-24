@@ -14,7 +14,7 @@
 import { createGraph, fmt } from "../../widgets/graph/view.js";
 import { createErrChart } from "../../widgets/graph/errchart.js";
 import { sharedDigits, verdict } from "../../widgets/graph/check.js";
-import { gapWords, NUDGE_WORDS, nudgeDecimal } from "../../widgets/graph/words.js";
+import { gapWords, oneIn, NUDGE_WORDS, nudgeDecimal } from "../../widgets/graph/words.js";
 import { RELAY, LOOK, END, RANGES, START, CHECKABLE, MISSIONS, work, check, valley, meets } from "./homework.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
@@ -40,10 +40,13 @@ const state = {
 
 // ---------- the widgets ----------
 const bench = need("[data-bench]");
+// Siggy's slopes on the drawing get four significant figures, the same digits the panel and her sheet show
+const sig4 = (v) => (v === 0 ? "0" : (v > 0 ? "+" : "\u2212") + Number(Math.abs(v).toPrecision(4)).toString());
 const view = createGraph(need("#graph-relay"), {
-  graph: RELAY, look: LOOK, end: END, blameWord: "Siggy:",
-  wide: { w: 556, h: 292, col: 113, row: 128, x0: 50, y0: 98, r: 24 },
-  narrow: { w: 344, h: 360, col: 98, row: 73, x0: 118, y0: 34, r: 22 },
+  graph: RELAY, look: LOOK, end: END, blameWord: "Siggy:", blameFmt: sig4,
+  // taller than Toy 2.1's, so the words under the bottom row clear the key printed below the drawing
+  wide: { w: 556, h: 316, col: 113, row: 128, x0: 50, y0: 98, r: 24 },
+  narrow: { w: 344, h: 372, col: 98, row: 73, x0: 113, y0: 34, r: 22 },
   onPick: (id, how) => {
     state.picked = state.picked === id ? null : id;
     tour.draw();
@@ -69,10 +72,13 @@ function cutAfter(s, n) {
   }
   return cut;
 }
-// an ouch shown with its 16 digits, the ones it shares with its partner greyed: they cancel when subtracted
+// an ouch written out in full with its 16 significant digits (never "2e-9"), and the leading characters it
+// shares with its partner greyed: those cancel when the two are subtracted
 function ouchCells(v, other) {
-  const s = Math.abs(v).toPrecision(16), cut = cutAfter(s, sharedDigits(v, other));
-  return `${v < 0 ? "\u2212" : ""}<span class="gc-same">${s.slice(0, cut)}</span><b>${s.slice(cut)}</b>`;
+  const s = plain(v, 16), t = plain(other, 16);
+  let cut = 0;
+  while (cut < s.length && s[cut] === t[cut]) cut++;
+  return `<span class="gc-same">${s.slice(0, cut)}</span><b>${s.slice(cut)}</b>`;
 }
 // the measured slope and Siggy's, with the digits they agree on underlined green and the rest orange
 function agreeCells(v, other, sig) {
@@ -87,14 +93,14 @@ function panel(show, w) {
   const nudge = need("#gc-nudge"), way = need("#gc-way"), out = need("#gc-out"), say = need("#gc-say");
   const checkable = CHECKABLE.includes(id);
   if (!id) {
-    head.innerHTML = "Tap a green step in the relay (answer, mood, clue or pull) to check Siggy's answer for it.";
+    head.innerHTML = "Tap a green step in the relay (score, mood, clue or pull) to check Siggy's slope for it.";
     for (const e of [row, should, nudge, way]) e.hidden = true;
     out.innerHTML = ""; say.textContent = "";
     return;
   }
   const v = w.value[id];
   head.innerHTML = `<b>${name(id)}</b> <span class="note">${LOOK[id].note}</span> = <b class="v">${fmt(v, 3)}</b>` +
-    (checkable ? ` <span class="bl">Siggy's answer ${plain(w.hw[id], 4)}</span>` : "");
+    (checkable ? ` <span class="bl">Siggy's slope ${plain(w.hw[id], 4)}</span>` : "");
   row.hidden = !RANGES[id];
   should.hidden = id !== "y";
   if (!row.hidden) {
@@ -110,7 +116,7 @@ function panel(show, w) {
   way.hidden = nudge.hidden || !show.includes("both");
   if (nudge.hidden) {
     out.innerHTML = "";
-    say.textContent = checkable ? "" : `Siggy didn't work out a slope for the ${name(id)}. Her homework covers the answer, the mood, the clue and the pull.`;
+    say.textContent = checkable ? "" : `Siggy didn't work out a slope for the ${name(id)}. Her homework covers the score, the mood, the clue and the pull.`;
     return;
   }
   const kEl = need("#gc-k");
@@ -129,14 +135,17 @@ function panel(show, w) {
     [both ? `ouch with ${nm} \u2212 ${hs}` : `ouch with ${nm} as it is`, ouchCells(c.down, c.up)],
     [both ? "moved (up minus down)" : "moved", c.moved === 0 ? "<b>0</b> (not at all)" : `<b>${plain(c.moved, kept)}</b>`],
     [both ? `\u00f7 (2 \u00d7 ${hs}) = measured slope` : `\u00f7 ${hs} = measured slope`, agreeCells(c.slope, c.homework, sig)],
-    ["Siggy's answer", agreeCells(c.homework, c.slope, sig)],
+    ["Siggy's slope", agreeCells(c.homework, c.slope, sig)],
   ];
+  // the gap, worked out where it's shown: the difference, divided by the bigger of the two sizes
+  const diff = Math.abs(c.slope - c.homework), big = Math.max(Math.abs(c.slope), Math.abs(c.homework));
+  const sum = c.gap === 0 ? "" : `<span class="gc-sum">${plain(diff, 3)} \u00f7 ${plain(big, 4)}:</span> `;
   out.innerHTML = rows.map(([k, v], i) => `<div class="gc-r${i === 1 ? " gc-sub" : ""}${i === 3 ? " gc-meas" : ""}"><span class="k">${k}</span><span class="n">${v}</span></div>`).join("") +
-    `<p class="gc-verdict" data-v="${verdict(c.gap).replace(/ /g, "-")}"><b>${gapWords(c.gap)}</b> \u00b7 ${verdict(c.gap)}</p>`;
+    `<p class="gc-verdict" data-v="${verdict(c.gap).replace(/ /g, "-")}">${sum}<b>${gapWords(c.gap)}</b> \u00b7 ${verdict(c.gap)}</p>`;
   const shared = sharedDigits(c.up, c.down);
   say.textContent = !show.includes("digits") ? "" : c.up === c.down
     ? "The two ouches came out exactly the same: the nudge was too small for the computer to notice at all."
-    : `The two ouches agree on their first ${shared} of about 16 digits (grey). Subtracting cancels those, so what moved is known to only about ${kept} digit${kept === 1 ? "" : "s"}.`;
+    : `The two ouches are only ${oneIn(Math.abs(c.up - c.down) / Math.max(Math.abs(c.up), Math.abs(c.down)))} apart, so they agree on about ${shared} of their 16 digits (grey shows where they match exactly). Subtracting cancels those, so what moved is good to at most about ${kept} digit${kept === 1 ? "" : "s"}.`;
   need("#announce").textContent = `${gapWords(c.gap)}, ${verdict(c.gap)}.`;
 }
 
@@ -160,7 +169,7 @@ function render() {
   if (show.includes("chart")) {
     const id = CHECKABLE.includes(state.picked) ? state.picked : null;
     need("#gc-chart-cap").innerHTML = id
-      ? `<b>Fig. 2.</b> How far the measured slope lands from Siggy's answer for the <span class="nm">${name(id)}</span>, at every nudge size: <span class="one">one way</span> and <span class="both">both ways</span>. The big dot is the check you're running.`
+      ? `<b>Fig. 2.</b> How far the measured slope lands from Siggy's slope for the <span class="nm">${name(id)}</span>, at every nudge size: <span class="one">one way</span> (dashed) and <span class="both">both ways</span> (solid). Each step right makes the nudge ten times smaller; lower means closer. The big dot is the check you're running.`
       : "<b>Fig. 2.</b> Pick a green step to draw its chart.";
     if (id) chart.draw({ ...valley(state.inputs, id), k: state.k, way: state.way });
     need("#gc-chart").style.visibility = id ? "" : "hidden";
@@ -202,7 +211,7 @@ function card({ mode, step }) {
   return {
     face,
     say: cardNow.solved
-      ? "Four for four, and my homework is graded. Next time I'll check mine before I hand it in."
+      ? "Four for four, and my homework is graded. Next time I'll check mine, at more than one setting, before I hand it in."
       : "Everything's on the bench. Tap a step, pick a nudge, and check. My homework sheet is waiting for your grades.",
   };
 }

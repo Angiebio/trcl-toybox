@@ -66,17 +66,19 @@ describe("check.js: nudge checks", () => {
   it("verdict follows the notes' thresholds (1e-2, 1e-4, 1e-7)", () => {
     expect(verdict(0.02)).toBe("probably wrong");
     expect(verdict(0.002)).toBe("uncomfortable");
-    expect(verdict(2e-6)).toBe("too far for a smooth curve");
+    expect(verdict(2e-6)).toBe("loose for a smooth curve");
     expect(verdict(5e-8)).toBe("happy");
     expect(verdict(0)).toBe("happy");
   });
-  it("sharedDigits counts the leading significant digits two numbers share", () => {
-    expect(sharedDigits(0.7364195950213507, 0.7364195946035028)).toBe(8);
-    expect(sharedDigits(0.2083, 0.2089)).toBe(3);
+  it("sharedDigits counts digits of agreement by closeness, so carries and tiny numbers don't fool it", () => {
+    expect(sharedDigits(0.7364195950213507, 0.7364195946035028)).toBe(9); // 1 part in 1.8 billion apart
     expect(sharedDigits(0.5, 0.5)).toBe(16);
-    expect(sharedDigits(0.0999, 0.1001)).toBe(0);
     expect(sharedDigits(-0.5, 0.5)).toBe(0);
-    expect(sharedDigits(1.25, 1.2)).toBe(2);
+    // the reviewers' cases: across a carry (0.2500… and 0.2499…), and ouches small enough for "e-9" notation
+    expect(sharedDigits(0.250000000000125, 0.249999999999875)).toBe(11);
+    expect(sharedDigits(0.1000001, 0.0999999)).toBe(5); // 1 part in 500 thousand apart, across a carry
+    expect(sharedDigits(2.061153622438558e-9, 2.0611536224385583e-9)).toBeLessThanOrEqual(16);
+    for (let i = 0; i < 200; i++) { const a = Math.random(), b = a * (1 + (Math.random() - 0.5) * 1e-6); const n = sharedDigits(a, b); expect(n).toBeGreaterThanOrEqual(5); expect(n).toBeLessThanOrEqual(16); }
   });
   it("the page's floating-point facts: about 16 digits, ε = 2^−52, and 0.1 + 0.2", () => {
     expect(Number.EPSILON).toBe(2 ** -52);
@@ -157,7 +159,7 @@ describe("words.js: numbers in words", () => {
   it("says gaps as a percent when big and as 1 part in N when small", () => {
     expect(gapWords(0)).toBe("no gap at all");
     expect(gapWords(0.8)).toBe("off by 80%");
-    expect(gapWords(0.017)).toBe("off by 1 part in 59");
+    expect(gapWords(0.017)).toBe("off by 1 part in 59 (1.7%)");
     expect(gapWords(3.04e-11)).toBe("off by 1 part in 32.9 billion");
     expect(gapWords(3e-11)).toBe("off by 1 part in 33.3 billion");
   });

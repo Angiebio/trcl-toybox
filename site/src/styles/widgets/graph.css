@@ -153,6 +153,8 @@ html.instructor .gi-line { font-size: 16px; }
 .gc-agree { color: var(--green-ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--green); }
 .gc-differ { color: var(--orange-lg); font-weight: 700; }
 .gc-verdict { margin-top: 4px; font-size: 15px; color: var(--ink); }
+.gc-sum { font: 400 13.5px var(--mono); color: var(--ink-soft); }
+.ec-words text.edge { font-weight: 400; fill: var(--ink-soft); }
 .gc-verdict b { font-family: var(--mono); color: var(--purple); box-shadow: inset 0 -3px 0 var(--warm); }
 .gc-verdict[data-v="happy"] b { box-shadow: inset 0 -3px 0 var(--green); }
 .gc-say { font-size: 14px; color: var(--ink-soft); line-height: 1.45; }
@@ -262,3 +264,6 @@ svg.ld text { font-family: var(--mono); }
 }
 html.instructor .fd-bottom { font-size: 22px; }
 html.instructor .fd-layer-say { font-size: 18px; }
+
+/* the textbook-words table on the batch-2 pages: formulas like (L(w+h) − L(w−h))/2h have no spaces to wrap at */
+.map.gr-map td:nth-child(2) { overflow-wrap: anywhere; }

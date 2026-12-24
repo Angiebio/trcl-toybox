@@ -8,7 +8,7 @@
 //          k                  which nudge is in use (1 = a tenth ... 15 = a quadrillionth)
 //          way                "one" | "both": that line is drawn strong, the other faint
 // The background bands are the CS231n notes' rule of thumb (check.js verdict()): above 1 in 100 "probably
-// wrong", 1 in 10,000 "uncomfortable", 1 in 10 million "too far for a smooth curve", below that "happy".
+// wrong", 1 in 10,000 "uncomfortable", 1 in 10 million "loose for a smooth curve", below that "happy".
 // A gap of exactly 0 sits on the floor; the floor is 1 in 10 trillion, far below any band.
 //
 // Philosophical: the chart is a valley. On the left the nudge is too big and the curve's bend spoils it; on
@@ -25,7 +25,7 @@ const el = (tag, attrs = {}, parent) => {
   if (parent) parent.append(e);
   return e;
 };
-const BANDS = [[0, -2, "probably wrong", "b1"], [-2, -4, "uncomfortable", "b2"], [-4, -7, "too far for a smooth curve", "b3"], [-7, -13, "happy", "b4"]];
+const BANDS = [[0, -2, "probably wrong", "b1"], [-2, -4, "uncomfortable", "b2"], [-4, -7, "loose for a smooth curve", "b3"], [-7, -13, "happy", "b4"]];
 
 export function createErrChart(svg, opts = {}) {
   const { narrowAt = 460 } = opts;
@@ -68,6 +68,11 @@ export function createErrChart(svg, opts = {}) {
     const words = el("g", { class: "ec-words" }, svg);
     for (const [a, , word] of BANDS) {
       const t = el("text", { x: S.x1 - 6, y: yOf(10 ** a) + 13, "text-anchor": "end", "font-size": S.f }, words);
+      t.textContent = word;
+    }
+    // the band edges in numbers, on the left: the same "1 in N" the panel says
+    for (const [p, word] of [[-2, "1 in 100"], [-4, "1 in 10,000"], [-7, "1 in 10 million"], [-10, "1 in 10 billion"]]) {
+      const t = el("text", { x: S.x0 + 4, y: yOf(10 ** p) - 3, "font-size": S.f - 0.5, class: "edge" }, words);
       t.textContent = word;
     }
   }

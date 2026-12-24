@@ -36,15 +36,17 @@ describe("the relay and its homework", () => {
     expect(wrongSomewhere).toBeGreaterThan(ALL.length / 2);
     expect(HOMEWORK.x.right).toBe(false);
   });
-  it("the pull's answer hides its bug: right whenever the mood is 0, wrong at most settings where it isn't", () => {
+  it("the pull's slope hides its bug exactly where the S's slope comes out the same: mood 0, clue 0, or mood −2·w·x", () => {
     let hidden = 0, shown = 0;
     for (const s of ALL) {
       const wk = work(s);
-      if (s.b === 0) { expect(rightHere(wk, "w"), JSON.stringify(s)).toBe(true); hidden++; }
-      else if (!rightHere(wk, "w")) shown++;
+      const hides = s.b === 0 || s.x === 0 || Math.abs(s.b + 2 * s.w * s.x) < 1e-9;
+      if (hides) { expect(rightHere(wk, "w"), JSON.stringify(s)).toBe(true); hidden++; }
+      else { expect(rightHere(wk, "w"), JSON.stringify(s)).toBe(false); shown++; }
     }
+    expect(rightHere(work({ x: 0.5, w: 2, b: -2, y: 0 }), "w")).toBe(true); // the mirror spot GPT and Gemini found
     expect(hidden).toBeGreaterThan(0);
-    expect(shown).toBeGreaterThan(0.8 * (ALL.length - hidden));
+    expect(shown).toBeGreaterThan(0.8 * ALL.length);
     expect(rightHere(work(START), "w")).toBe(true); // so the starting setting can't tell
     expect(rightHere(work({ ...START, b: -1 }), "w")).toBe(false);
     expect(HOMEWORK.w.right).toBe(false);
@@ -56,7 +58,8 @@ describe("the relay and its homework", () => {
 
 describe("what Siggy says on the tour", () => {
   const c2 = check(START, "b", 2, "one");
-  it("step 2: a hundredth, one way, on the mood: the ouch moves 0.002083 and measures 0.2083 against 0.2089", () => {
+  it("step 2: a hundredth, one way, on the mood: the ouch moves 0.002083 and measures 0.2083 against 0.2089, 0.0006 apart", () => {
+    expect(SAID.diff2).toBe("0.0006");
     expect(SAID.moved).toBe(c2.moved.toFixed(6));
     expect(SAID.moved).toBe("0.002083");
     expect((c2.moved / 0.01).toPrecision(4)).toBe(SAID.measured2);
@@ -111,8 +114,8 @@ describe("the missions", () => {
   });
   it("missions 1 to 3 don't count on a wrong answer, or on a zero one", () => {
     expect(meets(S(START, "x", 1, "one")).big).toBe(false); // the clue's answer is wrong here
-    expect(meets(S({ ...START, b: -1 }, "w", 4, "both")).sweet).toBe(false); // the pull's bug shows here
-    expect(meets(S({ ...START, x: 0 }, "w", 4, "both")).sweet).toBe(false); // a zero slope measured as zero
+    expect(meets(S(START, "w", 4, "both")).sweet).toBe(false); // mission 3 is the mood's alone (the pull's bug hides at the start)
+    expect(meets(S({ ...START, x: 0 }, "w", 4, "both")).big).toBe(false); // a zero slope measured as zero
   });
   it("'too small' needs a tiny nudge: a big one-way nudge that lands far off doesn't count", () => {
     expect(meets(S(START, "b", 3, "one")).small).toBe(false);
@@ -140,6 +143,7 @@ describe("the page and its guide say the same thing", () => {
     for (const m of MISSIONS) expect(g.world).toContain(m.title);
     const hw = work(START).hw;
     for (const id of CHECKABLE) expect(g.world).toContain(`${LOOK[id].name} ${Number(hw[id].toPrecision(4))}`);
+    expect(LOOK.a.name).toBe("score"); // not "answer": the homework items are the answers
     expect(g.toy.minutes).toBeGreaterThan(0);
     expect(g.toy.slug).toBe("gradcheck");
   });

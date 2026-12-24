@@ -1,6 +1,10 @@
 ---
 // gradcheck.astro · Toy 2.5, "Check Your Homework": is a worked-out slope right? Nudge it and compare.
-// v0.1 · 23DEC2026 · Flame Johnson (facts from research/toy-2.5-4.2-4.5-facts.md)
+// v0.2 · 23DEC2026 · Flame Johnson (facts from research/toy-2.5-4.2-4.5-facts.md)
+//   v0.2 (reviews/gradcheck-v1/): the goal says "how fast", not "how far"; Siggy's homework items are
+//   "slopes" and her answer step is her "score"; a key under the relay; the digits left after cancelling
+//   come from how close the ouches are, not from matching characters; checks build confidence, never proof;
+//   every place the pull's bug hides; the sheet in sight from the start; Coonen in the drawer.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the graph widget (src/widgets/graph/): the
 // relay drawing (view.js), the checks (check.js), and the valley chart (errchart.js). Siggy's vacuum relay
@@ -21,22 +25,22 @@ import checkSrc from "../widgets/graph/check.js?raw";
 
 const w0 = work(START);
 const p4 = (v: number) => Number(v.toPrecision(4)).toString();
-// The page's claims, computed: a one-way tenth calls the right mood answer "probably wrong"; both ways at
-// a ten-thousandth matches it within 1 in 10 billion; the clue's answer never gets closer than 80% off.
+// The page's claims, computed: a one-way tenth calls the right mood slope "probably wrong"; both ways at
+// a ten-thousandth matches it within 1 in 10 billion; the clue's slope never gets closer than 50% off.
 const mood = valley(START, "b"), clue = valley(START, "x");
 if (!(mood.oneWay[0] > 1e-2 && mood.bothWays[3] < 1e-10 && Math.min(...clue.bothWays, ...clue.oneWay) > 0.5)) {
   throw new Error(`WIRING FAILURE: Toy 2.5's claims no longer hold: ${JSON.stringify({ mood, clue })}`);
 }
 const sum = 0.1 + 0.2; // shown on the page as the computer computes it
 const codeLines = checkSrc.trimEnd().split("\n").length;
-const LABEL: Record<string, string> = { a: "answer", b: "mood", x: "clue", w: "pull" };
+const LABEL: Record<string, string> = { a: "score", b: "mood", x: "clue", w: "pull" };
 ---
 <ToyShell slug="gradcheck"
-  goal="check Siggy's homework. She worked out by hand how far her ouch moves when each number is nudged. Nudge them yourself, compare, and decide which of her four answers are right."
+  goal="check Siggy's homework. For four numbers, she worked out by hand how fast her ouch changes when that number is nudged. Nudge each one yourself, measure, and decide which of her four answers are right."
   lead="On the way you'll meet gradient checking, the test programmers run on their own backpropagation code, and find out why the nudge can't be too big or too small. A seven-step tour with Siggy, then four missions."
-  together="Playing together? One of you picks a nudge size and predicts what the check will say; the other runs it."
+  together="Playing together? Take turns: one of you picks one of Siggy's slopes and nudges it, the other decides whether it holds up."
   description="A free toy about gradient checking: Siggy the lab kitten worked out four slopes by hand. Check her homework with tiny nudges, and find out why a nudge can be too big or too small.">
-  <div slot="goal" class="goal-card label gc-goal" aria-label={`The goal: Siggy's homework has four answers, for her answer, her mood, the clue and her pull. Decide which are right by checking each with a nudge.`}>
+  <div slot="goal" class="goal-card label gc-goal" aria-label={`The goal: Siggy's homework has four slopes, for her score, her mood, the clue and her pull. Decide which are right by checking each with a nudge.`}>
     <div class="goal-group"><b>SIGGY'S HOMEWORK</b>
       <ul class="gc-goal__list">
         {CHECKABLE.map((id) => <li><span>{LABEL[id]}</span> <b>{p4(w0.hw[id])}</b></li>)}
@@ -51,10 +55,11 @@ const LABEL: Record<string, string> = { a: "answer", b: "mood", x: "clue", w: "p
 
       <div class="gr-stage-col">
         <figure class="stage paper fig gr-stage">
-          <div class="gr-svg"><svg id="graph-relay" role="group" aria-label="Siggy's vacuum relay: clue times pull, plus mood, through the S into an answer, then the ouch. Siggy's homework answers are in green. Each step is a button."></svg></div>
+          <div class="gr-svg"><svg id="graph-relay" role="group" aria-label="Siggy's vacuum relay: clue times pull, plus mood, through the S into a score, then the ouch. Siggy's homework slopes are in green. Each step is a button."></svg></div>
+          <p class="fd-key"><b>Fig. 1.</b> Siggy's decision about the robot vacuum: the clue (how much it wiggles) × her pull, plus her mood, through her S into a score from 0 to 1. Her ouch is (score − should)², where should is 0 (stay put) or 1 (pounce). Circles show values; green numbers are her homework.</p>
 
           <div class="gr-inspect gc-panel" id="gc-panel">
-            <p class="gi-head" id="gc-head">Tap a green step in the relay to check Siggy's answer for it.</p>
+            <p class="gi-head" id="gc-head">Tap a green step in the relay to check Siggy's slope for it.</p>
             <div class="row" id="gc-row" hidden><label id="gc-label" for="gc-slider">value</label><input id="gc-slider" type="range" /><output id="gc-val" for="gc-slider"></output></div>
             <div class="acts gi-should" id="gc-should" hidden role="radiogroup" aria-label="What should Siggy have done?">
               <label><input type="radio" name="gc-should" value="0" /><span>a thing to leave alone (0)</span></label>
@@ -86,13 +91,13 @@ const LABEL: Record<string, string> = { a: "answer", b: "mood", x: "clue", w: "p
 
       <div class="controls gr-controls">
         <figure class="fig gc-chartfig" data-group="chart">
-          <div class="gc-chartbox"><svg id="gc-chart" role="img" aria-label="How far the measured slope lands from Siggy's answer, at every nudge size."></svg></div>
+          <div class="gc-chartbox"><svg id="gc-chart" role="img" aria-label="How far the measured slope lands from Siggy's slope, at every nudge size."></svg></div>
           <figcaption id="gc-chart-cap"><b>Fig. 2.</b> Pick a green step to draw its chart.</figcaption>
         </figure>
-        <fieldset class="label gc-sheet" data-group="sheet">
+        <fieldset class="label gc-sheet">
           <legend><b>SIGGY'S HOMEWORK</b> <span>· your grades</span></legend>
           {CHECKABLE.map((id) => (
-            <div class="gc-hw" role="radiogroup" aria-label={`Siggy's answer for the ${LABEL[id]}`}>
+            <div class="gc-hw" role="radiogroup" aria-label={`Siggy's slope for the ${LABEL[id]}`}>
               <button type="button" class="link-btn gc-hw__name" data-pick={id}>{LABEL[id]}</button>
               <span class="gc-hw__val" data-hw-val={id}>{p4(w0.hw[id])}</span>
               <span class="acts gc-hw__v">
@@ -131,10 +136,10 @@ const LABEL: Record<string, string> = { a: "answer", b: "mood", x: "clue", w: "p
         <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:850">More to try</h3>
         <ul class="more">
-          <li>Check Siggy's answer step both ways with a nudge of a tenth. It matches almost perfectly. Why? (Hint: her ouch is the miss squared, a parabola, and a both-ways nudge is exact on a parabola at any size.)</li>
+          <li>Check Siggy's slope for the score both ways with a nudge of a tenth. It matches almost perfectly. Why? (Hint: her ouch against her score is a parabola, and in exact arithmetic a both-ways nudge is exact on a parabola at any size. Tiny nudges still suffer rounding.)</li>
           <li>On the chart, follow both lines down from the left. The both-ways line falls about twice as steeply as the one-way line. That's the difference between “error like the nudge” and “error like the nudge squared”.</li>
-          <li>Siggy's clue answer is wrong, but it can look right. Find a setting where a good check matches it. (Her working is in the science section, under the spoiler.)</li>
-          <li>Set the clue to 0 and check the pull. Siggy's answer is 0, and so is every measurement. Does a zero tell you anything about her working?</li>
+          <li>Siggy's slope for the clue is wrong, but it can look right. Find a setting where a good check matches it. (Her working is in the science section, under the spoiler.)</li>
+          <li>Set the clue to 0 and check the pull. Siggy's slope is 0, and so is every measurement. Does a zero tell you anything about her working?</li>
           <li>Playing together? One of you sets a mood and a nudge, the other predicts whether the pull's check will say “happy” before you look.</li>
         </ul>
       </div>
@@ -144,12 +149,12 @@ const LABEL: Record<string, string> = { a: "answer", b: "mood", x: "clue", w: "p
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You checked a gradient.</h2>
-        <p style="margin-top:14px">Siggy worked out, by hand, how far her ouch moves per tiny nudge of each number: the slopes that backpropagation computes. You didn't trust her working. You nudged each number and measured. A nudge that's too big gives a bent answer, because the relay's curve isn't a straight line. A nudge that's too small gives a noisy answer, because the computer keeps only about 16 digits of every number, and when two nearly equal ouches are subtracted most of those digits cancel. Nudging both ways cancels most of the bend, so a moderate nudge, both ways, is the honest witness.</p>
-        <p>A right answer agrees with a good check at every setting. A wrong one doesn't, whatever the nudge: its gap stays put. And a check at one setting can miss a bug that hides there, so careful programmers check at several.</p>
-        <table class="map">
+        <p style="margin-top:14px">Siggy worked out, by hand, how fast her ouch changes per tiny nudge of each number: the slopes that backpropagation computes. You didn't trust her working. You nudged each number and measured. A nudge that's too big gives a bent answer, because the relay's curve isn't a straight line. A nudge that's too small gives a noisy answer, because the computer keeps only about 16 digits of every number, and when two nearly equal ouches are subtracted most of those digits cancel. Nudging both ways cancels most of the bend, so a moderate nudge, both ways, is the honest witness.</p>
+        <p>If several sensible nudges agree with each other but not with the homework, suspect a mistake. If they agree with the homework, that builds confidence, but it doesn't prove anything: a bug can hide at the setting you checked, so careful programmers check at several. Training only ever changes the pull and the mood, yet the slopes for the clue and the score are worth checking too, because backpropagation passes the blame through them.</p>
+        <table class="map gr-map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
-            <tr><td>Siggy's homework</td><td>∂L/∂w</td><td>the analytic gradient (what backpropagation computes)</td></tr>
+            <tr><td>Siggy's slopes (her homework)</td><td>∂L/∂w</td><td>the analytic gradient (what backpropagation computes)</td></tr>
             <tr><td>nudge and divide</td><td></td><td>a finite difference (a numerical gradient)</td></tr>
             <tr><td>one way</td><td>(L(w+h) − L(w))/h</td><td>a forward (one-sided) difference</td></tr>
             <tr><td>both ways</td><td>(L(w+h) − L(w−h))/2h</td><td>a centered (central) difference</td></tr>
@@ -172,7 +177,7 @@ const LABEL: Record<string, string> = { a: "answer", b: "mood", x: "clue", w: "p
           <summary>One way and both ways, in symbols</summary>
           <p>To measure the slope of the ouch L at a number w, nudge it by a small h:</p>
           <p class="math">one way: (L(w + h) − L(w)) / h &nbsp;&nbsp; both ways: (L(w + h) − L(w − h)) / 2h</p>
-          <p>Stanford's CS231n course notes call the first “(bad, do not use)” and the second “(use instead)”: “the first formula has an error on order of O(h), while the second formula only has error terms on order of O(h²)”. In plain words, make the nudge ten times smaller and one way lands about ten times closer, both ways about a hundred times closer, until rounding takes over. On a parabola, like the ouch as a function of Siggy's answer, the both-ways nudge is exact at any size.</p>
+          <p>Stanford's CS231n course notes call the first “(bad, do not use)” and the second “(use instead)”: “the first formula has an error on order of O(h), while the second formula only has error terms on order of O(h²)”. In plain words, make the nudge ten times smaller and one way lands about ten times closer, both ways about a hundred times closer, until rounding takes over. On a parabola, like the ouch as a function of Siggy's score, the both-ways nudge is exact at any size, at least in exact arithmetic; the computer's rounding still spoils the tiniest nudges.</p>
           <p>Aggarwal's own teaching slides use the one-way form, with a small ε. It works too; it just needs a smaller nudge to reach the same accuracy, and that brings rounding closer.</p>
         </details>
         <details class="deep">
@@ -183,14 +188,14 @@ const LABEL: Record<string, string> = { a: "answer", b: "mood", x: "clue", w: "p
         </details>
         <details class="deep">
           <summary>The rule of thumb, and where it comes from</summary>
-          <p>The gap shown on the bench is the relative error from the CS231n notes, |a − n| / max(|a|, |n|): how far apart the two slopes are, as a share of the bigger one. Their scale: “relative error &gt; 1e-2 usually means the gradient is probably wrong”, “1e-2 &gt; relative error &gt; 1e-4 should make you feel uncomfortable”, “1e-4 &gt; relative error is usually okay for objectives with kinks. But if there are no kinks (e.g. use of tanh nonlinearities and softmax), then 1e-4 is too high”, and “1e-7 and less you should be happy.” Siggy's relay has no kinks (corners), so the toy uses the strict reading.</p>
+          <p>The gap shown on the bench is the relative error from the CS231n notes, |a − n| / max(|a|, |n|): how far apart the two slopes are, as a share of the bigger one. Their scale: “relative error &gt; 1e-2 usually means the gradient is probably wrong”, “1e-2 &gt; relative error &gt; 1e-4 should make you feel uncomfortable”, “1e-4 &gt; relative error is usually okay for objectives with kinks. But if there are no kinks (e.g. use of tanh nonlinearities and softmax), then 1e-4 is too high”, and “1e-7 and less you should be happy.” Siggy's relay has no kinks (corners), so the toy uses the strict reading. Its band between 1 in 10,000 and 1 in 10 million says “loose for a smooth curve”.</p>
           <p>Aggarwal's slides (for his first edition) use a different ratio, |G<sub>e</sub> − G<sub>a</sub>| / |G<sub>e</sub> + G<sub>a</sub>|, which “should be less than 10⁻⁶”, or 10⁻³ “if ReLU is used”. Each threshold belongs to its own formula. The notes also warn that errors build up in deep networks, so a looser gap can be fine for a check that runs through many layers.</p>
           <p>The same notes warn that a check “is performed at a particular (and usually random), single point”, so passing there doesn't make the gradient “correctly implemented globally”. That's mission 4's sneaky bug.</p>
         </details>
         <details class="deep">
           <summary>Siggy's homework, worked out (spoilers for mission 4)</summary>
-          <p>With clue x, pull w, mood b and should y: the total z = w·x + b, her answer a = σ(z), the ouch L = (a − y)². The true slopes are ∂L/∂a = 2(a − y), ∂L/∂b = 2(a − y)·σ(z)(1 − σ(z)), ∂L/∂x = 2(a − y)·σ(z)(1 − σ(z))·w and ∂L/∂w = 2(a − y)·σ(z)(1 − σ(z))·x.</p>
-          <p>Her answer and mood are right. For the clue, she multiplied by the clue where the pull belongs: a multiplication passes each input the <em>other</em> input's value (Toy 2.1, step 3). For the pull, she worked out the S's slope at w·x, forgetting the mood. While the mood is exactly 0 those are the same, so the bug hides at the starting setting and shows anywhere else.</p>
+          <p>With clue x, pull w, mood b and should y: the total z = w·x + b, her score a = σ(z), the ouch L = (a − y)². The true slopes are ∂L/∂a = 2(a − y), ∂L/∂b = 2(a − y)·σ(z)(1 − σ(z)), ∂L/∂x = 2(a − y)·σ(z)(1 − σ(z))·w and ∂L/∂w = 2(a − y)·σ(z)(1 − σ(z))·x.</p>
+          <p>Her slopes for the score and the mood are right. For the clue, she multiplied by the clue where the pull belongs: a multiplication passes each input the <em>other</em> input's value (Toy 2.1, step 3). That bug hides wherever the clue equals the pull. For the pull, she worked out the S's slope at w·x, forgetting the mood. It hides wherever that happens not to matter: a mood of 0 (the starting setting), a clue of 0, or a mood of −2·w·x, because the S's slope is the same at equal distances on either side of 0. Almost anywhere else, a check catches it.</p>
         </details>
         <details class="deep">
           <summary>Why networks don't learn by nudging</summary>
@@ -232,9 +237,9 @@ const LABEL: Record<string, string> = { a: "answer", b: "mood", x: "clue", w: "p
         <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
         <div class="label">
           <p class="k"><b>From Rummage's history drawer</b> · 1977 to 1985</p>
-          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The mathematician who made computers agree.</h2>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">How computers learned to agree on arithmetic.</h2>
           <p style="margin-top:8px">Before the 1980s, different kinds of computers handled numbers like 0.1 or 3.75 (floating-point numbers, specialists say) in different ways. A program written in a standard language could, in the words of the ACM's biography of Kahan, “give very different results when recompiled and run on another computer.”</p>
-          <p>In 1977 a mathematician named William Kahan joined an IEEE effort to write one standard for computer arithmetic. Most people expected the committee to adopt an existing company's approach. Instead, Kahan persuaded it to adopt a new design based on his work for Intel. It became the standard called IEEE 754 in 1985, and it's why the numbers in this toy keep about 16 digits.</p>
+          <p>In 1977 a mathematician named William Kahan joined an IEEE effort to write one standard for computer arithmetic. Most people expected the committee to adopt an existing company's approach. Instead, Kahan persuaded it to adopt a new design based on his work for Intel, and drafts written with his graduate student Jerome Coonen spread from 1979. It became the standard called IEEE 754 in 1985. The standard has several formats; JavaScript uses the one that keeps about 16 digits, which is why this toy's numbers do.</p>
           <p>He won the Turing Award in 1989. Its citation calls him “one of the foremost experts on floating-point computations” who “dedicated himself to ‘making the world safe for numerical computations!’” He takes personal credit for just two pieces of the standard: a flag that says “this answer was rounded”, and NaN, “Not a Number”, for answers like 0 ÷ 0.</p>
         </div>
       </div>
