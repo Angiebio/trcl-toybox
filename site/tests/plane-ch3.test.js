@@ -274,8 +274,9 @@ describe("softmax and its territories (softmax.js, models.js)", () => {
 describe("the linear autoencoder (autoencoder.js)", () => {
   const CLOUD = [[0.14, 0.18], [0.22, 0.2], [0.3, 0.34], [0.36, 0.3], [0.44, 0.46], [0.5, 0.44], [0.56, 0.58], [0.64, 0.6], [0.7, 0.72], [0.78, 0.74], [0.84, 0.86], [0.8, 0.22]].map((x) => ({ x }));
   const deg = (u, v) => Math.acos(Math.min(1, Math.abs(u[0] * v[0] + u[1] * v[1]) / Math.hypot(...u) / Math.hypot(...v))) * 180 / Math.PI;
+  const randomAE = (seed) => { const r = seeded(seed), v = () => 2 * r() - 1; return { e: [v(), v()], c: v(), d: [v(), v()], a: [v(), v()] }; };
   it("its gradient matches a numerical derivative", () => {
-    const ae = AE.makeAutoencoder(3);
+    const ae = randomAE(3);
     const J = (a) => CLOUD.reduce((s, p) => s + AE.ouch(a, p.x), 0) / CLOUD.length;
     const after = structuredClone(ae);
     AE.step(after, CLOUD, 1);
@@ -311,7 +312,7 @@ describe("the linear autoencoder (autoencoder.js)", () => {
     }
   });
   it("its weights aren't unique, its rebuilds are: double the squeeze, halve the rebuild, same points", () => {
-    const ae = AE.makeAutoencoder(9);
+    const ae = randomAE(9);
     const twin = { e: ae.e.map((v) => 2 * v), c: 2 * ae.c, d: ae.d.map((v) => v / 2), a: [...ae.a] };
     for (const p of CLOUD) {
       const [r, s] = [AE.rebuild(ae, p.x), AE.rebuild(twin, p.x)];

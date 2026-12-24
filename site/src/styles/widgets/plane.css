@@ -191,6 +191,7 @@ html.instructor .pl-axes text { font-size: 15px; }
 .ov-dot.rebuild { fill: #fff; stroke: var(--orange-lg); stroke-width: 2; }
 .ov-ring.odd { fill: none; stroke: var(--orange-lg); stroke-width: 3; }
 .sw-gap { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--orange-lg); margin-right: 2px; vertical-align: 3px; }
+.sw-ring { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2.5px solid var(--orange-lg); margin-right: 4px; vertical-align: -1px; }
 .sw-rebuild { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--orange-lg); background: #fff; margin-right: 4px; vertical-align: -1px; }
 
 /* Toy 3.3's squeeze figure: two numbers in, one in the middle, two out */

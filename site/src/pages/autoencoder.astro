@@ -37,7 +37,7 @@ const pick = (keys: string[]) => keys.map((k) => POINTS.find((p) => p.key === k)
 const turn1 = Math.round(lineAngle(startNumber(1).d, START.d));
 ---
 <ToyShell slug="autoencoder"
-  together="Playing together? One of you guesses which thing will be rebuilt worst; the other presses Play and taps it to check."
+  together="Playing together? One of you guesses which thing will be rebuilt worst; the other trains Siggy (Play is under the map) and taps that thing to check."
   goal={GOAL}
   lead="On the way you'll meet the autoencoder, a network that learns to copy its input through a narrow gap, and find out which line it learns: one a statistician described in 1901."
   description="A free toy about a linear autoencoder: squeeze two numbers into one and rebuild them, watch it find the first principal component (PCA), and use its misses to spot the odd one out.">
@@ -55,7 +55,7 @@ const turn1 = Math.round(lineAngle(startNumber(1).d, START.d));
       <div class="stage-col">
         <Plane x={AXES.x} y={AXES.y} points={POINTS} names={["a thing"]} fig={1} unlabeled
           caption="Siggy's things, by size and weight. The purple line is where every rebuild lands; each hollow orange dot is a thing's rebuild, and the orange gap is how far it missed.">
-          <Fragment slot="legend"><span><span class="sw-rebuild" aria-hidden="true"></span>a rebuild</span> <span><span class="sw-gap" aria-hidden="true"></span>its miss</span> <span><span class="sw-line pca" aria-hidden="true"></span>Pearson's line</span></Fragment>
+          <Fragment slot="legend"><span><span class="sw-line" aria-hidden="true" style="--t: var(--purple)"></span>where rebuilds land</span> <span><span class="sw-rebuild" aria-hidden="true"></span>a rebuild</span> <span><span class="sw-gap" aria-hidden="true"></span>its miss</span> <span><span class="sw-ring" aria-hidden="true"></span>the worst miss</span> <span><span class="sw-line pca" aria-hidden="true"></span>Pearson's line</span></Fragment>
           <div class="plane-status" aria-live="off">
             <strong id="st-mistakes">…</strong>
             <span class="k" id="st-more"></span>
@@ -73,6 +73,22 @@ const turn1 = Math.round(lineAngle(startNumber(1).d, START.d));
       <div class="panel">
         <TourCard steps={STEPS} />
         <div class="controls">
+          <fieldset class="group" data-group="points">
+            <legend>Things <span>· the data</span></legend>
+            <div class="acts tight" role="radiogroup" aria-label="What a tap on the map does">
+              <label><input type="radio" name="brush" value="probe" checked /><span>Read a thing</span></label>
+              <label><input type="radio" name="brush" value="1" /><span>Add a thing</span></label>
+              <label><input type="radio" name="brush" value="erase" /><span>Eraser</span></label>
+            </div>
+            <p class="points-acts"><span class="k">Drag any thing to move it.</span>
+              <button class="link-btn" type="button" id="restore-points">Put the starting things back</button>
+              <button class="link-btn" type="button" id="new-start">Start the squeezer over (a new first guess)</button></p>
+          </fieldset>
+          <fieldset class="group" data-group="pca">
+            <legend>Pearson's line <span>· PCA's first line, worked out directly</span></legend>
+            <p class="points-acts" style="margin-top:2px"><label><input type="checkbox" id="show-pca" /> show Pearson's line (green, dashed)</label></p>
+            <p class="rule">The line through the middle of the things with the smallest total of squared straight-across gaps. Statistics finds it in one go, from the spread of the points; my straight-line squeezer has to find it by training. (Autoencoders earn their keep when they bend: with bends and more layers, one number can trace curves no straight line fits.)</p>
+          </fieldset>
           <fieldset class="group" data-group="squeeze">
             <legend>One thing, squeezed <span>· two numbers in, one in the middle, two out</span></legend>
             <p class="rule" id="sq-who" style="margin-top:2px">Tap a thing on the map to read it.</p>
@@ -90,7 +106,8 @@ const turn1 = Math.round(lineAngle(startNumber(1).d, START.d));
               <p class="sq-vals"><span>in <b id="sq-in1">–</b>, <b id="sq-in2">–</b></span> <span>→ <b id="sq-h">–</b> →</span> <span>out <b id="sq-out1">–</b>, <b id="sq-out2">–</b></span></p>
             </figure>
             <p class="rule" id="sq-miss" aria-live="polite"></p>
-            <p class="rule">The one number's size means nothing on its own: double what the squeezer gives and halve what the rebuilder uses, and every rebuild stays put.</p>
+            <p class="rule">When the one number is 0, the rebuild lands at the rebuilder's starting spot (a₁, a₂); each unit of the one number moves it one step (d₁, d₂) along the line.</p>
+            <p class="rule">The one number's scale is arbitrary: double the squeezer's numbers (e and c) and halve the rebuilder's step (d, keeping its starting spot a), and every one number doubles while every rebuild stays put. Where it puts a thing along the line is what counts.</p>
           </fieldset>
           <fieldset class="group" data-group="numbers">
             <legend>My squeeze <span>· what training has done</span></legend>
@@ -102,22 +119,6 @@ const turn1 = Math.round(lineAngle(startNumber(1).d, START.d));
               <dt>turn from the starting things' line (challenge 3: {SWING_DEG}°)</dt><dd id="n-turn">–</dd>
               <dt>share of the spread along Pearson's line</dt><dd id="n-kept">–</dd>
             </dl>
-          </fieldset>
-          <fieldset class="group" data-group="pca">
-            <legend>Pearson's line <span>· PCA's first line, worked out directly</span></legend>
-            <p class="points-acts" style="margin-top:2px"><label><input type="checkbox" id="show-pca" /> show Pearson's line (green, dashed)</label></p>
-            <p class="rule">The line through the middle of the things with the smallest total of squared straight-across gaps. Statistics finds it in one go, from the spread of the points; my squeezer has to find it by training.</p>
-          </fieldset>
-          <fieldset class="group" data-group="points">
-            <legend>Things <span>· the data</span></legend>
-            <div class="acts tight" role="radiogroup" aria-label="What a tap on the map does">
-              <label><input type="radio" name="brush" value="probe" checked /><span>Read a thing</span></label>
-              <label><input type="radio" name="brush" value="1" /><span>Add a thing</span></label>
-              <label><input type="radio" name="brush" value="erase" /><span>Eraser</span></label>
-            </div>
-            <p class="points-acts"><span class="k">Drag any thing to move it.</span>
-              <button class="link-btn" type="button" id="restore-points">Put the starting things back</button>
-              <button class="link-btn" type="button" id="new-start">Start the squeezer over (a new first guess)</button></p>
           </fieldset>
           <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
         </div>
@@ -156,7 +157,7 @@ const turn1 = Math.round(lineAngle(startNumber(1).d, START.d));
         <ul class="more">
           <li>Drag the box onto the line of things and train again. Who's the odd one now? How long is its gap?</li>
           <li>Make a round cloud: things scattered evenly in a circle. How much of the spread lies along Pearson's line now? (Close to half: there's no good single direction, so one number can't rebuild much.) Training creeps here, because every direction is nearly as good as every other.</li>
-          <li>Read the same thing before and after training: its one number changes, and so does its rebuild. Now imagine doubling every number in the squeezer and halving the rebuilder's pulls: each one number would double, and not a single rebuild would move. (The tests check it.) That's why the one number's size never matters on its own.</li>
+          <li>Read the same thing before and after training: its one number changes, and so does its rebuild. Now imagine doubling the squeezer's numbers and halving the rebuilder's step, keeping its starting spot: each one number would double, and not a single rebuild would move. (The tests check it.) That's why the one number's scale doesn't matter on its own.</li>
           <li>The crowd: in our test, adding {CROWD.length - 1} odd things near the other diagonal's corners swung the line only {f.crowd3.swing.toFixed(0)}°, and {CROWD.length} swung it {f.crowd4.swing.toFixed(0)}°. Can you swing it with fewer, by putting them in better places?</li>
           <li>Rare but real: a first guess can sit exactly balanced on a saddle, where every slope is zero and nothing moves. Two things exactly one above the other, with my flat first guess, is one such spot; by hand you'll almost never land exactly on it, and the slightest tilt lets me roll off. If it ever happens I'll say “Stuck”, and “Start the squeezer over” (which turns my first guess {turn1}° more with each press, back to flat on the seventh) gets me off it.</li>
         </ul>
@@ -175,8 +176,9 @@ const turn1 = Math.round(lineAngle(startNumber(1).d, START.d));
             <tr><td>the squeezer</td><td>h = e₁x₁ + e₂x₂ + c</td><td>the encoder</td></tr>
             <tr><td>the one number</td><td>h</td><td>the code (a hidden layer one unit wide)</td></tr>
             <tr><td>the rebuilder</td><td>x′ = d · h + a</td><td>the decoder</td></tr>
-            <tr><td>a miss</td><td>‖x′ − x‖</td><td>the reconstruction error</td></tr>
-            <tr><td>ouch</td><td>average of ‖x′ − x‖²</td><td>mean squared error</td></tr>
+            <tr><td>a miss</td><td>‖x′ − x‖</td><td>the reconstruction distance</td></tr>
+            <tr><td>ouch (one thing's)</td><td>‖x′ − x‖²</td><td>the squared reconstruction error</td></tr>
+            <tr><td>average ouch</td><td>average of ‖x′ − x‖²</td><td>mean squared error, what training lowers</td></tr>
             <tr><td>Pearson's line</td><td></td><td>the first principal component (PCA)</td></tr>
             <tr><td>share of the spread along it</td><td>λ₁ / (λ₁ + λ₂)</td><td>explained variance ratio</td></tr>
             <tr><td>the odd one</td><td>the biggest miss</td><td>the first outlier candidate, by reconstruction error</td></tr>
@@ -210,7 +212,7 @@ const turn1 = Math.round(lineAngle(startNumber(1).d, START.d));
         </details>
         <details class="deep">
           <summary>Misses as an alarm, and how a crowd hides</summary>
-          <p>Using the rebuild miss to spot the unusual is an old, practical idea. In 1995 Nathalie Japkowicz, Catherine Myers and Mark Gluck trained an autoencoder on normal examples only and then flagged new examples it rebuilt badly, testing it on helicopter gearbox fault detection. This toy does something simpler: it trains on every thing and ranks those same things, so its biggest miss is a candidate to look at, not an alarm. Their reason: in machine fault diagnosis, normal recordings are plentiful, while examples of failures would mean “causing the machine to break down in each manner in which future failure is possible”. Aggarwal's §3.4.4 is about exactly this use.</p>
+          <p>Using the rebuild miss to spot the unusual is an old, practical idea. In 1995 Nathalie Japkowicz, Catherine Myers and Mark Gluck trained an autoencoder on normal examples only and then flagged new examples it rebuilt badly, testing it on helicopter gearbox fault detection. This toy does something simpler: it trains on every thing, odd ones included, and ranks those same things, so its biggest miss is a candidate to look at, not an alarm, and a crowd of odd things gets to pull on the line it's judged by. Their reason: in machine fault diagnosis, normal recordings are plentiful, while examples of failures would mean “causing the machine to break down in each manner in which future failure is possible”. Aggarwal's §3.4.4 is about exactly this use.</p>
           <p>The catch is the square. Squared misses let a far point pull the line toward itself, shrinking its own miss. One odd thing barely tilts the line here, but a crowd can swing it: statisticians have long warned that classical PCA's components “are often attracted toward outlying points, and may not capture the variation of the regular observations” (Hubert, Rousseeuw and Vanden Branden, 2005). Peter Rousseeuw and Mia Hubert name both halves of what happened in step 6: outliers can affect a fit so strongly that it “may not allow to detect the deviating observations. This is called the masking effect. Additionally, some good data points might even appear to be outliers, which is known as swamping.” Robust methods exist to resist both. In the toy, {CROWD.length - 1} odd things swung the line {f.crowd3.swing.toFixed(0)}° and {CROWD.length} swung it {f.crowd4.swing.toFixed(0)}°, after which {nm(f.crowd4.worst)} was the worst rebuilt.</p>
         </details>
         <details class="deep">

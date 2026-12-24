@@ -1,6 +1,7 @@
 // autoencoder.js: squeeze two numbers into one and rebuild
 // them. The code behind "Squeeze and Rebuild". No libraries.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+// (v0.2: only code the toy runs; first guesses are in world.js)
 //
 // A point is { x: [x1, x2] }. The network has two halves:
 //   squeeze (encoder):  h = e1 * x1 + e2 * x2 + c
@@ -10,13 +11,8 @@
 // h steps of (d1, d2). Training moves that line to rebuild the
 // points as closely as it can. No bends anywhere: it's linear.
 
-import { seeded } from "./mlp.js";
-
-export function makeAutoencoder(seed = 1) {
-  const rnd = seeded(seed);
-  const r = () => 2 * rnd() - 1; // between -1 and 1
-  return { e: [r(), r()], c: r(), d: [r(), r()], a: [r(), r()] };
-}
+// A network is just its numbers:
+//   { e: [e1, e2], c, d: [d1, d2], a: [a1, a2] }
 
 export const squeeze = (ae, x) =>
   ae.e[0] * x[0] + ae.e[1] * x[1] + ae.c;
@@ -41,7 +37,10 @@ export function step(ae, points, rate = 0.5) {
     const r = [y[0] - p.x[0], y[1] - p.x[1]]; // rebuild minus truth
     loss += r[0] ** 2 + r[1] ** 2;
     // blame on the rebuild half, then passed back through h
-    for (let k = 0; k < 2; k++) { g.d[k] += 2 * r[k] * h; g.a[k] += 2 * r[k]; }
+    for (let k = 0; k < 2; k++) {
+      g.d[k] += 2 * r[k] * h;
+      g.a[k] += 2 * r[k];
+    }
     const gh = 2 * (r[0] * ae.d[0] + r[1] * ae.d[1]);
     g.e[0] += gh * p.x[0]; g.e[1] += gh * p.x[1]; g.c += gh;
   }
@@ -61,7 +60,8 @@ export function step(ae, points, rate = 0.5) {
 // spread that lies along it (1 = a perfect line, 0.5 = round).
 export function pca(points) {
   const n = points.length;
-  const m = [0, 1].map((k) => points.reduce((s, p) => s + p.x[k], 0) / n);
+  const m = [0, 1].map((k) =>
+    points.reduce((s, p) => s + p.x[k], 0) / n);
   let sxx = 0, sxy = 0, syy = 0;
   for (const p of points) {
     const u = p.x[0] - m[0], v = p.x[1] - m[1];

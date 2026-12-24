@@ -8,7 +8,7 @@ import { STEPS } from "./steps.js";
 import { AXES, POINTS, BOX, START, RATE, CAP, CLOSE_DEG, SWING_DEG, lineAngle, pearson, worst, misses } from "./world.js";
 import { autoencoderModel } from "../../widgets/plane/models.js";
 
-export const GOAL = "squeeze each thing's two numbers into one, rebuild them, and use the misses to find the odd one out.";
+export const GOAL = "train Siggy to squeeze each thing's two numbers into one and rebuild them, then use her misses to find the odd one out.";
 export const MINUTES = 12;
 /** Where the masking story puts its crowd: odd things near the other diagonal's corners. */
 export const CROWD = [[0.05, 0.95], [0.95, 0.05], [0.15, 0.85], [0.9, 0.1]]; // each a fingertip from every thing
