@@ -5,7 +5,7 @@
 #   python tools/train-next-letter.py           development: trains and prints validation numbers only; writes nothing
 #   python tools/train-next-letter.py --final   the one real run: trains, opens the sealed stories once, writes the files
 # It
-#   1. reads site/src/toys/next-letter/stories.txt (70 original cat stories, 28 symbols: a-z, space, full stop) and
+#   1. reads site/src/toys/next-letter/stories.txt (70 original cat stories, 28 symbols: a-z, space, period) and
 #      splits them by seeded dice into three piles: 6 sealed test stories, 5 validation stories, 59 to learn from;
 #   2. trains a character-level recurrent network in plain numpy, the same shape as Karpathy's min-char-rnn:
 #        before any letter: memory h = 0

@@ -1,5 +1,5 @@
 /* toybox.therealcat.ai · src/styles/widgets/lettertape.css
-   v0.1 · 24DEC2026 · Flame Johnson (batch 4: Toy 8.2)
+   v0.2 · 24DEC2026 · Flame Johnson (batch 4: Toy 8.2; v0.2: the learner's own guess row, after the reviews)
 
    Practical: the letter strip (src/widgets/tape/lettertape.js) and Toy 8.2's bench. Load it after tape.css, whose
    frame (.tp-strip, .tp-labels, .tp-scroll, the bench grid, the pinned stage on phones) it reuses unchanged.
@@ -14,8 +14,6 @@
 .nl-glyph { font: 800 20px var(--mono); fill: var(--purple); }
 .nl-glyph.start { font: 700 10px var(--sans); fill: var(--ink-soft); }
 .nl-glyph.q { fill: var(--orange-lg); }
-.nl-you.right { fill: var(--green-lg); }
-.nl-you.wrong { fill: var(--orange); }
 .nl-grid { fill: #fff; stroke: var(--hair); stroke-width: 1; }
 .nl-cell.pos { fill: var(--orange); }
 .nl-cell.neg { fill: #7d4fd6; }
@@ -25,6 +23,10 @@
 .nl-gbox.wrong { stroke: var(--orange-lg); stroke-width: 1.4; stroke-dasharray: none; }
 .nl-gbox.hid { fill: var(--lilac-pale); }
 .nl-gglyph { font: 700 15px var(--mono); fill: var(--purple); }
+.nl-ybox { fill: var(--paper); stroke: var(--ink-soft); stroke-width: 1.1; }
+.nl-ybox.right { stroke: var(--green-lg); stroke-width: 1.8; }
+.nl-ybox.wrong { stroke: var(--orange-lg); stroke-width: 1.4; }
+.nl-yglyph { font: 700 14px var(--mono); fill: var(--green-ink); }
 .nl-mark { font-weight: 900; paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
 .nl-mark.right { fill: var(--green-ink); }
 .nl-mark.wrong { fill: var(--orange-lg); }

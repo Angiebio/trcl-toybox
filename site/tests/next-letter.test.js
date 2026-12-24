@@ -1,5 +1,6 @@
 // tests/next-letter.test.js · the little model and every promise the "Guess the Next Letter" page makes.
-// v0.1 · 24DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: the reviews' corrections: >0.99, repeats beside the unseen stories, the
+// same-context pair, the shortest story, every share on screen in Write at the writing temperature)
 // Practical: the browser's forward pass against Python's on sealed stories; the model's shape and size; the stories
 // and their three piles; the numbers model-facts.json recorded, recomputed here from the JavaScript model; the copy
 // meter, the loop finder and the new-word finder against slow brute force; the challenge's rules (presets never
@@ -16,9 +17,9 @@ import heldout from "./fixtures/next-letter-heldout.json";
 import {
   NET, ALPHABET, UNITS, STORIES, PILES, PASSAGES, LEARNED_TEXT, LEARNED_WORDS, clean, reading, favorite, pileNumbers,
   writeFrom, longestCopied, newWords, wholeWords, longestRepeat, sameLetterTwoGuesses, gameScore, judge, newProgress, done,
-  solvedCount, pageNumbers, wordStart, insideWord, GAME_MIN, SURE, TORN, LOOP, NEW_WORD_MIN, TEMPS, START, WRITE_LENGTH,
+  solvedCount, pageNumbers, wordStart, insideWord, reduced, expand, GAME_MIN, SURE, TORN, LOOP, NEW_WORD_MIN, TEMPS, START, WRITE_LENGTH,
 } from "../src/toys/next-letter/world.js";
-import { makeSteps, SHOW_ALL, DEMO } from "../src/toys/next-letter/steps.js";
+import { makeSteps, SHOW_ALL, DEMO, inWords } from "../src/toys/next-letter/steps.js";
 import { nextLetterGuide, GOAL } from "../src/toys/next-letter/guide.js";
 import { agentsMd } from "../src/lib/agents.js";
 
@@ -180,7 +181,7 @@ describe("writing, and the copy meter", () => {
     expect(newWords("gy zorbled the")).toEqual(["zorbled"]);   // "gy" carries on from the start; "the" might go on
     expect(wholeWords(" siggy zorbled the mous")).toBe(3);
   });
-  it("clean() makes typing readable: lowercase, ! ? as full stops, other symbols skipped and counted", () => {
+  it("clean() makes typing readable: lowercase, ! ? as periods, other symbols skipped and counted", () => {
     expect(clean("Siggy, the CAT!")).toEqual({ text: "siggy the cat.", dropped: 1 });
     expect(clean("it's 9 o'clock?")).toEqual({ text: "its oclock.", dropped: 4 });
   });
@@ -198,9 +199,26 @@ describe("writing, and the copy meter", () => {
     expect(Math.abs(N.writing.t05.newShare - N.hand.newShare)).toBeLessThanOrEqual(0.05);
     expect(N.hand.stories).toBe(11);
   });
-  it("it never recites: started on studied stories' openings, cold, no copy reaches 40 letters", () => {
+  it("it didn't recite in our tries: started on studied stories' openings, cold, no match reaches 40 letters, and every story is over 300", () => {
     expect(N.recite.writings).toBe(720);
     expect(N.recite.maxLongest).toBeLessThan(40);
+    expect(Math.min(...STORIES.map((s) => s.text.length))).toBeGreaterThan(300);
+  });
+  it("cold writing repeats itself far more often than the stories it never studied do", () => {
+    expect(N.hand.loops).toBeLessThan(0.2);
+    expect(N.writing.t02.loops).toBeGreaterThan(4 * N.hand.loops);
+  });
+  it("the same last four symbols, two different bets, in a sealed story (more than a three-letter counter can do)", () => {
+    const p = N.pair;
+    expect(p.ctx).toHaveLength(4);
+    expect(p.a.c).not.toBe(p.b.c);
+    const s = PILES.test.find((q) => q.title === p.title).text;
+    expect(s.slice(p.a.at - 4, p.a.at)).toBe(p.ctx);
+    expect(s.slice(p.b.at - 4, p.b.at)).toBe(p.ctx);
+    const r = reading(s);
+    expect(favorite(r.guesses[p.a.at]).c).toBe(p.a.c);
+    expect(favorite(r.guesses[p.b.at]).c).toBe(p.b.c);
+    expect(PASSAGES.find((q) => q.label === N.pairStory && !q.seen).title).toBe(p.title);
   });
 });
 
@@ -272,8 +290,9 @@ describe("the tour's words against the bench", () => {
     const r = reading(DEMO);
     expect(favorite(r.guesses[3]).c).toBe("g");
     expect(favorite(r.guesses[4]).c).toBe("y");
-    expect(say("memory")).toContain(`another g (${shareNum(favorite(r.guesses[3]).p)})`);
-    expect(say("memory")).toContain(`it's y (${shareNum(favorite(r.guesses[4]).p)})`);
+    expect(say("memory")).toContain(`another g (${inWords(favorite(r.guesses[3]).p)})`);
+    expect(say("memory")).toContain(`it's y (more than 0.99)`);
+    expect(favorite(r.guesses[4]).p).toBeGreaterThan(0.99);
     expect(sameLetterTwoGuesses(DEMO).some((x) => x.letter === "g" && x.first === 2 && x.second === 3)).toBe(true);
   });
   it("step 3: torn after \"siggy \", with the favorite and share it names", () => {
@@ -291,14 +310,16 @@ describe("the tour's words against the bench", () => {
     expect(say("write")).toContain(`${Math.round(N.writing.t02.loops * 100)}% of its writings`);
     expect(say("write")).toContain(`${Math.round(N.writing.t1.newShare * 100)}% of its words`);
     expect(say("copy")).toContain(`averaged ${N.writing.t05.meanLongest.toFixed(1)} letters`);
-    expect(say("copy")).toContain(`share ${N.hand.meanLongest.toFixed(1)} letters`);
+    expect(say("copy")).toContain(`match ${N.hand.meanLongest.toFixed(1)} letters`);
     expect(STEPS.find((s) => s.id === "copy").note).toContain(`${N.recite.maxLongest} letters`);
   });
   it("the strip prints shares cut, never rounded up to 1.00, and bits sensibly", () => {
-    expect(shareNum(0.9976)).toBe("0.99");
+    expect(shareNum(0.9976)).toBe(">0.99");
+    expect(shareNum(0.99)).toBe("0.99");
     expect(shareNum(0.95)).toBe("0.95");
     expect(shareNum(0.2999)).toBe("0.29");
     expect(bitsNum(0.04)).toBe("0.04");
+    expect(bitsNum(0.004)).toBe("<0.01");
     expect(barNum(0.99953)).toBe(">0.999");
     expect(barNum(1)).toBe(">0.999");
     expect(barNum(0.9989)).toBe("0.998");
@@ -319,12 +340,35 @@ describe("the tour's words against the bench", () => {
   });
 });
 
+describe("the history drawer: Shannon's reduced text and the identical twin", () => {
+  it("a second copy of the model reads the dashes back into every sealed story, letter for letter", () => {
+    let dashes = 0, letters = 0;
+    for (const s of PILES.test) {
+      const line = reduced(s.text);
+      expect(expand(line)).toBe(s.text);
+      dashes += line.filter((x) => x === null).length;
+      letters += line.length;
+    }
+    expect(letters).toBe(N.test.letters);
+    expect(dashes).toBe(N.test.right);
+  });
+  it("a wrong twin can't: change one weight and the story comes back garbled", () => {
+    const s = PILES.test[0].text, line = reduced(s);
+    const keep = NET.by[26];
+    NET.by[26] += 3; // a twin who loves spaces a little more
+    try { expect(expand(line)).not.toBe(s); } finally { NET.by[26] = keep; }
+    expect(expand(line)).toBe(s);
+  });
+});
+
 describe("the AI-helper guide", () => {
   const md = agentsMd(nextLetterGuide("// code"));
   it("states the page's goal and names only controls the page has", () => {
     expect(GOAL).toMatch(/^guess the next letter/);
     expect(md).toContain("Guess the Next Letter");
     for (const c of ["Guess / Read / Write", "New dice", "Start this story again", "temperature slider"]) expect(md).toContain(c);
+    expect(md).not.toMatch(/full stop/i);
+    expect(md).not.toMatch(/underline each letter/i); // the game marks the learner's guess in its own row now
     expect(md).not.toMatch(/learning rate slider|hidden size slider/i);
   });
   it("uses American spelling", () => {

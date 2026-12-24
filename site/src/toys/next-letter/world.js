@@ -1,5 +1,7 @@
 // world.js · Toy 8.2's world: Siggy's stories, the little model that read them, the guessing game, the copy meter.
-// v0.1 · 24DEC2026 · Flame Johnson (facts from research/toy-8-facts.md, section 4)
+// v0.2 · 24DEC2026 · Flame Johnson (facts from research/toy-8-facts.md, section 4)
+//   v0.2 (the reviews): periods, not full stops; the unseen stories' repeats beside the model's; contextPair(), the
+//   same last four symbols with two different bets (what a counter of the last three letters can't do).
 //
 // Practical: the model itself is charrnn.js in the tape widget; its numbers are model-weights.json, and everything
 // tools/train-next-letter.py measured is model-facts.json. Here: the stories (parsed exactly as the Python parses
@@ -14,7 +16,7 @@
 import weights from "./model-weights.json";
 import facts from "./model-facts.json";
 import storiesRaw from "./stories.txt?raw";
-import { read, write, surprise } from "../../widgets/tape/charrnn.js";
+import { read, write, surprise, step, guess, blank } from "../../widgets/tape/charrnn.js";
 
 export const NET = weights;
 export const FACTS = facts;
@@ -54,9 +56,9 @@ export const PASSAGES = [
 /** A symbol as the page shows it: the space as a visible mark. */
 export const glyph = (c) => (c === " " ? "\u2423" : c);
 /** A symbol in words, for screen readers and sentences. */
-export const said = (c) => (c === " " ? "a space" : c === "." ? "a full stop" : `"${c}"`);
+export const said = (c) => (c === " " ? "a space" : c === "." ? "a period" : `"${c}"`);
 
-/** What a learner types, made readable to the model: lowercase, ! ? ; : as full stops, anything else dropped. */
+/** What a learner types, made readable to the model: lowercase, ! ? ; : as periods, anything else dropped. */
 export function clean(input) {
   const lower = String(input).toLowerCase().replace(/[!?;:]/g, ".").replace(/[\t\r\n]+/g, " ");
   const text = [...lower].filter((c) => ALPHABET.includes(c)).join("").replace(/ {2,}/g, " ");
@@ -187,6 +189,7 @@ export function reciteNumbers(stories = PILES.learn.slice(0, 12), temps = [0.2, 
 export function handNumbers() {
   const hand = [...PILES.validation, ...PILES.test];
   const longest = hand.map((s) => longestCopied(s.text.slice(0, WRITE_LENGTH)).length);
+  const loops = hand.filter((s) => longestRepeat(s.text.slice(0, WRITE_LENGTH)).length >= LOOP).length;
   let words = 0, fresh = 0;
   for (const s of hand) {
     const piece = s.text.slice(0, WRITE_LENGTH);
@@ -194,7 +197,7 @@ export function handNumbers() {
     words += parts.length;
     fresh += parts.filter((w) => !LEARNED_WORDS.has(w)).length;
   }
-  return { stories: hand.length, longest, meanLongest: longest.reduce((a, b) => a + b, 0) / hand.length, words, newWords: fresh, newShare: fresh / words };
+  return { stories: hand.length, longest, meanLongest: longest.reduce((a, b) => a + b, 0) / hand.length, words, newWords: fresh, newShare: fresh / words, loops: loops / hand.length };
 }
 
 /**
@@ -213,6 +216,27 @@ export function longestRepeat(text) {
   return best;
 }
 
+/**
+ * The same last `k` symbols, two different bets: in the sealed stories, the pair of places whose last k symbols match
+ * but whose favorites differ, with the surest pair first (both bets as big as possible). A counter that looks only at
+ * the last k - 1 letters has to bet the same way at both, so this is the memory reaching further back.
+ */
+export function contextPair(k = 4, stories = PILES.test) {
+  let best = null;
+  for (const s of stories) {
+    const r = reading(s.text), seen = new Map();
+    for (let i = k; i <= s.text.length; i++) {
+      const ctx = s.text.slice(i - k, i), f = top(r.guesses[i]);
+      for (const e of seen.get(ctx) || []) {
+        const m = Math.min(e.f.p, f.p);
+        if (e.f.c !== f.c && (!best || m > best.m)) best = { m, title: s.title, ctx, a: { at: e.i, ...e.f, right: e.f.c === s.text[e.i], before: s.text.slice(Math.max(0, e.i - 20), e.i) }, b: { at: i, ...f, right: f.c === s.text[i], before: s.text.slice(Math.max(0, i - 20), i) } };
+      }
+      seen.set(ctx, [...(seen.get(ctx) || []), { i, f }]);
+    }
+  }
+  return best;
+}
+
 /** Same letter, different guesses: places in a text where one letter appears twice and its favorites differ. */
 export function sameLetterTwoGuesses(text) {
   const r = reading(text);
@@ -224,6 +248,23 @@ export function sameLetterTwoGuesses(text) {
     }
   }
   return out;
+}
+
+// ---------- Shannon's reduced text, and the identical twin (the history drawer) ----------
+/** Shannon's second line: null (his dash) where the model's favorite was right, the real symbol where it missed. */
+export const reduced = (text) => reading(text).at.map((a) => (a.right ? null : a.c));
+/**
+ * And back again: a second copy of the model, guessing the same way, reads the dashes back into the text. Where the
+ * line has a dash it writes its own favorite; where it has a letter, that letter. Shannon: "we need an identical twin".
+ */
+export function expand(line) {
+  let h = blank(NET), text = "";
+  for (const x of line) {
+    const c = x ?? top(guess(NET, h)).c;
+    text += c;
+    h = step(NET, h, c);
+  }
+  return text;
 }
 
 // ---------- the challenge: four things to find ----------
@@ -289,7 +330,8 @@ export function pageNumbers() {
     learn, validation, test, big: { letters: big, wordStarts: bigStart },
     games,
     writing: { t02: writingNumbers(0.2), t05: writingNumbers(0.5), t1: writingNumbers(1), t15: writingNumbers(1.5) },
-    hand: handNumbers(), recite: reciteNumbers(),
+    hand: handNumbers(), recite: reciteNumbers(), pair: contextPair(),
+    pairStory: PASSAGES.find((p) => p.title === contextPair().title)?.label,
     spaceShare: [...LEARNED_TEXT].filter((c) => c === " ").length / LEARNED_TEXT.length,
   };
   return memo;

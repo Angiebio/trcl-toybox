@@ -4,7 +4,7 @@
 // No libraries.
 //
 // It knows 28 symbols: the letters a to z, the space and the
-// full stop. Its memory, h, is a list of numbers, each between
+// period. Its memory, h, is a list of numbers, each between
 // -1 and 1 (the hidden state). Three tables of weights, the
 // same at every step:
 //   Wxh  letter pull: how the letter it reads pulls on each
@@ -23,7 +23,8 @@ import { seeded } from "../plane/mlp.js";
 export const blank = (net) => net.bh.map(() => 0);
 
 // Read one letter. Each new memory number is
-//   tanh(the letter's pull + the old memory's pull + a nudge)
+//   tanh(letter pull for this letter
+//        + memory pull x each old memory number + a nudge)
 export function step(net, h, letter) {
   const c = net.alphabet.indexOf(letter);
   if (c < 0) throw new Error(`It doesn't know "${letter}"`);

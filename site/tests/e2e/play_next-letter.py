@@ -1,5 +1,5 @@
 # tests/e2e/play_next-letter.py · play Toy 8.2 end to end in Chromium, the way a learner would.
-# v0.1 · 24DEC2026 · Flame Johnson
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: the learner's guesses in their own row; the caption by mode)
 # Run: pnpm build, serve dist/ (python -m http.server 4434 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_next-letter.py 4434
 # The lines to read: the seven tour titles; ten letters of new story 1 typed on the keyboard (you 10, the model
@@ -68,7 +68,7 @@ with sync_playwright() as p:
     print("step1 after 10 typed letters:", text(pg, "#nl-score"))
     print("step1 readout:", text(pg, "#nl-say"))
     print("step1 shares:", text(pg, "#nl-sh-head"), "|", text(pg, "#nl-sh-foot"))
-    print("step1 underlines (you right):", pg.eval_on_selector_all("#nl-tape .nl-you.right", "e => e.length"))
+    print("step1 your-guess boxes (right):", pg.eval_on_selector_all("#nl-tape .nl-ybox.right", "e => e.length"), "| its boxes (right):", pg.eval_on_selector_all("#nl-tape .nl-gbox.right", "e => e.length"))
 
     nxt(pg)
     print("step2 preset (column 3, the first g):", text(pg, "#nl-look-say"))
@@ -92,6 +92,7 @@ with sync_playwright() as p:
 
     nxt(pg)
     print("step5 preset:", text(pg, "#nl-say"))
+    print("step5 caption (write):", pg.inner_text("#nl-key-mode")[:60], "| guess row says:", pg.evaluate("[...document.querySelectorAll('#nl-tape .tp-labels text')].map(t => t.textContent).join(' / ')"))
     temps = pg.evaluate("[...document.querySelectorAll('#nl-temp')].length")
     for idx, label in ((0, "0.2"), (10, "1.5")):
         before = text(pg, "#nl-say")

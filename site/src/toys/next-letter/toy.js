@@ -1,5 +1,8 @@
 // toy.js · the bench for Toy 8.2, "Guess the Next Letter": a guessing game, a look inside, and a writing desk.
-// v0.1 · 24DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (GPT's and Gemini's reviews, reviews/next-letter-v1/): your guess sits under its guess, for the same letter;
+//   in Write every share on screen is at the writing temperature; the figure's caption follows the mode; a writing that
+//   came with the tour's settings says it doesn't count; shares near 1 print as ">0.99" or "more than 0.999".
 //
 // Practical: one state object, one render(). Three modes share the letter tape (lettertape.js):
 //   guess  Shannon's game on one of the stories: the learner guesses each next letter before the model's guess is
@@ -70,13 +73,15 @@ function view(show) {
     const P = byKey.get(state.passage), g = state.games[P.key] || [], r = g.length, R = readingOf(P.text);
     const end = r >= P.text.length;
     const cols = [{ glyph: "start" }];
-    for (let i = 0; i < r; i++) cols.push({ glyph: glyph(P.text[i]), you: g[i] === P.text[i] ? "right" : "wrong" });
+    for (let i = 0; i < r; i++) cols.push({ glyph: glyph(P.text[i]) });
     if (!end) cols.push({ glyph: "?", hidden: true });
     const memory = [blankMemory(), ...R.memory.slice(0, r)];
     const guess = [];
     for (let c = 0; c <= Math.min(r, P.text.length - 1); c++) {
       const f = favorite(R.guesses[c]);
-      guess.push(c < r ? { glyph: glyph(f.c), share: f.p, mark: f.c === P.text[c] ? "right" : "wrong" } : { glyph: "?", share: 0, mark: null, hidden: true });
+      // its bet and yours on the same letter, in the same column (the letter itself is the next column's)
+      guess.push(c < r ? { glyph: glyph(f.c), share: f.p, mark: f.c === P.text[c] ? "right" : "wrong", you: { glyph: glyph(g[c]), mark: g[c] === P.text[c] ? "right" : "wrong" } }
+        : { glyph: "?", share: 0, mark: null, hidden: true });
     }
     if (end) guess.push(null);
     return { text: P.text.slice(0, r), cols, memory, guess, surprise: null, R, r, end, P, hiddenAt: end ? -1 : r,
@@ -87,14 +92,16 @@ function view(show) {
   const text = isWrite ? start + written() : state.text;
   const R = readingOf(text), n = text.length;
   const cols = [{ glyph: "start" }, ...[...text].map((c) => ({ glyph: glyph(c) }))];
-  const guess = R.guesses.map((sh, c) => {
-    const f = favorite(sh);
+  // in Write, every share on screen is the one the dice rolled from: at the writing temperature
+  const memAt = (c) => (c === 0 ? blankMemory() : R.memory[c - 1]);
+  const shAt = (c) => (isWrite ? guessShares(NET, memAt(c), state.temperature) : R.guesses[c]);
+  const guess = R.guesses.map((_, c) => {
+    const f = favorite(shAt(c));
     return { glyph: glyph(f.c), share: f.p, mark: !isWrite && c < n ? (f.c === text[c] ? "right" : "wrong") : null };
   });
   const surprise = !isWrite && show.includes("surprise") ? [...R.at.map((a) => a.bits), null] : null;
-  return { text, cols, memory: [blankMemory(), ...R.memory], guess, surprise, R, start, hiddenAt: -1,
-    sharesAt: (c) => (isWrite ? guessShares(NET, c === 0 ? blankMemory() : R.memory[c - 1], state.temperature) : R.guesses[c]),
-    realAt: (c) => (c < n ? text[c] : null) };
+  return { text, cols, memory: [blankMemory(), ...R.memory], guess, surprise, R, start, hiddenAt: -1, sharesAt: shAt,
+    realAt: (c) => (c < n ? text[c] : null), guessSym: isWrite ? `at temp ${state.temperature}` : null };
 }
 
 // ---------- the shares panel ----------
@@ -161,6 +168,13 @@ function writtenHtml(start, text) {
 }
 
 // ---------- render ----------
+// the figure's caption, by mode (Gemini: Write has no ticks, Read has surprise bars)
+const CAPTION = {
+  guess: "In Guess, each column's box is its bet on the next column's letter, and the box under it is yours, for the same letter: green with \u2713 right, orange with \u2717 wrong. The \u201c?\u201d is the letter you're about to guess.",
+  read: "In Read, each column's box is its bet on the next column's letter: green with \u2713 when the bet was right, orange with \u2717 when it wasn't. With surprise shown, the green bar under it is how surprised it was by that next letter, in bits.",
+  write: "In Write, each column's box is its favorite next symbol, with its share at the writing temperature; the dice can pick another one, and their pick is the next column's letter.",
+};
+
 let cardNow = {};
 function render() {
   const show = tour.mode === "free" ? SHOW_ALL : tour.step.show;
@@ -179,8 +193,9 @@ function render() {
   tape.draw({
     cols: V.cols, memory: V.memory, guess: V.guess, surprise: V.surprise,
     picked: show.includes("look") || state.mode === "guess" ? state.look : null, follow: state.follow,
-    aria: ariaFor(V),
+    aria: ariaFor(V), guessSym: V.guessSym,
   });
+  need("#nl-key-mode").textContent = CAPTION[state.mode];
   state.follow = null;
   if (show.includes("shares") || state.mode === "guess") sharesPanel(V, state.look);
   need("#nl-shares").hidden = !(show.includes("shares") || (state.mode === "guess" && V.r > 0));
@@ -207,7 +222,8 @@ function render() {
     const W = writtenHtml(V.start, written());
     const rep = longestRepeat(written());
     face.src = `/art/siggy-face-${rep.length >= LOOP ? "puzzled" : W.fresh.length ? "amazed" : "happy"}.webp`;
-    say.innerHTML = `Longest stretch copied from its stories: <b>${W.cp.length}</b> letters. Words it never read: <b>${W.fresh.length}</b>. Longest stretch it said twice: <b>${rep.length}</b> letters.`;
+    say.innerHTML = `Longest stretch copied from its stories: <b>${W.cp.length}</b> letters. Words it never read: <b>${W.fresh.length}</b>. Longest stretch it said twice: <b>${rep.length}</b> letters.` +
+      (state.wby === "tour" ? " <i>(The tour's own settings: change the temperature, the start or the dice to make a writing that counts.)</i>" : "");
     need("#nl-written-text").innerHTML = W.html;
   }
 
@@ -260,7 +276,7 @@ function render() {
   need("#tracker-count").textContent = `${count} of 4`;
   if (count === 4) state.solved = true;
   bench.dataset.solved = String(state.solved);
-  need("#challenge-status").textContent = state.solved ? "All four found. You've played Shannon's game, opened the model, and caught it looping and inventing." : `${count} of 4 found.`;
+  need("#challenge-status").textContent = state.solved ? "All four found. You've played Shannon's game, opened the model, and caught it repeating itself and inventing." : `${count} of 4 found. Only what you do counts: your own guesses, words you type, and writing at settings you changed.`;
   const saved = tour.load();
   if (JSON.stringify(saved.progress || {}) !== JSON.stringify(state.progress) || (state.solved && !saved.solved)) tour.save({ progress: state.progress, solved: state.solved || saved.solved || false });
   cardNow = { solved: state.solved, count };
@@ -270,7 +286,7 @@ function lookSay(V, c) {
   if (c === V.hiddenAt) return `<b>${c === 0 ? "The start" : `Symbol ${c}`}</b>: its guess for the next letter stays hidden until you guess.`;
   const sh = V.sharesAt(c), f = favorite(sh), real = V.realAt(c);
   const what = c === 0 ? "Before any letter, with a blank memory" : `After reading symbol ${c}, ${said(V.text[c - 1])}`;
-  return `<b>${what}</b>, its favorite for the next symbol is ${said(f.c)}, with a share of <b>${shareNum(f.p)}</b>` +
+  return `<b>${what}</b>, its favorite for the next symbol is ${said(f.c)}, with a share of <b>${smallNum(f.p)}</b>${state.mode === "write" ? ` at temperature ${state.temperature}` : ""}` +
     (real === null ? "." : state.mode === "write" ? `; the dice picked ${said(real)}.` : `; the real one was ${said(real)}${real === f.c ? " (right)" : ""}.`);
 }
 

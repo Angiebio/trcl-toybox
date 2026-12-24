@@ -1,7 +1,11 @@
 ---
 // next-letter.astro · Toy 8.2, "Guess the Next Letter": a tiny language model trained on Siggy's stories, Shannon's
 // guessing game against it, a look inside, and a writing desk with a copy meter.
-// v0.1 · 24DEC2026 · Flame Johnson (facts from research/toy-8-facts.md, section 4; model from tools/train-next-letter.py)
+// v0.2 · 24DEC2026 · Flame Johnson (facts from research/toy-8-facts.md, section 4; model from tools/train-next-letter.py)
+//   v0.2 (reviews/next-letter-v1/, GPT and Gemini): periods, not full stops; next-word models, not all language models;
+//   the copy meter as exact wording over the first 150 symbols, beside the unseen stories, never as originality; "in our
+//   tries" and big models' recitation (Carlini); the same last four symbols with two bets (memory past a counter); the
+//   blank memory's space explained; biases in the parameter count; a mode-by-mode caption; Shannon's twin in the drawer.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the tape widget's new letter strip (lettertape.js).
 // charrnn.js is the model (the file shown below as it runs); world.js holds the stories, the copy meter and the
@@ -19,7 +23,7 @@ import "../styles/widgets/bars-checks.css";
 import { makeSteps } from "../toys/next-letter/steps.js";
 import {
   FACTS, PILES, PASSAGES, STORIES, TEMPS, START, WRITE_LENGTH, GAME_MIN, SURE, TORN, LOOP, NEW_WORD_MIN, UNITS,
-  ALPHABET, pageNumbers, reading, favorite, glyph,
+  ALPHABET, pageNumbers, reading, favorite, glyph, said,
 } from "../toys/next-letter/world.js";
 import { GOAL } from "../toys/next-letter/guide.js";
 import weights from "../toys/next-letter/model-weights.json";
@@ -43,6 +47,10 @@ const claims = {
   sameLetter: N.afterSig.c === "g" && N.afterSigg.c === "y",
   // "by the meter it's about as original as Siggy": within 3 letters and 5 points of her unseen stories at 0.5
   aboutAsNew: Math.abs(W.t05.meanLongest - N.hand.meanLongest) <= 3 && Math.abs(W.t05.newShare - N.hand.newShare) <= 0.05,
+  // "goes around in circles" only means something beside the unseen stories' own repeats
+  coldRepeatsMore: W.t02.loops > 4 * N.hand.loops,
+  // the same last four symbols, two different bets, in a sealed story (memory past a three-letter counter)
+  pair: Boolean(N.pair && N.pairStory && N.pair.a.c !== N.pair.b.c && N.pair.ctx.length === 4),
 };
 const broken = Object.entries(claims).filter(([, v]) => !v).map(([k]) => k);
 if (broken.length) throw new Error(`WIRING FAILURE: Toy 8.2's claims no longer hold: ${broken.join(", ")}`);
@@ -72,11 +80,11 @@ const bestPt = curve.find((p: any) => p.step === M.bestStep);
 ---
 <ToyShell slug="next-letter"
   goal={GOAL}
-  lead={`A language model's whole job is guessing what comes next. Siggy's is tiny: a memory of ${UNITS} numbers, trained on ${N.piles.learn} short stories she wrote. Play Shannon's 1951 guessing game against it, open it up to see its memory and its bets letter by letter, then let it write and check how much it copied. A seven-step tour with Siggy, then four things to find.`}
+  lead={`Language models like the ones behind chatbots spend their whole time guessing what comes next. Siggy's is tiny: a memory of ${UNITS} numbers, trained on ${N.piles.learn} short stories she wrote. Play Shannon's 1951 guessing game against it, open it up to see its memory and its bets letter by letter, then let it write and check how much it copied. A seven-step tour with Siggy, then four things to find.`}
   together="Playing together? Take turns at the guessing game: one of you guesses each letter, the other says what the model will guess, and keep score."
   description="A free toy about language models: play Shannon's guessing game against a tiny recurrent network trained on a kitten's stories, see its memory and its shares for the next letter, and measure how much of its writing is copied.">
   <div slot="goal" class="goal-card label" aria-label={`The goal: a story so far, "${goalText}", and the question: what comes next? You and a tiny model both guess. Its guess here is "${goalFav.c}".`}>
-    <div class="goal-group"><b>THE STORY SO FAR</b>
+    <div class="goal-group"><b>AN EXAMPLE: THE STORY SO FAR</b>
       <p class="nl-goal-line">…{goalText}<span class="ask">?</span></p>
     </div>
     <div class="goal-group"><b>YOU GUESS. IT GUESSES. WHO'S RIGHT MORE?</b>
@@ -108,11 +116,11 @@ const bestPt = curve.find((p: any) => p.step === M.bestStep);
               <a class="k" href="#try">Try this</a>
               <span class="tick" data-tick="beat"><i></i>beat it</span>
               <span class="tick" data-tick="sure"><i></i>sure, torn</span>
-              <span class="tick" data-tick="loop"><i></i>a loop</span>
+              <span class="tick" data-tick="loop"><i></i>a repeat</span>
               <span class="tick" data-tick="invent"><i></i>a new word</span>
               <b id="tracker-count">0 of 4</b>
             </div>
-            <p class="tp-key"><b>Fig. 1.</b> The tape runs left to right, one symbol per column (␣ is a space). Under each symbol: the model's memory after reading it, {UNITS} numbers drawn as a grid (orange above zero, violet below, paler near zero), carried to the next column; then its favorite guess for the next symbol, with that guess's share. A green box with ✓: the favorite was right; orange with ✗: wrong. In the game, your own guesses underline each letter green or orange. Below: its shares for the column you pick.</p>
+            <p class="tp-key"><b>Fig. 1.</b> The tape runs left to right, one symbol per column (␣ is a space). Under each symbol: the model's memory after reading it, {UNITS} numbers drawn as a grid (orange above zero, violet below, paler near zero), carried to the next column. <span id="nl-key-mode"></span> Below: its shares for the column you pick.</p>
           </figcaption>
         </figure>
       </div>
@@ -140,7 +148,7 @@ const bestPt = curve.find((p: any) => p.step === M.bestStep);
           <div class="nl-keys" role="group" tabindex="-1" aria-label="Guess the next letter (or type it)">
             {[..."abcdefghijklmnopqrstuvwxyz"].map((c) => <button type="button" class="nl-key" data-key={c} aria-label={`Guess ${c}`}>{c}</button>)}
             <button type="button" class="nl-key wide" data-key=" " aria-label="Guess a space">space ␣</button>
-            <button type="button" class="nl-key" data-key="." aria-label="Guess a full stop">.</button>
+            <button type="button" class="nl-key" data-key="." aria-label="Guess a period">.</button>
           </div>
           <p class="nl-score" id="nl-score" aria-live="polite"></p>
           <p class="nl-acts"><button class="link-btn" id="nl-again" type="button">Start this story again</button></p>
@@ -152,7 +160,7 @@ const bestPt = curve.find((p: any) => p.step === M.bestStep);
             <label for="nl-text">Type anything for it to read</label>
             <textarea class="nl-text" id="nl-text" rows="2" maxlength="600" spellcheck="false" autocapitalize="none" autocomplete="off"></textarea>
           </div>
-          <p class="hint">It knows a to z, the space and the full stop. Capitals become small letters; ! ? ; : become full stops; anything else is skipped.</p>
+          <p class="hint">It knows a to z, the space and the period. Capitals become small letters; ! ? ; : become periods; anything else is skipped.</p>
           <div class="nl-field" data-group="stories">
             <label for="nl-story">Or put a whole story on the tape</label>
             <select class="nl-select" id="nl-story">
@@ -191,7 +199,7 @@ const bestPt = curve.find((p: any) => p.step === M.bestStep);
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Four things <em>to find.</em></h2>
         <p class="lead">Each counts only for what you do yourself: your own guesses, words you type, and writing at settings you changed. The tracker under the tape keeps count, and ticks stay ticked on this device.</p>
-        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Go to the bench</button></p>
+        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Go to the bench (Guess, Read, Write)</button></p>
         <div class="challenge" role="list">
           <div class="trow num-row" role="listitem" data-row="beat">
             <p class="num" aria-hidden="true">1</p>
@@ -207,14 +215,14 @@ const bestPt = curve.find((p: any) => p.step === M.bestStep);
           </div>
           <div class="trow num-row" role="listitem" data-row="loop">
             <p class="num" aria-hidden="true">3</p>
-            <div><p class="name">Catch it in a loop</p>
-              <p class="how">In Write, find a writing that says the same stretch of {LOOP} letters (spaces count) twice.</p></div>
+            <div><p class="name">Catch it repeating itself</p>
+              <p class="how">In Write, at settings you changed, find a writing that says the same stretch of {LOOP} letters (spaces count) twice. Does it go around in circles, or move on? (Of the {N.hand.stories} stories it never studied, {Math.round(N.hand.loops * N.hand.stories)} repeats a stretch that long in its first {WRITE_LENGTH} symbols.)</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow num-row" role="listitem" data-row="invent">
             <p class="num" aria-hidden="true">4</p>
             <div><p class="name">Catch it inventing</p>
-              <p class="how">In Write, find a word of {NEW_WORD_MIN} letters or more that's in none of the {N.piles.learn} stories it studied. (Some made-up words are real English it happened to spell. Most aren't.)</p></div>
+              <p class="how">In Write, at settings you changed, find a word of {NEW_WORD_MIN} letters or more that's in none of the {N.piles.learn} stories it studied. (Some made-up words are real English it happened to spell. Most aren't.)</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
         </div>
@@ -222,9 +230,9 @@ const bestPt = curve.find((p: any) => p.step === M.bestStep);
         <h3 style="margin-top:34px;font-size:21px;font-weight:850">More to try</h3>
         <ul class="more">
           <li>Play a studied story (A, B or C) and then a new one. Who does the model beat more easily, you or itself?</li>
-          <li>Before reading anything, its favorite is the space ({shareNum(N.blank.p)}). Why would a model that knows nothing yet bet on a space? (Count the spaces in this sentence.)</li>
+          <li>Before it reads anything, its favorite is the space ({shareNum(N.blank.p)}), though no story starts with one. Why? (Hint: in training, every practice window started somewhere in the middle of a story, with a blank memory. Count the spaces in this sentence.)</li>
           <li>Type a word that isn't in any story, like "zebra". Watch its favorites go wrong letter by letter, then come back after the space.</li>
-          <li>Start it writing with the first words of a studied story, at 0.2. Does it carry on with that story? (It never got further than {N.recite.maxLongest} letters in our tries.)</li>
+          <li>Start it writing with the first words of a studied story, at 0.2. Does it carry on with that story? (In our tries, its longest exact match was {N.recite.maxLongest} letters.)</li>
           <li>Find a temperature where it neither loops nor invents much. Then read the writing aloud.</li>
           <li>Playing together? One of you guesses letters in the game; the other has to say the model's guess before it's revealed. Who reads the model best?</li>
         </ul>
@@ -236,13 +244,14 @@ const bestPt = curve.find((p: any) => p.step === M.bestStep);
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You played against a language model, <em>and looked inside it.</em></h2>
         <p style="margin-top:14px">The model read Siggy's stories one symbol at a time and learned to bet on the next one. Its only knowledge of the past is its memory: {UNITS} numbers, worked out again after every symbol from the symbol it just read and the memory before. From the memory it shares out its belief over all 28 symbols; its favorite is its guess. Training nudged its weights until its average surprise, in bits per letter, was small on the stories it studied.</p>
-        <p>On stories it studied, it guesses better ({two(N.learn.bits)} bits, {pct(N.learn.right / N.learn.letters)} right) than on stories it never read ({two(N.test.bits)} bits, {pct(N.test.right / N.test.letters)} right): part of what it learned is these particular stories, and part carries over to new ones. It does beat a counter that looks at the last {FACTS.bestCounter} letters, so its memory earns its keep. When it writes, it glues together short pieces it has read; cold, it goes around in circles; hot, it makes up words. By the copy meter its writing at 0.5 is about as new as Siggy's own new stories. What the meter can't measure is sense.</p>
+        <p>On stories it studied, it guesses better ({two(N.learn.bits)} bits, {pct(N.learn.right / N.learn.letters)} right) than on stories it never read ({two(N.test.bits)} bits, {pct(N.test.right / N.test.letters)} right): part of what it learned is these particular stories, and part carries over to new ones. It also beats a counter that looks at the last {FACTS.bestCounter} letters, and its memory reaches further back than that: in new story {N.pairStory}, the same last four symbols get two different bets (below, in the science). Most of its writing is made of short stretches that also appear in its stories; cold, it goes around in circles; hot, it makes up words. By the copy meter, its writing at 0.5 shares about as much exact wording with the old stories as Siggy's own new ones do. What the meter can't measure is sense.</p>
         <table class="map tp-map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>a symbol it reads</td><td>x<sub>t</sub></td><td>the input at time t (a one-hot vector over the vocabulary)</td></tr>
             <tr><td>its memory</td><td>h<sub>t</sub></td><td>the hidden state</td></tr>
-            <tr><td>letter pull, memory pull, guess pull</td><td>W<sub>xh</sub>, W<sub>hh</sub>, W<sub>hy</sub></td><td>input, recurrent and output weights</td></tr>
+            <tr><td>letter pull, memory pull, guess pull (the code's names)</td><td>W<sub>xh</sub>, W<sub>hh</sub>, W<sub>hy</sub></td><td>input, recurrent and output weights</td></tr>
+            <tr><td>nudges (the code's name)</td><td>b<sub>h</sub>, b<sub>y</sub></td><td>hidden and output biases</td></tr>
             <tr><td>its shares for the next symbol</td><td>softmax(W<sub>hy</sub>h<sub>t</sub> + b<sub>y</sub>)</td><td>the predicted distribution over the next character</td></tr>
             <tr><td>its favorite</td><td>argmax</td><td>the greedy prediction</td></tr>
             <tr><td>surprise, in bits</td><td>−log<sub>2</sub> p(real next symbol)</td><td>log loss (cross-entropy) in base 2</td></tr>
@@ -264,8 +273,8 @@ const bestPt = curve.find((p: any) => p.step === M.bestStep);
           <summary>The model, exactly</summary>
           <p>Each symbol goes in as a one-hot list x<sub>t</sub> (28 numbers, a 1 in its own place). With a blank memory h<sub>0</sub> = 0, every step computes</p>
           <p class="math">h<sub>t</sub> = tanh(W<sub>xh</sub>x<sub>t</sub> + W<sub>hh</sub>h<sub>t−1</sub> + b<sub>h</sub>) &nbsp;&nbsp; p<sub>t+1</sub> = softmax(W<sub>hy</sub>h<sub>t</sub> + b<sub>y</sub>)</p>
-          <p>with {UNITS} memory numbers, so W<sub>xh</sub> is {UNITS} × 28, W<sub>hh</sub> is {UNITS} × {UNITS} and W<sub>hy</sub> is 28 × {UNITS}: {comma(M.parameters)} learned numbers in all, rounded to {M.decimals} decimals for the browser (a {Math.round(JSON.stringify(weights).length / 1024)} KB file). It's the same shape as Andrej Karpathy's 2015 numpy model, min-char-rnn, and the same idea as the language-model example in Aggarwal's §8.2.1, where the inputs are words and the hidden state is two numbers. His slides note that the weight matrices “are shared across layers”: one set of weights, used at every step.</p>
-          <p>The first guess, before any letter, comes from the blank memory alone, so it's softmax(b<sub>y</sub>): the model's sense of which symbols are common. Its favorite there is the space ({shareNum(N.blank.p)}); spaces are {pct(N.spaceShare)} of the symbols in the stories it studied. Shannon's table for English says the same: with no letters known, “the most probable symbol is the space (probability .182)”.</p>
+          <p>with {UNITS} memory numbers, so W<sub>xh</sub> is {UNITS} × 28, W<sub>hh</sub> is {UNITS} × {UNITS}, b<sub>h</sub> is {UNITS}, W<sub>hy</sub> is 28 × {UNITS} and b<sub>y</sub> is 28: {comma(M.parameters)} learned numbers in all, rounded to {M.decimals} decimals for the browser (a {Math.round(JSON.stringify(weights).length / 1024)} KB file). It's the same shape as Andrej Karpathy's 2015 numpy model, min-char-rnn, and the same idea as the language-model example in Aggarwal's §8.2.1 (in his first-edition slides, the inputs are four words and the hidden state is two numbers). His slides note that the weight matrices “are shared across layers”: one set of weights, used at every step.</p>
+          <p>The first guess, before any letter, comes from the blank memory alone, so it's softmax(b<sub>y</sub>): the model's sense of which symbols are common. Its favorite there is the space ({shareNum(N.blank.p)}); spaces are {pct(N.spaceShare)} of the symbols in the stories it studied. No story starts with a space, but every practice window in training started somewhere in the middle of a story with a blank memory, so a blank memory learned to mean “anywhere”, not “the beginning”. Shannon's table for English, from passages picked at random in a book, says the same: with no letters known, “the most probable symbol is the space (probability .182)”.</p>
         </details>
         <details class="deep">
           <summary>How it was trained, and what was held back</summary>
@@ -286,7 +295,7 @@ const bestPt = curve.find((p: any) => p.step === M.bestStep);
         </details>
         <details class="deep">
           <summary>Bits per letter, and some yardsticks</summary>
-          <p>The surprise of a symbol is −log<sub>2</sub> of the share the model gave it; the average over a text is its bits per letter. Alex Graves's definition: “the average value of −log<sub>2</sub> Pr(x<sub>t+1</sub>|y<sub>t</sub>) over the whole test set”. Lower is better; guessing blindly among 28 symbols costs log<sub>2</sub> 28 = {FACTS.uniformBits.toFixed(2)} bits. The fair question for a network is whether it beats something simpler, so here are counters, each looking only at the last few letters (with a little smoothing, chosen on the validation stories): Shannon's approximations, done by computer.</p>
+          <p>The surprise of a symbol is −log<sub>2</sub> of the share the model gave it; the average over a text is its bits per letter. Alex Graves's definition: “the average value of −log<sub>2</sub> Pr(x<sub>t+1</sub>|y<sub>t</sub>) over the whole test set”, where y<sub>t</sub> is the network's output after step t, its shares. Lower is better; guessing blindly among 28 symbols costs log<sub>2</sub> 28 = {FACTS.uniformBits.toFixed(2)} bits. The fair question for a network is whether it beats something simpler, so here are counters, each looking only at the last few letters (with a little smoothing, chosen on the validation stories): Shannon's approximations, done by computer.</p>
           <table class="map tp-map">
             <thead><tr><th>Guesser</th><th>Studied</th><th>Sealed (new)</th><th>Right first time, new</th></tr></thead>
             <tbody>
@@ -295,30 +304,30 @@ const bestPt = curve.find((p: any) => p.step === M.bestStep);
               <tr><td><b>the network ({UNITS} memory numbers)</b></td><td><b>{two(N.learn.bits)}</b></td><td><b>{two(N.test.bits)}</b></td><td><b>{pct(N.test.right / N.test.letters)}</b></td></tr>
             </tbody>
           </table>
-          <p>Counters that look further back get worse on new stories: there's too little text to count long patterns, so they memorize. The network's memory carries more than the last {FACTS.bestCounter} letters without needing to have seen every combination. On the validation stories it scored {two(N.validation.bits)} bits. For scale only: Shannon's 1951 estimates for printed English with its 27 symbols are 4.76 bits knowing nothing, 4.03 from letter frequencies, 3.32 knowing one letter and 3.1 knowing two. That's a different text and alphabet, so the numbers aren't directly comparable.</p>
+          <p>Counters that look further back get worse on new stories: there's too little text to count long patterns, so they memorize. Part of the network's edge may be smoother guessing, but its memory does reach further back. In new story {N.pairStory}, the last four symbols are “{N.pair.ctx.replace(/ /g, "␣")}” twice. After “…{N.pair.a.before}” it bets on {said(N.pair.a.c)} ({shareNum(N.pair.a.p)}), and after “…{N.pair.b.before}” on {said(N.pair.b.c)} ({shareNum(N.pair.b.p)}){N.pair.a.right && N.pair.b.right ? "; both right" : ""}. A counter that sees only the last three letters has to bet the same way both times. On the validation stories it scored {two(N.validation.bits)} bits. For scale only: Shannon's 1951 estimates for printed English with its 27 symbols are 4.76 bits knowing nothing, 4.03 from letter frequencies, 3.32 knowing one letter and 3.1 knowing two. That's a different text and alphabet, so the numbers aren't directly comparable.</p>
           <p>A share is a score, not a promise. Here it held up: on the sealed stories, when its favorite had 0.9 or more, it was right {N.test.sure90.right} times out of {N.test.sure90.letters}.</p>
         </details>
         <details class="deep">
           <summary>Shannon's guessing game</summary>
           <p>In “Prediction and Entropy of Printed English” (1951), Claude Shannon asked a person to guess a passage one letter at a time: “If the guess is correct he is so informed, and proceeds to guess the second letter. If not, he is told the correct first letter and proceeds to his next guess.” Spaces counted as a 27th letter. The game above is that procedure, with a model playing too. In one passage, “Of a total of 129 letters, 89 or 69% were guessed correctly.” That's one passage, not a score for English.</p>
-          <p>Where the misses fall is the same 75 years later. Shannon: “The errors, as would be expected, occur most frequently at the beginning of words and syllables where the line of thought has more possibility of branching out.” On the sealed stories, the model's favorite was right for {N.test.wordStarts.right} of {N.test.wordStarts.letters} first letters of words ({pct(N.test.wordStarts.right / N.test.wordStarts.letters)}) and {N.test.insideWords.right} of {N.test.insideWords.letters} letters inside words ({pct(N.test.insideWords.right / N.test.insideWords.letters)}). Jeffrey Elman saw it in a small network in 1990: “at the onset of each new word, the error is high.”</p>
+          <p>Word beginnings were the hard part then and are now. Shannon: “The errors, as would be expected, occur most frequently at the beginning of words and syllables where the line of thought has more possibility of branching out.” On the sealed stories, the model's favorite was right for {N.test.wordStarts.right} of {N.test.wordStarts.letters} first letters of words ({pct(N.test.wordStarts.right / N.test.wordStarts.letters)}) and {N.test.insideWords.right} of {N.test.insideWords.letters} letters inside words ({pct(N.test.insideWords.right / N.test.insideWords.letters)}). Jeffrey Elman saw it in a small network in 1990: “at the onset of each new word, the error is high.”</p>
           <p>Shannon's famous estimate, “of the order of one bit per letter” for long stretches of English, comes from a second procedure, where the subject guesses until right and the number of guesses is counted, not from this one-guess game.</p>
         </details>
         <details class="deep">
           <summary>Writing, temperature and the copy meter</summary>
           <p>To write, it rolls dice over its shares, takes the symbol it lands on, reads it, and goes again; the temperature divides every score before the shares are worked out (Toy 1.5, Toy 12.3). Karpathy's description: lowering it “makes the RNN more confident, but also more conservative in its samples. Conversely, higher temperatures will give more diversity but at cost of more mistakes”. The copy meter finds the longest stretch of a writing that appears letter for letter in the {N.piles.learn} stories it studied, and the whole words it never read. Over {W.t05.seeds} writings of {WRITE_LENGTH} symbols at each temperature, after “{START}”:</p>
           <table class="map tp-map">
-            <thead><tr><th>Temperature</th><th>Longest copied stretch (average)</th><th>Words it never read</th><th>Writings with a {LOOP}-letter loop</th></tr></thead>
+            <thead><tr><th>Temperature</th><th>Longest exact match (average)</th><th>Words it never read</th><th>Writings that repeat a {LOOP}-letter stretch</th></tr></thead>
             <tbody>
               {[W.t02, W.t05, W.t1, W.t15].map((w: any) => <tr><td>{w.temperature}</td><td>{one(w.meanLongest)} letters</td><td>{pct(w.newShare)}</td><td>{pct(w.loops)}</td></tr>)}
-              <tr><td>Siggy's own {N.hand.stories} unseen stories</td><td>{one(N.hand.meanLongest)} letters</td><td>{pct(N.hand.newShare)}</td><td>—</td></tr>
+              <tr><td>Siggy's {N.hand.stories} stories it never studied (their first {WRITE_LENGTH} symbols)</td><td>{one(N.hand.meanLongest)} letters</td><td>{pct(N.hand.newShare)}</td><td>{pct(N.hand.loops)}</td></tr>
             </tbody>
           </table>
-          <p>So it doesn't recite: even started on the opening words of {N.recite.stories} studied stories at cold temperatures, its longest copy in {N.recite.writings} writings was {N.recite.maxLongest} letters. A tiny model trained on a tiny pile mostly glues together short pieces it has read. Hotter writing copies less and invents more, which is what R. Thomas McCoy and colleagues found for big models in 2023: raising the temperature “increases novelty”, but “all modifications that increase the novelty of generated text also decrease the quality.” Their method is the one the meter uses, counting pieces found in the training text, and they compare against human writing from the same source, as the last row does here. Their tests are about form, “not meaning”, and so is the meter.</p>
+          <p>It didn't recite in our tries: started on the opening words of {N.recite.stories} studied stories at cold temperatures, its longest exact match in {N.recite.writings} writings of {WRITE_LENGTH} symbols (the opening itself not counted) was {N.recite.maxLongest} letters, and every story is longer than 300. Another try could do better. Big models are different: Nicholas Carlini and colleagues pulled “hundreds of verbatim text sequences” out of GPT-2, some “included in just one document in the training data”. A model of {comma(M.parameters)} numbers is too small to hold a story. Its writing is made mostly of short stretches that also appear in its stories, and an exact match can come from chance or from common phrasing as easily as from memory. Hotter writing copies less and invents more, which is what R. Thomas McCoy and colleagues found for big models in 2023: raising the temperature “increases novelty”, but “all modifications that increase the novelty of generated text also decrease the quality.” The meter is a simpler cousin of their method: they count word sequences found in the training text, and it finds the longest matching stretch of letters and the words it never read. Like them, it compares against held-out writing from the same source (people's writing, for them; here, the stories it never studied). Their tests are about form, “not meaning”, and so is the meter.</p>
         </details>
         <details class="deep">
           <summary>How this toy simplifies</summary>
-          <p>Real language models read pieces of words (tokens) rather than letters, carry thousands of memory numbers in many layers, and learn from billions of words; most now use attention instead of a recurrent memory (Toys 12.1 and 12.2). This one has 28 symbols, no capitals or commas, one layer of {UNITS} numbers, and {comma(FACTS.symbols.learn)} symbols of stories by one author, so it reads Siggy, not English. Its test stories share that author and voice. Its memory starts blank for every text, so it can't use anything before the first letter you show it. The copy meter counts letters, not ideas: a writing can be new by the meter and still be nonsense, or copied in idea and new in letters. And the guessing game pits it against people who know English, words and stories, which it doesn't: it only knows these 59 stories.</p>
+          <p>Big language models, like the ones behind chatbots, read pieces of words (tokens) rather than letters, carry thousands of memory numbers in many layers, and learn from billions of words; most now use attention instead of a recurrent memory (Toys 12.1 and 12.2). This one has 28 symbols, no capitals or commas, one layer of {UNITS} numbers, and {comma(FACTS.symbols.learn)} symbols of stories by one author, so it reads Siggy, not English. Its test stories share that author and voice. Its memory starts blank for every text, so it can't use anything before the first letter you show it. The copy meter counts letters, not ideas: a writing can be new by the meter and still be nonsense, or copied in idea and new in letters. And the guessing game pits it against people who know English, words and stories, which it doesn't: it only knows these 59 stories.</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>
@@ -330,6 +339,7 @@ const bestPt = curve.find((p: any) => p.step === M.bestStep);
             <li>Andrej Karpathy, “The Unreasonable Effectiveness of Recurrent Neural Networks” (blog post, 2015), <a href="https://karpathy.github.io/2015/05/21/rnn-effectiveness/">karpathy.github.io</a>, and min-char-rnn, <a href="https://gist.github.com/karpathy/d4dee566867f8291f086">gist.github.com/karpathy</a>.</li>
             <li>Alex Graves, “Generating Sequences With Recurrent Neural Networks,” arXiv:1308.0850 (2013), <a href="https://arxiv.org/abs/1308.0850">arxiv.org/abs/1308.0850</a>.</li>
             <li>R. Thomas McCoy, Paul Smolensky, Tal Linzen, Jianfeng Gao and Asli Celikyilmaz, “How Much Do Language Models Copy From Their Training Data? Evaluating Linguistic Novelty in Text Generation Using RAVEN,” <i>Transactions of the ACL</i> 11 (2023): 652–670, <a href="https://doi.org/10.1162/tacl_a_00567">doi:10.1162/tacl_a_00567</a>.</li>
+            <li>Nicholas Carlini and colleagues, “Extracting Training Data from Large Language Models,” <i>30th USENIX Security Symposium</i> (2021): 2633–2650, <a href="https://www.usenix.org/conference/usenixsecurity21/presentation/carlini-extracting">usenix.org</a>.</li>
             <li>Ilya Sutskever, James Martens and Geoffrey Hinton, “Generating Text with Recurrent Neural Networks,” <i>ICML</i> 2011, <a href="https://icml.cc/2011/papers/524_icmlpaper.pdf">icml.cc</a>: a character-level network writing text, with training and test bits per character side by side.</li>
           </ul>
         </details>
@@ -369,10 +379,11 @@ const bestPt = curve.find((p: any) => p.step === M.bestStep);
       <div class="wrap drawer">
         <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
         <div class="label">
-          <p class="k"><b>From Rummage's history drawer</b> · 1948 and 1951</p>
-          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A book opened at random.</h2>
-          <p style="margin-top:8px">In 1948, Claude Shannon showed how close plain chance can come to English, if the chances are the right ones. He made his samples by hand, with a book. “To construct (3) for example, one opens a book at random and selects a letter at random on the page. This letter is recorded. The book is then opened to another page and one reads until this letter is encountered. The succeeding letter is then recorded.” Page after page, every letter followed the one before it the way it did somewhere in that book. Sample (3) began “ON IE ANTSOUTINYS ARE T INCTORE ST BE S DEAMY”. With two letters to match instead of one, the same trick gave “IN NO IST LAT WHEY CRATICT FROURE BIRS GROCID”. Gibberish, but English-shaped gibberish, like Siggy's model writing hot.</p>
-          <p>Three years later he asked people to do the guessing. He'd pick a passage they didn't know and ask for the next letter, one at a time, telling them the right one whenever they missed. In one passage of 129 letters, 89 were guessed right, and the misses bunched at the beginnings of words. He thanked “Mrs. Mary E. Shannon” and “Dr. B. M. Oliver” for help with the experimental work. The guessing game on this page is his, with a model as the other player.</p>
+          <p class="k"><b>From Rummage's history drawer</b> · 1951</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The twin who could read the dashes.</h2>
+          <p style="margin-top:8px">In 1951 Claude Shannon, at Bell Labs, turned guessing into an experiment. He chose a passage the person had never seen and asked for it one letter at a time, giving the right letter whenever they missed. Under the passage he wrote a second line: a dash for every letter guessed right, and the real letter wherever the guess went wrong. In one passage of 129 letters, 89 were dashes. He thanked “Mrs. Mary E. Shannon” and “Dr. B. M. Oliver” for help with the experimental work.</p>
+          <p>You'd think the line of dashes holds much less than the passage. Shannon said no: “both lines contain the same information in the sense that it is possible, at least in principle, to recover the first line from the second. To accomplish this we need an identical twin of the individual who produced the sequence.”</p>
+          <p>Siggy's model can be that twin. Given the same letters it makes the same guess every time, so a second copy of it can read the dashes back into the story: a dash means “write your own favorite”, a letter means “write this”. The six new stories make {N.test.letters.toLocaleString("en-US")} symbols; their line holds {N.test.right.toLocaleString("en-US")} dashes and {(N.test.letters - N.test.right).toLocaleString("en-US")} letters, and the twin turns it back into all six stories, letter for letter (a test on this page's code checks it).</p>
         </div>
       </div>
     </section>

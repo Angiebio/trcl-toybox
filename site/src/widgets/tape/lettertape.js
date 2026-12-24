@@ -1,7 +1,10 @@
 // lettertape.js · the tape widget's letter strip: a text laid out left to right, one column per symbol, with a
 // language model's memory and its guesses under each one.
-// v0.1 · 24DEC2026 · Flame Johnson (batch 4; Toy 8.2). A new file beside tape.js, which stays as it was: this strip
+// v0.2 · 24DEC2026 · Flame Johnson (batch 4; Toy 8.2). A new file beside tape.js, which stays as it was: this strip
 // reuses tape.css's frame (.tp, .tp-strip, .tp-labels, .tp-scroll, .tp-svg) and adds its own marks (lettertape.css).
+//   v0.2 (GPT's and Gemini's reviews): the learner's guess sits in its own row under the model's, in the same column
+//   (both bet on the next column's letter), instead of underlining the letter they guessed; shares above 0.99 print
+//   ">0.99"; the guess row's second line can name a temperature (guessSym).
 //
 // Practical: createLetterTape(host, opts) fills `host` with a fixed column of row names and a scrolling SVG with one
 // column per symbol. Column 0 is the start, before any letter: a blank memory, and the model's first guess.
@@ -9,13 +12,14 @@
 //          narrowAt    below this host width (px) the strip draws its compact shape (default 560)
 //          label       the scroller's accessible name
 //   draw(state):
-//     cols      [{ glyph, hidden?, you? }]  what was read, one per column (column 0's glyph is the start mark); a
-//               hidden column draws "?" (the letter the learner is about to guess); you: "right" or "wrong" underlines
-//               the letter green or orange (the learner's own guess for it, in the guessing game)
+//     cols      [{ glyph, hidden? }]  what was read, one per column (column 0's glyph is the start mark); a
+//               hidden column draws "?" (the letter the learner is about to guess)
 //     memory    [[numbers]]  the memory after each column, each number from -1 to 1, drawn as a little grid of
 //               cells: warm for above zero, cool for below, paler near zero. One arrow carries it to the next column.
-//     guess     [{ glyph, share, mark, hidden? }]  each column's favorite for the NEXT symbol and its share; mark
-//               "right" or "wrong" once the next symbol is known, null before; hidden draws "?" (not yet revealed)
+//     guess     [{ glyph, share, mark, hidden?, you? }]  each column's favorite for the NEXT symbol and its share; mark
+//               "right" or "wrong" once the next symbol is known, null before; hidden draws "?" (not yet revealed);
+//               you: { glyph, mark }, the learner's own bet on that same next symbol, drawn in a row of its own below
+//     guessSym  the guess row's second line (default "for the next"), e.g. "at temp 0.5" when the shares are reshaped
 //     surprise  [bits or null] (optional row) how surprised it was by the symbol that came next, in bits
 //     picked    a column to mark, or null;  follow  a column to scroll into view, or null
 //     aria      the drawing's text equivalent (the toy writes it from the same numbers)
@@ -35,20 +39,23 @@ const el = (tag, attrs = {}, parent) => {
 const txt = (parent, x, y, s, attrs = {}) => { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; };
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** A share as the strip prints it: two decimals, cut (not rounded), so 0.996 reads 0.99 and never 1.00. */
+/** A share as the strip prints it: two decimals, cut (not rounded); above 0.99 it reads ">0.99", so 0.996 never
+ *  passes for 0.99 or 1.00. */
 export function shareNum(p) {
   if (!Number.isFinite(p)) return "?";
+  if (p > 0.99) return ">0.99";
   return (Math.floor(p * 100 + 1e-9) / 100).toFixed(2);
 }
 /** A share in a bar chart: three decimals, cut; above 0.999 it reads ">0.999" (a softmax share is never 1, even when a
  *  cold temperature rounds it to 1 in the computer), and a sliver under a thousandth reads "<0.001", never 0. */
 export const barNum = (p) => (!Number.isFinite(p) ? "?" : p > 0.999 ? ">0.999" : p >= 0.001 ? (Math.floor(p * 1000 + 1e-9) / 1000).toFixed(3) : "<0.001");
-/** Bits as the strip prints them: two decimals under 1 bit, one decimal from 1 bit up. */
-export const bitsNum = (b) => (!Number.isFinite(b) ? "?" : b < 1 ? b.toFixed(2) : b.toFixed(1));
+/** Bits as the strip prints them: two decimals under 1 bit, one decimal from 1 bit up, and "<0.01" for a surprise so
+ *  small it would print as 0 (it never is: a share is never 1). */
+export const bitsNum = (b) => (!Number.isFinite(b) ? "?" : b < 0.01 ? "<0.01" : b < 1 ? b.toFixed(2) : b.toFixed(1));
 
 const SHAPES = {
-  wide: { col: 40, most: 66, pad: 8, labels: 86, read: 40, gap: 14, guess: 38, surprise: 54, font: 11, glyph: 20, gglyph: 15 },
-  narrow: { col: 34, most: 46, pad: 6, labels: 64, read: 34, gap: 11, guess: 34, surprise: 42, font: 9.5, glyph: 17, gglyph: 13 },
+  wide: { col: 40, most: 66, pad: 8, labels: 86, read: 40, gap: 14, guess: 38, you: 30, surprise: 54, font: 11, glyph: 20, gglyph: 15 },
+  narrow: { col: 34, most: 46, pad: 6, labels: 64, read: 34, gap: 11, guess: 34, you: 28, surprise: 42, font: 9.5, glyph: 17, gglyph: 13 },
 };
 
 export function createLetterTape(host, opts = {}) {
@@ -73,7 +80,8 @@ export function createLetterTape(host, opts = {}) {
 
   function draw(state) {
     last = state;
-    const { cols = [], memory = [], guess = [], surprise = null, picked = null, follow = null, aria = "" } = state;
+    const { cols = [], memory = [], guess = [], surprise = null, picked = null, follow = null, aria = "", guessSym = null } = state;
+    const yourRow = guess.some((q) => q && q.you);
     const n = cols.length;
     const avail = scroller.clientWidth || 0;
     lastAvail = avail;
@@ -86,8 +94,9 @@ export function createLetterTape(host, opts = {}) {
     const gw = gc * cell, gh = gr * cell;
     // rows top to bottom: what was read, the memory, the guess for the next symbol, (surprise)
     const yRead = 4, yMem = yRead + S.read + S.gap, yGuess = yMem + gh + S.gap;
-    const ySur = yGuess + S.guess + 6;
-    const H = (surprise ? ySur + S.surprise : yGuess + S.guess) + 4;
+    const yYou = yGuess + S.guess + 10; // room for the share under its box, and the marks on yours
+    const ySur = (yourRow ? yYou + S.you : yGuess + S.guess) + 6;
+    const H = (surprise ? ySur + S.surprise : yourRow ? yYou + S.you : yGuess + S.guess) + 4;
     const W = S.pad + n * col + 8;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.setAttribute("width", W);
@@ -108,7 +117,8 @@ export function createLetterTape(host, opts = {}) {
     const narrow = shape === "narrow";
     name(yRead + S.read / 2 + 2, "read", "in order");
     name(yMem + gh / 2 - 2, "memory", narrow ? `${units} nums` : `${units} numbers`);
-    name(yGuess + S.guess / 2 - 2, "guess", narrow ? "what next" : "for the next");
+    name(yGuess + S.guess / 2 - 2, yourRow ? "its guess" : "guess", guessSym || (narrow ? "what next" : "for the next"));
+    if (yourRow) name(yYou + S.you / 2 - 1, narrow ? "you" : "your guess", narrow ? "" : "same letter");
     if (surprise) name(ySur + S.surprise / 2 - 2, "surprise", "in bits");
 
     if (picked !== null && picked >= 0 && picked < n) {
@@ -131,7 +141,6 @@ export function createLetterTape(host, opts = {}) {
       if (i > 0) txt(g, x, yRead + 9, String(i), { "text-anchor": "middle", class: "tp-step", "font-size": S.font - 1.5 });
       txt(g, x, yRead + S.read - 6, c.hidden ? "?" : c.glyph,
         { "text-anchor": "middle", class: c.hidden ? "nl-glyph q" : i === 0 ? "nl-glyph start" : "nl-glyph", "font-size": i === 0 ? S.font : S.glyph });
-      if (c.you && !c.hidden) el("rect", { x: x - col / 2 + 5, y: yRead + S.read - 3, width: col - 10, height: 3, class: `nl-you ${c.you}` }, g);
       // the memory, as a grid of cells
       const m = memory[i];
       if (m && !c.hidden) {
@@ -152,6 +161,13 @@ export function createLetterTape(host, opts = {}) {
         txt(g, x, by + bh - 6, q.hidden ? "?" : q.glyph, { "text-anchor": "middle", class: "nl-gglyph", "font-size": S.gglyph });
         if (!q.hidden) txt(g, x, by + bh + 11, shareNum(q.share), { "text-anchor": "middle", class: "tp-val small", "font-size": S.font - 0.5 });
         if (q.mark) txt(g, x + bw / 2 - 1, by + 1, q.mark === "right" ? "\u2713" : "\u2717", { "text-anchor": "middle", class: `nl-mark ${q.mark}`, "font-size": S.font + 1 });
+        // the learner's own bet on the same next letter, right under the model's
+        if (q.you) {
+          const yh = S.you - 8, yy = yYou + 2;
+          el("rect", { x: x - bw / 2, y: yy, width: bw, height: yh, rx: 3, class: `nl-ybox ${q.you.mark || ""}` }, g);
+          txt(g, x, yy + yh - 5, q.you.glyph, { "text-anchor": "middle", class: "nl-yglyph", "font-size": S.gglyph - 1 });
+          if (q.you.mark) txt(g, x + bw / 2 - 1, yy + 1, q.you.mark === "right" ? "\u2713" : "\u2717", { "text-anchor": "middle", class: `nl-mark ${q.you.mark}`, "font-size": S.font + 1 });
+        }
       }
       // how surprised it was by what came next
       if (surprise && surprise[i] !== null && surprise[i] !== undefined && !c.hidden) {
