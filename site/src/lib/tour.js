@@ -61,6 +61,8 @@ export function createTour({ steps, storageKey, apply, render, card }) {
     need("#tour-back").textContent = t.mode === "free" ? "Back to the tour" : "Back";
     need("#tour-next").hidden = t.mode === "free";
     need("#tour-next").textContent = t.step === steps.length - 1 ? "Free play" : "Next";
+    // On the last step Next already says "Free play", so the skip link would only repeat it.
+    need("#tour-free").hidden = t.mode === "free" || t.step === steps.length - 1;
     document.querySelectorAll("[data-dot]").forEach((d, i) => { d.dataset.on = String(t.mode === "tour" && i === t.step); });
     const bench = $("[data-bench]");
     if (bench) bench.dataset.mode = t.mode;

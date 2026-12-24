@@ -68,7 +68,8 @@ with sync_playwright() as p:
     print("face:", pg.get_attribute("#tour-face", "src"))
 
     # free play: the legend toggles a curve; keyboard moves the lean
-    pg.click("#tour-free"); pg.wait_for_timeout(60)
+    # on the tour's last step Next says "Free play" and the skip link is hidden (tour.js)
+    pg.click("#tour-free" if pg.is_visible("#tour-free") else "#tour-next"); pg.wait_for_timeout(60)
     pg.check('[data-show-loss="share"]', force=True); pg.wait_for_timeout(60)
     print("share curve on:", pg.locator('#plot path[data-key="share"]').count(), "|", meters(pg))
     pg.focus("#plot"); pg.keyboard.press("End")
