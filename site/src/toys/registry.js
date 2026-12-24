@@ -53,9 +53,9 @@ export const TOYS = [
   { n: "1.8", chapter: 1, slug: "xor", status: "live", widget: "plane", minutes: 12, book: "§1.5",
     title: "The XOR Heartbreak", em: "Heartbreak",
     blurb: "The puzzle no single line can solve, and why a hidden layer with a bend in it can." },
-  { n: "1.9", chapter: 1, slug: "digits", status: "planned", widget: "pixels", book: "§1.7.1",
+  { n: "1.9", chapter: 1, slug: "digits", status: "live", widget: "pixels", minutes: 12, book: "§1.7.1",
     title: "Draw a Digit", em: "a Digit",
-    blurb: "Draw a number and watch a tiny network read it, the way the famous MNIST benchmark began." },
+    blurb: "Draw a number and watch a tiny network read it: see the 64 numbers it looks at, and why strangers' handwriting is the honest test." },
 
   // ---- Chapter 2 ----
   { n: "2.1", chapter: 2, slug: "blame", status: "planned", widget: "graph", book: "§2.2–2.3",
