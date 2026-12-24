@@ -246,6 +246,7 @@ function verdict({ n, pr, wz, nAdded }) {
   const next = (skip) => { const k = left.find((x) => x !== skip); return k ? ` Next: ${NEXT[k]}.` : ""; };
   const relu = state.shape === "relu";
   const landed = added().some((l) => state.p.w * l.warmth + state.p.b > 0);
+  if (state.event === "trained") return "Knocked out, but by Train, which is a hundred steps. The challenge wants one: Start over, pick a big rate and press One step.";
   if (state.runaway) return "Not yet: that rate made the numbers run away, so training stopped. Press Start over and use a gentler rate.";
   if (state.event === "knock") {
     return wz.empty || state.p.v <= 0
@@ -255,7 +256,6 @@ function verdict({ n, pr, wz, nAdded }) {
   if (state.event === "lap") return `\u2713 Awake, with a new lap! ${n} of 3 done.${left.length ? " Next: Start over, knock it out again, then wake it with a leak." : ""}`;
   if (state.event === "leak") return `\u2713 Awake, through the leak! ${n} of 3 done.${left.includes("lap") ? " Next: Start over, knock it out again, then wake it with a new lap." : left.includes("knock") ? next() : ""}`;
   if (state.event === "twostep") return "Knocked out, but it took two big steps. Every practice lap has to go in one step: Start over and try a bigger rate.";
-  if (state.event === "trained") return "Knocked out, but by Train, which is a hundred steps. The challenge wants one: Start over, pick a big rate and press One step.";
   if (pr > 0) {
     if (state.last && state.last.before > 0 && relu && !state.done.has("knock"))
       return `Not yet: ${pr} of 5 practice laps ${pr === 1 ? "is" : "are"} still on the ramp. Every one has to go in one step: ${state.cut ? "Start over and try " : "try "}a bigger rate.`;
