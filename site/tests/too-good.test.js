@@ -1,5 +1,5 @@
 // tests/too-good.test.js · the promises behind Toy 5.1, "Too Good to Be True".
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: Gemini's review; the last block)
 // Philosophical: the page says "perfect practice, bad hidden", "usually worse than a flat line",
 // "bias falls while variance rises". Each sentence is a claim, and each claim gets a test, counted
 // over a thousand days where the page says "usually".
@@ -166,5 +166,30 @@ describe("v0.2: what GPT's review asked us to make true", () => {
     expect(say).not.toMatch(/same way every day/);
     expect(STEPS.find((s) => s.id === "chart").say).toMatch(/never goes up/);
     expect(STEPS.find((s) => s.id === "chart").note).toMatch(/quiz/);
+  });
+});
+
+describe("v0.2: what Gemini's review asked us to make true", () => {
+  it("past a wiggle of 8 the bias grows again, and most of it sits within two hours of a midnight", () => {
+    expect(F.bv[9].bias2).toBeGreaterThan(F.bv[8].bias2);
+    for (const d of [9, 10, 11]) expect(F.bv[d].endsShare, String(d)).toBeGreaterThan(0.75);
+    // …even though the end gaps between practice checks are no wider than the day's (sparseness isn't why)
+    const gaps = PRACTICE_HOURS.slice(1).map((h, i) => h - PRACTICE_HOURS[i]);
+    expect(Math.max(gaps[0], gaps.at(-1))).toBeLessThan(Math.max(...gaps));
+  });
+  it("wiggle 11 rarely beats day 1's best wiggle (6) on the hidden dots: the page's count, under 1 in 20 days", () => {
+    expect(F.best1).toBe(6);
+    expect(F.topBeatsBest1).toBeGreaterThan(0);
+    expect(F.topBeatsBest1 / F.days).toBeLessThan(0.05);
+  });
+  it("the noise term is σ² in squared points (σ = 1 here, so both print as 1)", () => {
+    expect(NOISE).toBe(1);
+    for (const r of F.bv) expect(r.noise2).toBe(NOISE * NOISE);
+  });
+  it("the tour says who the hidden dots are hidden from, that sliding refits the faint days, and calls the average a dotted curve", () => {
+    expect(STEPS[0].say).toMatch(/only ever practices on the filled ones/);
+    expect(STEPS.find((s) => s.id === "days").task).toMatch(/refits those same days/);
+    for (const s of STEPS) expect(`${s.say} ${s.task}`, s.id).not.toMatch(/purple dots/);
+    expect(STEPS.find((s) => s.id === "bias").say).toMatch(/dotted purple curve/);
   });
 });

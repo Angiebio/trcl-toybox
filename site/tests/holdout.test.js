@@ -1,5 +1,5 @@
 // tests/holdout.test.js · the promises behind Toy 5.2, "Hide Some Answers".
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: Gemini's review; the last block)
 // Philosophical: this toy says three things with numbers: one quiz is luck-prone, taking turns is
 // steadier, and peeking flatters. Each is a count over made-up worlds, and each count is here.
 
@@ -83,12 +83,17 @@ describe("the tour and the challenge", () => {
     for (const s of STEPS) for (const g of s.show) expect(SHOW_ALL).toContain(g);
     expect(STEPS.at(-1).show).toEqual(SHOW_ALL);
   });
-  it("no preset sets the wiggle the quiz or the turns would pick", () => {
+  it("no preset sets the wiggle the quiz or the turns would pick, except step 6, after step 5 asked for it", () => {
     const nb = notebookOf();
-    for (const s of STEPS) {
+    const askedAt = STEPS.findIndex((s) => s.id === "envelope");
+    STEPS.forEach((s, i) => {
       if (s.set.mode === "quiz") expect(s.set.degree, s.id).not.toBe(argmin(quizRows(nb, s.set.quiz).map((r) => r.hidden)));
-      if (s.set.mode === "turns") expect(s.set.degree, s.id).not.toBe(argmin(cvRows(nb, s.set.folds).map((r) => r.average)));
-    }
+      if (s.set.mode === "turns" && s.id !== "peek") expect(s.set.degree, s.id).not.toBe(argmin(cvRows(nb, s.set.folds).map((r) => r.average)));
+    });
+    // step 6 opens the envelope at the turns' pick on purpose (Gemini's review), and only after the step that asks for it
+    const peekAt = STEPS.findIndex((s) => s.id === "peek");
+    expect(peekAt).toBeGreaterThan(askedAt);
+    expect(STEPS[peekAt].set.degree).toBe(argmin(cvRows(nb, STEPS[peekAt].set.folds).map((r) => r.average)));
   }, 60000);
   it("no preset earns a note, and every note can be earned by the learner", () => {
     const base = { mode: "quiz", degree: 7, quizPick: 7, cvPick: 6, picksSeen: new Set([7, 0]), openedHonest: true, peekCount: 20, fav: F.fav20 };
@@ -139,4 +144,30 @@ describe("v0.2: what GPT's review asked us to make true", () => {
     }
     expect(worse / 40).toBeGreaterThan(0.6);
   }, 60000);
+});
+
+describe("v0.2: what Gemini's review asked us to make true", () => {
+  it("step 6 starts from the honest pick, and 20 peeks move the two numbers apart: the envelope score falls, the real miss rises", () => {
+    const h = F.whole[STEPS.find((s) => s.id === "peek").set.degree];
+    expect(F.fav20.envelope).toBeLessThan(h.envelope);
+    expect(F.fav20.real).toBeGreaterThan(h.real);
+    expect(STEPS.find((s) => s.id === "peek").task).toMatch(/note wiggle 6's two numbers/);
+  });
+  it("every field note reads as a whole instruction (no 'Find …' frame), and the honest note says to reseal", () => {
+    for (const n of NOTES) { expect(n.says, n.key).toMatch(/^[A-Z].*\.$/); expect(n.says).not.toMatch(/^Find/); }
+    expect(NOTES.find((n) => n.key === "honest").says).toMatch(/seal a new one/);
+    expect(NOTES.find((n) => n.key === "flatter").says).toContain(String(RULES.flatter));
+  });
+  it("the guide no longer calls the envelope external validation", () => {
+    const g = holdoutGuide("// code").tutoring.join(" ");
+    expect(g).toMatch(/It is not external validation/);
+    expect(g).not.toMatch(/this is internal versus external validation/);
+  });
+  it("the turns' number pools all 40 quiz misses, so it can sit above the mean of the five turns (why it's 'All turns')", () => {
+    const rows = cvRows(notebookOf(), 1);
+    let above = 0;
+    for (const r of rows) { const mean5 = r.perFold.reduce((a, b) => a + b, 0) / r.perFold.length; if (r.average > mean5 + 1e-12) above++; }
+    expect(above).toBeGreaterThan(0);
+    expect(STEPS.find((s) => s.id === "turns").task).toMatch(/all-turns miss/);
+  });
 });

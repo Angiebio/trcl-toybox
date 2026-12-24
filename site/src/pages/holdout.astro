@@ -1,7 +1,11 @@
 ---
 // holdout.astro · Toy 5.2, "Hide Some Answers": hold-out testing, k-fold cross-validation, and the
 // trap of peeking at the test set.
-// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-5.1-5.2-5.4-facts.md)
+// v0.2 · 24DEC2026 · Flame Johnson (facts: research/toy-5.1-5.2-5.4-facts.md)
+//   v0.2 (Gemini's review): Fig. 2 sits before Fig. 3 (by the wiggle, where it's needed); field notes
+//   read as whole instructions; "All turns", not "Turns' average"; the turns steady the luck rather
+//   than remove it; the envelope was given two jobs, not "used twice"; checks can wobble past 0;
+//   why peeks practice on 30 checks, and what that does and doesn't explain; RMSE in the table.
 //
 // Practical: the anatomy of every toy (BUILDING-A-TOY.md): the goal first, Siggy's tour beside the
 // bench, try this (four field notes), what just happened, the science below, the code, and
@@ -49,7 +53,7 @@ const codeLines = cvSrc.split("\n").length;
   description="A free toy about hold-out testing and cross-validation: help Siggy the lab kitten choose a curve with a quiz and by taking turns, then open a sealed envelope once, and see what peeking does to the score.">
   <div slot="goal" class="goal-fit label" aria-label="The goal: choose the wiggle using the notebook only, then open the sealed envelope once.">
     <span style="display:flex;gap:6px;align-items:center"><img src="/art/thing-notebook.webp" width="220" height="220" alt="" style="width:76px" /><img src="/art/thing-envelope.webp" width="220" height="220" alt="" style="width:76px" /></span>
-    <p><b>THE GOAL</b>Choose the wiggle with the <span class="v">notebook</span> only ({NOTEBOOK} checks).<br />Then open the <span class="v">envelope</span> ({ENVELOPE} more), once.<br />Four field notes to collect on the way.</p>
+    <p><b>THE GOAL</b>Choose the wiggle with the <span class="v">notebook</span> only ({NOTEBOOK} liveliness checks).<br />Then open the <span class="v">envelope</span> ({ENVELOPE} more), once.<br />Four field notes to collect on the way.</p>
   </div>
 
   <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
@@ -68,7 +72,7 @@ const codeLines = cvSrc.split("\n").length;
               <b class="count" id="notes-count">0 of {NOTES.length}</b>
               <span class="notes-rule">Your own moves count, even during the tour. The tour's own settings don't.</span>
             </span>
-            <span class="fit-legend"><b>Fig. 1.</b> Siggy's notebook (made up: synthetic). <span class="sw dot"></span>practice · <span class="sw hollow"></span>quiz (sitting out) · <span class="sw sq"></span>envelope · <span class="sw line"></span>the curve · in Take turns, each group has its own shape · orange arrows: where the curve leaves the paper.</span>
+            <span class="fit-legend"><b>Fig. 1.</b> Siggy's notebook (made up: synthetic). <span class="sw dot"></span>practice · <span class="sw hollow"></span>quiz (sitting out) · <span class="sw sq"></span>envelope · <span class="sw line"></span>the curve · in Take turns, each group has its own shape · orange arrows: where the curve leaves the paper. A check's wobble can carry it past 0 or 10.</span>
           </figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
@@ -105,6 +109,11 @@ const codeLines = cvSrc.split("\n").length;
             </div>
             <p class="fit-hint">One quiz: {QUIZ} of the {NOTEBOOK} checks sit out. Take turns: {TURNS} groups of {NOTEBOOK / TURNS} each sit out once (Turn 0 shows the final curve, on all {NOTEBOOK}).</p>
           </fieldset>
+          <figure class="group fig mini-fig" data-group="chart">
+            <svg id="chart" viewBox="0 0 320 200" role="img" aria-labelledby="chart-cap"></svg>
+            <div class="chart-key" aria-hidden="true"><span><span class="sw"></span>practice miss</span><span id="chart-key-quiz"><span class="sw hid"></span>quiz miss</span><span id="chart-key-turns"><span class="sw hid"></span>all turns <span class="sw fold"></span>each turn</span><span id="chart-key-env"><span class="sw env"></span>envelope (peeking!)</span></div>
+            <figcaption id="chart-cap"><b>Fig. 2.</b> The typical miss at every wiggle. The shaded band is your wiggle; an arrow at the top means off the chart.</figcaption>
+          </figure>
           <fieldset class="group" data-group="envelope">
             <legend>The sealed envelope <span>· the test set: open it once, at the end</span></legend>
             <div class="fit-btns">
@@ -125,11 +134,6 @@ const codeLines = cvSrc.split("\n").length;
               <figcaption id="peeks-cap"><b>Fig. 3.</b> After each peek: <span class="v" id="peek-read"></span></figcaption>
             </figure>
           </fieldset>
-          <figure class="group fig mini-fig" data-group="chart">
-            <svg id="chart" viewBox="0 0 320 200" role="img" aria-labelledby="chart-cap"></svg>
-            <div class="chart-key" aria-hidden="true"><span><span class="sw"></span>practice miss</span><span id="chart-key-quiz"><span class="sw hid"></span>quiz miss</span><span id="chart-key-turns"><span class="sw hid"></span>turns' average <span class="sw fold"></span>each turn</span><span id="chart-key-env"><span class="sw env"></span>envelope (peeking!)</span></div>
-            <figcaption id="chart-cap"><b>Fig. 2.</b> The typical miss at every wiggle. The shaded band is your wiggle; an arrow at the top means off the chart.</figcaption>
-          </figure>
           <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
         </div>
       </div>
@@ -141,13 +145,13 @@ const codeLines = cvSrc.split("\n").length;
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Choose fairly, test once, <em>then break the rule on purpose.</em></h2>
-        <p class="lead">Collect Siggy's four field notes with the controls beside the paper. They tick themselves, here and under the paper. Your own moves count, even during the tour; the tour's own settings don't.</p>
+        <p class="lead">Collect Siggy's four field notes with the controls beside the paper (free play shows them all). They tick themselves, here and under the paper. Your own moves count, even during the tour; the tour's own settings don't.</p>
         <div class="challenge" role="list">
           {NOTES.map((n) => (
             <div class="trow note-row" role="listitem" data-note-row={n.key} data-right="false">
               <div>
                 <p class="name">{n.name}</p>
-                <p class="clues">Find {n.says}.</p>
+                <p class="clues">{n.says}</p>
               </div>
               <p class="check" data-check aria-label="not yet">·</p>
             </div>
@@ -178,12 +182,13 @@ const codeLines = cvSrc.split("\n").length;
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You kept three jobs apart.</h2>
-        <p style="margin-top:14px">Siggy's practice score could never choose the wiggle: more wiggle never makes it worse. So she hid some answers from herself. A single quiz worked, but it depended on which checks happened to land in it. Taking turns let every check be quizzed once and averaged out that luck. Then she fitted the chosen wiggle to all 40 notebook checks, envelope still sealed, and only then opened it, once, for an independent score of the curve she'd chosen.</p>
-        <p>When she peeked (tried curve after curve and kept the one the envelope liked best), the envelope stopped being a test. Her curves still learned only from the notebook, but the envelope was choosing the winner, so it had become one more quiz, and the winner of a quiz looks better than it is, partly by luck. Nothing about the checks changed; what changed is that they were used twice. That's why careful work keeps a test set "in a vault", and why a peeked score needs fresh data to check it.</p>
+        <p style="margin-top:14px">Siggy's practice score could never choose the wiggle: more wiggle never makes it worse. So she hid some answers from herself. A single quiz worked, but it depended on which checks happened to land in it. Taking turns quizzed every check once and steadied that luck, though because the turns picked the winner, their score for it is a little rosy too, which is one more reason for the envelope. Then she fitted the chosen wiggle to all 40 notebook checks, envelope still sealed, and only then opened it, once, for an independent score of the curve she'd chosen.</p>
+        <p>When she peeked (tried curve after curve and kept the one the envelope liked best), the envelope stopped being a test. Her curves still learned only from the notebook, but the envelope was choosing the winner, so it had become one more quiz, and the winner of a quiz looks better than it is, partly by luck. Nothing about the checks changed; what changed is that they were given two jobs, picking the winner and grading it. That's why careful work keeps a test set "in a vault", and why a peeked score needs fresh data to check it.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>practice checks</td><td>the training set</td></tr>
+            <tr><td>typical miss</td><td>root mean squared error (RMSE); lower is better</td></tr>
             <tr><td>the quiz</td><td>a validation set (hold-out)</td></tr>
             <tr><td>taking turns</td><td>k-fold cross-validation (here k = {TURNS})</td></tr>
             <tr><td>choosing the wiggle</td><td>model selection (tuning a hyperparameter)</td></tr>
@@ -222,7 +227,7 @@ const codeLines = cvSrc.split("\n").length;
         </details>
         <details class="deep">
           <summary>The data, the real miss, and our own slip</summary>
-          <p>{GROUNDING} Every check is Siggy's real rhythm plus a bell-curve wobble with a spread of {NOISE} point. The notebook's {NOTEBOOK} checks and the envelope's {ENVELOPE} each fall one to a slice of the day, so no stretch is left empty. A peek fits a curve of a random wiggle from {PEEK.degrees[0]} to {PEEK.degrees[1]} to a random {PEEK.practiceOn} of the notebook.</p>
+          <p>{GROUNDING} Every check is Siggy's real rhythm plus a bell-curve wobble with a spread of {NOISE} point. The notebook's {NOTEBOOK} checks and the envelope's {ENVELOPE} each fall one to a slice of the day, so no stretch is left empty. A peek fits a curve of a random wiggle from {PEEK.degrees[0]} to {PEEK.degrees[1]} to a random {PEEK.practiceOn} of the notebook. Practicing on {PEEK.practiceOn} at a time is what gives Siggy plenty of different curves to try, standing in for the many small tweaks a real model-builder might make. It also makes each peeked curve a little worse on new checks than the same wiggle fitted to all {NOTEBOOK}, so don't read too much into the favorite's real miss on its own. The lesson is the gap between the favorite's envelope score and its own real miss, and that gap comes from choosing.</p>
           <p>The real miss is the typical miss a curve would make on brand-new checks: √(wobble² + the average squared gap between the curve and her real rhythm over the whole day), averaged over 480 evenly spaced times. No curve can beat the wobble, {NOISE}, on new checks, but a small envelope can be lucky, so an envelope score below {NOISE} is possible even without peeking. At the turns' pick (wiggle {F.cvPick}), this world's first envelope says {r2(honest.envelope)} and the real miss is {r2(honest.real)}.</p>
           <p>We showed you world no. {PAGE_WORLD} of the first 30 we made because it makes the effects easy to see while staying typical on both counts: one honest look lands close to the truth, and 20 peeks flatter by about the average amount ({r2(F.fav20.envelope)} against a real {r2(F.fav20.real)}). Across {F.worlds} worlds, one honest look scored below the real miss in {F.honest.flattered} and above it in {F.honest.n - F.honest.flattered}, averaging {r2(F.honest.envelope)} against {r2(F.honest.real)}; after 50 peeks the favorite's score was below its real miss in {F.peek50.flattered}, averaging {r2(F.peek50.envelope)} against {r2(F.peek50.real)}. So one flattering score proves nothing on its own; peeking makes flattery the usual result.</p>
           <p>Our own slip, since this toy is about honesty: when we built Toy 1.9, Draw a Digit, a bug in the part that picked its settings meant its test score was seen twice during development before the fix. We wrote that down in its fact packet.</p>

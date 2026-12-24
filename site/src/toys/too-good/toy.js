@@ -1,6 +1,6 @@
 // toy.js · the bench for "Too Good to Be True": a wiggle in, a curve through Siggy's day out, and
 // the hidden dots that tell the truth about it.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: the slider's spoken words match the page: a level line at 0)
 //
 // Practical: one state object, one render(), like the other toys. The curve is a polynomial of the
 // chosen degree (the wiggle), fitted by least squares to the practice dots (widgets/fit). The
@@ -102,7 +102,7 @@ function render() {
   need("#wiggle-out").textContent = String(state.degree);
   const slider = need("#wiggle");
   slider.value = String(state.degree);
-  slider.setAttribute("aria-valuetext", `wiggle ${state.degree}${state.degree === 0 ? ", a flat line" : state.degree === 1 ? ", a straight line" : ""}`);
+  slider.setAttribute("aria-valuetext", `wiggle ${state.degree}${state.degree === 0 ? ", a level line" : state.degree === 1 ? ", a straight line that can tilt" : ""}`);
   need("#day-out").textContent = `day ${state.day}${state.ghosts.length ? ` · ${state.ghosts.length} earlier day${state.ghosts.length > 1 ? "s" : ""} faint` : ""}`;
   need("#truth").checked = state.truth;
 

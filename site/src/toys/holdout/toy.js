@@ -1,6 +1,8 @@
 // toy.js · the bench for "Hide Some Answers": choose a wiggle with a quiz or by taking turns, then
 // open a sealed envelope once, or peek, and see what peeking does.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (Gemini's review): the turns' readout is "All turns", the pooled miss over all 40 quiz
+//   checks (it was "Turns' average", which it isn't: it's not the mean of the five turns).
 //
 // Practical: one state object, one render(). Modes: "all" (every notebook check practices), "quiz"
 // (10 hollow checks sit out; Reshuffle picks another 10) and "turns" (five groups of 8 take turns
@@ -89,7 +91,7 @@ function render() {
   if (state.mode === "quiz") { secondK.textContent = "Quiz miss"; second.textContent = fmt(miss(model.predict, out)); }
   else if (state.mode === "turns") {
     const row = cvTable()[state.degree];
-    secondK.textContent = state.turn ? `Turn ${state.turn} quiz` : "Turns' average";
+    secondK.textContent = state.turn ? `Turn ${state.turn} quiz` : "All turns";
     second.textContent = state.turn ? fmt(row.perFold[state.turn - 1]) : fmt(row.average);
   } else { secondK.textContent = "Quiz miss"; second.textContent = "none"; }
   const envMiss = miss((state.showFav && fav ? fav.model : whole).predict, envelope());

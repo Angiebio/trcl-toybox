@@ -1,12 +1,17 @@
 // steps.js · the guided tour of Toy 5.2, "Hide Some Answers", as data.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (Gemini's review): step 6 opens the envelope at the turns' pick, wiggle 6, the curve step 5
+//   just chose, not at an underfit 4 (from 4, peeking looked like it found a better curve); it asks
+//   the learner to note the honest numbers first, and says why peeks use 30 checks at a time. "The
+//   lowest average" is "the lowest all-turns miss" (it pools all 40 quiz misses).
 //
 // Practical: each step says what Siggy says, what to try, which parts of the bench show (`show`:
 // wiggle, mode, chart, envelope, peek) and what to set on arrival (`set`: degree is the wiggle; mode
 // is "all", "quiz" or "turns"; quiz and folds are shuffle numbers; open opens the envelope as a
 // preset, which never earns the honest note). Every step starts from the page's world and envelope
-// 1 with no peeks. No preset sets the wiggle the quiz or the turns would pick (tests check), and
-// field notes count only for what the learner does.
+// 1 with no peeks. No preset sets the wiggle the quiz or the turns would pick before the learner has
+// found it (step 6 opens at the turns' pick on purpose, after step 5 asked for it; a preset never
+// earns the honest note), and field notes count only for what the learner does (tests check).
 //
 // Philosophical: Siggy invents hold-out testing for herself, finds its weak spot (luck), fixes it
 // (taking turns), and then, given a sealed envelope, does what everyone is tempted to do.
@@ -47,7 +52,7 @@ export const STEPS = [
     title: "Take turns",
     face: "happy",
     say: "Fairer: take turns. I deal my notebook into five groups of 8 (the five shapes). Each group sits out once as the quiz while the curve practices on the other 32, and then I put all 40 quiz misses together into one typical miss. Every check gets quizzed exactly once, so one unlucky group can't decide alone.",
-    task: "Slide Turn from 1 to 5 to watch each group sit out. Then find the wiggle with the lowest average.",
+    task: "Slide Turn from 1 to 5 to watch each group sit out. Then find the wiggle with the lowest all-turns miss.",
     note: "This is k-fold cross-validation, with k = 5. When you've chosen, the final curve practices on all 40 checks.",
     show: ["wiggle", "mode", "chart"],
     set: { degree: 2, mode: "turns", folds: 1 },
@@ -66,10 +71,10 @@ export const STEPS = [
     id: "peek",
     title: "Just one more peek",
     face: "amazed",
-    say: "It's open now, and it's so tempting. What if I tried lots of curves, different wiggles practiced on different handfuls of my notebook, and kept whichever one the envelope likes best? Each peek, my favorite's envelope score can only get better...",
-    task: "Press Peek 10 more twice. In Fig. 3, watch my favorite's envelope score (gold) against its real miss on new checks (green).",
+    say: "It's open now, at the turns' pick, and it's so tempting. What if I tried lots of curves, different wiggles practiced on different handfuls of my notebook (30 checks at a time, so there are plenty of curves to try), and kept whichever one the envelope likes best? Each peek, my favorite's envelope score can only get better...",
+    task: "First note wiggle 6's two numbers under the envelope. Then press Peek 10 more twice. In Fig. 3, watch my favorite's envelope score (gold) against its real miss on new checks (green). Which way did each move?",
     show: ["wiggle", "chart", "envelope", "peek"],
-    set: { degree: 4, mode: "turns", folds: 1, open: true },
+    set: { degree: 6, mode: "turns", folds: 1, open: true },
   },
   {
     id: "why",

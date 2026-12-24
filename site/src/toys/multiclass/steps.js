@@ -1,5 +1,9 @@
 // steps.js · the guided tour of Toy 3.2, "More Than Two Kinds", as data.
-// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.3 · 24DEC2026 · Flame Johnson (plane builder)
+//   v0.3 (Gemini's review): a border is a straight piece that stops where a third kind takes the
+//   lead; a share is "an estimate, not a promise" (a score is the raw number here); the hidden thing
+//   can't be reached by an island OR a bay (no holes AND no dents); step 6 says "Add chase" is
+//   already on; step 7 says it put the starting points back (its preset always did).
 //   v0.2 (GPT's review): borders are ties for the lead; the limit is straight-line scores, not
 //   "one score per kind"; a step combines every thing's ask, so one thing can lose ground; the
 //   shapes are the answers she was told; "no island" means something stays wrong; the perceptron
@@ -47,7 +51,7 @@ export const STEPS = [
     id: "borders",
     title: "Borders are ties",
     face: "happy",
-    say: "Each purple border is where two kinds tie for the lead: one kind wins on one side, the other on the other. Every score is a straight-line score, so every border is a straight line. On these points the three borders meet at one spot.",
+    say: "Each purple border is where two kinds tie for the lead: one kind wins on one side, the other on the other. Every score is a straight-line score, so every border is straight, and it stops where a third kind takes the lead. On these points the three borders meet at one spot.",
     task: "Drag the probe slowly across a border. Watch two shares trade places.",
     show: ["line", "train", "numbers", "probe", "shares"],
     set: { brush: "probe" },
@@ -56,7 +60,7 @@ export const STEPS = [
     id: "shares",
     title: "Sure isn't the same as right",
     face: "puzzled",
-    say: "Deep inside a territory my share for that kind gets close to 100%. That's a score, not a promise: it says how far that kind's score beats the others there, not how often I'd be right about a new thing in that spot. And where the three borders meet, all three scores tie: a third each.",
+    say: "Deep inside a territory my share for that kind gets close to 100%. That's an estimate, not a promise: it says how far that kind's score beats the others there, not how often I'd be right about a new thing in that spot. And where the three borders meet, all three scores tie: a third each.",
     task: "Find a near-tie: a spot where every kind gets between a quarter and 40%.",
     note: "Whether a share of 90% comes true 90% of the time is called calibration. It has to be checked on new things.",
     show: ["line", "train", "numbers", "probe", "shares"],
@@ -66,8 +70,8 @@ export const STEPS = [
     id: "island",
     title: "One piece each",
     face: "puzzled",
-    say: "Here's a limit. Each territory is one piece, with no dents and no holes: if two spots are in my nap territory, so is every spot on the straight path between them. The dashed rubber bands wrap the things I was told about, wherever my guesses land. So if a chase toy turns up in the middle of the nap things, inside their rubber band, I can't give it an island of its own. Something has to stay wrong.",
-    task: "With “Add chase” on, tap inside the nap things' rubber band, then press Play. What do I give up?",
+    say: "Here's a limit. Each territory is one piece, with no dents and no holes: if two spots are in my nap territory, so is every spot on the straight path between them. The dashed rubber bands wrap the things I was told about, wherever my guesses land. So if a chase toy turns up in the middle of the nap things, inside their rubber band, I can't give it an island of its own, and the chase territory can't reach in with a bay either. Something has to stay wrong.",
+    task: "“Add chase” is already on: tap inside the nap things' rubber band, then press Play. What do I give up?",
     show: ["line", "train", "numbers", "points", "bands", "probe", "shares"],
     set: { points: "start", brain: "softmax", fresh: true, brush: "1", bands: true },
   },
@@ -76,7 +80,7 @@ export const STEPS = [
     title: "Another teacher",
     face: "happy",
     say: "The multiclass perceptron keeps one straight-line score per kind too. When it's wrong about a thing, it raises the right kind's score and lowers the kind that wrongly won, and it stops as soon as every answer is right, if that's possible. Its borders are straight as well, and its probe shows raw scores without turning them into percentages.",
-    task: "Press Play. Do its territories end up where softmax's did?",
+    task: "I've put the starting points back. Press Play. Do its territories end up where softmax's did?",
     show: ["line", "train", "brain", "numbers", "probe", "shares"],
     set: { points: "start", brain: "perceptron", fresh: true, brush: "probe", bands: false },
   },
@@ -85,7 +89,7 @@ export const STEPS = [
     title: "Your turn",
     face: "happy",
     say: "Three things to try, and the tracker under my map ticks each one. Train softmax until it sorts all three kinds. Find a near three-way tie. Then hide a thing inside another kind's rubber band and see what I give up.",
-    task: "The details are just below the bench, under “Try this”.",
+    task: "The details are just below, under “Try this”.",
     show: SHOW_ALL,
     set: { points: "start", brain: "softmax", fresh: true, brush: "probe", bands: false },
   },

@@ -1,5 +1,7 @@
 // toy.js · the bench for Toy 3.2, "More Than Two Kinds": three scores, three territories, one probe.
-// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.3 · 24DEC2026 · Flame Johnson (plane builder)
+//   v0.3 (Gemini's review): the average ouch shows from step 0 (ln 3 ≈ 1.10, a third each), so its
+//   fall is visible; Siggy's "something stays wrong" names holes AND dents (convexity), not holes alone.
 //   v0.2 (GPT's review): "no island" means something stays wrong (the hidden thing, or a neighbor
 //   given up for it), and Siggy says which; the near-tie has a ceiling (no kind above TIE_MAX);
 //   the gap between "every thing right" (step 9) and "solved" (step 335) is explained when it
@@ -110,8 +112,10 @@ function render() {
   $$("[data-for]").forEach((row) => { row.hidden = row.dataset.for !== (isSoft ? "soft" : "perc"); });
   if (isSoft) {
     need("#n-steps").textContent = String(m.steps);
-    // four decimals: "solved under 0.15" happens at 0.1499…, which three would print as 0.150
-    need("#n-ouch").textContent = m.steps ? m.avgOuch(pts).toFixed(4) : "–";
+    // four decimals: "solved under 0.15" happens at 0.1499…, which three would print as 0.150.
+    // Shown from step 0 (Gemini's review): a third each is an ouch of ln 3 ≈ 1.0986, and watching it
+    // fall from there is half the story
+    need("#n-ouch").textContent = pts.length ? m.avgOuch(pts).toFixed(4) : "–";
   } else {
     need("#n-nudges").textContent = String(m.nudges);
     need("#n-rounds").textContent = String(m.passes);
@@ -160,7 +164,7 @@ function render() {
   }
   need("#tracker-count").textContent = `${n} of 3`;
   need("#challenge-status").textContent = n === 3
-    ? "All three. One score per kind, straight borders, shares that aren't promises, and territories without holes."
+    ? "All three. One score per kind, straight borders, shares that aren't promises, and territories without dents or holes."
     : `${n} of 3 done.`;
   const saved = tour.load();
   if (JSON.stringify(saved.done || {}) !== JSON.stringify(d) || (n === 3 && !saved.solved)) tour.save({ done: { ...d }, ...(n === 3 ? { solved: true } : {}) });
@@ -179,8 +183,8 @@ function card({ mode, step }) {
   if (mode === "tour" && step.id === "shares" && c.solved && c.q && Math.min(...c.q) >= TIE && Math.max(...c.q) <= TIE_MAX) return { face: "amazed", say: `There: ${c.pc.join("%, ")}%. Right next to where my three borders meet. Here I'm torn three ways.` };
   if (mode === "tour" && step.id === "island" && c.hidden >= 0 && c.since >= WATCH_STEPS && c.wrong >= 1) {
     return { face: "puzzled", say: c.hiddenWrong
-      ? "See? I keep training and the hidden thing stays wrong. To give it an island, a territory would need a hole, and a territory made of straight-line scores can't have one."
-      : `I got the hidden thing right, but only by giving up ${c.others.join(" and ")}. Something always stays wrong here: a territory made of straight-line scores can't have a hole.` };
+      ? "See? I keep training and the hidden thing stays wrong. To reach it, its own kind would need an island, or a bay cut into the territory around it, and territories made of straight-line scores can't have holes or dents."
+      : `I got the hidden thing right, but only by giving up ${c.others.join(" and ")}. Something always stays wrong here: territories made of straight-line scores can't have holes or dents.` };
   }
   if (mode === "tour" && step.id === "perceptron" && c.settled) return { face: "happy", say: "Settled: no mistakes in a whole round, so the perceptron stops. Its borders are straight, but they sit wherever its first working sort happened to land. Its probe shows raw scores, not percentages." };
   if (mode !== "free" && step.id !== "challenge") return {};

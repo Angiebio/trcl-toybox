@@ -1,5 +1,6 @@
 // guide.js · Toy 5.1's briefing for a learner's AI helper, served as /too-good/agents.md.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: Gemini's review: squared units in the bias–variance split,
+// a dotted purple average curve, a level line at 0)
 // Practical: everything here is read from the toy's own files or computed by search.js at build
 // time, so the guide can't drift from the toy.
 
@@ -20,11 +21,11 @@ export function tooGoodGuide(code) {
   return {
     toy,
     code,
-    goal: `Siggy, a cartoon black kitten, logged how lively she was at 12 times of day (the filled practice dots); 12 more checks were hidden from her (hollow dots). The learner's goal: ${GOAL} The wiggle slider is the degree of a polynomial fitted by least squares (0 = a flat line, 1 = a straight line, up to 11). Along the way they meet overfitting (a wiggle of 11 passes through every practice dot and misses the hidden ones badly), underfitting, and bias and variance (by refitting on fresh days from the same made-up world).`,
+    goal: `Siggy, a cartoon black kitten, logged how lively she was at 12 times of day (the filled practice dots); 12 more checks were hidden from her (hollow dots). The learner's goal: ${GOAL} The wiggle slider is the degree of a polynomial fitted by least squares (0 = a level line, 1 = a straight line that can tilt, up to 11). Along the way they meet overfitting (a wiggle of 11 passes through every practice dot and misses the hidden ones badly), underfitting, and bias and variance (by refitting on fresh days from the same made-up world).`,
     tutoring: [
       "Ask before telling: \"What do you think the hidden miss will do if you add more wiggle?\" works better than the answer.",
       `Don't hand over the sweet spot. On day 1 it's a wiggle of ${sweet.join(", ")} (within 10% of the lowest hidden miss, ${r(f.day1[f.best1].hidden)} at ${f.best1}); on other days or with moved dots it shifts.`,
-      `If they're stuck on "too stiff": a wiggle of d can turn around at most d − 1 times, and two humps with a dip between need three turns, so a wiggle of ${RULES.stiff} or less can't do it.`,
+      `If they're stuck on "too stiff": a wiggle of d (1 or more) can turn around at most d − 1 times, and two humps with a dip between need three turns, so a wiggle of ${RULES.stiff} or less can't do it.`,
       "The four field notes count only for wiggles the learner sets (and days they ask for) after a tour step's preset; moving dots alone doesn't count: a perfect practice score (0.00), a wiggle of 3 or less, the sweet spot, and five day-curves at once at a wiggle of 3 or less and again at 9 or more (New day or Ten days, then the slider).",
       "Watch for the common mix-ups: a perfect practice score doesn't tell you how well a curve predicts (here, going from wiggle 6 to 11 made practice perfect and the hidden miss several times worse); the practice miss can never go up as the wiggle rises (each curve can copy the one before), so it can't choose the wiggle; variance here means how much the curve changes from day to day, not how noisy the dots are (the dots' own wobble is a third, separate part).",
       "After they solve it, Siggy notices she chose the sweet spot by looking at the hidden dots, which makes them less hidden. That's the next toy (5.2); you can ask them why it matters.",
@@ -48,11 +49,11 @@ Over ${f.days.toLocaleString("en-US")} days at these hours: the hidden miss was 
 Bias² + variance + wobble at a random time on a new day (exact, squared misses): ${f.bv.map((x) => `${x.degree}: ${r(x.bias2)} + ${r(x.variance)} + ${r(x.noise2)}`).join("; ")}. Lowest total at wiggle ${f.bvBest}.
 
 Field notes: ${NOTES.map((n) => `${n.name} (${n.says})`).join("; ")}.`,
-    glow: "The paper: filled purple dots are practice checks, hollow dots are hidden checks, the orange line is the fitted curve, gray ticks are each dot's miss (dashed for hidden dots), small orange triangles mark where the curve leaves the paper. Faint lilac lines are earlier days' curves. With 'show her real rhythm' on, green dashes are the true rule and purple dots the average curve over every possible day. Siggy's face: amazed at the perfect-practice surprise, blep when all four notes are found.",
+    glow: "The paper: filled purple dots are practice checks, hollow dots are hidden checks, the orange line is the fitted curve, gray ticks are each dot's miss (dashed for hidden dots), small orange triangles mark where the curve leaves the paper. Faint lilac lines are earlier days' curves. With 'show her real rhythm' on, green dashes are the true rule and a dotted purple curve the average curve over every possible day. Siggy's face: amazed at the perfect-practice surprise, blep when all four notes are found.",
     science: [
       "Least squares: choose the weights w to minimize the average squared miss, (1/N)·Σ(curve(xᵢ) − yᵢ)². The toy solves it through a singular value decomposition, which stays accurate when the polynomial's terms are nearly copies of each other.",
       "With N practice dots, a polynomial of degree N − 1 can pass through all of them (N numbers, N dots). Practice error can never rise with degree, because each lower-degree curve is also a curve of higher degree.",
-      "Bias–variance for squared error (Geman, Bienenstock & Doursat 1992): expected squared miss on new data = bias² + variance + noise. Bias: how far the average fit over all training sets is from the truth; variance: how much fits vary from training set to training set; noise: the data's own spread, which no model removes. Geman et al. say there is 'often' a trade-off; it isn't a law.",
+      "Bias–variance for squared error (Geman, Bienenstock & Doursat 1992): expected squared miss on new data = bias² + variance + noise. All three are in squared units. Bias²: the squared gap between the average fit over all training sets and the truth; variance: the average squared distance one training set's fit strays from that average; noise: the data's own variance, σ² (its spread σ is 1 point here, so σ² is 1 squared point), which no model removes. Geman et al. say there is 'often' a trade-off; it isn't a law.",
       "Aggarwal's own slide example (1st ed., Ch. 4; 2nd-ed §5.1–5.2): a linear model vs an order-4 polynomial fitted to five points, 'Zero error on training data but wildly varying predictions'. He links polynomial order to network size: 'Choosing a neural network with fewer units per layer enforces economy.'",
       "Modern caveat: very large neural networks trained to fit their data exactly can still do well on new data; past the point of interpolation, test error can fall again ('double descent', Belkin, Hsu, Ma & Mandal 2019). Our slider stops at the interpolation point, where the classic U-shaped story holds.",
       "Runge's phenomenon (Runge 1901; Méray earlier) is a cousin: forcing a high-degree polynomial through equally spaced, noise-free points can swing wildly near the ends. Here the points are noisy and the fit is least squares.",
