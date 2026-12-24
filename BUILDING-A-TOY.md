@@ -1,6 +1,6 @@
 # Building a toy
 
-*v1.0 · 23 Dec 2026 · Flame Johnson. The guide every toy in Siggy's Toy Box is built from, by us,
+*v1.1 · 23 Dec 2026 · Flame Johnson (v1.1: what batch 1's reviews taught us). The guide every toy in Siggy's Toy Box is built from, by us,
 by agents we brief, and by anyone who'd like to contribute. Toy 1.1, To Pounce or Not to Pounce
 (`site/src/pages/pounce.astro`, `site/src/toys/pounce/`), is the reference: when in doubt, do
 what it does.*
@@ -125,3 +125,44 @@ horizontal overflow, and keep the thing being changed in view while the learner 
   (0 serious); all controls labelled; the glow or animation has a text equivalent.
 - Screenshots at 390 and 1440 that a person (or you) has actually looked at.
 - `prefers-reduced-motion` respected.
+
+## What the outside reviews keep catching (batch 1, 14 toys)
+
+GPT, Gemini and the naive readers found real problems on every toy in batch 1. These came up
+again and again; check for them before the reviewers do.
+
+- **The goal line is in plain words.** No "activation", "bias", "hidden layer", "loss function",
+  "XOR" in the goal sentence itself; the jargon can follow in the lead. Make the first move obvious
+  (what to tap or draw first), and make step 1's ask the same as the goal's.
+- **Narration must match the demo at the preset values.** If Siggy says "every leap lands higher",
+  the walk at that step's setting must do that. Test the words against the numbers.
+- **Presets never pre-solve the challenge and never make the tour unfinishable.** Credit counts only
+  for settings the learner made.
+- **Numbers on screen must add up as shown.** Rounded shares that print as 0.99, a hand calculation
+  that doesn't match the calculator to the digits shown: both get caught. Round for display with a
+  method that keeps totals (largest remainder), and print enough digits that a small non-zero
+  number can't pass for 0.
+- **A score is not a probability.** Sigmoid and softmax outputs are probabilities in form; whether
+  they deserve trust as chances is calibration, which depends on training and checking. House
+  wording: "a score, not a promise".
+- **The learning rate is not the step's length.** It's a multiplier; the step is learning rate ×
+  steepness, straight downhill.
+- **A gradient ("blame") is sensitivity, not fault**: how far the ouch moves for a tiny nudge.
+  Working out the gradients (backpropagation) is not the same as using them (learning).
+- **Flat is not "learning stops".** Saturation makes learning crawl deep inside networks; at a
+  sigmoid output trained with cross-entropy the loss's slope doesn't vanish; a dying ReLU can stay
+  stuck but can recover. Slopes at corners and jumps are undefined; say so.
+- **Say what you measured.** A run that hasn't finished in N steps is "not solved within N steps",
+  not "stuck in a local minimum". "Impossible" needs a proof or an exhaustive check (and a test).
+- **Pictures must not imply what the math doesn't do.** A helper's line isn't Siggy's border; a
+  helper's answer is a graded number, not an on/off switch; a full meter isn't a ceiling if the
+  function keeps growing.
+- **History as the sources tell it.** "Made famous", "popularized", "described in"; never
+  "invented" unless a source says so plainly. Keep qualifications in quotations.
+- **The AI-helper guide must describe this page**: no controls the page doesn't have, the same goal
+  and blurb as the page.
+- **Never commit local paths.** Review files cite screenshots by absolute path; `model-review.py`
+  scrubs them, and `python tools/scrub_paths.py reviews/` cleans anything older.
+- **Play scripts take a port number as their first argument** (`python tests/e2e/play_<slug>.py 4391`),
+  and click the tour's visible button (the skip link hides on the last step).
+
