@@ -1,0 +1,356 @@
+---
+// augment.astro · Toy 9.4, "Same Cat, New Angle": data augmentation, with the label kept true.
+// v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+//
+// Practical: the nine-part page from BUILDING-A-TOY.md around the pixel widget: the goal pictured
+// (a lesson, the same digit nudged, a 6 turned upside down), Siggy's tour, two nudge grids (the
+// plain lessons' reader and the learner's recipe's), the recipe toggles and Teach, one lesson and
+// eight versions, digit by digit, one test digit up close, the three-part challenge, what just
+// happened, the science below (with the 20-run survey as a table), changes.js and cnn.js, and
+// Rummage's 1996 story. Every number here comes from world.js (survey.json, made by the bench's
+// own code and re-checked by tests/augment.test.js); the claims below are checked at build time
+// and the page refuses to build if one stops holding.
+//
+// Philosophical: "more data" is the oldest advice in machine learning. This page is about the
+// fine print: copies you make yourself are only as true as the change that made them.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import { STEPS } from "../toys/augment/steps.js";
+import { AVG, RUNS, N, EACH, SOURCE, lessonsOf, LINES, KEY, survey } from "../toys/augment/world.js";
+import { GOAL } from "../toys/augment/guide.js";
+import { CHANGES, nudge, upsideDown, STEPS as LESSON_STEPS, BATCH, FILTERS } from "../toys/augment/changes.js";
+import { PARTS } from "../toys/augment/score.js";
+import { shapeOf } from "../widgets/pixels/cnn.js";
+import changesSrc from "../toys/augment/changes.js?raw";
+import cnnSrc from "../widgets/pixels/cnn.js?raw";
+import "../styles/widgets/pixels.css";
+import "../styles/widgets/conv.css";
+import "../styles/widgets/augment.css";
+
+// ---------- the claims the page makes, checked as it builds ----------
+const fail = (what: string) => { throw new Error(`WIRING FAILURE: augment.astro says ${what}, and the survey disagrees`); };
+const A = AVG;
+const safe = [A.plain, A.side, A.both, A.bothTurns, A.turns];
+if (!(A.plain.raw.ring2 < 0.5 && A.plain.raw.center > 0.88)) fail("plain lessons read digits as written well and two-square nudges badly");
+// nudges both ways clear the challenge's line in most runs, and the misses are near misses
+const bothRuns = survey.recipes[KEY.both], bothMin = Math.min(...bothRuns.map((r: any) => r.ring2 / (16 * N)));
+if (A.both.parts.proof < 15 || A.bothTurns.parts.proof < 15) fail(`nudges both ways are nudge-proof in most runs`);
+if (bothMin < LINES.ring2 - 0.015) fail("the runs that miss the nudge-proof line miss it by under a point and a half");
+if (!survey.recipes[KEY.both][0].parts.includes("proof") || !survey.recipes[KEY.side][0].parts.includes("only") || !survey.recipes["upside+sideways+updown"]?.[0].parts.includes("six")) fail("run 1 can earn every part with the recipe the tour suggests");
+if (A.side.parts.only !== RUNS) fail(`sideways nudges alone light up only the sideways squares, in all ${RUNS} runs`);
+if (A.upside.parts.six !== RUNS) fail(`upside-down lessons mix up sixes and nines at least ${LINES.swaps} times, in all ${RUNS} runs`);
+if (safe.some((x) => x.maxSwaps > 1)) fail("label-safe recipes mix up sixes and nines at most once in any run");
+if (A.mirror.maxSwaps >= LINES.swaps) fail("mirror alone never reaches the six-or-nine line");
+if (A.mirror.worse !== RUNS || A.upside.worse !== RUNS || A.all.worse !== RUNS) fail(`mirror, upside down and all five read digits as written worse in every run`);
+if (!(A.all.raw.center < A.mirror.raw.center && A.all.raw.center < A.upside.raw.center)) fail("all five at once is the worst recipe as written");
+if (!(A.bothUpside.raw.ring2 < A.both.raw.ring2 - 0.05)) fail("adding upside down to the nudges lowers the outer ring");
+if (!(Math.abs(A.turns.raw.ring2 - A.plain.raw.ring2) < 0.03)) fail("small turns alone do almost nothing for nudged digits");
+if (safe.some((x) => x.parts.six) || [A.mirror, A.plain, A.turns].some((x) => x.parts.proof || x.parts.only)) fail("no recipe earns a part it isn't meant to");
+const lowest = (x: typeof A.plain) => x.perDigit.map(Number).reduce((best, v, d) => (v < Number(x.perDigit[best]) ? d : best), 0);
+const pts = (a: string, b: string) => (Math.round((Number(a) - Number(b)) * 10) / 10).toFixed(1);
+const s = shapeOf(20, FILTERS);
+const PARAMS = FILTERS * 9 + FILTERS + 10 * s.flat + 10;
+if (PARAMS !== 3290) fail("the network has 3,290 numbers");
+// which digits mirror and upside down hurt most (the page names them; the build checks the names)
+const hurt = (x: typeof A.plain) => [...Array(10).keys()].map((d) => ({ d, drop: Number(A.plain.perDigit[d]) - Number(x.perDigit[d]) })).sort((a, b) => b.drop - a.drop);
+const mirrorHurt = hurt(A.mirror).slice(0, 2).map((h) => h.d).sort();
+const upsideHurt = hurt(A.upside).slice(0, 2).map((h) => h.d).sort();
+if (mirrorHurt.join() !== "3,5") fail(`mirror hurts the 3s and 5s most (got ${mirrorHurt})`);
+if (upsideHurt.join() !== "6,9") fail(`upside down hurts the 6s and 9s most (got ${upsideHurt})`);
+if ([A.mirror, A.upside].some((x) => Number(A.plain.perDigit[0]) - Number(x.perDigit[0]) > 2)) fail("the 0s barely notice mirror or upside down");
+// "about the same" needs the difference to be under a point, both for small turns and for nudges both ways
+const near = (x: typeof A.plain) => Math.abs(x.raw.center - A.plain.raw.center) < 0.01;
+if (!near(A.turns) || !near(A.both) || !near(A.side)) fail("small turns, sideways nudges and nudges both ways leave digits as written about the same (within a point)");
+const missBy = (100 * (LINES.ring2 - bothMin)).toFixed(1);
+const codeLines = changesSrc.trimEnd().split("\n").length, cnnLines = cnnSrc.trimEnd().split("\n").length;
+
+// ---------- the goal card: a real lesson, the same digit nudged, and a 6 turned upside down ----------
+const seven = lessonsOf(7)[0], six = lessonsOf(6)[0];
+const paths = (img: Float64Array) => [1, 2, 3, 4].map((level) => {
+  let d = "";
+  img.forEach((v, i) => { if (Math.round(v * 4) === level) d += `M${i % 20} ${Math.floor(i / 20)}h1v1h-1z`; });
+  return { d, o: level / 4 };
+});
+const goalPics = [
+  { img: seven.img, cap: "a lesson: 7" },
+  { img: nudge(seven.img, 2, 1), cap: "nudged: still 7" },
+  { img: upsideDown(six.img), cap: "a 6, upside down: 6?" },
+];
+const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
+---
+<ToyShell slug="augment"
+  goal={GOAL}
+  lead="A filter network (Toys 9.1 to 9.3) that learned from 200 tidy, centered digits reads strangers' digits well, until they're nudged a square or two. Data augmentation is the fix people use: teach on changed copies of the lessons. Press Start, see how badly it stumbles, then choose the changes yourself, and find out which ones teach it the truth."
+  together="Playing together? Before each Teach, one of you predicts which squares of the grid will light up and what happens to the 6s; the other picks the changes. Then swap."
+  description="A free toy about data augmentation: teach a small filter network on nudged, turned and flipped copies of real handwritten digits, see which changes help it read off-center digits, and which teach it wrong answers.">
+  <div slot="goal" class="goal-card label ag-goal" aria-label="The goal, pictured: a lesson 7, the same 7 nudged two squares right and one down, and a 6 turned upside down that is still labeled 6. Which copies teach the truth?">
+    <div class="goal-group"><b>THE GOAL: READ IT ANYWHERE, KEEP IT TRUE</b>
+      <div class="ag-goal-pics">
+        {goalPics.map((g) => (
+          <figure>
+            <svg viewBox="0 0 20 20" aria-hidden="true" shape-rendering="crispEdges">{paths(g.img).map((p) => p.d && <path d={p.d} fill-opacity={p.o} />)}</svg>
+            <figcaption>{g.cap}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </div>
+    <p class="ag-goal-note">Nudged copies teach the reader to find a 7 anywhere. But that last copy says “6” and looks like a 9. Which changes keep the label true?</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig ag-stage">
+          <div class="ag-grids">
+            <div class="ag-gridbox">
+              <span class="k"><b>Plain lessons</b> · <span id="run-plain">run 1</span></span>
+              <div class="ag-gridwrap">
+                <div class="ag-grid" id="grid-plain" tabindex="0" role="img" aria-label="Plain lessons"></div>
+                <p class="ag-stale" id="stale-plain" hidden>Teaching…</p>
+              </div>
+              <p class="ag-sum" id="sum-plain"></p>
+            </div>
+            <div class="ag-gridbox" id="box-yours">
+              <span class="k"><b>Your recipe</b> · <span id="run-yours">run 1</span><span class="ag-cap"><br /><span id="cap-yours">no changes</span></span></span>
+              <div class="ag-gridwrap">
+                <div class="ag-grid" id="grid-yours" tabindex="0" role="img" aria-label="Your recipe"></div>
+                <p class="ag-stale" id="stale-yours" hidden>Press Teach to train this recipe</p>
+              </div>
+              <p class="ag-sum" id="sum-yours"></p>
+            </div>
+          </div>
+          <p class="ag-status"><span id="status">Run 1 · your recipe: no changes.</span><span class="ag-meter" id="meter" hidden aria-hidden="true"><i></i></span></p>
+          <figcaption class="cv-foot">
+            <span class="k">Found:</span>
+            {PARTS.map((p) => <span class="cv-chip" data-part={p.key} data-name={p.name} role="img">{p.name}<i aria-hidden="true"></i></span>)}
+            <b id="goal-count">0 of {PARTS.length}</b>
+            <p class="ag-legend">Each square: % of {N} strangers' digits read right, nudged that way (green box: as written; a step right in the grid is a nudge one square right).
+              <span><i style="background:var(--purple)"></i>90+</span><span><i style="background:#7b4a9e"></i>80–89</span><span><i style="background:#d6c3e4"></i>60–79</span><span><i style="background:var(--lilac-pale)"></i>40–59</span><span><i style="background:var(--paper)"></i>under 40</span></p>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="recipe">
+            <legend>Changes to allow <span>· each lesson gets a fresh random mix, every time</span></legend>
+            <div class="ag-toggles">
+              {Object.entries(CHANGES).map(([key, c]) => (
+                <label class="ag-toggle"><input type="checkbox" data-change value={key} /><span>{c.name}<small>{{ turns: "up to 15° either way", mirror: "left ↔ right, half the time", upside: "turned halfway round, half the time", sideways: "up to 2 squares left or right", updown: "up to 2 squares up or down" }[key]}</small></span></label>
+              ))}
+            </div>
+            <div class="ag-go">
+              <button class="btn orange" type="button" id="teach">Teach</button>
+              <span class="ag-run" id="run">Run 1</span>
+              <button class="btn cv-btn" type="button" id="new-run">New run</button>
+            </div>
+            <p class="ag-note">Teach trains a new reader from scratch, in your browser: {LESSON_STEPS.toLocaleString("en-US")} steps of {BATCH} lessons, about a second on a laptop. A run number fixes its luck (its starting numbers and its dice), so run 3 is the same for everyone.</p>
+          </fieldset>
+
+          <fieldset class="group" data-group="lesson">
+            <legend>One lesson <span>· and versions the reader might be shown</span></legend>
+            <div class="ag-picker" role="group" aria-label="Pick a digit">
+              {[...Array(10).keys()].map((d) => <button type="button" data-digit={d} aria-pressed="false" aria-label={`Lessons for ${d}`}>{d}</button>)}
+            </div>
+            <div class="ag-strip" id="strip"></div>
+            <p class="ag-note" id="lesson-note"></p>
+            <p style="margin-top:6px"><button class="btn cv-btn" type="button" id="another">Another one</button></p>
+          </fieldset>
+
+          <fieldset class="group" data-group="digits">
+            <legend>Digit by digit <span>· as written, right out of {EACH} each</span></legend>
+            <table class="ag-digits">
+              <thead><tr><th scope="col"><span class="sr">Lessons</span></th>{[...Array(10).keys()].map((d) => <th scope="col">{d}</th>)}</tr></thead>
+              <tbody id="digits-body"></tbody>
+            </table>
+            <p class="ag-mix" id="mix"></p>
+            <p class="ag-note">Orange: at least 5 fewer right than the plain lessons on the same run.</p>
+          </fieldset>
+
+          <fieldset class="group" data-group="closer">
+            <legend>One test digit, up close <span>· tap a square of either grid</span></legend>
+            <div class="ag-close">
+              <canvas id="close" width="120" height="120" role="img" aria-label="A test digit"></canvas>
+              <div>
+                <p id="close-where"></p>
+                <p id="close-plain"></p>
+                <p id="close-yours"></p>
+                <p style="margin-top:6px"><button class="btn cv-btn" type="button" id="probe-next">Show another the plain reader gets wrong</button></p>
+              </div>
+            </div>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Three recipes, <em>three lessons.</em></h2>
+        <p class="lead">Use the changes and Teach. Each part is checked on your own recipe's reader, on the run on show. Only recipes you chose count.</p>
+        <div class="cv-rows" role="list">
+          {PARTS.map((p) => (
+            <div class="cv-row" role="listitem" data-part-row={p.key}>
+              <div>
+                <p class="name">{p.name}</p>
+                <p class="needs">{p.needs[0].toUpperCase() + p.needs.slice(1)}.</p>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Allow only “Nudge up and down”. Which squares light up now? Predict before you press Teach.</li>
+          <li>Small turns on their own: do they help with nudged digits? Do they help with digits as written? Try three runs before you decide.</li>
+          <li>Turn on Mirror and look at the versions of a 3, a 5 and an 8. Which ones still look like themselves?</li>
+          <li>Turn on everything. Which digits suffer most, and what are they read as? Look at the versions of a 6 and a 9 to see why.</li>
+          <li>Find a test digit that the plain reader gets wrong as written. Does any recipe fix that one?</li>
+          <li>Press New run a few times with the same recipe. How much does the outer ring move from run to run?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You told a network what doesn't matter.</h2>
+        <p style="margin-top:14px">Every lesson the plain reader saw was centered by a computer program, so it learned what digits look like in the middle of the card, and stumbled when they weren't. Its filters slide and its pooling forgives a little, but the reader at the end gives every pooled square its own weight.</p>
+        <p>Teaching on nudged copies told it something true: a nudge doesn't change a digit. It learned exactly the nudges it was shown. Sideways copies lit up only the sideways squares; nudges both ways lit up the whole grid, and left digits as written about where they were. Over {RUNS} runs, two-square nudges went from {A.plain.ring2}% to {A.both.ring2}% right.</p>
+        <p>Upside-down copies told it something false: that a 6 turned halfway round is still a 6, when it looks like a 9. It believed that too, and started mixing up sixes and nines. Mirror copies did the same to the 3s and 5s. A change is only fair if it keeps the right answer true, and which changes do depends on the data: a mirrored cat is still a cat, a mirrored 3 isn't a 3.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>changed copies of the lessons</td><td></td><td>data augmentation</td></tr>
+            <tr><td>a change that keeps the right answer</td><td>x → T(x), same y</td><td>a label-preserving transformation</td></tr>
+            <tr><td>a nudge</td><td>(dx, dy)</td><td>a translation (shift)</td></tr>
+            <tr><td>upside down</td><td>180°</td><td>a 180° rotation</td></tr>
+            <tr><td>mirror</td><td></td><td>a horizontal flip (reflection)</td></tr>
+            <tr><td>“doesn't care about nudges”</td><td></td><td>invariance to translation (learned, partly)</td></tr>
+            <tr><td>the reader at the end</td><td>W, b</td><td>a fully connected layer</td></tr>
+            <tr><td>the strangers' digits</td><td>{N}</td><td>a held-out test set (other writers)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the numbers and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the details behind it.</p>
+        <details class="deep">
+          <summary>Twenty runs of each recipe</summary>
+          <p>One run is an anecdote: a reader's starting numbers and the order of its lessons are luck, and luck moves the grid a few points. So we taught each recipe {RUNS} times, with the bench's own code, and averaged.</p>
+          <figure class="fig">
+            <div class="ag-study-wrap">
+              <table class="ag-study">
+                <thead><tr><th>Recipe</th><th>As written</th><th>One square</th><th>Two squares</th><th>6s and 9s mixed up</th></tr></thead>
+                <tbody>
+                  {[["No changes", A.plain], ["Nudge sideways", A.side], ["Nudges both ways", A.both], ["Nudges + small turns", A.bothTurns], ["Small turns", A.turns], ["Mirror", A.mirror], ["Upside down", A.upside], ["Nudges + upside down", A.bothUpside], ["All five", A.all]].map(([name, x]: any) => (
+                    <tr><td>{name}</td><td>{x.center}%</td><td>{x.ring1}%</td><td>{x.ring2}%</td><td>{x.swaps}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <figcaption><b>Fig. 1.</b> Each recipe taught {RUNS} times (runs 1 to {RUNS}) and tested on the same {N} digits by {SOURCE.testWriters} writers the lessons never came from. Averages over the runs; percentages are cut, not rounded, to one decimal. “One square” and “two squares” average the 8 and 16 nudged squares of the grid; the last column averages, per run, the sixes read as 9s plus the nines read as 6s. Made by <code>tools/survey-augment.mjs</code>; <code>tests/augment.test.js</code> re-teaches sample runs and checks them against it.</figcaption>
+          </figure>
+          <p>What the table says, plainly. With no changes, digits as written: {A.plain.center}%; nudged two squares: {A.plain.ring2}%. Nudges both ways lifted two-square nudges to {A.both.ring2}%, and cleared the challenge's nudge-proof line in {A.both.parts.proof} of {RUNS} runs ({A.bothTurns.parts.proof} with small turns added); the runs that missed it missed by {missBy} points or less. Sideways nudges alone did their job sideways (two squares left or right: {A.side.side2}% on average) and nothing for up and down ({A.side.updown2}%). As written, sideways nudges, nudges both ways and small turns all came out within a point of no changes at all ({A.side.center}%, {A.both.center}% and {A.turns.center}%, against {A.plain.center}%), and small turns did nothing for nudged digits. Mirror and upside down each cost about {pts(A.plain.center, A.mirror.center)} and {pts(A.plain.center, A.upside.center)} points as written, worse in every run. Upside down mixed up sixes and nines {A.upside.minSwaps} to {A.upside.maxSwaps} times a run; the label-safe recipes, at most once. Added to the nudges, upside down even undid some of their good: the outer ring fell from {A.both.ring2}% to {A.bothUpside.ring2}%. All five at once: {A.all.center}% as written, with the 6s at {A.all.perDigit[6]}% and the 9s at {A.all.perDigit[9]}%.</p>
+          <p>A note on how this was made fair. Every setting of the toy (the {LESSON_STEPS.toLocaleString("en-US")} steps, the shrinking step size, the five changes and how far they go, the challenge's lines) was chosen on a separate design set: 500 more digits by the 30 people who wrote the lessons. The strangers' digits were scored once, after those choices were fixed, and the lines weren't moved afterward. That's why the strangers tell a slightly less tidy story than the design set did: there, nudges both ways cleared the nudge-proof line in all 20 runs; here, {A.both.parts.proof}. On the bench, of course, you choose recipes by looking at the strangers' scores, which is fine for a toy and is exactly what you shouldn't do in real work (Toy 5.2 says why).</p>
+        </details>
+        <details class="deep">
+          <summary>What the bench does, exactly</summary>
+          <p><b>The digits.</b> UCI's Optical Recognition of Handwritten Digits (Alpaydin and Kaynak, 1998): 32-by-32 black-and-white scans, each made into 16 by 16 gray squares (the share of ink in each 2-by-2 patch: 0, ¼, ½, ¾ or 1), with 2 squares of paper all round, so 20 by 20. The lessons: 20 of each digit, picked at random with a fixed seed from {SOURCE.lessonPool.toLocaleString("en-US")} digits by 30 writers. The test: 50 of each digit, picked the same way from {SOURCE.testPool.toLocaleString("en-US")} digits by {SOURCE.testWriters} other writers.</p>
+          <p><b>The network.</b> {FILTERS} filters of 3 by 3 squares (Toy 9.1), each making an 18-by-18 map; negatives set to 0 (ReLU); 2-by-2 max pooling down to 9 by 9 (Toy 9.3); then a reader that gives each digit a score from all {s.flat} pooled numbers, and softmax. {PARAMS.toLocaleString("en-US")} numbers to learn in all.</p>
+          <p><b>The teaching.</b> {LESSON_STEPS.toLocaleString("en-US")} steps; each step picks {BATCH} lessons at random, applies the allowed changes with fresh dice, works out the blame (backpropagation) and moves every number a little (Adam, with a step size that shrinks from 0.01 to 0.0005, and a gentle pull toward zero, L2 0.0001). The changes: a turn of up to 15° either way (each new square a blend of the four nearest old ones), a mirror or an upside-down turn half the time each, and nudges of −2 to 2 squares. Nudges never lose ink: the digits have 2 squares of paper all round.</p>
+          <p><b>The test.</b> Every test digit at all 25 nudges from −2 to 2 squares each way: {(25 * N).toLocaleString("en-US")} readings per reader. Each square of the grid counts how many of the {N} were read right at that nudge. The digit-by-digit table is the middle square, as written.</p>
+        </details>
+        <details class="deep">
+          <summary>Cheap copies, not new data</summary>
+          <p>The idea is old and well loved. Ian Goodfellow, Yoshua Bengio and Aaron Courville's textbook says “translating the training images a few pixels in each direction can often greatly improve generalization, even if the model has already been designed to be partially translation invariant by using the convolution and pooling techniques”. That's this toy in a sentence.</p>
+          <p>But copies aren't new observations of the world. AlexNet's authors cut random crops, and their mirror images, out of every training photo, and said plainly that this “increases the size of our training set by a factor of 2048, though the resulting training examples are, of course, highly interdependent.” Patrice Simard and colleagues, who got their best handwriting results from gently warped digits, read it as knowledge: the warps “provide additional and relevant a-priori knowledge”. What the copies add is what you already believe about which changes don't matter. Connor Shorten and Taghi Khoshgoftaar's survey makes the limit vivid: if a dog-breed dataset has no golden retrievers, no augmentation “will create a golden retriever.”</p>
+          <p>And a belief can be wrong. Shuxiao Chen, Edgar Dobriban and Jane Lee proved that augmentation makes what's learned less jumpy (it reduces variance) when the change truly leaves the answer alone, and that when it only roughly does, “data augmentation may not always be beneficial”. The upside-down 6 is the toy's case of that.</p>
+        </details>
+        <details class="deep">
+          <summary>Doesn't a filter network already ignore nudges?</summary>
+          <p>Partly, and less than people often say. A filter is the same nine numbers everywhere, so a nudged picture gives a nudged map. Yann LeCun and colleagues described that in 1998 and claimed “some degree of shift, scale, and distortion invariance” for convolutional networks, calling them “a partial answer”. Pooling forgives some small wiggles and not others (Toy 9.3 counts exactly which). The reader at the end, though, has a weight for every pooled square, so a digit that lands somewhere new meets new weights. This toy's plain reader got {A.plain.ring2}% of two-square nudges right on average.</p>
+          <p>Teaching on nudged copies isn't a perfect fix either. Aharon Azulay and Yair Weiss, testing large modern networks, found that augmentation does not give full invariance, “because the CNNs learn to be invariant to transformations only for images that are very similar to typical images from the training set.” Here, the reader learned nudges of up to two squares, the ones it was shown, for digits like its lessons.</p>
+        </details>
+        <details class="deep">
+          <summary>Which changes keep the label?</summary>
+          <p>Goodfellow, Bengio and Courville give the rule with exactly this toy's examples: “One must be careful not to apply transformations that would change the correct class. For example, optical character recognition tasks require recognizing the difference between “b” and “d” and the difference between “6” and “9,” so horizontal flips and 180° rotations are not appropriate ways of augmenting datasets for these tasks.” Notice which is which: a mirror turns b into d; it's turning a 6 halfway round, upside down, that makes a 9.</p>
+          <p>Shorten and Khoshgoftaar call this an augmentation's “safety”: “its likelihood of preserving the label post-transformation. For example, rotations and flips are generally safe on ImageNet challenges such as cat versus dog, but not safe for digit recognition tasks such as 6 versus 9.” Small turns are another matter: they suggest that turns of up to about 20° “could be useful on digit recognition tasks”. Ekin Cubuk and colleagues, who let a search choose the changes, found the best ones depend on the dataset: mirror images help on CIFAR-10's photos, “but not on MNIST, due to the different symmetries present in these datasets.”</p>
+          <p>On this bench, the digits the changes hurt most are the ones you'd guess. Mirror hurt the 5s and 3s most (from {A.plain.perDigit[5]}% and {A.plain.perDigit[3]}% to {A.mirror.perDigit[5]}% and {A.mirror.perDigit[3]}%, averaged over {RUNS} runs), and Upside down the 6s and 9s (from {A.plain.perDigit[6]}% and {A.plain.perDigit[9]}% to {A.upside.perDigit[6]}% and {A.upside.perDigit[9]}%). The 0s barely noticed either, being much the same shape mirrored or upside down.</p>
+        </details>
+        <details class="deep">
+          <summary>What this toy doesn't show</summary>
+          <p>It's one small network, {PARAMS.toLocaleString("en-US")} numbers, taught on 200 digits for about a second; big networks on big photo collections behave differently in detail, and the sizes of these effects are this bench's, not a law. The nudges are up to two squares on a 20-square card, far bigger, relative to the picture, than the one-pixel shifts in studies of large networks, so its numbers shouldn't be compared with theirs. A different seed for picking the lessons would give somewhat different numbers. And “mirror hurts the 3s and 5s” is a result about these digits, written by these people: a different handwriting style could change which digits suffer, though not the rule behind it.</p>
+          <p>Siggy is a cat, and the title is about cats, because the idea is the same: a cat photo nudged, turned a little, or mirrored is still a cat, so those are fair changes for cat photos. For digits, the fair changes are fewer.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Data augmentation is §9.3.4; AlexNet, whose crops and mirrors are mentioned above, is §9.4.1. (The 1st edition numbers these differently.)</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), §7.4 “Dataset Augmentation”, <a href="https://www.deeplearningbook.org/contents/regularization.html">free online</a>.</li>
+            <li>Connor Shorten and Taghi M. Khoshgoftaar, “A survey on Image Data Augmentation for Deep Learning,” <i>Journal of Big Data</i> 6 (2019): 60, <a href="https://doi.org/10.1186/s40537-019-0197-0">doi:10.1186/s40537-019-0197-0</a>.</li>
+            <li>Alex Krizhevsky, Ilya Sutskever and Geoffrey E. Hinton, “ImageNet classification with deep convolutional neural networks,” NeurIPS 2012, §4.1, <a href="https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf">proceedings.neurips.cc</a>.</li>
+            <li>Patrice Y. Simard, Dave Steinkraus and John C. Platt, “Best practices for convolutional neural networks applied to visual document analysis,” ICDAR 2003, <a href="https://doi.org/10.1109/ICDAR.2003.1227801">doi:10.1109/ICDAR.2003.1227801</a>.</li>
+            <li>Yann LeCun, Léon Bottou, Yoshua Bengio and Patrick Haffner, “Gradient-based learning applied to document recognition,” <i>Proceedings of the IEEE</i> 86 (1998): 2278–2324, <a href="https://doi.org/10.1109/5.726791">doi:10.1109/5.726791</a>.</li>
+            <li>Shuxiao Chen, Edgar Dobriban and Jane H. Lee, “A group-theoretic framework for data augmentation,” <i>JMLR</i> 21, no. 245 (2020), <a href="https://jmlr.org/papers/v21/20-163.html">jmlr.org</a>.</li>
+            <li>Ekin D. Cubuk, Barret Zoph, Dandelion Mané, Vijay Vasudevan and Quoc V. Le, “AutoAugment: Learning augmentation strategies from data,” CVPR 2019, <a href="https://doi.org/10.1109/CVPR.2019.00020">doi:10.1109/CVPR.2019.00020</a>.</li>
+            <li>Aharon Azulay and Yair Weiss, “Why do deep convolutional networks generalize so poorly to small image transformations?” <i>JMLR</i> 20, no. 184 (2019), <a href="https://jmlr.org/papers/v20/19-519.html">jmlr.org</a>.</li>
+            <li>Larry S. Yaeger, Richard F. Lyon and Brandyn J. Webb, “Effective training of a neural network character classifier for word recognition,” NIPS 9 (1996), <a href="https://proceedings.nips.cc/paper_files/paper/1996/file/81e5f81db77c596492e6f1a5a792ed53-Paper.pdf">proceedings.nips.cc</a>.</li>
+            <li>E. Alpaydin and C. Kaynak, Optical Recognition of Handwritten Digits (UCI Machine Learning Repository, 1998), <a href="https://doi.org/10.24432/C50P49">doi:10.24432/C50P49</a>, CC BY 4.0.</li>
+            <li>The fact packet behind this page: <a href="https://github.com/Angiebio/trcl-toybox/blob/main/research/toy-9.4-9.5-facts.md">research/toy-9.4-9.5-facts.md</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The changes, the teaching and the test, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs: the five changes, the teaching loop and the nudge test, then the little filter network itself ({cnnLines} lines). Plain JavaScript, no library. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the changes (changes.js)</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="changes.js, the code the toy runs"><code>{changesSrc}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>changes.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+        <details class="deep">
+          <summary>Show the network (cnn.js)</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="cnn.js, the network the toy trains"><code>{cnnSrc}</code></pre>
+            <figcaption><b>Fig. 3.</b> <code>widgets/pixels/cnn.js</code>: filters, ReLU, pooling, the reader, and how it learns.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1996</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">Warped letters, checked by eye.</h2>
+          <p style="margin-top:8px">In 1996 a team at Apple, Larry Yaeger, Richard Lyon and Brandyn Webb, described the handwriting reader they built for the Newton MessagePad. One trick they called stroke warping: “During training (but not during recognition), we produce random variations in stroke data, consisting of small changes in skew, rotation, and x and y linear and quadratic scalings.” Their figure shows one handwritten “m” warped several ways.</p>
+          <p>Two details make it a good story for this toy. They chose how much to warp by experiment, “just the amount needed to yield optimum generalization.” And then they looked: “We also examined a number of such samples by eye to verify that they represent a natural range of variation.” That's the label rule done by hand, before anyone had a name for it: make your copies, then check that every one still looks like what it says it is.</p>
+          <p>The idea is older than that, too. Their paper names relatives from earlier in the 1990s, and LeCun's team added 540,000 distorted digits to their 60,000 a couple of years later. Rummage says the warps were the easy part. The looking was the work.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/augment/toy.js";
+</script>
