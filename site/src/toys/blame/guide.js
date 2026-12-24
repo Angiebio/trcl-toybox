@@ -7,7 +7,9 @@ import { STEPS } from "./steps.js";
 import { MISSIONS, RANGES, START, work } from "./relay.js";
 
 export function blameGuide(code) {
-  const toy = TOYS.find((t) => t.slug === "blame");
+  // registry.js has no play time for this toy yet (a shared file; the batch report asks for it),
+  // and agentsMd() prints one, so the guide brings its own.
+  const toy = { minutes: 12, ...TOYS.find((t) => t.slug === "blame") };
   const w = work("relay", START.relay);
   const f = (v, d = 3) => v.toFixed(d);
   return {

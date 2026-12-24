@@ -125,9 +125,72 @@ svg.net text { font-family: var(--mono); }
 .lg-cell[data-right="true"] i { color: var(--green-lg); }
 .lg-cell[data-right="false"] i { color: var(--orange-lg); }
 
+/* ---------- Toy 2.2: the inspector, the readout, the blanks, the ouch's history ---------- */
+.bp-inspect { margin-top: 8px; padding: 8px 12px 6px; background: #fff; border: 1.5px solid var(--purple); box-shadow: 3px 3px 0 rgba(74, 8, 115, 0.12); display: grid; gap: 6px; }
+.bp-inspect[hidden] { display: none; }
+.bp-what { font-size: 14.5px; line-height: 1.55; color: var(--ink); }
+.bp-what b { color: var(--purple); font-family: var(--mono); }
+.bp-what .bk { display: block; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--hair); color: var(--green-ink); }
+.bp-what .bk b { color: var(--green-ink); }
+.bp-check { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
+.bp-check b { font-family: var(--mono); color: var(--purple); }
+.bp-check .chip, .bp-steps .chip { font: 700 14px var(--mono); color: var(--purple); background: #fff; border: 1.5px solid var(--purple); padding: 6px 10px; min-height: 36px; cursor: pointer; }
+.bp-check .chip:hover { background: var(--purple); color: #fff; }
+.bp-edit summary { cursor: pointer; font-size: 13.5px; font-weight: 650; color: var(--ink-soft); }
+.bp-edit .net-editor { box-shadow: none; border-width: 1px; margin-top: 4px; }
+.bp-foot { gap: 6px 14px; }
+.bp-ex { display: flex; align-items: center; gap: 8px; }
+.bp-ex img { width: 44px; height: 44px; }
+.bp-ex > span { display: grid; }
+.bp-ex .k { font-size: 12px; }
+.bp-ex b { font: 750 15px/1.2 var(--sans); color: var(--purple); }
+.bp-readout { margin-left: auto; font-size: 13px; display: flex; gap: 4px 6px; align-items: baseline; flex-wrap: wrap; justify-content: flex-end; }
+.bp-readout .k { font-size: 12.5px; }
+.bp-readout b { font: 700 16px var(--mono); color: var(--purple); margin-right: 6px; }
+.bp-readout b.ouch { color: var(--orange-lg); font-size: 19px; }
+.bp-foot .tracker > span.tk > span { min-width: 10px; }
+.bp-actions { margin-top: 6px; }
+.bp-actions .hint { font-size: 13.5px; }
+.net-actions .bp-back { background: var(--green-ink); }
+.net-actions .bp-back:hover { background: #2c5f1f; }
+.blanks { display: grid; gap: 10px; margin-top: 4px; }
+.blank { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 4px 12px; align-items: center; }
+.blank label { display: grid; gap: 1px; }
+.blank label b { font-size: 15.5px; color: var(--purple); font-weight: 750; }
+.blank label small { font: 400 12.5px/1.4 var(--mono); color: var(--ink-soft); }
+.blank input { font: 700 16px var(--mono); color: var(--purple); padding: 8px 10px; border: 1.5px solid var(--purple); background: #fff; width: 100%; min-height: 42px; }
+.blank input::placeholder { color: rgba(74, 8, 115, .35); }
+.blank .mark { grid-column: 1 / -1; font: 700 13px var(--mono); color: var(--orange-lg); min-height: 0; }
+.blank .mark:empty { display: none; }
+.blank[data-right="true"] input { border-color: var(--green-lg); background: #f3faf0; }
+.blank[data-right="true"] .mark { color: var(--green-ink); }
+.blank-note { font-size: 13.5px; color: var(--ink-soft); margin-top: 8px; }
+.bp-should { margin: 6px 0 2px; }
+.bp-should span { padding: 6px 10px; font-size: 14px; }
+.bp-steps { display: flex; gap: 14px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.bp-hist { margin-top: 10px; }
+.bp-hist svg { width: 100%; max-width: 420px; height: auto; background: var(--paper); border: 1px solid var(--hair); display: block; }
+.bp-hist .axis { stroke: var(--lilac); stroke-width: 1; }
+.bp-hist .line { fill: none; stroke: var(--orange-lg); stroke-width: 2.5; }
+.bp-hist .dot { fill: var(--orange); stroke: #fff; stroke-width: 1.5; }
+.bp-hist .goal { stroke: var(--green-lg); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.bp-hist text { font: 400 10px var(--mono); fill: var(--ink-soft); }
+.bp-hist .goal-t { fill: var(--green-ink); font-weight: 700; }
+.bp-hist figcaption span { font: 700 13px var(--mono); color: var(--orange-lg); }
+.bp-halve { font-size: 15px; margin-top: 8px; }
+.bp-halve b { font-family: var(--mono); color: var(--purple); }
+.bp-goal__path { margin-top: 8px; font: 700 14px/1.6 var(--sans); color: var(--purple); max-width: 18rem; }
+.bp-goal__path span { color: var(--green-ink); }
+
 /* ---------- phones and tablets ---------- */
 @media (max-width: 960px) {
   .stage.net-stage { display: block; padding: 6px 8px 6px; }  /* global .stage turns into Siggy's two columns here */
+  /* Toy 2.2's stage carries its inspector and buttons, too tall to pin on a phone: it scrolls,
+     and everything that changes the drawing lives inside it, so the drawing stays in view. */
+  .stage-col.bp-stage-col { position: static; margin: 0; padding: 0; background: none; }
+  .bp-actions .hint { display: none; }
+  .bp-actions .btn { padding: 8px 12px; font-size: 14.5px; }
+  .bp-stage svg.net { max-height: none; }  /* not pinned, so the drawing can use the full width */
   svg.net { max-height: 30vh; }
   .net-foot { gap: 4px 10px; margin-top: 4px; padding-top: 5px; }
   .thing-btn { width: 38px; height: 38px; }
@@ -141,6 +204,12 @@ svg.net text { font-family: var(--mono); }
   .net-editor__hint { display: none; }
 }
 @media (max-width: 560px) {
+  .bp-ex .k, .bp-ex b { display: none; }
+  .bp-ex img { width: 36px; height: 36px; }
+  .bp-readout b { font-size: 14px; margin-right: 3px; }
+  .bp-readout b.ouch { font-size: 16px; }
+  .bp-what { font-size: 13px; line-height: 1.45; }
+  .blank { grid-template-columns: minmax(0, 1fr) 96px; }
   .thing-name { display: none; }  /* the pressed picture says what's in the grass; the decision needs the room */
   .net-editor .row { grid-template-columns: 92px minmax(0, 1fr) 46px; gap: 8px; }
   .net-editor .row label { font-size: 13.5px; }

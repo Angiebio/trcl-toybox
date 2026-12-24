@@ -3,8 +3,13 @@
 //
 // Practical: createNet(svg, opts) draws nodes in columns and the edges between them, then
 // draw(state) paints numbers onto them. It knows nothing about any one toy:
-//   opts   sizes [3, 2, 1]; names (per layer, per node); w, h (viewBox); face (an image href
-//          for the output node, Siggy); pickable(pick) and onPick(pick, how) for taps and keys.
+//   opts   sizes [3, 2, 1]; names (per layer, per node); w, h, pad, r (the wide shape's viewBox);
+//          narrow (the same, for phones; used below narrowAt px of width); face (an image href
+//          for the output node, Siggy); valueDigits, weightDigits; weightT, gradT (where along a
+//          line its labels sit, per layer or one for all); gradOffset (blame tags beside their
+//          line instead of on it, per layer); gradBelow (blame tag right under the pull tag, one
+//          two-line label near the line's start); all of those can differ in the narrow shape;
+//          pickable(pick) and onPick(pick, how) for taps and keys.
 //   state  { layers, run, back, stage, picked, off, show }
 //          layers  [{ pull, mood, bend }]  (forward.js's shape)
 //          run     forward(layers, x)       (values on nodes)
@@ -39,7 +44,7 @@ export const key = (p) => (p ? (p.kind === "edge" ? `e${p.l}:${p.j}:${p.i}` : `n
 
 export function createNet(svg, opts) {
   const {
-    sizes, names = [], face = null, valueDigits = 2,
+    sizes, names = [], face = null, valueDigits = 2, weightDigits = 1,
     pickable = () => true, onPick = () => {},
     narrow = null, narrowAt = 480,
   } = opts;
@@ -49,14 +54,15 @@ export function createNet(svg, opts) {
   // Two shapes of the same drawing: the wide one, and (if given) a narrow one for phones, with
   // the clue names above their circles instead of beside them, so the text stays big enough to
   // read on a 360-px screen. The widget picks by its own container's width.
-  const WIDE = { w: 440, h: 300, r: 25, rOut: 31, pad: { l: 96, r: 44, t: 46, b: 30 }, maxGap: 96, weightT: 0.3, gradT: 0.7, inputNames: "left" };
+  const WIDE = { w: 440, h: 300, r: 25, rOut: 31, pad: { l: 96, r: 44, t: 46, b: 30 }, maxGap: 96, weightT: 0.3, gradT: 0.7, gradOffset: 0, gradBelow: false, inputNames: "left" };
   const shapes = { wide: { ...WIDE, ...opts }, narrow: narrow ? { ...WIDE, ...opts, inputNames: "above", ...narrow } : null };
   let shapeName = null, G = null, edges = [], nodes = [], pos = [];
 
   function build(name) {
     shapeName = name;
     G = shapes[name];
-    const { w, h, r, rOut, pad, maxGap, weightT, gradT } = G;
+    const { w, h, r, rOut, pad, maxGap, weightT, gradT, gradOffset, gradBelow } = G;
+    const per = (v, l) => (Array.isArray(v) ? v[l] : v); // a label setting for all layers, or one per layer
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
     svg.dataset.shape = name;
     svg.replaceChildren();
@@ -99,7 +105,7 @@ export function createNet(svg, opts) {
           // Lines cross in the middle, so a tap there is ambiguous. Each line also gets a knob
           // where its pull is written (near its start, where lines are still apart).
           const lg = el("g", { class: "edge-label", "data-knob": key(pick) }, gLabels);
-          const tW = Array.isArray(weightT) ? weightT[l] : weightT;
+          const tW = per(weightT, l);
           const [kx, ky] = at(tW);
           const knob = el("circle", { class: "knob", cx: kx, cy: ky, r: 5.5 }, lg);
           const tag = (cls, t) => {
@@ -108,7 +114,22 @@ export function createNet(svg, opts) {
             return { g: tg, rect: el("rect", { y: -9, height: 18, rx: 3 }, tg), text: el("text", { y: 4.5, "text-anchor": "middle" }, tg) };
           };
           const wTag = tag("wtag", tW);
-          const gTag = tag("gtag", Array.isArray(gradT) ? gradT[l] : gradT);
+          const gTag = tag("gtag", per(gradT, l));
+          // Short lines that meet at one neuron can't hold a pull and a blame end to end, so the
+          // blame can sit beside its line, on the side away from the other line (gradOffset, per
+          // layer, in viewBox units). Lines that cross are better left alone: near their ends
+          // they're far apart already.
+          const off = per(gradOffset, l);
+          if (gradBelow) {
+            // one two-line tag near the line's start: its pull on top, its blame just under it
+            gTag.g.setAttribute("transform", `translate(${kx.toFixed(1)} ${(ky + 18).toFixed(1)})`);
+          } else if (off && sizes[l] > 1) {
+            const k = i === 0 ? 1 : 0, [ox, oy] = pos[l][k];
+            const cross = (x2 - x1) * (oy - y1) - (y2 - y1) * (ox - x1);
+            const nx = -uy, ny = ux, sgn = cross > 0 ? -1 : 1, gradOffset = off;
+            const [gx, gy] = at(per(gradT, l));
+            gTag.g.setAttribute("transform", `translate(${(gx + sgn * nx * gradOffset).toFixed(1)} ${(gy + sgn * ny * gradOffset).toFixed(1)})`);
+          }
           const knobHit = el("circle", { class: "knob-hit", cx: kx, cy: ky, r: 16, "aria-hidden": "true" }, lg);
           const e = { pick, g, lg, wire, flow, grad, hit, knob, wTag, gTag };
           if (pickable(pick)) {
@@ -139,9 +160,14 @@ export function createNet(svg, opts) {
         ? el("text", { class: "val beside", x, y: y + R + 17, "text-anchor": "middle" }, g)
         : el("text", { class: "val", x, y: y + 5, "text-anchor": "middle" }, g);
       const nm = (names[l] || [])[j] ?? "";
+      // Clue names sit left of their circles on wide screens. On phones they go above, except the
+      // bottom clue's, which goes below: above it is where the lines out of it start crossing.
+      const below = kind === "input" && G.inputNames !== "left" && col.length > 1 && j === col.length - 1;
       const name = kind === "input" && G.inputNames === "left"
         ? el("text", { class: "name", x: x - R - 9, y: y + 5, "text-anchor": "end" }, g)
-        : el("text", { class: "name", x, y: y - R - (kind === "output" && face ? 9 : 8), "text-anchor": "middle" }, g);
+        : below
+          ? el("text", { class: "name", x, y: y + R + 17, "text-anchor": "middle" }, g)
+          : el("text", { class: "name", x, y: y - R - (kind === "output" && face ? 9 : 8), "text-anchor": "middle" }, g);
       name.textContent = nm;
       const blame = el("text", { class: "blame", x, y: kind === "output" && face ? y + R + 34 : y + R + 16, "text-anchor": "middle" }, g);
       const n = { pick, g, halo, body, img, val, name, blame, kind, nm };
@@ -212,12 +238,12 @@ export function createNet(svg, opts) {
       e.lg.classList.toggle("labelled", showW && (wv !== 0 || isPicked));
       e.wire.style.strokeWidth = (1.6 + (Math.min(Math.abs(wv), 6) / 6) * 7.4).toFixed(2);
       // a zero pull is already said by its dashed hairline; its label only shows when tapped
-      setTag(e.wTag, showW && (wv !== 0 || isPicked) ? fmt(wv, 1) : "");
+      setTag(e.wTag, showW && (wv !== 0 || isPicked) ? fmt(wv, weightDigits) : "");
       const gv = back && gShown(l) ? back.blamePull[l][j][i] : null;
       e.g.classList.toggle("has-grad", gv !== null && showG);
       e.grad.style.strokeWidth = gv === null ? "0" : (1.4 + (Math.abs(gv) / gMax) * 5).toFixed(2);
       setTag(e.gTag, gv !== null && showG ? fmtSigned(gv) : "");
-      e.g.setAttribute("aria-label", `pull from ${nodes[l][i].nm || `input ${i + 1}`} to ${nodes[l + 1][j].nm || `neuron ${j + 1}`}: ${fmt(wv, 1)}` +
+      e.g.setAttribute("aria-label", `pull from ${nodes[l][i].nm || `input ${i + 1}`} to ${nodes[l + 1][j].nm || `neuron ${j + 1}`}: ${fmt(wv, weightDigits)}` +
         (gv !== null ? `, blame ${fmtSigned(gv)}` : ""));
     });
 
@@ -255,6 +281,7 @@ export function createNet(svg, opts) {
   // Light the forward pass one layer at a time: clues, then helpers, then the answer.
   function pulse(done) {
     clearTimers();
+    shownStage = null; // a forward pulse replaces any half-finished backward sweep
     if (!last) return;
     if (reduced()) { lit = Infinity; draw(last); done?.(); return; }
     lit = 0; draw(last);
@@ -273,6 +300,9 @@ export function createNet(svg, opts) {
   // Walk the blame backward to stage n, one stage at a time.
   function sweep(n, done) {
     clearTimers();
+    // a sweep replaces any half-finished forward pulse: everything forward is lit
+    lit = Infinity;
+    edges.forEach((e) => e.g.classList.remove("flowing"));
     if (!last) return;
     if (reduced()) { shownStage = null; draw(last); done?.(); return; }
     for (let s = 0; s <= n; s++) {

@@ -7,7 +7,9 @@ import { STEPS } from "./steps.js";
 import { CLUES, THINGS, PARTS, RANGES, net, collapse, SQUEAK_AND_SIZE } from "./world.js";
 
 export function layersGuide(code) {
-  const toy = TOYS.find((t) => t.slug === "layers");
+  // registry.js has no play time for this toy yet (a shared file; the batch report asks for it),
+  // and agentsMd() prints one, so the guide brings its own.
+  const toy = { minutes: 12, ...TOYS.find((t) => t.slug === "layers") };
   const one = collapse(net({ ...SQUEAK_AND_SIZE, bend: "none" }));
   const row = (t) => `| ${t.name} | ${t.clues.map((v) => v.toFixed(2)).join(" | ")} | ${PARTS.map((p) => (p.lightsFor.includes(t.key) ? (p.key === "siggy" ? "pounce" : "light") : (p.key === "siggy" ? "stay put" : "dark"))).join(" | ")} |`;
   return {
