@@ -32,6 +32,9 @@ being reviewed, so search engines are asked to wait.
 | 1.6 | The Ouch Meter: How wrong was she? Squared, hinge and log loss each say 'ouch' differently. | §1.3.3 | [play](https://toybox.therealcat.ai/loss/) | [code](site/src/toys/loss/) | [agents.md](https://toybox.therealcat.ai/loss/agents.md) |
 | 1.8 | The XOR Heartbreak: The puzzle no single line can solve, and why a hidden layer with a bend in it can. | §1.5 | [play](https://toybox.therealcat.ai/xor/) | [code](site/src/toys/xor/) | [agents.md](https://toybox.therealcat.ai/xor/agents.md) |
 | 1.9 | Draw a Digit: Draw a number and watch a tiny network read it: see the 64 numbers it looks at, and why strangers' handwriting is the honest test. | §1.7.1 | [play](https://toybox.therealcat.ai/digits/) | [code](site/src/toys/digits/) | [agents.md](https://toybox.therealcat.ai/digits/agents.md) |
+| 2.3 | Downhill in the Fog: Gradient descent: feel the slope under your paws and step downhill. How strongly should she follow it? | §2.6 | [play](https://toybox.therealcat.ai/downhill/) | [code](site/src/toys/downhill/) | [agents.md](https://toybox.therealcat.ai/downhill/agents.md) |
+| 2.4 | A Few at a Time: Mini-batches and a shrinking step size: noisier steps that still find the bottom. | §2.6.1–2.6.2 | [play](https://toybox.therealcat.ai/minibatch/) | [code](site/src/toys/minibatch/) | [agents.md](https://toybox.therealcat.ai/minibatch/agents.md) |
+| 2.6 | Squash the Valley: Here, centering and scaling the clues turn a long thin valley into a round bowl, and the walk downhill gets easy. | §2.7.2 | [play](https://toybox.therealcat.ai/scaling/) | [code](site/src/toys/scaling/) | [agents.md](https://toybox.therealcat.ai/scaling/agents.md) |
 <!-- toys:end -->
 
 More are on the way, chapter by chapter (the full map is on the home page and in `site/src/toys/registry.js`). Run `python tools/readme-toys.py` after a toy goes live.
