@@ -90,7 +90,14 @@ export function createTour({ steps, storageKey, apply, render, card }) {
   need("#tour-back").addEventListener("click", back);
   need("#tour-free").addEventListener("click", () => free(user));
   document.querySelectorAll("[data-dot]").forEach((d, i) => d.addEventListener("click", () => goto(i, user)));
-  $("#reset")?.addEventListener("click", () => goto(0, user));
+  // "Start the tour again" sits below the bench; on a wide screen, bring the toy back into view
+  // (the landscape builder's catch, 23 Dec). Phones already pin the stage, so they're left alone.
+  $("#reset")?.addEventListener("click", () => {
+    goto(0, user);
+    const bench = $("[data-bench]");
+    if (bench && !matchMedia("(max-width: 960px)").matches && bench.getBoundingClientRect().top < 0)
+      bench.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+  });
   document.addEventListener("keydown", (e) => {
     if (!document.documentElement.classList.contains("instructor") || e.target.matches("input, button, select, textarea")) return;
     if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); next(); }
