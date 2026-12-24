@@ -82,7 +82,9 @@ $$('input[name="update"]').forEach((r) => r.addEventListener("change", () => {
 const hunting = () => tour.mode === "free" || tour.step.id === "cases";
 function learnerMoved() {
   const now = casesOf(settings());
-  if (!now.includes(state.event)) state.event = null;
+  // each move is a new attempt: the "cracked!" words last until the next one, which gets its own
+  // answer (a case still held from before shouldn't hide the near miss of the case being tried now)
+  state.event = null;
   if (hunting()) {
     for (const k of now) {
       if (state.found.has(k)) continue;

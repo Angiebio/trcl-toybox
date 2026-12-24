@@ -111,7 +111,7 @@ export function nearMiss(s, found, last = "cut") {
       : `${pct(m.ppv.n, m.ppv.d)} of flagged cats are sick; a coin flip is 45% to 55%`),
     catch: () => (sens < 0.9
       ? `${pct(m.sensitivity.n, m.sensitivity.d)} of sick cats caught; case 1 needs 9 in 10`
-      : `${pct(m.sensitivity.n, m.sensitivity.d)} caught, but one notch higher catches 9 in 10 and flags fewer`),
+      : `${pct(m.sensitivity.n, m.sensitivity.d)} caught, but a higher cutoff still catches 9 in 10`),
   };
   const order = allFlagged ? ["panicky", "catch", "coin"]
     : last === "common" ? ["coin", "catch", "panicky"]

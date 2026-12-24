@@ -1,4 +1,5 @@
 // tests/judging.test.js · the promises behind toy 5.3, "Judging a Model".
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2, verdict fixer vC: nearMiss, the words after each attempt)
 // v0.1 · 23DEC2026 · Flame Johnson
 // Philosophical: the page says "every count is a whole cat", "sensitivity and specificity stay
 // put", "the curve doesn't move", "honest at Siggy's clinic and nowhere else", "875 of 1,000",
@@ -9,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { auc, calibration, confusion, measures, pairs, roc } from "../src/widgets/judge/judge.js";
 import { pct, score } from "../src/widgets/judge/display.js";
 import { CATS, CLINIC, COMMON, SHOW, SPREAD, clinic, scoreOf } from "../src/toys/judging/world.js";
-import { CASES, LEVELS, START, casesOf, cutoffText, judge, placeName } from "../src/toys/judging/cases.js";
+import { CASES, LEVELS, NEXT, START, casesOf, cutoffText, judge, nearMiss, placeName } from "../src/toys/judging/cases.js";
 import { STEPS, SHOW_ALL } from "../src/toys/judging/steps.js";
 import { judgingGuide } from "../src/toys/judging/guide.js";
 import { TOYS } from "../src/toys/registry.js";
@@ -353,5 +354,37 @@ describe("the names and the guide", () => {
     // no control the page doesn't have
     expect(g.tutoring.join(" ") + g.goal).not.toMatch(/temperature|button for each|dropdown/i);
     expect(g.steps).toBe(STEPS);
+  });
+});
+
+describe("the words after each attempt (verdict fixer vC, 24 Dec: a near miss gets a reason)", () => {
+  const FOUND = [[], ["catch"], ["coin"], ["panicky"], ["catch", "coin"], ["catch", "panicky"], ["coin", "panicky"]];
+  it("never names a case the settings on the bench solve, or one already found, at any setting", () => {
+    for (const common of PLACES) for (const cut of CUTS) for (const update of [false, true]) {
+      const s = { common, cut, update };
+      for (const f of FOUND) for (const last of ["cut", "common", "update"]) {
+        const miss = nearMiss(s, new Set(f), last);
+        if (!miss) { expect(CASES.every((c) => f.includes(c.key) || c.test(s)), JSON.stringify({ s, f })).toBe(true); continue; }
+        expect(f.includes(miss.key), JSON.stringify({ s, f, miss })).toBe(false);
+        expect(CASES.find((c) => c.key === miss.key).test(s), JSON.stringify({ s, f, miss })).toBe(false);
+        expect(miss.text.endsWith(".")).toBe(false);
+      }
+    }
+  });
+  it("says the tables' own numbers: 94% caught at cutoff 3, when one notch higher still catches 9 in 10", () => {
+    const s = { common: CLINIC, cut: 3, update: false };
+    const { m } = judge(s);
+    expect(nearMiss(s, new Set(), "cut").text).toBe(`${pct(m.sensitivity.n, m.sensitivity.d)} caught, but a higher cutoff still catches 9 in 10`);
+    expect(pct(m.sensitivity.n, m.sensitivity.d)).toBe("94%");
+    expect(share(judge({ ...s, cut: 4 }).m.sensitivity)).toBeGreaterThanOrEqual(0.9);
+    const s2 = { common: 15, cut: 5, update: false };
+    const m2 = judge(s2).m;
+    expect(nearMiss(s2, new Set(["catch"]), "common").text).toBe(`${pct(m2.ppv.n, m2.ppv.d)} of flagged cats are sick; a coin flip is 45% to 55%`);
+    const s3 = { common: CLINIC, cut: 0, update: false };
+    expect(nearMiss(s3, new Set(["coin"]), "cut").text).toBe(`every cat flagged, ${pct(judge(s3).m.accuracy.n, judge(s3).m.accuracy.d)} right; case 3 needs 95%: more cats with wilt`);
+  });
+  it("is silent once every case is found, and has a few words for each case's Next", () => {
+    expect(nearMiss(START, new Set(CASES.map((c) => c.key)))).toBe(null);
+    for (const c of CASES) expect(NEXT[c.key]).toBeTruthy();
   });
 });
