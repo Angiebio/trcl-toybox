@@ -9,7 +9,7 @@
 // out, at build time with the answer key (solve.js), the patience at which the bowl starts to win.
 //
 // Philosophical: a small room with one temptation (a treat right by the door), one danger (the
-// vacuum) and one prize (the bowl) is enough to meet every idea in Q-learning: news travelling
+// vacuum) and one prize (the bowl) is enough to meet every idea in Q-learning: news traveling
 // backward, exploring, patience, and learning from a floor that won't behave.
 
 export const MAP = [

@@ -20,7 +20,7 @@ describe("codes.js", () => {
     expect(() => fromArt(["#.", "#"])).toThrow(/same length/);
     expect(() => fromArt(["#x"])).toThrow();
   });
-  it("reads grey levels written as digits", () => {
+  it("reads gray levels written as digits", () => {
     const g = fromLevels("0124", 2);
     expect(Array.from(g.v)).toEqual([0, 0.25, 0.5, 1]);
     expect(() => fromLevels("012", 2)).toThrow();

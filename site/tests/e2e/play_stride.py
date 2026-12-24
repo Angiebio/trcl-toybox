@@ -1,5 +1,5 @@
 # tests/e2e/play_stride.py · play Toy 9.2 end to end in Chromium, the way a learner would.
-# v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3) (v0.2: the readout's corners; rounds labelled R1-R5)
+# v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3) (v0.2: the readout's corners; rounds labeled R1-R5)
 # Run: pnpm build, serve dist/ (python -m http.server 4421 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_stride.py 4421
 # It walks the tour (the map hides after every change and comes back with Slide; the counts and

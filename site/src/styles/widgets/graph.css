@@ -5,7 +5,7 @@
    out differently from Toy 1.1's: on phones the relay runs top to bottom and is too tall to pin,
    so Siggy's card comes first, then the relay with its inspector (every control is in there), then
    the rest. On wide screens: the relay on the left (pinned), the card and controls on the right.
-   Colours: values in purple ink, local slopes and blame in green (they're slopes, like Toy 1.1's
+   Colors: values in purple ink, local slopes and blame in green (they're slopes, like Toy 1.1's
    green tangent), a nudge's ripple in orange (it's a push, like an orange pull).
 
    Philosophical: a relay should read like one. Arrows say which way the numbers run; blame
@@ -132,8 +132,8 @@ html.instructor .gi-line { font-size: 16px; }
    v0.2 · 23DEC2026 · batch 2 (Toys 2.5, 4.2, 4.5): the homework check, the valley chart, the signal ladder.
    Everything below uses its own prefix (gc- Toy 2.5's bench, ec- the valley chart, ld- the ladder, fd- and
    sk- Toys 4.2 and 4.5), so nothing above changes for Toy 2.1.
-   Colours keep the widget's grammar: values purple, slopes and signals green, a nudge orange; digits that
-   cancel go grey, because they carry nothing.
+   Colors keep the widget's grammar: values purple, slopes and signals green, a nudge orange; digits that
+   cancel go gray, because they carry nothing.
    ===================================================================================================== */
 
 /* ---------- Toy 2.5: the check panel ---------- */

@@ -161,7 +161,7 @@ export const sameGrid = (a, b, eps = 1e-9) =>
 /**
  * The most a filter can say, either way, for squares between 0 and 1: [lowest, highest]. The
  * lowest is every negative number with full ink under it; the highest, every positive one.
- * The toys colour a map against this, so a weak filter looks as weak as it is.
+ * The toys color a map against this, so a weak filter looks as weak as it is.
  */
 export function reach(kernel) {
   let lo = 0, hi = 0;

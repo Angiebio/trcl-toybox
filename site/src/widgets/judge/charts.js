@@ -7,7 +7,7 @@
 //                                         area from judge.js auc(), printed on the chart.
 //   drawCalibration(svg, { bins })        bins from judge.js calibration(); empty bins are skipped;
 //                                         each dot's area grows with the number of cats in its bin.
-// No state lives here. Colours come from styles/widgets/judge.css.
+// No state lives here. Colors come from styles/widgets/judge.css.
 //
 // Philosophical: the two charts answer different questions, and the toy's point is that one can
 // be perfect while the other is wrong. ROC asks "does the test put sick cats above healthy ones?"

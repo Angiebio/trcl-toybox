@@ -4,7 +4,7 @@
 // Practical: call after paint.js's paintGrid, with the same `cell` size:
 //   outlineCells(canvas, [{ c, r, color, width, dash }], { cell })
 // draws a square outline round each listed cell (the pixel a Hopfield network is checking, the
-// pixel a learner tapped). Colours default to the notebook's orange; `dash` draws a dashed green
+// pixel a learner tapped). Colors default to the notebook's orange; `dash` draws a dashed green
 // annotation instead. Nothing is cleared first, so marks stack on the painted picture.
 //
 // Philosophical: when a network does one thing at a time, the picture should say which thing.

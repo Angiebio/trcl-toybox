@@ -2,7 +2,7 @@
 // v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md D1–D8)
 //   v0.2 (reviews/dropout-v1/, GPT): the whiskers' job and the ouch explained first; fresh draws, not
 //   "a different team" every slide; some whiskers matter hugely and some barely; one change at a time
-//   in step 7, each result labelled with its keep; picking the keep on the new slides makes them
+//   in step 7, each result labeled with its keep; picking the keep on the new slides makes them
 //   check slides; the averaging scoped to "nothing bends after the dropped layer".
 //
 // Practical: { id, title, face, say, task, note?, show, set }. `set` holds { seed, keep, world,

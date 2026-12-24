@@ -1,6 +1,6 @@
 # Building a toy
 
-*v1.1 · 23 Dec 2026 · Flame Johnson (v1.1: what batch 1's reviews taught us). The guide every toy in Siggy's Toy Box is built from, by us,
+*v1.2 · 24 Dec 2026 · Flame Johnson (v1.2: what batch 3 taught us; v1.1: batch 1's reviews). The guide every toy in Siggy's Toy Box is built from, by us,
 by agents we brief, and by anyone who'd like to contribute. Toy 1.1, To Pounce or Not to Pounce
 (`site/src/pages/pounce.astro`, `site/src/toys/pounce/`), is the reference: when in doubt, do
 what it does.*
@@ -165,4 +165,35 @@ again and again; check for them before the reviewers do.
   scrubs them, and `python tools/scrub_paths.py reviews/` cleans anything older.
 - **Play scripts take a port number as their first argument** (`python tests/e2e/play_<slug>.py 4391`),
   and click the tour's visible button (the skip link hides on the last step).
+
+## What batch 3 added (21 toys, seven builders at once)
+
+- **American spelling, everywhere a reader or an AI helper will see it**: neighbor, color, gray,
+  center, labeled, favorite, traveling, learned. Builders drifted British across three batches, and a sweep on
+  24 Dec changed about 360 words on 308 lines in 134 files. Quotations keep their authors' spelling (Krakovna's "behaviour",
+  Tibshirani's "centred").
+- **Check every book section against the book's contents.** The registry had 11.4 at §11.10 (that's
+  the summary; safety is §11.9) and 11.2 spanning a Monte Carlo section it never touches. Put the
+  table of contents, with pages, in the fact packet.
+- **A sensitivity is not importance.** A signal back to step 1 of "1 in 31 million" can sit beside a
+  step 1 that decides the answer's sign. Name the number for what it measures.
+- **Embeddings keep company, not meaning**, and their axes mean nothing on their own. Don't label a
+  vector's dimensions "creature" or "action".
+- **Say what a learner doesn't know.** A 40-move cap she can't see changes what's best for her (Toy
+  11.4's pacing at a small hint); a test set an early prototype touched once gets a sentence on the
+  page (Toy 5.8). The sealed envelope stays sealed while choosing (Toy 5.7).
+- **Every "can't" is counted, and the build fails if it stops holding.** Batch 3's strongest claims
+  came from exhaustive checks: all 585 dial settings (12.2), all 4,084,101 (8.4), all 19,683
+  filters (9.1), all 924 possible batches (4.8).
+- **Never let a number display as reaching a line it hasn't.** Cut, don't round, beside a threshold
+  (`sureNum` in `widgets/tape/tape.js` never prints 0.49989 as 0.50).
+- **Anything random is seeded and replayable**: kitten no. 53, dream no. 2, dice seed 3. A learner who
+  sees something odd can show it to someone else.
+- **Shared widgets: add, don't change, and name new props for exactly what they do.** Two builders
+  both added a `keys` prop to `Plane.astro` the same night, one replacing the keyboard help and one
+  appending to it (now `keyHelp` and `keys`). Prefer a new file (`rbf.js`, `ensemble-model.js`) to
+  an edit, and expect the orchestrator to merge parallel v0.3s into one v0.4.
+- **Play scripts wait for a result, not for a fixed pause.** Toy 5.4's script read a field note 90 ms
+  after a slider moved and failed one run in two on a busy machine; poll for the change (up to a
+  couple of seconds) instead.
 

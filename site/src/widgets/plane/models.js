@@ -31,7 +31,7 @@
 //   v0.2 additions, all optional (plane.js v0.2 reads them):
 //   regions()             [{ c, poly }]: exact territories, drawn instead of the sampled wash
 //   edges()               [[a, b], …]: border segments, drawn in ink instead of line()
-//   edgeClass             extra CSS class for the line() border (a teacher's own colour)
+//   edgeClass             extra CSS class for the line() border (a teacher's own color)
 //   isWrong(p)            whether a point counts as a mistake (else predict() ≠ c, or on the line)
 //   wash                  false: no territories or border at all (an unsupervised map)
 //   unlabeled             true: points have no kinds (drawn neutral, never "wrong")
@@ -42,7 +42,7 @@
 //
 // Later toys add adapters here, not new widgets: least squares and logistic regression (a
 // line() plus a step), a linear SVM (line() plus overlays() for the margins), softmax (predict
-// returns 0…K−1), RBF networks (overlays() of kind "circle" for the centres), ensembles
+// returns 0…K−1), RBF networks (overlays() of kind "circle" for the centers), ensembles
 // (overlays() of faint member lines).
 //
 // Philosophical: the map is the same notebook page for every learner. Only the pencil changes.
@@ -192,7 +192,7 @@ const SHORT = { perceptron: "P", squares: "LS", svm: "SVM", logistic: "LR" };
  * Four ways to draw a line on the same points (linear.js), each at its own best, recomputed
  * whenever the points change. One teacher is in focus: its line is the ink and the wash, its
  * mistakes are the dashed rings, and (with `tugs`) each point wears a halo as big as its tug.
- * The others are thin coloured lines. Nothing trains step by step here, except a perceptron that
+ * The others are thin colored lines. Nothing trains step by step here, except a perceptron that
  * can't settle: `wander(points)` gives it one more round (the toy calls it on a timer).
  * C: the SVM's price per unit of trespass; lambda: logistic regression's penalty on big pulls.
  */
@@ -411,7 +411,7 @@ export function mcPerceptronModel({ kinds = 3 } = {}) {
  * row that each lower the average ouch by less than a ten-millionth of itself, or by less than
  * 1e-12 outright; or stopped (capped) after `cap` steps since the points changed, still creeping.
  * On a nearly round cloud "settled" can come a degree or so short of Pearson's line:
- * the best line is barely better than its neighbours there, so descent creeps. (Rate 0.5 is at
+ * the best line is barely better than its neighbors there, so descent creeps. (Rate 0.5 is at
  * the edge of stable here: its ouch sometimes rises for a step, so a "tiny change" test alone
  * would call a wobble settled. The tests check the rule against Pearson's line.)
  */

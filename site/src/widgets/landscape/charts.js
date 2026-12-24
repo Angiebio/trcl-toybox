@@ -11,7 +11,7 @@
 // Practical: both draw into an <svg> the page already holds (viewBox 0 0 320 200), from numbers
 // only: drawFit(svg, {...}) and drawSection(svg, {...}). No state lives here.
 // Philosophical: a point on a map of guesses is abstract; a line through four kittens' weights is
-// not. The growth chart is the translation, and its grey misses are the ouch you can see.
+// not. The growth chart is the translation, and its gray misses are the ouch you can see.
 
 const NS = "http://www.w3.org/2000/svg";
 const el = (tag, attrs = {}, text) => {
@@ -22,7 +22,7 @@ const el = (tag, attrs = {}, text) => {
 };
 const W = 320, H = 200;
 
-// Four kittens, four marks, so the chart reads without colour too.
+// Four kittens, four marks, so the chart reads without color too.
 export const MARKS = ["circle", "square", "triangle", "diamond"];
 function mark(kind, x, y, r) {
   if (kind === "circle") return el("circle", { cx: x, cy: y, r });

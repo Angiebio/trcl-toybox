@@ -112,7 +112,7 @@ export function createLandscape(root, opts = {}) {
   }
 
   // ---------- the fog: a cream wash, cleared where she has walked ----------
-  // blend a colour [r, g, b, a] over one pixel of the band wash
+  // blend a color [r, g, b, a] over one pixel of the band wash
   function mix(d, o, [r, g, b, a]) {
     const a0 = d[o + 3] / 255, out = a + a0 * (1 - a);
     d[o] = Math.round((r * a + d[o] * a0 * (1 - a)) / out);
@@ -154,7 +154,7 @@ export function createLandscape(root, opts = {}) {
     ctx.strokeStyle = color; ctx.fillStyle = color;
     ctx.lineWidth = ghost ? 1.5 : 2.2; ctx.lineJoin = "round";
     if (ghost) ctx.setLineDash([5, 4]);
-    else if (dash) ctx.setLineDash(dash); // racers' trails differ by dash as well as colour
+    else if (dash) ctx.setLineDash(dash); // racers' trails differ by dash as well as color
     ctx.beginPath();
     path.forEach((w, k) => { const [px, py] = toPx(w); k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
     ctx.stroke();

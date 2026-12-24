@@ -240,8 +240,8 @@ describe("the outside reviews' catches (reviews/convolution-v1/)", () => {
     expect(slide(portrait, turn(top))).not.toEqual(slide(portrait, top).map((row) => row.map((x) => -x)));
   });
   it("some winning filters say 0 with the window centered on the line and light up beside it", () => {
-    const centred = slide(PROBES[1].rows, PREWITT_V).map((row) => row[1]);
-    expect(centred.every((x) => x === 0)).toBe(true);
+    const centered = slide(PROBES[1].rows, PREWITT_V).map((row) => row[1]);
+    expect(centered.every((x) => x === 0)).toBe(true);
     expect(testSquares(PREWITT_V).updown).not.toBe(0);
   });
   it("the all-edges filter ignores a lone corner square (its corners are 0)", () => {

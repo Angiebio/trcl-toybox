@@ -41,7 +41,7 @@ export const STEPS = [
     id: "wide",
     title: "Too much of a good thing",
     face: "puzzled",
-    say: "Wider bumps reach further, so neighbours overlap more and more, until they look almost like copies of each other. To still land on every dot, the weights have to get big, some up and some down, and cancel each other out. Watch the weights in Fig. 2 and my shakiness number in Fig. 3.",
+    say: "Wider bumps reach further, so neighbors overlap more and more, until they look almost like copies of each other. To still land on every dot, the weights have to get big, some up and some down, and cancel each other out. Watch the weights in Fig. 2 and my shakiness number in Fig. 3.",
     task: "Widen to 4 hours or more, until I say Shaky. Then press Nudge a dot: it lifts the 1 pm dot by one hundredth of a point.",
     note: "Shakiness is a warning number (the condition number): in the worst case, a small slip in the dots can grow about that many times over in the weights, measured as a share of their size. Past a million, a computer that keeps 16 digits can lose about 6 of them. Nudge shows what one real change does.",
     show: ["width", "show", "nudge", "weights", "gauge"],

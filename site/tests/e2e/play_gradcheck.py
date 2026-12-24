@@ -3,7 +3,7 @@
 # Run: pnpm build, serve dist/ (python -m http.server 4413 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_gradcheck.py 4413
 # The lines to read: the seven tour titles, step 2's check (moved 0.002083, measured 0.2083), the
-# chart appearing at step 3, both ways at step 4, the grey digits at step 5, the clue's flat line at
+# chart appearing at step 3, both ways at step 4, the gray digits at step 5, the clue's flat line at
 # step 6, "0 of 4" at the challenge, the pull passing at the start and failing at mood -1, all four
 # missions done, the blep, missions and grades kept after a reload, the phone shape, and "errors: []".
 import sys

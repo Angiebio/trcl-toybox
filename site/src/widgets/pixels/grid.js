@@ -3,7 +3,7 @@
 //
 // Practical: a grid is { cols, rows, v }, where v is a Float32Array of cols × rows values, row
 // by row from the top-left, each 0 (paper) to 1 (full ink). Coordinates are in cell units: the
-// cell in column c, row r covers x from c to c + 1 and y from r to r + 1, so its centre is at
+// cell in column c, row r covers x from c to c + 1 and y from r to r + 1, so its center is at
 // (c + 0.5, r + 0.5). Nothing here touches the page, so every function is tested in Node.
 //   createGrid(cols, rows)          a blank grid
 //   stroke(g, x0, y0, x1, y1, b)    a soft round brush dragged along a line (pen or eraser)
@@ -14,7 +14,7 @@
 //
 // Philosophical: a picture, to a network, is only a list of numbers in a known order. This file
 // is where a drawing stops being a drawing and becomes that list, gently: a soft brush leaves
-// grey at the edges of a stroke, the way a pen's ink does on a coarse grid, so a few dozen
+// gray at the edges of a stroke, the way a pen's ink does on a coarse grid, so a few dozen
 // squares can still look like handwriting.
 
 export function createGrid(cols, rows, fill = 0) {

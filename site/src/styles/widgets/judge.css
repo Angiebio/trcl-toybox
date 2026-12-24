@@ -2,12 +2,12 @@
    an ROC curve and a calibration chart.
    v0.1 · 23DEC2026 · Flame Johnson
 
-   Practical: colours by box, the same on the dots, in the matrix and in the key. Mistakes are the orange
+   Practical: colors by box, the same on the dots, in the matrix and in the key. Mistakes are the orange
    family, right answers the purple family; sick cats are dark, healthy cats light. A dot's truth is also
-   its side of the line, so the picture reads without colour. On phones the stage stays pinned (global.css),
+   its side of the line, so the picture reads without color. On phones the stage stays pinned (global.css),
    so it is kept compact: the measures list gives way to the matrix's margins.
 
-   Philosophical: four colours are four questions. A learner who can say "the light orange ones are the
+   Philosophical: four colors are four questions. A learner who can say "the light orange ones are the
    false alarms" can already read a confusion matrix, whatever a textbook calls it. */
 
 .jd-stage, .jd-stage * { --caught: #4a0873; --missed: #b4530a; --falsealarm: #f5a04e; --cleared: #c3afd3; }

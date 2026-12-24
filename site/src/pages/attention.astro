@@ -186,7 +186,7 @@ const fmt = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1);
         </details>
         <details class="deep">
           <summary>Where queries and keys come from</summary>
-          <p>Here you set the query by hand and we set the keys. In a real network nobody does: each word's query, key and value are computed from its numbers (like the word vectors of Toy 3.5) by multiplying them by grids of numbers the network learned in training. One layer would give the same word the same query every time its numbers are the same. Different questions in different sentences come from stacking layers: an earlier one mixes the neighbouring words into each word's numbers, and the next computes its queries from those. (A model that writes left to right can't use an ending it hasn't read yet.) Toy 12.2 opens up one layer.</p>
+          <p>Here you set the query by hand and we set the keys. In a real network nobody does: each word's query, key and value are computed from its numbers (like the word vectors of Toy 3.5) by multiplying them by grids of numbers the network learned in training. One layer would give the same word the same query every time its numbers are the same. Different questions in different sentences come from stacking layers: an earlier one mixes the neighboring words into each word's numbers, and the next computes its queries from those. (A model that writes left to right can't use an ending it hasn't read yet.) Toy 12.2 opens up one layer.</p>
         </details>
         <details class="deep">
           <summary>Does attention explain a model?</summary>

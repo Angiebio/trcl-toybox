@@ -64,7 +64,7 @@ export function createErrChart(svg, opts = {}) {
     cap.textContent = "smaller nudges \u2192";
     el("g", { class: "ec-now" }, svg);
     el("g", { class: "ec-lines" }, svg);
-    // the bands' names go on top of the lines, with a paper-coloured halo, so a line never hides a word
+    // the bands' names go on top of the lines, with a paper-colored halo, so a line never hides a word
     const words = el("g", { class: "ec-words" }, svg);
     for (const [a, , word] of BANDS) {
       const t = el("text", { x: S.x1 - 6, y: yOf(10 ** a) + 13, "text-anchor": "end", "font-size": S.f }, words);

@@ -3,7 +3,7 @@
 // came after, and open the sealed envelope once.
 // v0.2 · 24DEC2026 · Flame Johnson (bumps builder)
 //   v0.2 (GPT's and Gemini's reviews): fixed styles on the paper (orange: the network now; green
-//   dashes: the curve a stop kept), so nothing swaps colour after Keep training; the readouts always
+//   dashes: the curve a stop kept), so nothing swaps color after Keep training; the readouts always
 //   show the network now, with the kept curve's numbers beside them; Fig. 2's lines name themselves.
 // v0.1 · 24DEC2026 · Flame Johnson (bumps builder)
 //

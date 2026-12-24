@@ -14,7 +14,7 @@
 //   s.m, s.corpus, s.passes, s.seed, s.trails (each word's last `trail` spots, one per pass)
 //
 // Words named in `atMiddle` start at exactly the middle, an arrow of length zero: a word nobody
-// has used yet has no direction, so it has no neighbours until its company moves it.
+// has used yet has no direction, so it has no neighbors until its company moves it.
 //
 // Philosophical: the same seed gives the same run, nudge for nudge. A toy that says "most random
 // starts end up like this" has to be able to replay every one of them.

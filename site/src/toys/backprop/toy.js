@@ -1,6 +1,6 @@
 // toy.js · the bench for Toy 2.2, "Backprop by Hand": walk the blame back, check it, step downhill.
 // v0.2 · 23DEC2026 · Flame Johnson
-//   v0.2 (reviews/backprop-v1/): moods on the diagram; a neuron's blame is labelled "blame at
+//   v0.2 (reviews/backprop-v1/): moods on the diagram; a neuron's blame is labeled "blame at
 //   total"; written-out multiplications use four significant figures and "≈", so the shown numbers
 //   multiply to the shown result; the nudge check uses backprop.js for moods too, and says a clue
 //   can't be checked; "Take a step" waits in the challenge until the four blanks are done.

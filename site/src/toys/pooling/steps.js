@@ -31,7 +31,7 @@ export const STEPS = [
     id: "average",
     title: "Max or average",
     face: "blep",
-    say: "Average pooling keeps the average of the four instead. A window with one inked square out of four gives 0.25, so my lines turn soft and grey. Max pooling would say 1: there's ink somewhere in here.",
+    say: "Average pooling keeps the average of the four instead. A window with one inked square out of four gives 0.25, so my lines turn soft and gray. Max pooling would say 1: there's ink somewhere in here.",
     task: "Switch between Max and Average, tapping the same square each time. When do the two agree?",
     focus: "pool",
     show: ["pool", "window"],

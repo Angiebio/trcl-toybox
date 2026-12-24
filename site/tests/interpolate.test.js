@@ -30,7 +30,7 @@ function gaussSolve(M, b) {
   for (let r = n - 1; r >= 0; r--) { let s = A[r][n]; for (let k = r + 1; k < n; k++) s -= A[r][k] * x[k]; x[r] = s / A[r][r]; }
   return x;
 }
-const design = (dots, centres, sigma) => dots.map((d) => centres.map((c) => bump(d.x, c, sigma)));
+const design = (dots, centers, sigma) => dots.map((d) => centers.map((c) => bump(d.x, c, sigma)));
 // Cholesky: succeeds exactly when a symmetric matrix is positive definite
 function cholesky(A) {
   const n = A.length, L = A.map(() => new Array(n).fill(0));
@@ -42,12 +42,12 @@ function cholesky(A) {
 }
 
 describe("bumps.js: the arithmetic", () => {
-  it("a bump is 1 at its centre and e^(−1/2) one width away, on both sides", () => {
+  it("a bump is 1 at its center and e^(−1/2) one width away, on both sides", () => {
     expect(bump(5, 5, 2)).toBe(1);
     expect(bump(7, 5, 2)).toBeCloseTo(Math.exp(-0.5), 14);
     expect(bump(3, 5, 2)).toBeCloseTo(Math.exp(-0.5), 14);
   });
-  it("spaced puts k centres in the middles of k equal slices", () => {
+  it("spaced puts k centers in the middles of k equal slices", () => {
     expect(spaced(4, [0, 24])).toEqual([3, 9, 15, 21]);
   });
   it("a bump on every dot passes through every dot, exact or wobbly, at every width it agrees to draw", () => {
@@ -75,9 +75,9 @@ describe("bumps.js: the arithmetic", () => {
     }
   });
   it("a few bumps is least squares: it agrees with the normal equations", () => {
-    const dots = dayDots(3), centres = spaced(5, [0, 24]), A = design(dots, centres, 3);
-    const AtA = centres.map((_, i) => centres.map((__, j) => A.reduce((s, r) => s + r[i] * r[j], 0)));
-    const Aty = centres.map((_, i) => A.reduce((s, r, k) => s + r[i] * dots[k].y, 0));
+    const dots = dayDots(3), centers = spaced(5, [0, 24]), A = design(dots, centers, 3);
+    const AtA = centers.map((_, i) => centers.map((__, j) => A.reduce((s, r) => s + r[i] * r[j], 0)));
+    const Aty = centers.map((_, i) => A.reduce((s, r, k) => s + r[i] * dots[k].y, 0));
     const want = gaussSolve(AtA, Aty);
     fitFor({ dots, mode: "few", count: 5, sigma: 3 }).weights.forEach((w, j) => expect(w).toBeCloseTo(want[j], 8));
   });
@@ -100,12 +100,12 @@ describe("bumps.js: the arithmetic", () => {
   });
   it("says so when two bumps sit in the same place, and refuses past NONSENSE", () => {
     const dots = exactDots();
-    expect(fitBumps(dots, { centres: [3, 3, 9], sigma: 2 }).status).toBe("twins");
+    expect(fitBumps(dots, { centers: [3, 3, 9], sigma: 2 }).status).toBe("twins");
     const wide = fitFor({ dots, sigma: 10 });
     expect(wide.ok).toBe(false);
     expect(wide.status).toBe("nonsense");
     expect(wide.cond).toBeGreaterThan(NONSENSE);
-    expect(fitBumps([], { centres: [1], sigma: 1 }).status).toBe("empty");
+    expect(fitBumps([], { centers: [1], sigma: 1 }).status).toBe("empty");
   });
 });
 

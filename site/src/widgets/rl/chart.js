@@ -4,12 +4,12 @@
 //
 // Practical: drawLines(svg, { series, xMax, yMax, xLabel, yLabel, xTicks, yTicks })
 //   series: [{ key, label, points: [[x, y], ...], dash? }]; each line gets class rl-line--<key>
-//   (rl.css colours them) and a label at its right-hand end, nudged so labels never overlap.
+//   (rl.css colors them) and a label at its right-hand end, nudged so labels never overlap.
 // The chart draws into a fixed 320 × 190 viewBox and scales with its figure. yMax is rounded up
 // to a friendly number. Empty series are skipped, so a chart can fill in as runs finish.
 //
 // Philosophical: a line is a summary of many moments. Labels sit on the lines themselves, not in
-// a legend box, so nobody has to match colours to learn which kitten is which.
+// a legend box, so nobody has to match colors to learn which kitten is which.
 
 const NS = "http://www.w3.org/2000/svg";
 const el = (tag, attrs, parent) => {

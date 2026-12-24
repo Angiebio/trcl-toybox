@@ -1,5 +1,5 @@
 // widgets/rl/maze.js · draws a maze and what Siggy believes about it: every square split into four
-// triangles (one per move, coloured by how good that move looks), an arrow for her favorite move,
+// triangles (one per move, colored by how good that move looks), an arrow for her favorite move,
 // the route she'd take now, and where she's been this trip.
 // v0.2 · 24DEC2026 · Flame Johnson (rl builder) (v0.2: unreachable squares hatched; arrowheads)
 //
@@ -17,7 +17,7 @@
 // expects treats from, cool for one she expects the vacuum from, none for "no idea yet". An arrow
 // appears only where one move looks strictly best, so a square with ties says "undecided" honestly.
 //
-// Philosophical: the board is the world; the colours are her mind. Q-values are guesses, not
+// Philosophical: the board is the world; the colors are her mind. Q-values are guesses, not
 // facts about the maze, so they're drawn like pencil shading over the ink of the walls.
 
 const NS = "http://www.w3.org/2000/svg";
@@ -54,7 +54,7 @@ export function createMaze(svg, world, { icons = {}, labels = {}, out = new Set(
     if ((c !== "." && c !== "S") || out.has(s)) return null;
     const [x, y] = xy(s), [cx, cy] = mid(s);
     const corners = [[x, y], [x + CELL, y], [x + CELL, y + CELL], [x, y + CELL]];
-    // triangle a joins the centre to the edge in direction a
+    // triangle a joins the center to the edge in direction a
     return [0, 1, 2, 3].map((a) => {
       const p = corners[a], q = corners[(a + 1) % 4];
       return el("polygon", { points: `${cx},${cy} ${p[0]},${p[1]} ${q[0]},${q[1]}`, class: "rl-mz-tri" }, qLayer);

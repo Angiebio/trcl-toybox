@@ -6,7 +6,7 @@
 // of numbers networks use. Nothing here touches the page.
 //   fromArt(rows)               pixel art written as strings, "#" ink and "." paper
 //   toArt(grid)                 and back (handy in tests and error messages)
-//   fromLevels(str, cols, top)  grey squares written as one digit each, 0 (paper) to `top` (ink)
+//   fromLevels(str, cols, top)  gray squares written as one digit each, 0 (paper) to `top` (ink)
 //   toSpins(grid) / fromSpins   ink +1, paper -1 (a Hopfield network's way)
 //   toBits(grid) / fromBits01   ink 1, paper 0 (a Boltzmann machine's way)
 //   squaresOff(a, b)            how many squares' worth of ink differ (sum of |a - b|)

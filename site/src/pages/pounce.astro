@@ -29,7 +29,7 @@ if (found.beeLeftAlone !== 0 || found.withoutMood !== 0) {
 }
 
 type P = [number, number];
-// A smooth path through the tail's centre points (Catmull-Rom, written as cubic Béziers).
+// A smooth path through the tail's center points (Catmull-Rom, written as cubic Béziers).
 function smooth(pts: P[]): string {
   let d = `M${pts[0][0]} ${pts[0][1]}`;
   for (let i = 0; i < pts.length - 1; i++) {

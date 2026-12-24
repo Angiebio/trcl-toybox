@@ -54,7 +54,7 @@ export const isFlatSlope = (m, eps) => m !== null && m !== undefined && Math.abs
 
 /**
  * The flat spots of a curve on [min, max]: runs of grid points whose slope is under eps in size.
- * Each run's edge is then found exactly where it can be: if the neighbouring grid point has no
+ * Each run's edge is then found exactly where it can be: if the neighboring grid point has no
  * slope (a jump or corner), the edge is that point; otherwise it is bisected to 1e-6.
  * Returns [{ from, to, exact }], where exact means the slope is 0 throughout (a truly flat line,
  * like ReLU below zero) rather than merely small (like the sigmoid's far ends).

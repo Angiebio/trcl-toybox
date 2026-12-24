@@ -16,9 +16,9 @@ import { toBumpSpace } from "../../widgets/plane/rbf.js";
 import { POINTS as XOR_POINTS } from "../xor/world.js";
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
-const ring = (centre, n, radii, start, c) => Array.from({ length: n }, (_, k) => {
+const ring = (center, n, radii, start, c) => Array.from({ length: n }, (_, k) => {
   const a = ((start + (360 * k) / n) * Math.PI) / 180, r = radii[k % radii.length];
-  return { x: [r3(centre[0] + r * Math.cos(a)), r3(centre[1] + r * Math.sin(a))], c };
+  return { x: [r3(center[0] + r * Math.cos(a)), r3(center[1] + r * Math.sin(a))], c };
 });
 
 /** Where the warmth comes from (the landmarks drawn on the map). */

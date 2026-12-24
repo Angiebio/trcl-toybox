@@ -217,7 +217,7 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
           <p class="k"><b>From Rummage's history drawer</b> · 1991 to 1997</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A thesis in German, and a carousel.</h2>
           <p style="margin-top:8px">In June 1991, Sepp Hochreiter, a student at the Technical University of Munich, finished his diploma thesis, written in German. It asked why networks that loop back on themselves find it so hard to learn from something that happened many steps earlier.</p>
-          <p>His answer was the one in this toy: the learning signal travelling back is multiplied by a long chain of factors, so it shrinks or grows exponentially, and starting with small pulls makes it tiny. In the same thesis he tried a fix: a unit with a fixed connection to itself, so the signal could pass back without shrinking.</p>
+          <p>His answer was the one in this toy: the learning signal traveling back is multiplied by a long chain of factors, so it shrinks or grows exponentially, and starting with small pulls makes it tiny. In the same thesis he tried a fix: a unit with a fixed connection to itself, so the signal could pass back without shrinking.</p>
           <p>In 1997, Hochreiter and Jürgen Schmidhuber, who had supervised the thesis, published LSTM. Its heart is the “constant error carousel”, a unit whose signal passes back through a slope of exactly 1, step after step. Yoshua Bengio, Patrice Simard and Paolo Frasconi published a closely related analysis in 1994, and the deep learning textbook says the problem “was independently discovered by separate researchers”. A slope of exactly 1 comes back in Toy 4.5.</p>
         </div>
       </div>

@@ -1,5 +1,5 @@
 // widgets/pixels/pad.js · a grid you can draw on with a finger, a mouse, a pen or the keyboard.
-// v0.2 · 24DEC2026 · Flame Johnson (v0.2, conv builder: pad.box(b, style) can be any colour, solid
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2, conv builder: pad.box(b, style) can be any color, solid
 //   or dashed, for a filter's window; opts.cursor sets the keyboard cursor's reach for a thin pen.
 //   Called as in v0.1, it draws exactly as before.)
 //
@@ -11,7 +11,7 @@
 //   pad.mode          "pen" or "eraser"
 //   pad.clear() · pad.undo() · pad.load(grid) · pad.drawStrokes(strokes) · pad.box(b | null, style)
 //   style       { color, dash, width } for the box (default: the green dashed annotation)
-//   opts.cursor how many cells the keyboard cursor reaches from its centre (default: the pen's radius, rounded)
+//   opts.cursor how many cells the keyboard cursor reaches from its center (default: the pen's radius, rounded)
 //   pad.major         heavier grid lines every n cells (0 for none)
 //   onInput({ type })  "start", "move" (at most once a frame), "end", "clear", "undo", "load", "draw"
 // Pointer events cover fingers, mice and pens alike; the canvas needs `touch-action: none` (in
@@ -149,7 +149,7 @@ export function createPad(canvas, {
 
   // ---------- keyboard: a cursor square and a pen you put down and lift ----------
   let kStroke = null;
-  const centre = () => [cursor.c + 0.5, cursor.r + 0.5];
+  const center = () => [cursor.c + 0.5, cursor.r + 0.5];
   function lift() {
     if (!cursor.down) return;
     cursor.down = false;
@@ -166,12 +166,12 @@ export function createPad(canvas, {
       const [dc, dr] = moves[e.key];
       cursor.c = Math.max(0, Math.min(cols - 1, cursor.c + dc));
       cursor.r = Math.max(0, Math.min(rows - 1, cursor.r + dr));
-      if (cursor.down && kStroke && extend(kStroke, centre())) moved = true;
+      if (cursor.down && kStroke && extend(kStroke, center())) moved = true;
       schedule();
     } else if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
       if (cursor.down) lift();
-      else { cursor.down = true; kStroke = begin(centre()); schedule(); }
+      else { cursor.down = true; kStroke = begin(center()); schedule(); }
     } else if (e.key === "Escape") {
       lift();
     }

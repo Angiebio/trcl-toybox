@@ -39,7 +39,7 @@ export const dayDots = (day = PAGE_DAY) => checks(HOURS, 600 + day);
 export const centresFor = (mode, count, dots) => (mode === "every" ? dots.map((d) => d.x) : spaced(count, DAY));
 /** The fit for a bench setting. */
 export const fitFor = ({ dots, mode = "every", count = FEW.start, sigma, leash = 0 }) =>
-  fitBumps(dots, { centres: centresFor(mode, count, dots), sigma, leash });
+  fitBumps(dots, { centers: centresFor(mode, count, dots), sigma, leash });
 
 const GRID = Array.from({ length: 480 }, (_, i) => DAY[0] + ((i + 0.5) / 480) * (DAY[1] - DAY[0]));
 /** The typical gap between a curve and her real rhythm, over the whole day. */

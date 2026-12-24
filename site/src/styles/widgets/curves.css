@@ -47,8 +47,8 @@
 }
 
 /* v0.2 (batch 2): points, a crowd riding the curve, bands, and plots that are pictures, not sliders.
-   Filled or hollow carries the meaning as well as colour does (a hollow dot is an example on a flat
-   spot, or a test example), so nothing is told apart by colour alone. */
+   Filled or hollow carries the meaning as well as color does (a hollow dot is an example on a flat
+   spot, or a test example), so nothing is told apart by color alone. */
 .curves.is-still { cursor: default; }
 .curves__band { fill: rgba(91, 181, 69, 0.13); }
 .curves__band.is-wake { fill: rgba(245, 132, 31, 0.13); }

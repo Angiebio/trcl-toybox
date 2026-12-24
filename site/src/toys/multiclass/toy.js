@@ -1,6 +1,6 @@
 // toy.js · the bench for Toy 3.2, "More Than Two Kinds": three scores, three territories, one probe.
 // v0.2 · 23DEC2026 · Flame Johnson (plane builder)
-//   v0.2 (GPT's review): "no island" means something stays wrong (the hidden thing, or a neighbour
+//   v0.2 (GPT's review): "no island" means something stays wrong (the hidden thing, or a neighbor
 //   given up for it), and Siggy says which; the near-tie has a ceiling (no kind above TIE_MAX);
 //   the gap between "every thing right" (step 9) and "solved" (step 335) is explained when it
 //   happens; the perceptron's read-out says its scores aren't turned into percentages.

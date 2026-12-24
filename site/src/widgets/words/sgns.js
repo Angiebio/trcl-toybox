@@ -6,7 +6,7 @@ import { shuffle } from "../fit/rng.js";
 // Every word gets two arrows (vectors) of two numbers each:
 //   word[i]  where word i sits on the map (the textbooks call
 //            this its input vector), and
-//   ctx[i]   what word i looks like as someone's neighbour (its
+//   ctx[i]   what word i looks like as someone's neighbor (its
 //            context, or output, vector; hollow on the map).
 // The score for "a keeps company with b" is the dot product
 // word[a] · ctx[b], squashed by the sigmoid into 0 to 1.
@@ -20,7 +20,7 @@ export function words(line, little) {
   return all.filter((w) => !little.has(w));
 }
 
-// Every (word, neighbour) pair: a neighbour is a word at most
+// Every (word, neighbor) pair: a neighbor is a word at most
 // `window` places away in the same line. Lines hold word numbers.
 export function pairs(lines, window) {
   const out = [];
@@ -87,8 +87,8 @@ export function nudge(m, w, c, randoms, rate) {
 }
 
 // One pass: every pair once, in a shuffled order, each with up to
-// k random words: a draw that hits the real neighbour is skipped,
-// and a draw can even be another word that really is a neighbour.
+// k random words: a draw that hits the real neighbor is skipped,
+// and a draw can even be another word that really is a neighbor.
 export function pass(m, list, { k, rate, table, rand }) {
   for (const i of shuffle(list.length, rand)) {
     const [w, c] = list[i];
@@ -109,7 +109,7 @@ export function cosine(a, b) {
   return la && lb ? dot(a, b) / (la * lb) : null;
 }
 
-// A word's nearest neighbours on the map, most alike first.
+// A word's nearest neighbors on the map, most alike first.
 export function nearest(m, w, n, skip = () => false) {
   return m.word
     .map((v, i) => ({ i, sim: cosine(m.word[w], v) }))

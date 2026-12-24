@@ -24,7 +24,7 @@ export const K = 3;                     // the filter is 3 × 3
 export const RANGE = { min: -4, max: 4 };
 
 // The filter drawer. None of these finds up-and-down or side-to-side lines alone; the learner
-// does that. "All edges" is the 4-neighbour Laplacian, scaled to whole numbers.
+// does that. "All edges" is the 4-neighbor Laplacian, scaled to whole numbers.
 export const FILTERS = {
   copy: { name: "Copy", rows: [[0, 0, 0], [0, 1, 0], [0, 0, 0]] },
   blur: { name: "Blur", rows: [[1, 1, 1], [1, 1, 1], [1, 1, 1]] },

@@ -1,6 +1,6 @@
 // steps.js · the guided tour of Toy 3.5, "Words Near Words", as data.
 // v0.2 · 24DEC2026 · Flame Johnson (attention builder)
-//   v0.2 (reviews/word2vec-v1/, GPT and Gemini): the diary's construction said out loud; neighbours
+//   v0.2 (reviews/word2vec-v1/, GPT and Gemini): the diary's construction said out loud; neighbors
 //   counted after the little words go, either way round; the score is "diary pair or random draw",
 //   not a chance; the 40x arrow named in the tour; blorp parked at the middle by us; "at right
 //   angles"; why the nap words sit between; clear blorp's lines between groups.

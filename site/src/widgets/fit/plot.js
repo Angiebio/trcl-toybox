@@ -2,7 +2,7 @@
 // misses, faint curves from other days, and the world's true rule when we choose to show it.
 // v0.2 · 24DEC2026 · Flame Johnson (bumps builder)
 //   v0.2 (Toys 6.2, 5.7): curves of kind "part" (one bump times its weight, thin, under everything)
-//   and "kept" (green dashed: the curve an early stop kept), and `centres` (small marks on the floor
+//   and "kept" (green dashed: the curve an early stop kept), and `centers` (small marks on the floor
 //   where bumps sit). All opt-in; Chapter 5's first toys draw as before.
 // v0.1 · 23DEC2026 · Flame Johnson
 //
@@ -24,15 +24,15 @@
 //                               // dashed), "mean" (purple dashed), "part" (thin, one piece of a sum:
 //                               // Toy 6.2's weighted bumps), "kept" (green dashed: Toy 5.7's kept
 //                               // curve); f(x) → y. NaN breaks the line.
-//     centres: [x, ...],        // small green marks on the floor (where Toy 6.2's bumps sit)
-//     misses: "practice" | "hidden" | "all" | null,   // grey ticks from dots to the main curve
+//     centers: [x, ...],        // small green marks on the floor (where Toy 6.2's bumps sit)
+//     misses: "practice" | "hidden" | "all" | null,   // gray ticks from dots to the main curve
 //     shade: [x0, x1] | null,   // a band to point at (a stretch of the day)
 //   });
 // Editing (when editable): tap empty paper to add a practice dot; drag a practice dot to move it;
 // drag it off the paper to remove it. Keyboard, with the plot focused: ←/→ choose a dot, ↑/↓ move
 // it (Shift for bigger steps), Shift+←/→ slide it sideways, Delete removes it, A adds one at noon.
 //
-// Philosophical: a curve is only as honest as the dots you can see it miss. The grey ticks are the
+// Philosophical: a curve is only as honest as the dots you can see it miss. The gray ticks are the
 // misses made visible, and a curve that leaves the paper gets a mark saying so, instead of being
 // quietly cut off at the edge.
 
@@ -51,7 +51,7 @@ export function createFitPlot(root, opts = {}) {
   if (!svg) throw new Error("fit plot: the markup is missing .fp__svg");
   const o = { x: [0, 1], y: [0, 1], xTicks: [], yTicks: [], editable: false, maxDots: 40, onEdit: null, describe: null, ...opts };
   const id = `fp${++uid}`;
-  const s = { dots: [], curves: [], misses: null, shade: null, centres: [], w: 0, h: 0, sel: -1, drag: null };
+  const s = { dots: [], curves: [], misses: null, shade: null, centers: [], w: 0, h: 0, sel: -1, drag: null };
   const pad = { l: 30, r: 10, t: 10, b: 26 };
 
   // ---------- coordinates ----------
@@ -136,11 +136,11 @@ export function createFitPlot(root, opts = {}) {
       if (c.kind === "main") offMarks.push(...exits);
     });
 
-    // where the bumps sit: a small mark on the floor for each centre
-    if (s.centres.length) {
-      const cg = el("g", { class: "fp-centres" }, svg);
+    // where the bumps sit: a small mark on the floor for each center
+    if (s.centers.length) {
+      const cg = el("g", { class: "fp-centers" }, svg);
       const fy = h - pad.b;
-      for (const c of s.centres) {
+      for (const c of s.centers) {
         if (c < o.x[0] || c > o.x[1]) continue;
         const x = X(c);
         el("path", { d: `M${x - 4.5} ${fy}L${x} ${fy - 7}L${x + 4.5} ${fy}Z` }, cg);
@@ -274,7 +274,7 @@ export function createFitPlot(root, opts = {}) {
     /** Update any of dots, curves, misses, shade; then redraw. */
     set(next = {}) {
       if (next.dots) { s.dots = next.dots.map((d) => ({ ...d })); if (s.sel >= s.dots.length) s.sel = -1; }
-      for (const k of ["curves", "misses", "shade", "centres"]) if (k in next) s[k] = k === "centres" ? next[k] || [] : next[k];
+      for (const k of ["curves", "misses", "shade", "centers"]) if (k in next) s[k] = k === "centers" ? next[k] || [] : next[k];
       draw();
     },
     get dots() { return s.dots.map((d) => ({ ...d })); },

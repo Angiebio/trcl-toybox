@@ -33,7 +33,7 @@ export function softmaxGuide(code) {
       "softmax(z)_i = e^(z_i/T) / Σ_j e^(z_j/T). Shares are positive and sum to 1; softmax(z + c) = softmax(z); softmax(2z, T) = softmax(z, T/2).",
       "T → ∞ gives equal shares 1/K; T → 0 gives the top score nearly all of it, and toys tied for the top split it evenly (cooling can't break a tie). Temperature never changes which option is on top.",
       "With two options, share₁ = σ((z₁ − z₂)/T): at T = 1, the sigmoid of the score difference.",
-      "Named \"soft max\" by John Bridle (NIPS 2, 1989 conference, 1990 proceedings): a differentiable generalisation of winner-take-all. Goodfellow et al. note it's closer to a soft arg max.",
+      "Named \"soft max\" by John Bridle (NIPS 2, 1989 conference, 1990 proceedings): a differentiable generalization of winner-take-all. Goodfellow et al. note it's closer to a soft arg max.",
       "The exponentiate-and-normalize rule is older: Gibbs (1902) wrote it for statistical mechanics with a modulus 'analogous to temperature'; Luce (1959) derived the same choice rule from independence of irrelevant alternatives.",
       "Temperature in neural nets: Ackley, Hinton & Sejnowski 1985 (Boltzmann machines); Hinton, Vinyals & Dean 2015 (distillation). Temperature scaling for calibration: Guo et al. 2017.",
     ],

@@ -72,7 +72,7 @@ describe("the stack's claims", () => {
     expect(STEPS[5].say).toContain(SAID.s15);
   });
   it("the hints say 'one way': other settings also win (the reviewers' examples)", () => {
-    expect(meets({ ...START, depth: 20, pull: 8, mood: -3, clue: 0.2 }).steadyS).toBe(true); // off-centre, still steady
+    expect(meets({ ...START, depth: 20, pull: 8, mood: -3, clue: 0.2 }).steadyS).toBe(true); // off-center, still steady
   });
   it("an off ReLU passes back exactly nothing", () => {
     const r = at({ bend: "relu", pull: 1, mood: -1, depth: 5 });

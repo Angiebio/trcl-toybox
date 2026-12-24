@@ -5,7 +5,7 @@
 // Practical: createDots(svg, input, options) draws into an <svg> and wires a real
 // <input type="range"> (min 0, max = number of levels, step 1) as the cutoff, so keys, touch and
 // screen readers all work. The plot's columns line up with the slider's stops: the range thumb's
-// centre travels from thumb/2 to width - thumb/2, and so do the column edges. Dragging on the
+// center travels from thumb/2 to width - thumb/2, and so do the column edges. Dragging on the
 // plot itself moves the same slider (horizontal drags only, so a finger can still scroll the page).
 //
 //   const dots = createDots(svgEl, inputEl, {
@@ -16,7 +16,7 @@
 //                          //   toy allows, so the plot keeps one height as the crowd changes;
 //                          //   or (perRow) => rows when perRow depends on the width
 //     thumb: 24,           // the range thumb's width in px (global.css: 24)
-//     labelled: false,     // true: leave a band under the columns for draw()'s labels
+//     labeled: false,     // true: leave a band under the columns for draw()'s labels
 //     onCut: (cut) => {},  // the learner moved the cutoff (slider or plot)
 //   });
 //   dots.draw({ levels: [{ sick, healthy }, ...], cut, labels });   // redraws; no callback
@@ -24,8 +24,8 @@
 //     plot the leading zero is dropped (".67") so five columns' worth still fit
 //
 // Each dot's quadrant is a data attribute on its column group: data-sick (true/false) and
-// data-flag (true/false). styles/widgets/judge.css colours them: caught, missed, false alarm,
-// cleared. A cat's truth is also its side of the line, so the picture reads without colour.
+// data-flag (true/false). styles/widgets/judge.css colors them: caught, missed, false alarm,
+// cleared. A cat's truth is also its side of the line, so the picture reads without color.
 //
 // Philosophical: a percent is a story about a crowd; the dots are the crowd. When the line moves,
 // real cats change box, one column at a time, and the counts in the matrix are just these dots
@@ -42,7 +42,7 @@ const el = (tag, attrs = {}, parent) => {
 export function createDots(svg, input, options) {
   if (!svg || svg.namespaceURI !== NS) throw new Error("dots: createDots needs an <svg>");
   if (!input || input.type !== "range") throw new Error("dots: createDots needs a range input");
-  const o = { perRow: 7, thumb: 24, onCut: null, labelled: false, ...options };
+  const o = { perRow: 7, thumb: 24, onCut: null, labeled: false, ...options };
   if (!(o.levels > 0) || !o.rows) throw new Error("dots: levels and rows are required");
   const perRowAt = (w) => (typeof o.perRow === "function" ? o.perRow(w) : o.perRow);
   const rowsFor = (per) => (typeof o.rows === "function" ? o.rows(per) : o.rows);
@@ -59,7 +59,7 @@ export function createDots(svg, input, options) {
     const gap = Math.max(1, colW * 0.08);              // a sliver between columns
     const perRow = perRowAt(W), rows = rowsFor(perRow);
     const pitch = (colW - gap) / perRow;
-    const band = o.labelled ? 13 : 0;                // room for the scores under the columns
+    const band = o.labeled ? 13 : 0;                // room for the scores under the columns
     const H = Math.ceil(rows * pitch + 4) + band;
     return { W, H, x0, x1, colW, gap, pitch, perRow, rows, band, edge: (i) => x0 + i * colW };
   }

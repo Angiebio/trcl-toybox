@@ -187,7 +187,7 @@ function card({ mode, step }) {
   return {
     face,
     say: all
-      ? "All four trophies! So who's the best racer? It depends on the hill, and on where you start. Try to find the start that makes your favourite racer win somewhere unlikely."
+      ? "All four trophies! So who's the best racer? It depends on the hill, and on where you start. Try to find the start that makes your favorite racer win somewhere unlikely."
       : "Everything's yours: the hill, the start, the race. Tap the map to start them somewhere new.",
   };
 }

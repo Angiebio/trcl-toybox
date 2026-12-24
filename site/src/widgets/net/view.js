@@ -3,7 +3,7 @@
 //   v0.2 (batch 2: Toys 2.7 and 5.5): `hideValues` (layers whose circles stay unnumbered, for a crowded
 //   column like Toy 5.5's eight helpers; screen readers still hear every value); a switched-off neuron
 //   says so to screen readers, and draws no number, only its dashed rim and sand fill; lines and
-//   neurons that aren't buttons are labelled images (role img), so their labels are allowed.
+//   neurons that aren't buttons are labeled images (role img), so their labels are allowed.
 //
 // Practical: createNet(svg, opts) draws nodes in columns and the edges between them, then
 // draw(state) paints numbers onto them. It knows nothing about any one toy:
@@ -28,7 +28,7 @@
 //   pulse()  lights the forward pass layer by layer (instant under reduced motion)
 //   sweep(n) walks the blame back to stage n, one stage at a time (instant under reduced motion)
 //   createEditor(el) is a one-slider panel for whatever was picked (a pull, a mood, a clue).
-// Colours follow Toy 1.1: orange edges pull toward lighting up, lilac edges hold back, and
+// Colors follow Toy 1.1: orange edges pull toward lighting up, lilac edges hold back, and
 // thickness is how hard. Blame is green and dashed, like Toy 1.1's slope line, because blame
 // IS a slope: how far the ouch moves per nudge.
 //
@@ -81,7 +81,7 @@ export function createNet(svg, opts) {
     svg.dataset.shape = name;
     svg.replaceChildren();
 
-    // ---------- geometry: columns of nodes, centred in the frame ----------
+    // ---------- geometry: columns of nodes, centered in the frame ----------
     const colX = sizes.map((_, l) => pad.l + (l * (w - pad.l - pad.r)) / L);
     pos = sizes.map((n, l) => {
       const room = h - pad.t - pad.b;
@@ -160,7 +160,7 @@ export function createNet(svg, opts) {
             wireUp(g, pick);
             knobHit.addEventListener("click", () => onPick(pick, "pointer"));
           } else {
-            // not a button, but still labelled: an image role makes its label allowed (axe: aria-prohibited-attr)
+            // not a button, but still labeled: an image role makes its label allowed (axe: aria-prohibited-attr)
             g.classList.add("fixed"); lg.classList.add("fixed"); g.setAttribute("role", "img");
           }
           edges.push(e);
@@ -257,7 +257,7 @@ export function createNet(svg, opts) {
       const wv = layers[l].pull[j][i];
       const isOff = off.has(`${l}:${i}`) || off.has(`${l + 1}:${j}`);
       const isPicked = key(picked) === key(e.pick);
-      // what this line adds right now (input × pull): the forward pass's dashes take its colour,
+      // what this line adds right now (input × pull): the forward pass's dashes take its color,
       // because a lilac line carrying a negative number adds, it doesn't hold back
       const adds = ans[l][i] * wv;
       e.g.classList.toggle("adds-neg", adds < 0);
@@ -270,7 +270,7 @@ export function createNet(svg, opts) {
         g.classList.toggle("dim", l >= lit);
         g.classList.toggle("picked", isPicked);
       }
-      e.lg.classList.toggle("labelled", showW && (wv !== 0 || isPicked));
+      e.lg.classList.toggle("labeled", showW && (wv !== 0 || isPicked));
       e.wire.style.strokeWidth = (1.6 + (Math.min(Math.abs(wv), 6) / 6) * 7.4).toFixed(2);
       // a zero pull is already said by its dashed hairline; its label only shows when tapped
       setTag(e.wTag, showW && (wv !== 0 || isPicked) ? fmt(wv, weightDigits) : "");

@@ -28,8 +28,8 @@ import "../styles/widgets/conv.css";
 
 // The science section's numbers, worked out here.
 const v5 = [0, 1, 2].map((p) => visits(5, 3, p));
-const corner = v5.map((v) => v.v[0]), centre = v5[0].v[12];
-if (corner.join() !== "1,4,9" || centre !== 9) throw new Error("WIRING FAILURE: the page's corner and centre counts changed");
+const corner = v5.map((v) => v.v[0]), center = v5[0].v[12];
+if (corner.join() !== "1,4,9" || center !== 9) throw new Error("WIRING FAILURE: the page's corner and center counts changed");
 const lecun = mapSize(16, 5, 2, 2);
 if (lecun !== 8) throw new Error("WIRING FAILURE: the 1989 network's 16 → 8 no longer checks out");
 const codeLines = sizeSrc.trimEnd().split("\n").length;
@@ -233,7 +233,7 @@ const GP = 12, gk = 3;
         </details>
         <details class="deep">
           <summary>Why the edges need help</summary>
-          <p>On a 5-by-5 picture with a 3-wide window and no padding, a corner square is inside {corner[0]} window stop and the center square inside {centre}. One ring of padding (“same” padding here) raises the corner to {corner[1]}; two rings (“full”), to {corner[2]}, the same as the center. Goodfellow and colleagues note that even with “same” padding, “the input pixels near the border … influence fewer output pixels than the input pixels near the center. This can make the border pixels somewhat underrepresented in the model.” That's what “full” padding fixes. Yet they add that the amount of padding that gives the most accurate network usually “lies somewhere between ‘valid’ and ‘same’.”</p>
+          <p>On a 5-by-5 picture with a 3-wide window and no padding, a corner square is inside {corner[0]} window stop and the center square inside {center}. One ring of padding (“same” padding here) raises the corner to {corner[1]}; two rings (“full”), to {corner[2]}, the same as the center. Goodfellow and colleagues note that even with “same” padding, “the input pixels near the border … influence fewer output pixels than the input pixels near the center. This can make the border pixels somewhat underrepresented in the model.” That's what “full” padding fixes. Yet they add that the amount of padding that gives the most accurate network usually “lies somewhere between ‘valid’ and ‘same’.”</p>
           <p>Zero blends in on this bench because blank paper is 0 here. In a picture where 0 is not blank (black, in many photos), a ring of zeros can look like a frame to a filter. Zero isn't the only choice of pretend paper: the 1989 network in Rummage's drawer below used −1, the value that meant blank background in its pictures.</p>
         </details>
         <details class="deep">

@@ -42,8 +42,8 @@ describe("ensemble.js", () => {
     const opts = { hidden: 6, steps: 300, rate: 2, seed: 9 };
     const k = bendyKitten(pts, opts);
     const net = N.makeNet({ hidden: 6, bend: "tanh", seed: 9 });
-    const centred = pts.map((p) => ({ ...p, x: center(p.x) }));
-    for (let s = 0; s < opts.steps; s++) N.step(net, centred, opts.rate);
+    const centered = pts.map((p) => ({ ...p, x: center(p.x) }));
+    for (let s = 0; s < opts.steps; s++) N.step(net, centered, opts.rate);
     expect(k.net.c).toBe(net.c);
     k.net.units.forEach((u, i) => { expect(u.w).toEqual(net.units[i].w); expect(u.b).toBe(net.units[i].b); expect(k.net.v[i]).toBe(net.v[i]); });
     for (const p of pts) expect(k.says(p.x)).toBe(N.run(net, center(p.x)).a > 0.5);

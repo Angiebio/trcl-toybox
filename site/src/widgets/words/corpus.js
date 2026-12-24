@@ -1,4 +1,4 @@
-// widgets/words/corpus.js · lines of text in, numbered words and (word, neighbour) pairs out.
+// widgets/words/corpus.js · lines of text in, numbered words and (word, neighbor) pairs out.
 // v0.1 · 24DEC2026 · Flame Johnson (attention builder)
 //
 // Practical: makeCorpus(lines, { little, window, vocab }) splits each line into words (sgns.js
@@ -29,7 +29,7 @@ export function makeCorpus(lines, { little, window, vocab = [] }) {
   return { vocab: list, index, lines: numbered, counts, pairs: pairs(numbered, window) };
 }
 
-/** Each word's neighbours in the corpus (word number -> Map of neighbour number -> how often). */
+/** Each word's neighbors in the corpus (word number -> Map of neighbor number -> how often). */
 export function company(corpus) {
   const out = corpus.vocab.map(() => new Map());
   for (const [w, c] of corpus.pairs) out[w].set(c, (out[w].get(c) || 0) + 1);

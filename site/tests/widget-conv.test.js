@@ -87,7 +87,7 @@ describe("correlate and spot", () => {
 });
 
 describe("visits: how often each square is looked at", () => {
-  it("5 × 5, a 3-wide filter: corner once and centre nine times; padding evens it out (F-C3)", () => {
+  it("5 × 5, a 3-wide filter: corner once and center nine times; padding evens it out (F-C3)", () => {
     const at = (g, c, r) => g.v[r * g.cols + c];
     expect([at(visits(5, 3, 0), 0, 0), at(visits(5, 3, 0), 2, 2)]).toEqual([1, 9]);
     expect([at(visits(5, 3, 1), 0, 0), at(visits(5, 3, 1), 2, 2)]).toEqual([4, 9]);

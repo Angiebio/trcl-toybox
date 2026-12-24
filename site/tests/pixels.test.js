@@ -30,17 +30,17 @@ describe("grid.js", () => {
     expect(getCell(g, 0, 0)).toBe(0);
     expect(getCell(g, 9, 9)).toBe(0);
   });
-  it("a hard brush inks exactly the cells whose centres are within its radius", () => {
+  it("a hard brush inks exactly the cells whose centers are within its radius", () => {
     const g = dab(createGrid(9, 9), 4.5, 4.5, { radius: 2, soft: 0 });
     for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
       expect(getCell(g, c, r)).toBe(Math.hypot(c - 4, r - 4) <= 2 ? 1 : 0);
     }
   });
-  it("a soft brush fades at its edge (grey cells), and is full ink in the middle", () => {
+  it("a soft brush fades at its edge (gray cells), and is full ink in the middle", () => {
     const g = dab(createGrid(11, 11), 5.5, 5.5, { radius: 2.5, soft: 1 });
     expect(getCell(g, 5, 5)).toBe(1);
-    const greys = Array.from(g.v).filter((v) => v > 0 && v < 1);
-    expect(greys.length).toBeGreaterThan(8);
+    const grays = Array.from(g.v).filter((v) => v > 0 && v < 1);
+    expect(grays.length).toBeGreaterThan(8);
   });
   it("a fast stroke leaves no gaps: every cell on its line is inked", () => {
     const g = stroke(createGrid(32, 32), 2, 3, 29, 28, { radius: 1, soft: 1 });
@@ -81,7 +81,7 @@ describe("resample.js", () => {
     setCell(g, 2, 3, 1); setCell(g, 7, 5, 1);
     expect(bbox(g)).toEqual({ c0: 2, r0: 3, c1: 7, r1: 5, w: 6, h: 3 });
   });
-  it("samples exactly a cell's value at its centre, and blends between centres", () => {
+  it("samples exactly a cell's value at its center, and blends between centers", () => {
     const g = createGrid(4, 4);
     setCell(g, 1, 1, 1);
     expect(sample(g, 1.5, 1.5)).toBe(1);

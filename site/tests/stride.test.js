@@ -3,7 +3,7 @@
 // Practical: size.js against the widget (outSize, correlate) for every setting the bench can make;
 // the picture crop; the rounds (each try belongs to its round, a miss always brings a different
 // answer, credit only before the map is shown); every number in Siggy's tour at its presets; the
-// page's corner, centre and 1989 numbers; the guide.
+// page's corner, center and 1989 numbers; the guide.
 // Philosophical: a toy that asks for predictions had better be right itself, every time.
 
 import { describe, expect, it } from "vitest";
@@ -188,7 +188,7 @@ describe("the outside reviews' catches (reviews/stride-v1/)", () => {
 });
 
 describe("the page's numbers", () => {
-  it("5 × 5 and a 3-wide window: corner 1, 4, 9 with 0, 1, 2 rings; centre 9", () => {
+  it("5 × 5 and a 3-wide window: corner 1, 4, 9 with 0, 1, 2 rings; center 9", () => {
     expect([0, 1, 2].map((p) => visits(5, 3, p).v[0])).toEqual([1, 4, 9]);
     expect(visits(5, 3, 0).v[12]).toBe(9);
   });

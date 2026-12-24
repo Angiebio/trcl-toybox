@@ -57,7 +57,7 @@ const rowsFor = (per) => {
 
 // ---------- the widget ----------
 const dots = createDots(need("#dots"), need("#cut"), {
-  levels: LEVELS, rows: rowsFor, perRow, labelled: true,
+  levels: LEVELS, rows: rowsFor, perRow, labeled: true,
   onCut: (c) => { state.cut = c; state.moved.cut = true; learnerMoved(); },
 });
 need("#common").addEventListener("input", (e) => {
@@ -92,7 +92,7 @@ function learnerMoved() {
 function render() {
   const show = tour.mode === "free" ? SHOW_ALL : tour.step.show;
   $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
-  // table cells can't be [hidden] without shifting their neighbours, so the margins only fade out
+  // table cells can't be [hidden] without shifting their neighbors, so the margins only fade out
   $$("[data-mgroup]").forEach((c) => c.classList.toggle("jd-off", !show.includes(c.dataset.mgroup)));
   // ...and a margin row or column with nothing in it yet folds away, so the pinned stage stays short
   const mt = need("#matrix");

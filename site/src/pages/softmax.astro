@@ -179,7 +179,7 @@ const pct = (v: number) => Math.round(v * 100);
           <p class="math">p<sub>i</sub> = e<sup>z<sub>i</sub>/T</sup> / (e<sup>z<sub>1</sub>/T</sup> + … + e<sup>z<sub>K</sub>/T</sup>)</p>
           <p>Every p<sub>i</sub> is above 0 and they add up to 1. Adding the same number c to every score multiplies every top and the bottom by e<sup>c/T</sup>, which cancels: only differences matter. The code subtracts the biggest score first for exactly that reason, so e never has to be raised to a huge number.</p>
           <p>With Siggy's starting scores ({s0.join(", ")} for {THINGS.map((t) => t.label).join(", ")}), the shares at T = 1 are {base.map((v) => v.toFixed(3)).join(", ")}. Doubled scores, or T = 0.5, give the laser dot {doubled.toFixed(3)}. As T grows the shares head toward 1/K, a quarter each here. As T shrinks toward 0, the top score takes nearly everything, and if several toys tie for the top, they head toward an even split between them: cooling can't break a tie.</p>
-          <p>With two options, softmax is the sigmoid from Toy 1.1 in disguise: the share of the first is σ((z₁ − z₂)/T), which at temperature 1 is the sigmoid of the score difference. Bridle called it “a multi-input generalisation of the logistic”.</p>
+          <p>With two options, softmax is the sigmoid from Toy 1.1 in disguise: the share of the first is σ((z₁ − z₂)/T), which at temperature 1 is the sigmoid of the score difference. Bridle called it “a multi-input generalization of the logistic”.</p>
         </details>
         <details class="deep">
           <summary>Soft max, or soft arg max?</summary>

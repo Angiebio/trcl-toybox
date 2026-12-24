@@ -77,7 +77,7 @@ export const STEPS = [
     title: "Too small a nudge drowns",
     face: "amazed",
     say: "So smaller is always better? No! The computer keeps only about 16 digits of every number. With a tiny nudge, the two ouches agree on almost all of them, and subtracting cancels the digits they share. What's left is mostly rounding. Here, both ways does best around a ten-thousandth, within 1 part in 10 billion. One way, at a quadrillionth, my check lands more than 10% off.",
-    task: "Keep shrinking the nudge and watch the grey digits take over. Where does the chart start climbing again?",
+    task: "Keep shrinking the nudge and watch the gray digits take over. Where does the chart start climbing again?",
     show: ["check", "chart", "both", "digits"],
     set: { inputs: START, picked: "b", k: 9, way: "both" },
   },

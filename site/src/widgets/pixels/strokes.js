@@ -9,7 +9,7 @@
 // standardize does what NIST's normalizer did to the forms behind the UCI digits, in our own
 // small version: (1) redraw the strokes at one standard height with one standard pen, so a tiny
 // drawing and a big one end up with the same stroke width, as if both had been written in the
-// same box with the same pen; (2) stretch the ink's box to fill 20 × 32 and centre it in 32 × 32,
+// same box with the same pen; (2) stretch the ink's box to fill 20 × 32 and center it in 32 × 32,
 // shape not kept, as NISTIR 5469 describes; (3) thin or thicken strokes until the share of ink
 // matches the range of the real training bitmaps. NIST also straightened slanted characters by
 // shearing; we don't (yet), and the page says so.
@@ -57,7 +57,7 @@ export function standardize(strokes, padGrid, {
     const brush = s.erase ? { radius: padEraser.radius * scale, soft: padEraser.soft * scale, erase: true } : pen;
     polyline(tall, s.pts.map(at), brush);
   }
-  // (2) NIST's box: stretch to fill 20 × 32, centred; (3) stroke width into the training range
+  // (2) NIST's box: stretch to fill 20 × 32, centered; (3) stroke width into the training range
   const fitted = fitInto(tall, { cols, rows, box, maxStretch }).grid;
   return { grid: normalizeInk(fitted, { lo: ink[0], hi: ink[1] }), box: b, scale };
 }

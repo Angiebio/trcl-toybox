@@ -8,7 +8,7 @@
    stage and panels (att-*), then Toy 12.2's (sa-*).
 
    Philosophical: purple ink for a share of one whole (never negative), warm orange for the thing a
-   learner moves. The same two colours meant the same two things in Toy 1.5. */
+   learner moves. The same two colors meant the same two things in Toy 1.5. */
 
 /* ---------- the sentence ---------- */
 .att-sent { display: flex; flex-wrap: wrap; gap: 6px 4px; align-items: flex-end; justify-content: center; }
@@ -152,7 +152,7 @@ html.instructor .att-compass-box { width: min(100%, 560px); }
 .sa-goal-grids svg { width: 56px; height: 56px; }
 .sa-goal-grids .on { fill: var(--purple); }
 .sa-goal-grids .off { fill: var(--lilac-pale); }
-.sa-goal-grids .skip { fill: var(--lilac); } /* a first (or last) word has no neighbour that way; it looks mostly at itself */
+.sa-goal-grids .skip { fill: var(--lilac); } /* a first (or last) word has no neighbor that way; it looks mostly at itself */
 @media (max-width: 960px) {
   .sa-stage { display: block; padding: 6px 6px 6px; }
   .sa-row-k { margin-bottom: 2px; font-size: 12.5px; }

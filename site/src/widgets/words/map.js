@@ -3,13 +3,13 @@
 //
 // Practical: createWordMap(root, options) builds an SVG map with the origin in the middle and
 // draws, on each draw(state):
-//   - every word in `state.show` as a shape at its word arrow's tip (shape and colour from its
-//     group; the model never sees groups, they're ours), labelled, with labels nudged apart so
+//   - every word in `state.show` as a shape at its word arrow's tip (shape and color from its
+//     group; the model never sees groups, they're ours), labeled, with labels nudged apart so
 //     they don't pile up (a short leader line when one had to move);
 //   - optional faint trails (where each word has been), and hollow company (context) arrows;
-//   - the picked word's arrow, and its nearest neighbours' arrows, drawn from the origin;
+//   - the picked word's arrow, and its nearest neighbors' arrows, drawn from the origin;
 //   - the last nudge, if given: the word that moved (its move drawn `magnify` times longer, and
-//     the page says so), the real neighbour's company arrow (green) and the random ones (orange).
+//     the page says so), the real neighbor's company arrow (green) and the random ones (orange).
 // The view only ever zooms out (never in), smoothly, so drifting words don't jump.
 //
 //   const map = createWordMap(el, { vocab, groupOf, groups: { meal: { label, shape } }, onPick });
@@ -32,7 +32,7 @@ function el(tag, attrs = {}, parent) {
 }
 const f1 = (n) => n.toFixed(1);
 
-/** A shape centred at (x, y): circle, square, triangle or diamond, about r across. */
+/** A shape centered at (x, y): circle, square, triangle or diamond, about r across. */
 export function shapePath(shape, x, y, r) {
   if (shape === "square") { const s = r * 0.9; return `M${f1(x - s)} ${f1(y - s)}h${f1(2 * s)}v${f1(2 * s)}h${f1(-2 * s)}Z`; }
   if (shape === "triangle") { const s = r * 1.2; return `M${f1(x)} ${f1(y - s)}L${f1(x + s * 0.95)} ${f1(y + s * 0.65)}L${f1(x - s * 0.95)} ${f1(y + s * 0.65)}Z`; }
@@ -40,14 +40,14 @@ export function shapePath(shape, x, y, r) {
   return `M${f1(x - r)} ${f1(y)}a${r} ${r} 0 1 0 ${f1(2 * r)} 0a${r} ${r} 0 1 0 ${f1(-2 * r)} 0Z`;
 }
 
-/** Place labels so none overlap: each tries its favourite spot (just right of its point), then
+/** Place labels so none overlap: each tries its favorite spot (just right of its point), then
  *  spots a half-line further up or down, on the right or the left, nearest first. Labels are placed
  *  top to bottom, so a pile of words at one spot becomes a tidy column with leader lines. */
 export function placeLabels(items, { width = SIZE, height = SIZE } = {}) {
   const placed = [], out = new Array(items.length);
   const hits = (a) => placed.some((p) => Math.min(a.x + a.w, p.x + p.w) - Math.max(a.x, p.x) > 0.5
     && Math.min(a.y + a.h / 2, p.y + p.h / 2) - Math.max(a.y - a.h / 2, p.y - p.h / 2) > 0.5);
-  // items marked `first` get their favourite spot before anyone else; then top to bottom
+  // items marked `first` get their favorite spot before anyone else; then top to bottom
   const order = items.map((_, k) => k).sort((a, b) => (items[b].first ? 1 : 0) - (items[a].first ? 1 : 0) || items[a].ay - items[b].ay || items[a].ax - items[b].ax);
   for (const k of order) {
     const it = items[k], w = it.text.length * CH + 4, h = LH;
@@ -161,7 +161,7 @@ export function createWordMap(root, options) {
       el("path", { d: shapePath(o.groups[o.groupOf(i)]?.shape, x, y, i === picked ? 7 : 5.5), class: "mark" }, g);
     }
 
-    // labels: all of them, or only the picked word, its neighbours and the nudge's words
+    // labels: all of them, or only the picked word, its neighbors and the nudge's words
     gLab.replaceChildren();
     const labels = state.labels || o.labels;
     const named = new Set(labels === "all" ? show : [picked, ...near.map((n) => n.i), ...(nudge ? [nudge.w, nudge.c, ...nudge.randoms] : [])].filter((i) => i >= 0 && show.includes(i)));

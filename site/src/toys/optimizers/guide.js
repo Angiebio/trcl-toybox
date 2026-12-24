@@ -51,7 +51,7 @@ Wins from a 9 × 9 grid of starts on each map (starts already at the cushion ski
 ${HILLS.map((h) => `| ${h.name} | ${f.grid[h.key].n} | ${RACERS.map((r) => f.grid[h.key].wins[r.key]).join(" | ")} | ${f.grid[h.key].wins.none} |`).join("\n")}
 
 Trophies: ${TROPHIES.map((t) => `${t.name} (a race ${t.says})`).join("; ")}.`,
-    glow: "The map: purple contour lines are levels of the ouch; the orange ring is the cushion; the paw print is the start. Each racer is a lettered token (GD, Mo, Ne, AG, RP, Ad) with its own colour and dash pattern, leaving a trail; a token fills in when that racer has finished. The board lists every racer's status at the replayed step in words. Fig. 2 plots each racer's ouch above the bottom, step by step, on a ten-times scale, with the cushion's height as a dashed line.",
+    glow: "The map: purple contour lines are levels of the ouch; the orange ring is the cushion; the paw print is the start. Each racer is a lettered token (GD, Mo, Ne, AG, RP, Ad) with its own color and dash pattern, leaving a trail; a token fills in when that racer has finished. The board lists every racer's status at the replayed step in words. Fig. 2 plots each racer's ouch above the bottom, step by step, on a ten-times scale, with the cushion's height as a dashed line.",
     science: [
       "Plain gradient descent: w ← w − η g.",
       "Momentum (Polyak 1964, the 'heavy ball method'; Rumelhart, Hinton & Williams 1986 called it an acceleration method and a 'momentum term'): v ← βv − η g; w ← w + v. On a steady slope its step grows toward η‖g‖/(1 − β), ten times a plain step with the same learning rate for β = 0.9 (Goodfellow §8.3.2). In this race momentum's rate is 0.06 against plain's 0.3, so its top speed on a steady slope is twice plain's step.",

@@ -8,7 +8,7 @@
    a dashed hairline is a pull of zero. Blame is green and dashed, like Toy 1.1's slope line.
 
    Philosophical: the diagram is drawn the way the lab draws: ink lines on graph paper, labels in
-   Courier, and colour only where a number put it. */
+   Courier, and color only where a number put it. */
 
 /* ---------- the diagram ---------- */
 .net-stage { padding: 12px 14px 10px; }
@@ -26,7 +26,7 @@ svg.net text { font-family: var(--mono); }
 .net .edge-label .knob { fill: #fff; stroke: var(--lilac); stroke-width: 1.5; }
 .net .edge-label.pos .knob { stroke: var(--orange); }
 .net .edge-label.neg .knob { stroke: var(--lilac); }
-.net .edge-label.labelled .knob { display: none; }
+.net .edge-label.labeled .knob { display: none; }
 .net .edge-label.picked .knob { stroke: var(--orange); stroke-width: 3; }
 .net .edge-label .knob-hit { fill: transparent; }
 .net .edge-label.dim .knob { opacity: .45; }

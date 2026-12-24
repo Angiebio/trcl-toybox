@@ -85,7 +85,7 @@ function drawCurve(act) {
   curve.zero.setAttribute("y2", py(yRange(act)[0] < 0 ? 0 : yRange(act)[0], act));
 }
 
-// ---------- sparks: light travelling from whiskers to the chest flame (the summing) ----------
+// ---------- sparks: light traveling from whiskers to the chest flame (the summing) ----------
 let lastSpark = 0;
 function spark(parts) {
   if (reducedMotion) return;

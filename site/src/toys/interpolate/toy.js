@@ -61,7 +61,7 @@ function render() {
   const curves = [];
   // each weighted bump, drawn only where it's more than a hair off zero (twelve tails lying on the
   // floor would otherwise stack into a thick line that looks like an axis)
-  if (fit.ok && state.parts) fit.centres.forEach((_, j) => { const g = fit.part(j); curves.push({ f: (x) => { const v = g(x); return Math.abs(v) < 0.03 ? NaN : v; }, kind: "part" }); });
+  if (fit.ok && state.parts) fit.centers.forEach((_, j) => { const g = fit.part(j); curves.push({ f: (x) => { const v = g(x); return Math.abs(v) < 0.03 ? NaN : v; }, kind: "part" }); });
   if (state.truth) curves.push({ f: RHYTHM, kind: "truth" });
   if (before && before.ok) curves.push({ f: before.predict, kind: "ghost" });
   if (fit.ok) curves.push({ f: fit.predict, kind: "main" });
@@ -69,7 +69,7 @@ function render() {
     dots: dots.map((d) => ({ ...d, role: "practice" })),
     curves,
     misses: fit.ok && (leash > 0 || state.mode === "few") ? "practice" : null,
-    centres: fit.ok ? fit.centres : [],
+    centers: fit.ok ? fit.centers : [],
   });
 
   // ---- readouts ----
@@ -125,7 +125,7 @@ function render() {
 
   // ---- Fig. 2 and Fig. 3 ----
   if (show.includes("weights")) {
-    const names = fit.ok ? fit.centres.map((_, j) => `b${j + 1}`) : [];
+    const names = fit.ok ? fit.centers.map((_, j) => `b${j + 1}`) : [];
     drawWeights(need("#weights"), { names, weights: fit.ok ? fit.weights : [], max: 1e8, log: true, ghost: fit.ok && before && before.ok ? before.weights : null });
     need("#weights-read").textContent = fit.ok
       ? `the biggest is ${words(Math.max(...fit.weights.map(Math.abs)))}${Math.max(...fit.weights.map(Math.abs)) > 1e8 ? " (bars stop at 100 million)" : ""}.`

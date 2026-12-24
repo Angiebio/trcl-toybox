@@ -63,7 +63,7 @@ if (!good.ok || !fence.ok) throw new Error("WIRING FAILURE: interpolate's goal p
     <svg viewBox={`0 0 ${GW} ${GH}`} aria-hidden="true">
       <defs><clipPath id="gfclip"><rect x="0" y="0" width={GW} height={GH} /></clipPath></defs>
       <g clip-path="url(#gfclip)">
-        {good.centres.map((_, j) => <path class="gf-part" d={path(good.part(j))} />)}
+        {good.centers.map((_, j) => <path class="gf-part" d={path(good.part(j))} />)}
         <path class="gf-fence" d={path(fence.predict)} />
         <path class="gf-curve" d={path(good.predict)} />
         {exact.map((p) => <circle class="gf-dot" cx={gx(p.x)} cy={gy(p.y)} r="3" />)}
@@ -89,7 +89,7 @@ if (!good.ok || !fence.ok) throw new Error("WIRING FAILURE: interpolate's goal p
               <b class="count" id="notes-count">0 of {NOTES.length}</b>
               <span class="notes-rule">Your own moves count, even during the tour. The tour's own settings don't.</span>
             </span>
-            <span class="fit-legend"><b>Fig. 1.</b> Siggy's day (made up: synthetic). <span class="sw dot"></span>her readings · <span class="sw line"></span>the curve · <span class="sw part"></span>each bump times its weight · <span class="sw truth"></span>her real rhythm · <span class="sw centre"></span>where a bump sits · orange arrows: where the curve leaves the paper. "Through the dots" is the typical miss on the dots (0 means through every one); "off her real rhythm" is the typical gap from the dashed line over the whole day.</span>
+            <span class="fit-legend"><b>Fig. 1.</b> Siggy's day (made up: synthetic). <span class="sw dot"></span>her readings · <span class="sw line"></span>the curve · <span class="sw part"></span>each bump times its weight · <span class="sw truth"></span>her real rhythm · <span class="sw center"></span>where a bump sits · orange arrows: where the curve leaves the paper. "Through the dots" is the typical miss on the dots (0 means through every one); "off her real rhythm" is the typical gap from the dashed line over the whole day.</span>
           </figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
@@ -121,7 +121,7 @@ if (!good.ok || !fence.ok) throw new Error("WIRING FAILURE: interpolate's goal p
             <p class="ends" aria-hidden="true"><span>narrow</span><span>wide</span></p>
           </fieldset>
           <fieldset class="group" data-group="bumps">
-            <legend>Bumps <span>· where they sit (the hidden layer's centres)</span></legend>
+            <legend>Bumps <span>· where they sit (the hidden layer's centers)</span></legend>
             <div class="acts" role="radiogroup" aria-label="Where the bumps sit">
               <label><input type="radio" name="bumps" value="every" /><span>One on every dot</span></label>
               <label><input type="radio" name="bumps" value="few" /><span>A few, spread evenly</span></label>
@@ -161,7 +161,7 @@ if (!good.ok || !fence.ok) throw new Error("WIRING FAILURE: interpolate's goal p
           </figure>
           <figure class="group fig mini-fig gauge-fig" data-group="gauge">
             <svg id="gauge" viewBox="0 0 320 90" role="img" aria-labelledby="gauge-cap"></svg>
-            <figcaption id="gauge-cap"><b>Fig. 3.</b> Shakiness (the condition number), a worst-case warning: a small slip in the dots can grow about this many times over in the weights, measured as a share of their size. Each labelled mark is 100 times the last. Now: <span class="v" id="gauge-read"></span></figcaption>
+            <figcaption id="gauge-cap"><b>Fig. 3.</b> Shakiness (the condition number), a worst-case warning: a small slip in the dots can grow about this many times over in the weights, measured as a share of their size. Each labeled mark is 100 times the last. Now: <span class="v" id="gauge-read"></span></figcaption>
           </figure>
           <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
         </div>
@@ -212,19 +212,19 @@ if (!good.ok || !fence.ok) throw new Error("WIRING FAILURE: interpolate's goal p
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You built curves out of bumps.</h2>
         <p style="margin-top:14px">Every curve on the paper was the same recipe: a bell-shaped bump of height 1 on each dot, each stretched or flipped by a weight, all added up. These bells have a useful property: with one sitting on each different reading time and no leash, exactly one set of weights makes the sum pass through every dot. That's exact interpolation.</p>
-        <p>The width decided everything else. Too narrow, and each bump only covers its own dot: a picket fence. Wide enough, and the bumps overlap into a smooth curve that followed Siggy's real rhythm closely. Wider still, and neighbouring bumps became so alike that the weights had to grow huge and cancel each other to keep passing through the dots. The curve stayed fairly calm while the weights screamed, which is why the toy measured how shaky they were and eventually refused to draw.</p>
+        <p>The width decided everything else. Too narrow, and each bump only covers its own dot: a picket fence. Wide enough, and the bumps overlap into a smooth curve that followed Siggy's real rhythm closely. Wider still, and neighboring bumps became so alike that the weights had to grow huge and cancel each other to keep passing through the dots. The curve stayed fairly calm while the weights screamed, which is why the toy measured how shaky they were and eventually refused to draw.</p>
         <p>Then the dots wobbled. Passing through every dot meant copying every wobble, so Siggy loosened her grip: a leash on the weights, or fewer bumps than dots. Her curve stopped touching the dots and got closer to the truth, up to a point: too much leash flattened her busy times.</p>
         <p>Two quirks of this recipe. It has no baseline number, so far from every bump the curve sinks toward 0 (that's the picket fence's floor). And the day runs as a strip from midnight to midnight that doesn't wrap around, so the curve's two ends don't have to meet.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>a bump</td><td>a radial basis function (here a Gaussian), one hidden unit of an RBF network</td></tr>
-            <tr><td>where it sits</td><td>its centre (prototype, μ)</td></tr>
+            <tr><td>where it sits</td><td>its center (prototype, μ)</td></tr>
             <tr><td>its width</td><td>the bandwidth σ (others write a shape parameter ε or γ)</td></tr>
             <tr><td>a bump on every dot, through every dot</td><td>exact (strict) interpolation</td></tr>
             <tr><td>shakiness</td><td>the condition number; very shaky is ill-conditioned</td></tr>
             <tr><td>the leash</td><td>ridge (Tikhonov) regularization</td></tr>
-            <tr><td>a few bumps, spread evenly</td><td>fewer centres than data points, weights by least squares</td></tr>
+            <tr><td>a few bumps, spread evenly</td><td>fewer centers than data points, weights by least squares</td></tr>
             <tr><td>off her real rhythm</td><td>the error against the true function (knowable only in a made-up world)</td></tr>
           </tbody>
         </table>
@@ -238,9 +238,9 @@ if (!good.ok || !fence.ok) throw new Error("WIRING FAILURE: interpolate's goal p
         <p style="margin-top:12px">You don't need any of this to play.</p>
         <details class="deep">
           <summary>The recipe</summary>
-          <p>A bump centred at c with width σ is</p>
+          <p>A bump centered at c with width σ is</p>
           <p class="math">φ(x) = exp(−(x − c)² / (2σ²))</p>
-          <p>which is 1 at its centre and fades away on both sides. That is the Gaussian radial basis function, written the way Aggarwal writes it (his eq. 6.1, with σ the "bandwidth"). The curve is a sum of bumps, f(x) = w₁φ₁(x) + w₂φ₂(x) + … , with no extra constant. Far from every bump, it falls back toward zero, which is why narrow bumps slump to the floor between dots.</p>
+          <p>which is 1 at its center and fades away on both sides. That is the Gaussian radial basis function, written the way Aggarwal writes it (his eq. 6.1, with σ the "bandwidth"). The curve is a sum of bumps, f(x) = w₁φ₁(x) + w₂φ₂(x) + … , with no extra constant. Far from every bump, it falls back toward zero, which is why narrow bumps slump to the floor between dots.</p>
           <p>With a bump on each of the {HOURS.length} dots, "pass through every dot" is {HOURS.length} equations in {HOURS.length} unknown weights. When the dots sit at different hours, the bell-shaped bump guarantees exactly one answer: its table of overlaps is what mathematicians call positive definite, a classical result. Charles Micchelli proved the same kind of guarantee in 1986 for a cousin of the bump, Hardy's multiquadric, settling a conjecture of Richard Franke (Rummage, the lab's history-loving gremlin, tells that story at the bottom of the page).</p>
           <p>Other books write the same bump as exp(−(εr)²) or exp(−γr²). It's the same knob on different scales: ε² = γ = 1/(2σ²). So a small ε means a wide bump.</p>
         </details>
@@ -297,9 +297,9 @@ if (!good.ok || !fence.ok) throw new Error("WIRING FAILURE: interpolate's goal p
         <div class="label">
           <p class="k"><b>From Rummage's history drawer</b> · 1971–1988</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">It started with maps of the ground.</h2>
-          <p style="margin-top:8px">In 1971 Rolland Hardy published a way to draw uneven ground from heights measured at scattered points: add up simple curved shapes, each centred on a point, with weights chosen to fit the measurements. He called them multiquadrics, and he and his coworkers used them widely in surveying and mapping.</p>
+          <p style="margin-top:8px">In 1971 Rolland Hardy published a way to draw uneven ground from heights measured at scattered points: add up simple curved shapes, each centered on a point, with weights chosen to fit the measurements. He called them multiquadrics, and he and his coworkers used them widely in surveying and mapping.</p>
           <p>In 1979 Richard Franke, at the Naval Postgraduate School, put 29 ways of filling in between scattered points through a bake-off. His verdict: “The most impressive method in these tests is the multiquadric method of Hardy. It is consistently best or near best in terms of accuracy, and always results in visually pleasant surfaces.” And then: “Nonetheless, a certain skepticism persists because the method has no apparent mathematical basis to explain its efficacy.” Franke guessed that Hardy's equations could always be solved. In 1986 Charles Micchelli proved it.</p>
-          <p>Two years later David Broomhead and David Lowe, at the Royal Signals and Radar Establishment in Malvern, England, drew the same kind of sum as a network: one hidden unit for each centre, and learning that was “equivalent to the solution of a set of linear equations.” Toy 6.1 has their network.</p>
+          <p>Two years later David Broomhead and David Lowe, at the Royal Signals and Radar Establishment in Malvern, England, drew the same kind of sum as a network: one hidden unit for each center, and learning that was “equivalent to the solution of a set of linear equations.” Toy 6.1 has their network.</p>
         </div>
       </div>
     </section>

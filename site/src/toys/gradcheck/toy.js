@@ -3,7 +3,7 @@
 //
 // Practical: one state object, one render(). The relay (graph widget) shows Siggy's homework in green on the
 // four steps she worked out. The check panel under it runs the nudge the learner chose, one way or both
-// ways, and writes it out: the ouches with the digits they share greyed (those cancel), what moved, the
+// ways, and writes it out: the ouches with the digits they share grayed (those cancel), what moved, the
 // measured slope beside Siggy's, and the gap in words with the CS231n rule of thumb. The chart (errchart.js)
 // draws the gap at every nudge size. The homework sheet takes the learner's verdicts. Missions tick once met
 // by a setting the learner made (state.touched) and stay ticked (saved with the tour).
@@ -73,7 +73,7 @@ function cutAfter(s, n) {
   return cut;
 }
 // an ouch written out in full with its 16 significant digits (never "2e-9"), and the leading characters it
-// shares with its partner greyed: those cancel when the two are subtracted
+// shares with its partner grayed: those cancel when the two are subtracted
 function ouchCells(v, other) {
   const s = plain(v, 16), t = plain(other, 16);
   let cut = 0;
@@ -145,7 +145,7 @@ function panel(show, w) {
   const shared = sharedDigits(c.up, c.down);
   say.textContent = !show.includes("digits") ? "" : c.up === c.down
     ? "The two ouches came out exactly the same: the nudge was too small for the computer to notice at all."
-    : `The two ouches are only ${oneIn(Math.abs(c.up - c.down) / Math.max(Math.abs(c.up), Math.abs(c.down)))} apart, so they agree on about ${shared} of their 16 digits (grey shows where they match exactly). Subtracting cancels those, so what moved is good to at most about ${kept} digit${kept === 1 ? "" : "s"}.`;
+    : `The two ouches are only ${oneIn(Math.abs(c.up - c.down) / Math.max(Math.abs(c.up), Math.abs(c.down)))} apart, so they agree on about ${shared} of their 16 digits (gray shows where they match exactly). Subtracting cancels those, so what moved is good to at most about ${kept} digit${kept === 1 ? "" : "s"}.`;
   need("#announce").textContent = `${gapWords(c.gap)}, ${verdict(c.gap)}.`;
 }
 

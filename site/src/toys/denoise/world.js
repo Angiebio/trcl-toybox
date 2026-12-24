@@ -2,7 +2,7 @@
 // v0.1 · 24DEC2026 · Flame Johnson
 //
 // Practical: EXAMPLES are real digits by the 13 writers the cleaner never saw (exported by
-// tools/train-denoise.py), 16 × 16 squares of grey (a quarter of ink at a time). FACTS are the
+// tools/train-denoise.py), 16 × 16 squares of gray (a quarter of ink at a time). FACTS are the
 // held-out numbers the same script measured from the rounded weights the browser runs. The
 // smudge buttons use the pixel widget's smudge.js with the same brush and ranges the training
 // smudges used. Judging: Toy 1.9's digit reader reads any 16 × 16 picture (its 64 counts are

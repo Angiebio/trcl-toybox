@@ -6,7 +6,7 @@
 //   mistakes is for the challenge and free play, not for the tour's deliberate edits.
 //
 // Practical: the pad (widgets/pixels/pad.js) holds the drawing; every change runs eye.js (size,
-// centre, squint to 64 counts) and reader.js (the network), the same two files the page shows,
+// center, squint to 64 counts) and reader.js (the network), the same two files the page shows,
 // then repaints: the 8 × 8 view, the sized 32 × 32 view, the shares, the hidden neurons, the
 // tracker. A tick is judged when a stroke ends (world.js), never while the learner is mid-digit.
 // Progress (ticks and pinned mistakes) is kept on this device through lib/tour.js.
@@ -41,7 +41,7 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const state = {
   target: 0,          // the digit the learner is aiming for: always one, the first without a tick
-  fit: true,          // size and centre the drawing before the reader looks
+  fit: true,          // size and center the drawing before the reader looks
   shown: null,        // { kind: "example" | "misread", item } when a stranger's digit is on the pad
   misread: -1,        // which misread was shown last
   reading: null,      // the reader's latest answer, or null for a blank pad

@@ -5,7 +5,7 @@
 // shows) and one render(). Play runs 200 passes, animated a pass a frame (all at once if the
 // reader prefers less motion). The map (widgets/words/map.js) draws every word at its arrow's tip;
 // picking a word (on the map or in the picker) lights its diary lines, its company and its nearest
-// neighbours. The challenge: give the made-up word "blorp" lines, train, and land it in each of the
+// neighbors. The challenge: give the made-up word "blorp" lines, train, and land it in each of the
 // three groups. A job counts only from the learner's own lines, in the challenge step or free play.
 //
 // Philosophical: the map moves only because of pairs in the diary. Every control here either
@@ -116,7 +116,7 @@ function render({ quiet = false } = {}) {
   need("#st-seed").textContent = String(state.s.seed);
   need("#train").innerHTML = state.playing ? "Pause" : `Play<span class="wide-only"> (${RUN} passes)</span>`;
   need("#train").setAttribute("aria-pressed", String(!!state.playing));
-  need("#wmap").setAttribute("aria-label", `Siggy's word map after ${state.s.passes} passes: ${same} of ${DIARY_WORDS} diary words have a nearest neighbour from their own group.`);
+  need("#wmap").setAttribute("aria-label", `Siggy's word map after ${state.s.passes} passes: ${same} of ${DIARY_WORDS} diary words have a nearest neighbor from their own group.`);
   if (quiet) return;
 
   // the diary, with the picked word's lines lit
@@ -131,7 +131,7 @@ function render({ quiet = false } = {}) {
     return li;
   }));
 
-  // the picked word: its company in the diary, its neighbours on the map
+  // the picked word: its company in the diary, its neighbors on the map
   const comp = company(corpus);
   if (state.picked < 0) {
     need("#word-company").textContent = "Pick a word to see its company.";
@@ -158,7 +158,7 @@ function render({ quiet = false } = {}) {
       .map((i) => ({ i, d: Math.hypot(me[0] - m.word[i][0], me[1] - m.word[i][1]) })).sort((a, b) => a.d - b.d);
     need("#word-nearest").textContent = near.length
       ? `Most alike (by angle): ${near.map((n) => `${VOCAB[n.i]} (${sgn(n.sim)})`).join(", ")}, rounded. Closest tip: ${VOCAB[tips[0].i]}, ${f2(tips[0].d)} away.`
-      : w === "blorp" ? "Blorp is still at the very middle: no direction, so no neighbours yet." : "No neighbours to show.";
+      : w === "blorp" ? "Blorp is still at the very middle: no direction, so no neighbors yet." : "No neighbors to show.";
   }
 
   // the last nudge
@@ -171,7 +171,7 @@ function render({ quiet = false } = {}) {
     const w = VOCAB[n.w];
     // Scores print to 3 decimals; a change too small to show says so rather than "0.061 -> 0.061, down".
     const went = (b, a) => (a === b ? "same" : f3(a) === f3(b) ? (a > b ? "up a hair" : "down a hair") : a > b ? "up" : "down");
-    const who = (other, kind) => (kind === "pull" ? "real neighbours" : other === n.w ? "random (itself, by chance)" : "random");
+    const who = (other, kind) => (kind === "pull" ? "real neighbors" : other === n.w ? "random (itself, by chance)" : "random");
     const row = (other, kind, b, a) => `<tr class="${kind}"><td><b>${w}</b> and <b>${VOCAB[other]}</b> <small>${who(other, kind)}</small></td><td>${f3(b)} \u2192 ${f3(a)}</td><td>${went(b, a)}</td></tr>`;
     nb.innerHTML = row(n.c, "pull", n.before.real, n.after.real) + n.randoms.map((r, j) => row(r, "push", n.before.randoms[j], n.after.randoms[j])).join("");
     need("#nudge-move").textContent = `\u201c${w}\u201d moved ${f3(Math.hypot(n.move[0], n.move[1]))} (the green arrow on the map is drawn ${MAGNIFY} times longer so you can see it).`;
@@ -192,7 +192,7 @@ function render({ quiet = false } = {}) {
   $$("[data-add]").forEach((b) => { b.disabled = state.lines.length >= MAX_BLORP_LINES; });
   const bn = blorpNear(m);
   need("#blorp-near").textContent = bn.length
-    ? `Blorp's nearest neighbours now: ${bn.map((n) => `${VOCAB[n.i]} (${sgn(n.sim)})`).join(", ")}.`
+    ? `Blorp's nearest neighbors now: ${bn.map((n) => `${VOCAB[n.i]} (${sgn(n.sim)})`).join(", ")}.`
     : "Blorp sits at the very middle: no direction yet.";
   const now = jobsNow(m, state.lines);
   for (const j of JOBS) {
@@ -222,7 +222,7 @@ function render({ quiet = false } = {}) {
 function card({ mode, step }) {
   const said = {
     meal: "Blorp sits with the meal words now! Nobody told the map what blorp is. It just keeps meal company.",
-    play: "Blorp sits with the play words! Same word, new company, new neighbours.",
+    play: "Blorp sits with the play words! Same word, new company, new neighbors.",
     nap: "Blorp sits with the nap words. Cozy.",
   };
   if (state.event && said[state.event]) {
@@ -231,7 +231,7 @@ function card({ mode, step }) {
   }
   if (mode !== "free" && step.id === "nudge" && state.nudge) {
     const n = state.nudge;
-    return { note: `Last nudge: \u201c${VOCAB[n.w]}\u201d with its real neighbour \u201c${VOCAB[n.c]}\u201d went from ${f3(n.before.real)} to ${f3(n.after.real)}.` };
+    return { note: `Last nudge: \u201c${VOCAB[n.w]}\u201d with its real neighbor \u201c${VOCAB[n.c]}\u201d went from ${f3(n.before.real)} to ${f3(n.after.real)}.` };
   }
   if (mode === "free") {
     const done = state.found.size === JOBS.length;

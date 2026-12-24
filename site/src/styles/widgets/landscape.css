@@ -179,8 +179,8 @@ html.instructor .walk-status { font-size: 30px; }
 }
 
 /* ---------- v0.2 · Chapter 4 (Toys 4.3, 4.6, 4.7) ----------
-   Racers as lettered tokens (six share one map: a letter, a colour and a dash pattern each, so the
-   race reads without colour too); the steepness and race charts; Newton's guessed bowl. */
+   Racers as lettered tokens (six share one map: a letter, a color and a dash pattern each, so the
+   race reads without color too); the steepness and race charts; Newton's guessed bowl. */
 .ls__token { position: absolute; top: 0; left: 0; width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid var(--tok); background: #fff;
   color: var(--tok); font: 800 11px/23px var(--sans); text-align: center; letter-spacing: -0.02em; pointer-events: none;
   box-shadow: 0 0 0 1.5px #fff, 0 1px 2px rgba(29, 11, 38, .3); transition: transform .24s ease-in-out, opacity .3s; will-change: transform; }

@@ -45,7 +45,7 @@ export function halfPlane(w, b, side) {
 /**
  * Marching squares: line segments where a sampled field crosses zero. `field` is a (n+1)×(n+1)
  * array of values on the grid i/n, j/n (field[j][i], j up). Returns [[x0, y0, x1, y1], …] in data
- * coordinates. Saddle cells are split by the cell's centre value.
+ * coordinates. Saddle cells are split by the cell's center value.
  */
 export function contour(field, n) {
   const segs = [];
@@ -69,8 +69,8 @@ export function contour(field, n) {
       };
       let use = pairs[k];
       if (k === 5 || k === 10) {
-        const centre = (v[0] + v[1] + v[2] + v[3]) / 4 > 0;
-        use = (k === 5) === centre ? [[3, 2], [0, 1]] : [[3, 0], [1, 2]];
+        const center = (v[0] + v[1] + v[2] + v[3]) / 4 > 0;
+        use = (k === 5) === center ? [[3, 2], [0, 1]] : [[3, 0], [1, 2]];
       }
       for (const [a, b] of use) segs.push([e[a][0], e[a][1], e[b][0], e[b][1]]);
     }

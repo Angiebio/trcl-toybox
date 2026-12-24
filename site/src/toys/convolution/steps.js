@@ -2,7 +2,7 @@
 // v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
 //   v0.2 (outside reviews, reviews/convolution-v1/): paper is 0 and ink is 1, said before the
 //   multiplying starts; the all-edges filter's corners are 0, so it compares the middle with its
-//   four nearest neighbours; "lights up" means orange or lilac, anything but 0; the drawing tools
+//   four nearest neighbors; "lights up" means orange or lilac, anything but 0; the drawing tools
 //   show from step 3.
 //
 // Practical: each step says what Siggy says, what to try, which parts of the bench show (`show`:

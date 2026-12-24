@@ -36,7 +36,7 @@ At the start (x = ${START.relay.x}, w = ${START.relay.w}, b = ${START.relay.b}, 
 
 **Missions:**
 ${MISSIONS.map((m, i) => `${i + 1}. ${m.title}: ${m.task}`).join("\n")}`,
-    glow: "Purple arrows show which way numbers run; circles show values. Green numbers on the arrows are local slopes; green \"blame\" lines under each step appear when the blame is passed back (it sweeps from the ouch backward; on two roads they say \"slope\"). A nudge turns every step that moved orange (only steps after the nudged one move). The road from the picked step to the end lights green, and the inspector writes its multiplication out, each slope labelled by its arrow, to four significant figures.",
+    glow: "Purple arrows show which way numbers run; circles show values. Green numbers on the arrows are local slopes; green \"blame\" lines under each step appear when the blame is passed back (it sweeps from the ouch backward; on two roads they say \"slope\"). A nudge turns every step that moved orange (only steps after the nudged one move). The road from the picked step to the end lights green, and the inspector writes its multiplication out, each slope labeled by its arrow, to four significant figures.",
     science: [
       "Chain rule along one road: ∂L/∂w = ∂L/∂a · ∂a/∂z · ∂z/∂m · ∂m/∂w = 2(a − y) · σ(z)(1 − σ(z)) · 1 · x.",
       "Where a value takes several roads, add them (Aggarwal's slides call this pathwise aggregation; Rumelhart, Hinton & Williams 1986, eq. 7, sum over all connections leaving a unit).",

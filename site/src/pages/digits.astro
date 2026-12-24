@@ -170,7 +170,7 @@ const eyeLines = eyeSrc.trimEnd().split("\n").length;
                   <span class="dg-tile" data-tile={j} role="img" aria-label={`Hidden neuron ${j + 1}`}><canvas width="65" height="65" aria-hidden="true"></canvas></span>
                 ))}
               </div>
-              <figcaption><b>Fig. 2.</b> Each tile is one hidden neuron's 64 pulls (its weights), laid out like the 8-by-8 grid: orange where ink pushes it up, lilac where ink holds it back. The colours never change; they're what it learned. Its total for your drawing is its bias plus each square's count times its pull, and the tile glows when that total is above zero (ReLU passes it on; anything at or below zero becomes 0). Each digit's score then adds up all 32 answers with its own pulls. <span id="lit"></span></figcaption>
+              <figcaption><b>Fig. 2.</b> Each tile is one hidden neuron's 64 pulls (its weights), laid out like the 8-by-8 grid: orange where ink pushes it up, lilac where ink holds it back. The colors never change; they're what it learned. Its total for your drawing is its bias plus each square's count times its pull, and the tile glows when that total is above zero (ReLU passes it on; anything at or below zero becomes 0). Each digit's score then adds up all 32 answers with its own pulls. <span id="lit"></span></figcaption>
             </figure>
           </fieldset>
           <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
@@ -269,7 +269,7 @@ const eyeLines = eyeSrc.trimEnd().split("\n").length;
         </details>
         <details class="deep">
           <summary>These aren't the MNIST digits</summary>
-          <p>Aggarwal's §1.7.1 is about MNIST, the famous digit benchmark: 70,000 digits, 60,000 to learn from and 10,000 to test on, each scaled into a 20-by-20 box inside a 28-by-28 frame of grey levels. It was made in 1994 at AT&T Bell Labs by Yann LeCun, Corinna Cortes and Christopher Burges, from digits written by Census Bureau field workers and by high-school students (Rummage's drawer, below, has the story).</p>
+          <p>Aggarwal's §1.7.1 is about MNIST, the famous digit benchmark: 70,000 digits, 60,000 to learn from and 10,000 to test on, each scaled into a 20-by-20 box inside a 28-by-28 frame of gray levels. It was made in 1994 at AT&T Bell Labs by Yann LeCun, Corinna Cortes and Christopher Burges, from digits written by Census Bureau field workers and by high-school students (Rummage's drawer, below, has the story).</p>
           <p>This reader learned from a smaller cousin, the “Optical Recognition of Handwritten Digits” set, made by Ethem Alpaydın and Cenk Kaynak at Boğaziçi University in Istanbul (files dated 1995, shared in 1998). It holds 5,620 digits from about forty people (43 by the dataset's documentation, 44 by the authors' paper), and the sources don't say who they were. Each digit is a 32-by-32 black-and-white bitmap, counted down to 8-by-8 the same way the eye on this page does it. The popular scikit-learn library ships its {n(F.test.digits)}-digit test set as <code>load_digits</code>; we checked that the two match exactly.</p>
           <p>Why the small one? The whole reader is {n(F.model.parameters)} numbers, small enough to train in seconds and to run in your browser with code you can read in one sitting.</p>
         </details>

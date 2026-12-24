@@ -39,7 +39,7 @@ Her answer ${f(t.out[0])}, loss ${f(t.loss)}. Blame at her total ${SAID.dOut}; o
 The four blanks: ${BLANKS.map((bk, i) => `(${i + 1}) ${bk.label} = ${bk.formula}`).join("; ")}.
 
 Learning rate: ${RANGES.rate.min} to ${RANGES.rate.max}, starting at ${RANGES.rate.start}. A step moves every pull and mood by −rate × its blame.`,
-    glow: "Lines are pulls (orange positive, lilac negative, thicker is bigger), each labelled with its value. Circles fill orange as their answer rises; Siggy's face is the output. When the blame walks back, green dashed lines and green numbers appear: each line's blame, and the blame at each neuron's total under it. \"Walk the blame back\" replays the walk one layer at a time. Tapping anything writes out how its numbers were worked out, forward and backward.",
+    glow: "Lines are pulls (orange positive, lilac negative, thicker is bigger), each labeled with its value. Circles fill orange as their answer rises; Siggy's face is the output. When the blame walks back, green dashed lines and green numbers appear: each line's blame, and the blame at each neuron's total under it. \"Walk the blame back\" replays the walk one layer at a time. Tapping anything writes out how its numbers were worked out, forward and backward.",
     science: [
       "δ_out = (ŷ − y)·ŷ(1 − ŷ); ∂L/∂v_j = δ_out·h_j; ∂L/∂c = δ_out; δ_j = δ_out·v_j·h_j(1 − h_j); ∂L/∂w_ji = δ_j·x_i; ∂L/∂b_j = δ_j. With several outputs, δ_j sums over every pull leaving the helper.",
       "These match Rumelhart, Hinton & Williams (1986): eqs. 3–7 give the loss E = ½ΣΣ(y − d)² and the backward calculations (eq. 7 sums the blame over every connection leaving a unit), and eq. 8 the update Δw = −ε∂E/∂w.",

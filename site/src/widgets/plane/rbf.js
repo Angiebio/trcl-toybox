@@ -1,6 +1,6 @@
 // rbf.js: bumps that bend space. This is the real code "Bumps
 // That Bend Space" runs, shown as it is, with no libraries. A
-// bump sits at a centre on the map. A spot's closeness to it is
+// bump sits at a center on the map. A spot's closeness to it is
 // 1 right on the bump and fades toward 0 far away. Re-plot every
 // spot by its closeness to each bump ("bump space"), and a
 // straight line there can split spots no straight line could
@@ -11,8 +11,8 @@ import { score as lineScore } from "./perceptron.js";
 
 // Closeness to one bump: a bell shape (a Gaussian), the bump
 // Aggarwal writes with σ for its width.
-export function closeness(spot, centre, width) {
-  const dx = spot[0] - centre[0], dy = spot[1] - centre[1];
+export function closeness(spot, center, width) {
+  const dx = spot[0] - center[0], dy = spot[1] - center[1];
   return Math.exp(-(dx * dx + dy * dy) / (2 * width * width));
 }
 

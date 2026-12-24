@@ -1,4 +1,4 @@
-// widgets/pixels/bars.js · a model's scores for each class, as a row of labelled bars.
+// widgets/pixels/bars.js · a model's scores for each class, as a row of labeled bars.
 // v0.1 · 23DEC2026 · Flame Johnson
 //
 // Practical: createBars(el, { labels, name }) builds an ordered list inside `el`, one row per

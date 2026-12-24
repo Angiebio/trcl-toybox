@@ -1,7 +1,7 @@
 // guide.js · Toy 9.1's briefing for a learner's AI helper, served as /convolution/agents.md.
 // v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
 //   v0.2 (outside reviews): its own blurb, since the registry's said the cat's cortex slides a
-//   filter (it doesn't); a 180-degree flip described as it really behaves; each filter's colour
+//   filter (it doesn't); a 180-degree flip described as it really behaves; each filter's color
 //   scale is its own; the 1989 network read single digits cut from zip codes.
 // Practical: built from the toy's own files (steps, world, filter.js), so it can't drift from the
 // page; tests/convolution.test.js checks the claims it makes.

@@ -43,7 +43,7 @@ const blockView = createGraph(need("#sk-block"), {
   onPick: () => { state.lit = !state.lit; tour.draw(); },
 });
 
-// The block's two roads, written out: each slope labelled by its arrow, then the two added.
+// The block's two roads, written out: each slope labeled by its arrow, then the two added.
 function roadsLine(b) {
   const name = (id) => BLOCK_LOOK[id].name;
   const one = (r) => r.slopes.map((s, k) => `<span class="f">${p4(s)}<small>${name(r.path[k])} \u2192 ${name(r.path[k + 1])}</small></span>`).join('<span class="op">\u00d7</span>') +

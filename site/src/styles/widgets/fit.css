@@ -211,9 +211,9 @@ html.instructor .fit-word { font-size: 30px; }
 /* one bump times its weight: a thin line under the curve (the sum is the orange line) */
 .fp-curve--part { stroke: rgba(74, 8, 115, 0.42); stroke-width: 1.3; }
 /* where the bumps sit: small green marks on the floor */
-.fp-centres path { fill: var(--green-lg); }
+.fp-centers path { fill: var(--green-lg); }
 .fit-legend .sw.part { width: 18px; height: 0; border-top: 1.5px solid rgba(74, 8, 115, 0.6); }
-.fit-legend .sw.centre { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 8px solid var(--green-lg); }
+.fit-legend .sw.center { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 8px solid var(--green-lg); }
 /* the shakiness gauge (Toy 6.2) */
 .gauge-fig svg { max-width: 440px; }
 .gg-bar { fill: var(--paper); stroke: var(--hair); }

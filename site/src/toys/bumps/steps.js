@@ -70,7 +70,7 @@ export const STEPS = [
     id: "network",
     title: "That's a network",
     face: "happy",
-    say: "Each bump is a helper, a hidden unit whose answer is a closeness. My output weighs those answers with its pulls, adds its mood, and gives a score; the cut, and my border in the room, is where that score is exactly 0. Together they're a radial basis function network. Remember Toy 1.8's fun puzzle? A thing is fun if it wiggles or makes noise, but not both: exclusive-or, XOR. Its helpers turned a straight-line score into a smooth reading between −1 and 1; mine give a reading that fades in every direction from a centre.",
+    say: "Each bump is a helper, a hidden unit whose answer is a closeness. My output weighs those answers with its pulls, adds its mood, and gives a score; the cut, and my border in the room, is where that score is exactly 0. Together they're a radial basis function network. Remember Toy 1.8's fun puzzle? A thing is fun if it wiggles or makes noise, but not both: exclusive-or, XOR. Its helpers turned a straight-line score into a smooth reading between −1 and 1; mine give a reading that fades in every direction from a center.",
     task: "On the fun map, drag bumps A and B to two corners you think will help, then press Play under Fig. 2.",
     note: "Play moves only the cut, never your bumps. If the status under Fig. 2 says no cut can split them, move the bumps.",
     show: ["bumps", "bspace", "map"],

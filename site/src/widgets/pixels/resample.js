@@ -32,7 +32,7 @@ export function bbox(g, threshold = 0.1) {
   return c1 < 0 ? null : { c0, r0, c1, r1, w: c1 - c0 + 1, h: r1 - r0 + 1 };
 }
 
-/** Bilinear ink at (x, y) in cell units; cell centres sit at +0.5; outside the grid is paper. */
+/** Bilinear ink at (x, y) in cell units; cell centers sit at +0.5; outside the grid is paper. */
 export function sample(g, x, y) {
   const fx = x - 0.5, fy = y - 0.5;
   const c = Math.floor(fx), r = Math.floor(fy);
@@ -42,7 +42,7 @@ export function sample(g, x, y) {
 }
 
 /**
- * Crop to the ink and stretch it into a box centred in a new grid.
+ * Crop to the ink and stretch it into a box centered in a new grid.
  * opts.cols, opts.rows: the new grid's size. opts.box: [width, height] the ink is stretched to
  * fill. By default it fills the box exactly, shape and all (NIST's way, which the UCI digits used:
  * "the aspect ratio of the original character is not preserved"). opts.keepAspect scales both
@@ -137,7 +137,7 @@ export function centerOfMass(g) {
 }
 
 // ---------- stroke width: thinning and thickening ----------
-// The four neighbours that share an edge with a cell (a "plus" shape).
+// The four neighbors that share an edge with a cell (a "plus" shape).
 const PLUS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
 function morph(g, pick) {
   const out = createGrid(g.cols, g.rows);

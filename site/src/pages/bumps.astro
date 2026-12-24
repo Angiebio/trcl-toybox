@@ -6,7 +6,7 @@
 // v0.2 · 24DEC2026 · Flame Johnson (bumps builder; facts: research/toy-5.7-6.1-6.2-facts.md)
 //   v0.2 (GPT's and Gemini's reviews, reviews/bumps-v1/): score, decision and border told apart;
 //   the one-bump circle with its conditions; Cover's count with its geometry; Broomhead and Lowe's
-//   two-centre XOR needed an output bias (checked in their paper); the rings' numbers; a neutral
+//   two-center XOR needed an output bias (checked in their paper); the rings' numbers; a neutral
 //   caption with map-aware keys; no spoiler before Start.
 //
 // Practical: the anatomy of every toy (BUILDING-A-TOY.md). The bench is two plane widgets (v0.3):
@@ -164,7 +164,7 @@ const GS = 120, gx = (v: number) => 6 + v * (GS - 12), gy = (v: number) => GS - 
           <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>a bump</td><td>a radial basis function (here a Gaussian): one hidden unit</td></tr>
-            <tr><td>where it sits / how wide it is</td><td>its centre (prototype, μ) / its bandwidth σ</td></tr>
+            <tr><td>where it sits / how wide it is</td><td>its center (prototype, μ) / its bandwidth σ</td></tr>
             <tr><td>closeness to a bump</td><td>the hidden unit's output, exp(−‖x − μ‖² / 2σ²)</td></tr>
             <tr><td>bump space (Fig. 2)</td><td>the hidden layer's feature space</td></tr>
             <tr><td>pull / mood</td><td>an output weight / the output bias</td></tr>
@@ -183,7 +183,7 @@ const GS = 120, gx = (v: number) => 6 + v * (GS - 12), gy = (v: number) => GS - 
         <p style="margin-top:12px">You don't need any of this to play.</p>
         <details class="deep">
           <summary>The formula</summary>
-          <p>A bump centred at μ with width σ gives each spot x a closeness</p>
+          <p>A bump centered at μ with width σ gives each spot x a closeness</p>
           <p class="math">h = exp(−‖x − μ‖² / (2σ²))</p>
           <p>which is Aggarwal's eq. 6.1 (he calls σ the bandwidth). With two bumps, a spot becomes the pair (h_A, h_B), and the output is the perceptron's score w_A·h_A + w_B·h_B + b: cozy above 0, chilly below 0, and exactly 0 (on the border) counted as a mistake. With one bump, the border is where h_A = −b/w_A. When that cutoff lies between 0 and 1 it's a circle around μ, with cozy inside if the pull w_A is positive and outside if it's negative; otherwise there's no border in the room at all, and every spot gets the same answer. Aggarwal puts the idea this way: the hidden layer takes points “in which the class structure might not be linearly separable, and transforms them into a new space that is (often) linearly separable.”</p>
         </details>
@@ -202,7 +202,7 @@ const GS = 120, gx = (v: number) => 6 + v * (GS - 12), gy = (v: number) => GS - 
         </details>
         <details class="deep">
           <summary>Choosing the bumps</summary>
-          <p>In this toy you place the bumps by hand. Aggarwal's 1st-edition slides give the usual recipes: “The prototypes can be sampled from data or can be centroids of clusters,” learned without the labels, and then the output layer is trained with them. Broomhead and Lowe spread their centres evenly or picked a subset of the training points; John Moody and Christian Darken (1989) trained their “locally-tuned processing units” with a faster hybrid of self-organized and supervised learning. Putting a bump on every training point is possible too (Toy 6.2 does it on a line), and it ties RBF networks to kernel methods such as kernel support vector machines (Aggarwal §6.4).</p>
+          <p>In this toy you place the bumps by hand. Aggarwal's 1st-edition slides give the usual recipes: “The prototypes can be sampled from data or can be centroids of clusters,” learned without the labels, and then the output layer is trained with them. Broomhead and Lowe spread their centers evenly or picked a subset of the training points; John Moody and Christian Darken (1989) trained their “locally-tuned processing units” with a faster hybrid of self-organized and supervised learning. Putting a bump on every training point is possible too (Toy 6.2 does it on a line), and it ties RBF networks to kernel methods such as kernel support vector machines (Aggarwal §6.4).</p>
           <p>Compared with Toy 1.8's network: there, each hidden unit scored a spot along a straight line and squeezed that score with tanh into a smooth reading between −1 and 1, so its reading changed across a line (and stayed the same along it). Here each hidden unit's answer changes with distance from a point, the same in every direction. Both are hidden layers that move the data somewhere a straight cut works. Jooyoung Park and Irwin Sandberg proved in 1991 that RBF networks with enough bumps (even all of one width) can approximate a wide class of functions as closely as you like, much as other one-hidden-layer networks can.</p>
         </details>
         <details class="deep">
@@ -240,7 +240,7 @@ const GS = 120, gx = (v: number) => 6 + v * (GS - 12), gy = (v: number) => GS - 
         <div class="label">
           <p class="k"><b>From Rummage's history drawer</b> · 1988</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A network borrowed from map-makers.</h2>
-          <p style="margin-top:8px">In 1988 David Broomhead and David Lowe, at the Royal Signals and Radar Establishment in Malvern, England, noticed that a trick numerical analysts used for filling in between scattered measurements, adding up radial basis functions (Toy 6.2 has that story), had the shape of a layered network. They drew it that way: one hidden unit for each centre. Their network had a property they prized: learning “is equivalent to the solution of a set of linear equations,” so it had “a guaranteed learning rule.”</p>
+          <p style="margin-top:8px">In 1988 David Broomhead and David Lowe, at the Royal Signals and Radar Establishment in Malvern, England, noticed that a trick numerical analysts used for filling in between scattered measurements, adding up radial basis functions (Toy 6.2 has that story), had the shape of a layered network. They drew it that way: one hidden unit for each center. Their network had a property they prized: learning “is equivalent to the solution of a set of linear equations,” so it had “a guaranteed learning rule.”</p>
           <p>They tested it on the puzzle from Toy 1.8, exclusive-or, “a classic example of a logic function that cannot be represented by a linear perceptron.” First they put a bump on each of the four corners. Then they tried “just two radial basis function centers”, on opposite corners, the two where exclusive-or says no. On their own, the two bumps' sum “does not reproduce the required qualitative details of the exclusive-OR function.” Adding a constant at the output, a bias like Siggy's mood, let the whole surface be “floated” to the right level, and two bumps were enough. They found their weights by solving equations; Siggy's cut learns by being nudged after each mistake.</p>
         </div>
       </div>

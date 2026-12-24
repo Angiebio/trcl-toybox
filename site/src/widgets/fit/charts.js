@@ -160,7 +160,7 @@ export function drawLeash(svg, { two, kind, w, budget }) {
   svg.replaceChildren();
   const S = 200, pad = 14;
   const [b1, b2] = two.ols;
-  // centred between the origin and the no-leash best, big enough that the widest leash shape (the
+  // centered between the origin and the no-leash best, big enough that the widest leash shape (the
   // diamond whose corners sit at ±(|b1| + |b2|)) fits whole
   const c = [b1 / 2, b2 / 2];
   const half = 1.08 * (Math.abs(b1) + Math.abs(b2) + Math.max(Math.abs(c[0]), Math.abs(c[1]))) || 1;
@@ -242,7 +242,7 @@ export function drawGauge(svg, { value, marks = [], max = 1e16, height = 90 }) {
   // where the fit is now: a bold line across the bar (an arrow past the end if it's off the scale)
   el("line", { class: "gg-now", x1: X(shown), x2: X(shown), y1: barY - 2, y2: barY + barH + 2 }, svg);
   if (!(value <= max)) el("path", { class: "gg-needle", d: `M${W - pad.r + 2} ${barY + 4}L${W - pad.r + 10} ${barY + barH / 2}L${W - pad.r + 2} ${barY + barH - 4}Z` }, svg);
-  el("text", { x: pad.l, y: height - 6 }, g, "shakier \u2192 (each labelled mark is 100\u00d7 the last)");
+  el("text", { x: pad.l, y: height - 6 }, g, "shakier \u2192 (each labeled mark is 100\u00d7 the last)");
 }
 
 /**

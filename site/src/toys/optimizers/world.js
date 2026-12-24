@@ -22,8 +22,8 @@ export const hillOf = (key) => {
 };
 
 // Six racers, each with one fixed setting (learning rate, and keep = how much old speed or old
-// steepness it remembers), chosen by hand once so that each finishes most races. A letter, a colour
-// and a dash pattern each, so the race reads without colour too.
+// steepness it remembers), chosen by hand once so that each finishes most races. A letter, a color
+// and a dash pattern each, so the race reads without color too.
 export const RACERS = [
   { key: "plain", token: "GD", name: "Plain gradient descent", short: "Plain", family: "plain", color: "#4a0873", dash: null,
     settings: "learning rate 0.3", make: () => plain({ rate: 0.3 }) },

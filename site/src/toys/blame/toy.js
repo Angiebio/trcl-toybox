@@ -1,6 +1,6 @@
 // toy.js · the bench for Toy 2.1, "Pass the Blame": tap a step, nudge it, pass the blame back.
 // v0.2 · 23DEC2026 · Flame Johnson
-//   v0.2 (reviews/blame-v1/): each factor in the written-out multiplication is labelled by its
+//   v0.2 (reviews/blame-v1/): each factor in the written-out multiplication is labeled by its
 //   arrow (from → to) and shown to four significant figures, so multiplying what's on screen gives
 //   what's on screen; the two-roads relay says "slope" (it has no ouch); a way into the challenge.
 //

@@ -40,7 +40,7 @@ describe("the diary", () => {
 });
 
 describe("what training does (the numbers the page states)", () => {
-  it("on the first random start, every word finds a same-group nearest neighbour by pass 100", () => {
+  it("on the first random start, every word finds a same-group nearest neighbor by pass 100", () => {
     expect(f.startSame).toBeLessThan(DIARY_WORDS / 2);
     expect(f.allBy).not.toBeNull();
     expect(f.allBy).toBeLessThanOrEqual(100);

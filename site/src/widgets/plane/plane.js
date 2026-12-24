@@ -15,7 +15,7 @@
 // v0.2 · 23DEC2026 · Flame Johnson (plane builder)
 //   v0.2 (batch 2, Chapter 3): more than two kinds (class 2 is a green triangle); exact region
 //   polygons from model.regions(); maps with no wash at all (model.wash === false, for the
-//   autoencoder); more overlay marks (seg, ring, dot, poly, an optional cls on each); a coloured
+//   autoencoder); more overlay marks (seg, ring, dot, poly, an optional cls on each); a colored
 //   boundary (model.edgeClass); unlabeled points (model.unlabeled); a "probe" brush that reads the
 //   map without adding a point; a "grab" event when a drag starts; an "arrow" mark; and a keyboard
 //   drag (G picks up the point nearest the cursor, the arrows carry it, G or Enter puts it down:
@@ -317,7 +317,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
         }).join("");
         if (d) el("path", { d, class: cls("ov-path") }, L.overlays);
       } else if (o.kind === "image") {
-        // v0.3: a small picture centred on a spot (a landmark: the radiator, the window)
+        // v0.3: a small picture centered on a spot (a landmark: the radiator, the window)
         const [x, y] = toSvg(o.at), sz = o.size ?? 40;
         el("image", { href: o.href, x: x - sz / 2, y: y - sz / 2, width: sz, height: sz, class: cls("ov-image") }, L.overlays);
       } else if (o.kind === "text") {
@@ -588,7 +588,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     if (k >= 0) {
       S.drag = { kind: "knob", index: k, moved: false };
     } else if (hd >= 0) {
-      // v0.3: a handle (a bump's centre) is grabbed before any point under it
+      // v0.3: a handle (a bump's center) is grabbed before any point under it
       S.drag = { kind: "handle", index: hd, moved: false };
       emit("handle", { index: hd, grab: true });
     } else if (S.brush === "probe") {

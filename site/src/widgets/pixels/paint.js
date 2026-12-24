@@ -4,7 +4,7 @@
 //
 // Practical: paintGrid(canvas, grid, opts) fills the canvas with one square per cell.
 //   opts.max      the value that means full ink (1 for a drawing, 16 for UCI counts)
-//   opts.signed   colour negatives cool and positives warm (weights, filters, differences)
+//   opts.signed   color negatives cool and positives warm (weights, filters, differences)
 //   opts.gamma    below 1 lifts faint values so small patterns show (alpha = (|v| / max) ^ gamma)
 //   opts.numbers  write each cell's value in it (the "64 numbers" view), rounded
 //   opts.lines    thin lines between cells; opts.major: a heavier line every n cells
@@ -15,7 +15,7 @@
 //   opts.hatch    (c, r) => true (or "lines") to hatch a square in lilac (say, never looked at), or
 //                 "dots" for a pale dotted square (say, pretend paper around the edge: padding)
 //   A value that is NaN is left as plain paper with no number: "not worked out yet".
-// The colours come from the lab notebook (global.css): purple ink on paper, the warm orange and
+// The colors come from the lab notebook (global.css): purple ink on paper, the warm orange and
 // cool lilac of Siggy's glow for signed values.
 //
 // Philosophical: the same numbers, three ways (a drawing, a coarse grid, a list), is the whole

@@ -11,7 +11,7 @@
 //                                        named by `name` (riders: "none" hides the dots on curves)
 //   A dot past the top or bottom is drawn at the edge, hollow (sample.js pin), never clipped away.
 //
-// Practical: createCurves(svg, options) draws one or more labelled functions on an SVG, with a
+// Practical: createCurves(svg, options) draws one or more labeled functions on an SVG, with a
 // draggable input (drag anywhere on the plot along the x-axis, by finger, mouse or pen; or focus
 // it and use the arrow keys, since it is an ARIA slider), the output dot, the tangent there, the
 // flat spots of the active curve shaded, and small arrows where a curve leaves the plot.

@@ -5,10 +5,10 @@
 // person, so "I" is in every line; "I", "the", "a", "and", "in", "on" and "up" are left out as
 // little words that keep company with everything (real word2vec thins out very common words for a
 // similar reason: Mikolov et al. 2013b, fact W5). What's left is 21 words in three kinds of line:
-// meals, play and naps. The groups (and their colours and shapes) are ours, for the picture; the
+// meals, play and naps. The groups (and their colors and shapes) are ours, for the picture; the
 // model is never told them. The made-up word "blorp" has no lines until the learner writes some.
 //
-// The challenge's three jobs ask for blorp's three nearest neighbours (by cosine) to all be from
+// The challenge's three jobs ask for blorp's three nearest neighbors (by cosine) to all be from
 // one group, and for blorp to have at least one line of that kind: the company you gave it, and
 // the place it landed, have to agree. Blorp starts at the very middle, with no direction, so
 // nothing counts until training has moved it.
@@ -71,9 +71,9 @@ export const BLORP_LINES = [
 export const MAX_BLORP_LINES = 6;
 
 export const JOBS = [
-  { key: "meal", name: "Among the meals", want: "blorp's three nearest neighbours are all meal words, and it has a meal line" },
-  { key: "play", name: "Among the play words", want: "blorp's three nearest neighbours are all play words, and it has a play line" },
-  { key: "nap", name: "Among the naps", want: "blorp's three nearest neighbours are all nap words, and it has a nap line" },
+  { key: "meal", name: "Among the meals", want: "blorp's three nearest neighbors are all meal words, and it has a meal line" },
+  { key: "play", name: "Among the play words", want: "blorp's three nearest neighbors are all play words, and it has a play line" },
+  { key: "nap", name: "Among the naps", want: "blorp's three nearest neighbors are all nap words, and it has a nap line" },
 ];
 
 export function newSession(seed = SETTINGS.seed, extra = []) {
@@ -91,7 +91,7 @@ export function jobsNow(m, lineKeys) {
   return KINDS.filter((g) => kinds.has(g) && near.every((n) => groupOf(n.i) === g));
 }
 
-/** How many diary words have a nearest neighbour (by cosine) from their own group. */
+/** How many diary words have a nearest neighbor (by cosine) from their own group. */
 export function sameGroupCount(m) {
   let n = 0;
   for (let i = 0; i < DIARY_WORDS; i++) {

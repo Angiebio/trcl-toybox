@@ -5,7 +5,7 @@
     "model": "google/gemini-nano-banana-2.1",
     "date": "2026-12-24T00:08:33+00:00",
     "cost_usd": 0.041538,
-    "prompt": "A single object drawing: a small silver laser-pointer pen, its thin red beam ending in one bright glowing red dot with a soft red halo. Friendly, simple, readable at small size. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image."
+    "prompt": "A single object drawing: a small silver laser-pointer pen, its thin red beam ending in one bright glowing red dot with a soft red halo. Friendly, simple, readable at small size. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and colored pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colors, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image."
   },
   {
     "file": "thing-yarn.webp",
@@ -13,7 +13,7 @@
     "model": "google/gemini-nano-banana-2.1",
     "date": "2026-12-24T00:08:44+00:00",
     "cost_usd": 0.0388305,
-    "prompt": "A single object drawing: a round ball of soft teal-blue wool yarn with one loose strand trailing out in a lazy curl. Friendly, simple, readable at small size. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image."
+    "prompt": "A single object drawing: a round ball of soft teal-blue wool yarn with one loose strand trailing out in a lazy curl. Friendly, simple, readable at small size. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and colored pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colors, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image."
   },
   {
     "file": "thing-box.webp",
@@ -21,6 +21,6 @@
     "model": "google/gemini-nano-banana-2.1",
     "date": "2026-12-24T00:08:51+00:00",
     "cost_usd": 0.0388575,
-    "prompt": "A single object drawing: an empty open cardboard box with its flaps up, seen from a three-quarter view, the kind every cat wants to sit in. Plain brown cardboard with no printing, labels or tape markings. Friendly, simple, readable at small size. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image."
+    "prompt": "A single object drawing: an empty open cardboard box with its flaps up, seen from a three-quarter view, the kind every cat wants to sit in. Plain brown cardboard with no printing, labels or tape markings. Friendly, simple, readable at small size. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and colored pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colors, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image."
   }
 ]

@@ -100,7 +100,7 @@ function paintPile() {
   pileCanvas.setAttribute("aria-label", `The lesson pile: ${state.count} real handwritten ${state.digit}s. Lesson ${state.picked + 1} is picked.`);
 }
 const gridOf = (vals) => { const g = createGrid(SIDE, SIDE); g.v.set(vals); return g; };
-// One fixed colour scale for the tiles (full colour at a link of ±TILE_MAX), so the tiny random
+// One fixed color scale for the tiles (full color at a link of ±TILE_MAX), so the tiny random
 // links before studying really do look nearly blank, and you can watch them grow (the reviews).
 const TILE_MAX = 0.6;
 function paintTiles() {
@@ -175,8 +175,8 @@ function render() {
   // the tiles
   paintTiles();
   need("#tiles-cap").textContent = state.studied
-    ? `After studying ${state.count} ${state.digit}s. Full colour is a link of ±${TILE_MAX} or more.`
-    : `Before studying: the links are tiny and random (about ±0.01), so on this scale, where full colour is ±${TILE_MAX}, the tiles are nearly blank.`;
+    ? `After studying ${state.count} ${state.digit}s. Full color is a link of ±${TILE_MAX} or more.`
+    : `Before studying: the links are tiny and random (about ±0.01), so on this scale, where full color is ±${TILE_MAX}, the tiles are nearly blank.`;
 
   // the gallery
   const gal = need("#gallery");

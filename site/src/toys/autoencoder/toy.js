@@ -79,7 +79,7 @@ function render() {
   m.points = pts;
   const P = pts.length >= 2 ? pearson(pts) : null;
   const W = pts.length >= 2 ? worst(m.ae, pts) : null;
-  // Pearson's line, labelled a little way down-left of the middle, off to its upper-left side
+  // Pearson's line, labeled a little way down-left of the middle, off to its upper-left side
   const lab = P ? (() => { const s = Math.sign(P.dir[0]) || 1, u = [s * P.dir[0], s * P.dir[1]];
     const q = [P.mean[0] - 0.22 * u[0] - 0.06 * u[1], P.mean[1] - 0.22 * u[1] + 0.06 * u[0]];
     return [Math.min(0.95, Math.max(0.05, q[0])), Math.min(0.95, Math.max(0.05, q[1]))]; })() : null;

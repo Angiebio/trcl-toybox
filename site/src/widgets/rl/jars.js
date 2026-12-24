@@ -14,7 +14,7 @@
 // bouncing and the jar doesn't wiggle.
 //
 // Philosophical: the jars are the world and the bars are her mind. A learner should always be
-// able to tell which is which, and to read either one without colour.
+// able to tell which is which, and to read either one without color.
 
 import { calm } from "./clock.js";
 
