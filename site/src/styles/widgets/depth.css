@@ -1,0 +1,120 @@
+/* styles/widgets/depth.css · Toy 4.1, "Why Go Deep?": the zigzag plot, the paper strip, the pegs,
+   the network picture and the bill.
+   v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+
+   Practical: dp-* is the plot and the stage (view.js draws the SVG; these color it), dn-* the
+   network picture, d1-* the page's own pieces (goal card, bill, guess). The zigzag is purple ink;
+   a jiggled zigzag is orange over the exact one in faint purple; the wide layer's target is a
+   dashed lilac line, so nothing is told apart by color alone.
+
+   Philosophical: graph paper, a pencil line, a strip of real paper with its creases. The toy is a
+   page from a notebook where someone folded a number line and wrote down what happened. */
+
+.dp-stage { display: block; }
+.dp-plotwrap { position: relative; width: 100%; margin: 0 auto; }
+.dp-plot { display: block; width: 100%; height: auto; overflow: visible; -webkit-user-select: none; user-select: none; }
+.bench[data-view="wide"] .dp-plot { cursor: pointer; }
+.dp-axes .dp-grid { stroke: rgba(155, 125, 173, 0.22); stroke-width: 1; }
+.dp-axes .dp-zero { stroke: var(--lilac); stroke-width: 1.2; }
+.dp-frame { fill: none; stroke: var(--hair); stroke-width: 1; }
+.dp-tick { font: 400 11px var(--mono); fill: var(--ink-soft); }
+.dp-label { font: 700 10.5px var(--mono); fill: var(--purple); }
+.dp-crease { stroke: var(--green-lg); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.dp-main { fill: none; stroke: var(--purple); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.dp-ghost { fill: none; stroke: var(--lilac); stroke-width: 1.4; opacity: 0.55; stroke-linejoin: round; }
+.dp-faint { fill: none; stroke: #7a5c8e; stroke-width: 2; stroke-dasharray: 7 5; stroke-linejoin: round; }
+.bench[data-view="wide"] .dp-main { stroke: var(--orange-lg); stroke-width: 2.8; }
+.bench[data-jiggled="true"] .dp-main { stroke: var(--orange-lg); }
+.dp-paper { fill: #fffdf8; stroke: var(--lilac); stroke-width: 1; }
+.dp-creases { stroke: var(--purple); stroke-width: 1; opacity: 0.7; }
+
+/* the pegs: eight buttons, each sitting under its spot on the graph (left is set by toy.js) */
+.dp-pegs { position: relative; height: 42px; margin-top: 2px; }
+.dp-pegs[hidden] { display: none; }
+.dp-peg { position: absolute; top: 0; transform: translateX(-50%); width: 34px; height: 40px; padding: 0; border: 1.5px solid var(--purple); background: #fff; color: var(--purple); font: 700 11px var(--mono); cursor: pointer; display: grid; place-items: center; line-height: 1; }
+.dp-peg::before { content: ""; display: block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--purple); background: #fff; margin-bottom: 2px; }
+.dp-peg[aria-pressed="true"] { background: var(--purple); color: #fff; }
+.dp-peg[aria-pressed="true"]::before { background: var(--orange); border-color: #fff; }
+.dp-peg[data-idle="true"]::before { background: #fff; border-style: dashed; border-color: var(--orange); }
+.dp-peg:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; z-index: 1; }
+
+.dp-foot { margin-top: 6px; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.dp-mode { font: 700 12.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--purple); }
+.dp-counts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 0; padding: 0; list-style: none; }
+.dp-counts li { font: 400 13px var(--mono); color: var(--ink-soft); }
+.dp-foot .dp-counts b { font: 800 19px var(--sans); color: var(--purple); margin-right: 4px; letter-spacing: -0.01em; }
+.dp-verdict { margin: 4px 0 0; font-size: 14.5px; line-height: 1.4; color: var(--ink); }
+.dp-verdict[data-ok="true"] { color: var(--green-ink); font-weight: 650; }
+.dp-track { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; font: 400 13px var(--mono); color: var(--ink-soft); }
+.dp-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1.5px solid var(--hair); color: var(--ink-soft); font: 600 12.5px var(--sans); }
+.dp-chip i { font-style: normal; font-weight: 900; }
+.dp-chip i::before { content: "\00b7"; }
+.dp-chip[data-done="true"] { border-color: var(--green-lg); color: var(--green-ink); }
+.dp-chip[data-done="true"] i::before { content: "\2713"; }
+.dp-track b { color: var(--purple); }
+
+/* the bench's controls */
+.d1-buttons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
+.d1-buttons output { font: 700 15px var(--mono); color: var(--purple); }
+.d1-hint { margin: 6px 0 0; font-size: 14.5px; color: var(--ink-soft); line-height: 1.45; }
+.d1-check { display: flex; align-items: center; gap: 8px; font-weight: 650; color: var(--purple); margin-top: 4px; }
+.d1-check input { width: 20px; height: 20px; accent-color: var(--purple); }
+
+.dn-wire { stroke: var(--lilac); stroke-width: 1.3; opacity: 0.7; }
+.dn-node { fill: #fff; stroke: var(--purple); stroke-width: 2; }
+.dn-off { fill: none; stroke: var(--lilac); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.dn-bend { fill: none; stroke: var(--orange-lg); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.dn-end { fill: var(--lilac-pale); stroke: var(--purple); stroke-width: 1.5; }
+.dn-end-t { font: 700 11px var(--mono); fill: var(--purple); }
+.d1-net svg { display: block; width: 100%; height: auto; max-height: 170px; }
+
+/* the bill */
+.d1-bill { width: 100%; border-collapse: collapse; margin-top: 6px; font: 400 14px var(--mono); }
+.d1-bill th { font: 700 12px var(--mono); text-align: right; color: var(--purple); padding: 4px 6px; border-bottom: 1.5px solid var(--purple); vertical-align: bottom; }
+.d1-bill td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--hair); color: var(--ink); }
+.d1-bill th:first-child, .d1-bill td:first-child { text-align: left; }
+.d1-bill tr[data-here="true"] td { background: var(--lilac-pale); font-weight: 700; color: var(--purple); }
+.d1-bill td.d1-win { color: var(--green-ink); font-weight: 700; }
+.d1-billwrap { overflow-x: auto; }
+
+/* the goal card's two little zigzags */
+.d1-goal-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
+.d1-goal-pics figure { margin: 0; }
+.d1-goal-pics svg { display: block; width: 100%; max-width: 150px; height: auto; }
+.d1-goal-pics figcaption { font: 400 12px/1.35 var(--mono); color: var(--ink-soft); margin-top: 4px; }
+.d1-goal-pics figcaption b { color: var(--purple); }
+.d1-goal-note { margin: 0; font: 400 13px/1.45 var(--sans); color: var(--ink); max-width: 320px; }
+
+/* "Your turn": the row numbers and the prediction */
+.d1-num { font: 800 30px/1 var(--sans); color: var(--lilac); text-align: center; }
+.d1-guess { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.d1-guess input { width: 9em; font: 700 16px var(--mono); padding: 8px 10px; border: 1.5px solid var(--purple); color: var(--purple); background: #fff; }
+.d1-guess .btn { padding: 9px 16px; }
+.d1-guess-out { margin: 6px 0 0; font-size: 14.5px; }
+.d1-guess-out[data-ok="true"] { color: var(--green-ink); font-weight: 650; }
+.d1-survey { width: 100%; border-collapse: collapse; font: 400 14px var(--mono); margin: 8px 0; }
+.d1-survey th, .d1-survey td { text-align: right; padding: 3px 8px; border-bottom: 1px solid var(--hair); }
+.d1-survey th:first-child, .d1-survey td:first-child { text-align: left; }
+.d1-survey th { color: var(--purple); border-bottom: 1.5px solid var(--purple); font-size: 12.5px; }
+
+@media (max-width: 960px) {
+  .stage.dp-stage { display: block; padding: 6px 8px; }
+  /* the plot's height decides its width on a phone, so the stage stays short enough to pin */
+  .dp-plotwrap { width: min(100%, calc(min(25vh, 215px) * 360 / 236)); }
+  .dp-foot .dp-counts b { font-size: 17px; }
+  .dp-mode { display: none; }
+  .dp-long { display: none; }
+  .bench[data-view="deep"] .dp-verdict { display: none; }
+  .dp-track > span:first-child { display: none; }
+  .dp-foot { margin-top: 2px; padding-top: 4px; }
+}
+@media (max-width: 560px) {
+  .dp-peg { width: 30px; height: 36px; font-size: 10px; }
+  .dp-pegs { height: 38px; }
+  .dp-counts { gap: 2px 12px; }
+  .dp-counts li { font-size: 12px; }
+  .dp-chip { padding: 1px 6px; font-size: 11.5px; }
+  .dp-track { gap: 4px 6px; margin-top: 4px; }
+}
+html.instructor .dp-plotwrap { max-width: 760px; }
+html.instructor .dp-foot .dp-counts b { font-size: 26px; }
