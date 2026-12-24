@@ -12,7 +12,8 @@
 //   opts.format   how opts.numbers writes a value (default: rounded to a whole number)
 //   opts.outline  boxes to draw over the cells: [{ c0, r0, c1, r1, color, width, dash }], corners
 //                 inclusive, in cells (a filter's window, the map square it made)
-//   opts.hatch    (c, r) => true for squares to cross-hatch in lilac (padding, squares never visited)
+//   opts.hatch    (c, r) => true (or "lines") to hatch a square in lilac (say, never looked at), or
+//                 "dots" for a pale dotted square (say, pretend paper around the edge: padding)
 //   A value that is NaN is left as plain paper with no number: "not worked out yet".
 // The colours come from the lab notebook (global.css): purple ink on paper, the warm orange and
 // cool lilac of Siggy's glow for signed values.
@@ -39,8 +40,15 @@ export function paintGrid(canvas, grid, {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const x = v[r * cols + c];
-      if (hatch && hatch(c, r)) {
-        // cross-hatching: thin lilac diagonals, like a margin someone shaded in pencil
+      const h = hatch ? hatch(c, r) : false;
+      if (h === "dots") {
+        // pretend paper: a pale square with a few pencil dots, there but not part of the picture
+        ctx.fillStyle = "rgba(236,228,241,0.75)"; ctx.fillRect(c * cell + 0.5, r * cell + 0.5, cell, cell);
+        ctx.fillStyle = "rgba(155,125,173,0.7)";
+        const d = Math.max(1, cell / 10);
+        for (const [fx, fy] of [[0.3, 0.3], [0.7, 0.7], [0.7, 0.3], [0.3, 0.7]]) ctx.fillRect(c * cell + fx * cell, r * cell + fy * cell, d, d);
+      } else if (h) {
+        // hatching: thin lilac diagonals, like a margin someone shaded in pencil
         ctx.save();
         ctx.beginPath(); ctx.rect(c * cell + 0.5, r * cell + 0.5, cell, cell); ctx.clip();
         ctx.fillStyle = "rgba(236,228,241,0.9)"; ctx.fillRect(c * cell + 0.5, r * cell + 0.5, cell, cell);

@@ -93,6 +93,33 @@
 .cv-row .check { font-size: 26px; font-weight: 900; text-align: center; color: var(--ink-soft); }
 .cv-row[data-right="true"] .check { color: var(--green-lg); }
 
+/* ---------- 9.2: the padded picture, the hidden map, the rounds ---------- */
+.cv2-pair { display: flex; align-items: flex-end; justify-content: center; gap: 10px; min-height: 120px; }
+.cv2-canvas { image-rendering: pixelated; cursor: default; height: auto; }
+.cv2-hold { display: flex; align-items: center; justify-content: center; border: 1.5px dashed var(--lilac); background: var(--paper); font: 900 44px var(--sans); color: rgba(74, 8, 115, 0.28); }
+.cv2-row { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 44px; }
+.cv2-lab { font-weight: 650; font-size: 15.5px; color: var(--purple); }
+.cv2-round { font-weight: 800; color: var(--purple); font-size: 17px; }
+.cv2-guess { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; }
+.cv2-guess label { font-weight: 650; color: var(--purple); }
+.cv2-guess input { width: 76px; font: 800 20px var(--mono); padding: 6px 8px; border: 1.5px solid var(--purple); color: var(--purple); background: #fff; }
+.cv2-guess input:disabled { opacity: .6; }
+.cv2-result { margin-top: 10px; font-weight: 700; color: var(--orange-lg); }
+.cv2-result[data-right="true"] { color: var(--green-ink); }
+.cv2-result:empty { display: none; }
+.cv2-after { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; font-size: 15.5px; }
+.cv2-rule { font: 400 15px/1.6 var(--mono); color: var(--ink); margin-top: 6px; }
+.cv2-goal { max-width: 360px; }
+.cv2-goal-pics { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.cv2-goal-pics svg { width: 132px; height: 132px; display: block; }
+.cv2-goal-pics .sq { fill: var(--paper); stroke: rgba(155, 125, 173, 0.55); stroke-width: 0.05; }
+.cv2-goal-pics .pad { fill: rgba(236, 228, 241, 0.9); stroke: rgba(155, 125, 173, 0.55); stroke-width: 0.05; stroke-dasharray: 0.15 0.12; }
+.cv2-goal-pics .win { fill: none; stroke: #cf690f; stroke-width: 0.28; }
+.cv2-goal-pics .ghost { fill: none; stroke: #cf690f; stroke-width: 0.16; stroke-dasharray: 0.4 0.3; }
+.cv2-goal-arrow { font: 700 24px var(--sans); color: var(--ink-soft); }
+.cv2-goal-q { display: flex; align-items: center; justify-content: center; width: 72px; height: 72px; border: 1.5px dashed var(--lilac); font: 900 44px var(--sans); color: var(--orange-lg); background: var(--paper); }
+.cv2-goal-note { font: 400 13px/1.45 var(--mono); color: var(--ink-soft); }
+
 /* ---------- phones and tablets: the stage stays pinned while you scroll the panel ---------- */
 @media (max-width: 960px) {
   .stage.cv-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 10px; }
@@ -106,7 +133,9 @@
   .cv-foot > .k { font-size: 12.5px; }
   .cv-chip { font-size: 12px; padding: 3px 8px; }
   .cv-legend { display: none; }
-  .cv1-goal { max-width: none; }
+  .cv1-goal, .cv2-goal { max-width: none; }
+  .cv2-pair { gap: 6px; min-height: 0; }
+  .cv2-hold { font-size: 32px; }
 }
 @media (max-width: 560px) {
   .cv1-filter { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -119,6 +148,8 @@
   .cv1-probe canvas:first-child, .cv1-probe canvas:last-child { width: 56px; }
   .cv1-goal-pics svg { width: 112px; height: 112px; }
   .cv-hide-phone { display: none; }
+  .cv2-row { grid-template-columns: 76px minmax(0, 1fr); gap: 8px; }
+  .cv2-row .acts span { padding: 7px 11px; }
 }
 
 /* ---------- instructor view: bigger squares for the projector ---------- */
