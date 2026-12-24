@@ -1,0 +1,32 @@
+[
+  {
+    "tool": "codex exec",
+    "seconds": 257,
+    "tokens": "72,441",
+    "label": "technical-gpt",
+    "model": "codex default",
+    "date": "2026-12-23 22:47"
+  },
+  {
+    "label": "FAILED",
+    "model": "?",
+    "tool": "?",
+    "seconds": 0,
+    "error": "idual quota reached. Please upgrade your subscription to increase your limits. Resets in 111h6m34s.\nAGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 111h6m34s.\",\"status\":\"RESOURCE_EXHAUSTED\",\"error_code\":429,\"code_kind\":\"http\",\"retryable\":true,\"error_id\":\"100a93f0-2f95-4f32-bb84-963132d5f35b-7\"}\n",
+    "date": "2026-12-23 22:47"
+  },
+  {
+    "label": "naive-nursing",
+    "model": "gemini-4-hydrogen-low",
+    "tool": "agy -p",
+    "seconds": 16,
+    "date": "2026-12-23 22:47"
+  },
+  {
+    "label": "naive-teen",
+    "model": "gemini-4-hydrogen-low",
+    "tool": "agy -p",
+    "seconds": 16,
+    "date": "2026-12-23 22:47"
+  }
+]
