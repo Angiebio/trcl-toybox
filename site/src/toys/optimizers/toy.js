@@ -1,4 +1,9 @@
 // toy.js · the bench for "The Optimizer Race": a hill and a start in, six racers and a winner out.
+// v0.4 · 24DEC2026 · Flame Johnson
+//   v0.4 (a 14-year-old's "I can't tell when I've won"): every race on "Your turn" and in free play ends
+//   with a verdict in #challenge-status, which lib/tour.js shows in the pinned stage: "Plain wins, but
+//   this race doesn't count: pick a hill yourself, or tap a new start." / "✓ Trophy: Plain wins! 1 of
+//   4." The big "Plain wins!" is green only when the race counts.
 // v0.3 · 24DEC2026 · Flame Johnson
 //   v0.3 (reviews/optimizers-gemini/): before a race the six tokens wait on a starting grid beside
 //   the paw print instead of in one stack (only the top token, Ad, showed, and it hid the paw print); every
@@ -24,6 +29,7 @@ import { STEPS, SHOW_ALL } from "./steps.js";
 import { createLandscape } from "../../widgets/landscape/view.js";
 import { drawRace } from "../../widgets/landscape/charts.js";
 import { createTour } from "../../lib/tour.js";
+import { andList, stillWords, say } from "../../widgets/landscape/say.js";
 
 const KEY = "trcl-toys:optimizers";
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -47,6 +53,7 @@ const state = {
   log: [],       // every race watched to the end: { hill, start, winner, mine }
   trophies: { plain: false, momentum: false, own: false, upset: false },
   scored: false, // has this race's ending been scored yet?
+  news: [],      // trophies first won by the race on screen, for its verdict
 };
 
 const bench = need("[data-bench]");
@@ -67,6 +74,7 @@ function fresh() {
   state.end = ends.every((e) => e !== null) ? Math.min(RULES.maxSteps, Math.max(...ends) + 5) : RULES.maxSteps;
   state.t = 0;
   state.scored = false;
+  state.news = [];
 }
 let timer = 0;
 function stop() { state.playing = false; clearTimeout(timer); }
@@ -78,7 +86,7 @@ function tick() {
   timer = setTimeout(tick, reducedMotion() ? 200 : Math.max(22, 200 - 9 * state.t));
 }
 function play() {
-  if (state.t >= state.end) { state.t = 0; state.scored = false; }
+  if (state.t >= state.end) { state.t = 0; state.scored = false; state.news = []; }
   state.playing = true;
   tick();
 }
@@ -149,6 +157,8 @@ function render() {
   st.textContent = !done ? (t === 0 ? "Ready at the paw print" : home.length ? `${racerOf(home[0].key).short} is home!` : "Racing\u2026")
     : winner ? `${racerOf(winner).short} wins!` : home.length ? "A tie!" : "No one settled";
   st.dataset.state = !done ? (t === 0 ? "ready" : "walking") : winner ? "arrived" : "tired";
+  // on "Your turn" and in free play, a win is green only when the race counts toward the trophies
+  st.dataset.verdict = (tour.mode === "free" || tour.step.id === "challenge") && done && winner && !counts(state) ? "short" : "";
 
   // the board
   for (const r of state.results) {
@@ -185,7 +195,7 @@ function render() {
       // a race she set up herself can earn a trophy
       const entry = { hill: state.hill, start: [...state.start], winner, mine: counts(state) };
       if (entry.mine) {
-        for (const k of trophiesFor(entry, state.log)) state.trophies[k] = true;
+        for (const k of trophiesFor(entry, state.log)) if (!state.trophies[k]) { state.trophies[k] = true; state.news.push(k); }
         tour.save({ trophies: state.trophies, ...(Object.values(state.trophies).every(Boolean) ? { solved: true } : {}) });
       }
       state.log.push(entry);
@@ -209,9 +219,28 @@ function render() {
   });
   need("#notes-count").textContent = `${got} of ${TROPHIES.length}`;
   const all = got === TROPHIES.length;
-  need("#challenge-status").textContent = all ? `All ${TROPHIES.length} trophies: no racer wins everywhere.` : `${got} of ${TROPHIES.length} trophies so far.${counts(state) ? "" : " Pick a hill or tap a start to make a race count."}`;
+  need("#challenge-status").textContent = verdict(got, all, done, winner);
   bench.dataset.solved = String(all);
   need("#found").hidden = !all;
+}
+
+// The sentence after every race (#challenge-status, which the tour mirrors into the pinned stage): did
+// it count, which trophy it won, and what's still to win. Only what trophiesFor() and the race decided.
+function verdict(got, all, done, winner) {
+  const t = state.t, h = hill();
+  const won = state.news.map((k) => TROPHIES.find((x) => x.key === k).name);
+  if (all) return won.length ? `\u2713 ${andList(won)}! All ${TROPHIES.length} trophies: no racer wins everywhere.` : `All ${TROPHIES.length} trophies: no racer wins everywhere.`;
+  const still = stillWords(TROPHIES, state.trophies, "win");
+  if (!counts(state)) {
+    if (done && t > 0) return `${winner ? `${racerOf(winner).short} wins` : "No single winner"}, but this race doesn't count: pick a hill yourself, or tap a new start, then Race.`;
+    return "The tour's race doesn't count: pick a hill yourself, or tap the map for a new start, then Race.";
+  }
+  if (!done || t === 0) return t ? `Racing on the ${h.name.toLowerCase()}\u2026` : "Press Race, or Skip to the end.";
+  if (won.length) return say(`\u2713 Trophy: ${andList(won)}!`, `${got} of ${TROPHIES.length}.`, still);
+  if (!winner) return say("No single winner this time, so no trophy.", still);
+  const fam = TROPHIES.find((x) => x.key === racerOf(winner).family);
+  return say(`${racerOf(winner).short} wins, but you already have \u201c${fam.name}\u201d.`,
+    !state.trophies.upset ? "An upset needs a new start that changes the winner on a hill you've seen raced." : "", still);
 }
 
 function card({ mode, step }) {
@@ -254,7 +283,7 @@ for (const input of $$('input[name="hill"]')) {
 need("#race-btn").addEventListener("click", () => { if (state.playing) { stop(); tour.draw(); } else play(); });
 need("#step-btn").addEventListener("click", () => {
   stop();
-  if (state.t >= state.end) { state.t = 0; state.scored = false; }
+  if (state.t >= state.end) { state.t = 0; state.scored = false; state.news = []; }
   state.t = Math.min(state.end, state.t + 1);
   tour.draw();
 });

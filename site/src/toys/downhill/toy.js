@@ -1,4 +1,10 @@
 // toy.js · the bench for "Downhill in the Fog": a learning rate in, a walk down a foggy hill out.
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3 (a 14-year-old's "I can't tell when I've won"): every walk on "Your turn" and in free play ends
+//   with a verdict in #challenge-status, which lib/tour.js shows in the pinned stage: "Not yet: 16 steps
+//   to her cushion. The challenge is 10 or fewer: try a bigger learning rate." The big status word
+//   says the count ("Home in 16 steps") and is green only when the walk meets the challenge; a walk on
+//   the tour's learning rate, or from somewhere else, says it doesn't count and why.
 // v0.2 · 23DEC2026 · Flame Johnson
 //   v0.2 (outside reviews): status words that tell the truth (passing over the cushion above the
 //   limit; off the edge and coming back below it); a decimal near the 60 g line; the reset scroll
@@ -17,6 +23,8 @@
 
 import { HILL, PAW, STEP_SIZES, RULES, NOTES, LIMIT, walkFrom, notesFor, sizeIndex } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
+import { search } from "./search.js";
+import { newsWords, stillWords, toward, say } from "../../widgets/landscape/say.js";
 import { CUSHION, WEIGH_INS } from "../litter.js";
 import { createLandscape } from "../../widgets/landscape/view.js";
 import { drawFit, drawSection } from "../../widgets/landscape/charts.js";
@@ -36,6 +44,9 @@ const fmt = (n, d = 0) => (n < 0 ? "\u2212" : "") + Math.abs(n).toLocaleString("
 const grams = (m) => (m < 100 ? fmt(m, 1) : fmt(m));
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const GREEN = "#47993a";
+// the learning rates that meet the challenge from the paw print (search.js walks every one), so a
+// "try a bigger/smaller learning rate" hint points the way that's known to work
+const WORKING = search().right;
 
 const state = {
   size: 0.05,
@@ -45,6 +56,7 @@ const state = {
   ghost: null,
   touched: false, // has the learner picked this learning rate herself since the last tour preset?
   notes: { timid: false, zigzag: false, flew: false, right: false },
+  news: [], // field notes first earned on the current walk, for its verdict
   playing: false,
 };
 
@@ -62,6 +74,7 @@ function fresh({ keepGhost = false } = {}) {
   if (keepGhost && state.walk && state.walk.path.length > 1) state.ghost = state.walk.path;
   else if (!keepGhost) state.ghost = null;
   state.walk = walkFrom(state.start, state.size);
+  state.news = [];
 }
 let timer = 0;
 function stop() { state.playing = false; clearTimeout(timer); }
@@ -115,9 +128,14 @@ function render() {
     flew: "Flew off the map!",
     tired: `Still walking at step ${RULES.maxSteps}`,
   };
+  // on "Your turn" and in free play, an arrival says its count, and is green only if it meets the challenge
+  const scoring = tour.mode === "free" || tour.step.id === "challenge";
+  const counted = state.touched && atPaw();
+  if (scoring && walk.status === "arrived" && state.size <= LIMIT) words.arrived = `Home in ${walk.arrivedAt} step${walk.arrivedAt === 1 ? "" : "s"}${walk.arrivedAt <= RULES.steps && counted ? "!" : ""}`;
   const st = need("#walk-status");
   st.textContent = words[walk.status];
   st.dataset.state = walk.status;
+  st.dataset.verdict = scoring && walk.status === "arrived" && !(counted && walk.arrivedAt <= RULES.steps) ? "short" : "";
   if (walk.status !== lastStatus && walk.done) {
     need("#announce").textContent =
       walk.status === "arrived" ? (state.size > LIMIT ? `Siggy passed over her cushion at step ${walk.t}, but at this learning rate she wouldn't stay.` : `Siggy reached her cushion in ${walk.t} steps.`)
@@ -163,7 +181,7 @@ function render() {
   // field notes: from the paw print, with a learning rate the learner chose
   if (state.touched && atPaw()) {
     const earned = notesFor(walk);
-    for (const n of NOTES) if (earned[n.key]) state.notes[n.key] = true;
+    for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; state.news.push(n.key); }
     if (Object.values(earned).some(Boolean)) tour.save({ notes: state.notes, ...(state.notes.right ? { solved: true } : {}) });
   }
   const got = NOTES.filter((n) => state.notes[n.key]).length;
@@ -182,11 +200,34 @@ function render() {
     c.setAttribute("aria-label", state.notes[n.key] ? "found" : "not yet");
   }
   need("#notes-count").textContent = `${got} of ${NOTES.length}`;
-  need("#challenge-status").textContent = state.notes.right
-    ? `Just right: on her cushion in ${RULES.steps} steps or fewer. ${got} of ${NOTES.length} field notes.`
-    : `${got} of ${NOTES.length} field notes so far.${!atPaw() ? " Field notes count from the paw print." : ""}`;
+  need("#challenge-status").textContent = verdict(got);
   bench.dataset.solved = String(state.notes.right);
   need("#found").hidden = !state.notes.right;
+}
+
+// The sentence after every walk (#challenge-status, which the tour mirrors into the pinned stage):
+// did it count, did it meet the challenge, and if not, which way to turn the knob. Only what the walk
+// and the toy's own search computed.
+function verdict(got) {
+  const walk = state.walk, t = walk.t, solved = state.notes.right;
+  const news = newsWords(state.news.filter((k) => k !== "right"), NOTES);
+  const tally = solved ? (stillWords(NOTES, state.notes) || `All ${NOTES.length} field notes.`) : "";
+  if (!atPaw()) return "Walks from here don't count: field notes count only from the paw print. Press Back to the paw print.";
+  if (!state.touched) return t ? "That walk used the tour's learning rate, so it doesn't count: move the slider to make it yours." : "Move the learning-rate slider to choose your own, then press Walk.";
+  if (!walk.done) return t ? `Walking at learning rate ${state.size}\u2026` : `Learning rate ${state.size}. Press Walk: her cushion in ${RULES.steps} steps or fewer.`;
+  if (walk.status === "arrived" && walk.arrivedAt <= RULES.steps) {
+    return state.news.includes("right")
+      ? say(`Just right: on her cushion in ${walk.arrivedAt} steps! That's the challenge.`, news, `${got} of ${NOTES.length} field notes.`)
+      : say(`On her cushion in ${walk.arrivedAt} steps: just right again.`, news, tally);
+  }
+  const what = walk.status === "arrived" ? (state.size > LIMIT ? `She passed over her cushion at step ${walk.arrivedAt}, but at this learning rate she wouldn't stay.` : `${walk.arrivedAt} steps to her cushion.`)
+    : walk.status === "flew" ? `She flew off the map at step ${t}.`
+    : `Still walking after ${t} steps.`;
+  if (solved) return say(what, news, tally);
+  const way = toward(state.size, WORKING);
+  const tryIt = way ? `Try a ${way} learning rate.` : "";
+  return say(`Not yet: ${what[0].toLowerCase()}${what.slice(1)}`,
+    walk.status === "arrived" && state.size <= LIMIT ? `The challenge is ${RULES.steps} or fewer${way ? `: try a ${way} learning rate.` : "."}` : tryIt, news);
 }
 
 // Siggy's face and words, where the walk decides them (the challenge and free play).

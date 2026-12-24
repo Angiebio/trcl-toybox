@@ -1,5 +1,11 @@
 // toy.js · the bench for "A Few at a Time": a batch size, a learning rate and whether it turns down
 // in; a wobbly walk, two arrows and a settling (or jittering) miss out.
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3 (a 14-year-old's "I can't tell when I've won"): every walk on "Your turn" and in free play ends
+//   with a verdict in #challenge-status, which lib/tour.js shows in the pinned stage: "Not yet: she
+//   hopped off her cushion at step 34. 2 of 3 checks. Try turning the rate down, or a new shuffle."
+//   A walk that fails no longer ends on a green "Finished"; walks on the tour's settings say they
+//   don't count.
 // v0.2 · 23DEC2026 · Flame Johnson
 //   v0.2 (outside reviews): the checklist only shows when it can score (the challenge and free
 //   play), so a tour demo never looks like a failed attempt (GPT); "first reached the cushion" is
@@ -17,6 +23,7 @@
 
 import { HILL, PAW, STEP_SIZES, BATCH_SIZES, RULES, walkFrom, settleCheck, lookedAt } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
+import { andList, say } from "../../widgets/landscape/say.js";
 import { CUSHION, CUSHION_MISS, WEIGH_INS } from "../litter.js";
 import { createLandscape } from "../../widgets/landscape/view.js";
 import { drawFit, drawTrace } from "../../widgets/landscape/charts.js";
@@ -41,6 +48,7 @@ const state = {
   start: [...PAW], walk: null, ghost: null,
   touched: false, // has the learner chosen these settings since the last tour preset?
   solved: false, playing: false,
+  fresh: false, // did the walk on screen just solve it? (its verdict is the win line)
 };
 
 const bench = need("[data-bench]");
@@ -54,6 +62,7 @@ const atPaw = () => Math.hypot(state.start[0] - PAW[0], state.start[1] - PAW[1])
 // ---------- walks ----------
 function fresh({ keepGhost = false } = {}) {
   stop();
+  state.fresh = false;
   state.ghost = keepGhost && state.walk && state.walk.path.length > 1 ? state.walk.path : null;
   state.walk = walkFrom({ start: state.start, size: state.size, batch: state.batch, decay: state.decay, seed: state.seed });
 }
@@ -113,6 +122,9 @@ function render() {
     : walk.onRing[walk.t - 1] ? "On her cushion" : "Walking\u2026";
   st.textContent = words;
   st.dataset.state = walk.status === "flew" ? "flew" : settled || (walk.t && walk.onRing[walk.t - 1]) ? "arrived" : walk.t ? "walking" : "ready";
+  // on "Your turn" and in free play, a finished walk is green only if it meets the challenge and counts
+  const scoringNow = tour.mode === "free" || tour.step.id === "challenge";
+  st.dataset.verdict = scoringNow && walk.t >= RULES.through && !(settled && state.touched && atPaw()) ? "short" : "";
   if (walk.done && walk.status !== lastStatus) {
     need("#announce").textContent = walk.status === "flew" ? `Siggy flew off the map after ${walk.t} steps.`
       : settled ? `Settled: on her cushion from step ${RULES.by} through step ${RULES.through}.`
@@ -167,15 +179,39 @@ function render() {
   chip("stay", check.stay === false ? false : check.finished && check.stay ? true : null);
   const n = [check.small, check.reached === true, check.finished && check.stay === true].filter(Boolean).length;
   need("#check-count").textContent = `${n} of 3`;
-  if (settled && counts && !state.solved) { state.solved = true; tour.save({ solved: true }); }
-  need("#challenge-status").textContent = state.solved
-    ? "Settled! On her cushion at every step from 20 through 80, a few weigh-ins at a time."
-    : !atPaw() ? "The checklist counts walks from the paw print."
-    : settled && !state.touched ? "That one was a tour preset. Choose the settings yourself to count it."
-    : check.stay === false ? `She hopped off her cushion after step ${RULES.by}. Try again, or try a new shuffle.`
-    : `${n} of 3 so far.`;
+  if (settled && counts && !state.solved) { state.solved = true; state.fresh = true; tour.save({ solved: true }); }
+  need("#challenge-status").textContent = verdict(check, n);
   bench.dataset.solved = String(state.solved);
   need("#found").hidden = !state.solved;
+}
+
+// The sentence after every walk (#challenge-status, which the tour mirrors into the pinned stage): did
+// it count, which checks it missed, by name, and what to try. Only what settleCheck() computed.
+function verdict(check, n) {
+  const walk = state.walk, t = walk.t, done = walk.status === "flew" || t >= RULES.through;
+  // the first step from 20 on where she was off her cushion
+  const offAt = check.stay === false ? walk.onRing.findIndex((on, k) => k >= RULES.by - 1 && !on) + 1 : null;
+  if (state.solved && state.fresh) return "Settled! On her cushion at every step from 20 through 80, a few weigh-ins at a time.";
+  if (!atPaw()) return "The checklist counts walks from the paw print. Press Back to the paw print.";
+  if (!state.touched) {
+    if (!t) return "Choose the settings yourself (the tour's don't count), then press Walk.";
+    return check.solved ? "That one used the tour's settings, so it doesn't count: choose them yourself." : "That walk used the tour's settings, so it doesn't count: move a slider to make it yours.";
+  }
+  if (!done) {
+    if (offAt) return say(`${state.solved ? "Not settled this time" : "Not yet"}: she hopped off her cushion at step ${offAt}.`, `From step ${RULES.by} on, one hop and it doesn't count.`);
+    return t ? "Walking\u2026" : `Press Walk: ${RULES.maxBatch} or fewer weigh-ins a step, and on her cushion from step ${RULES.by} through ${RULES.through}.`;
+  }
+  if (check.solved) return "Settled again: on her cushion from step 20 through 80.";
+  const why = [];
+  if (walk.status === "flew") why.push(`she flew off the map at step ${t}`);
+  if (!check.small) why.push(`${state.batch} weigh-ins a step is more than ${RULES.maxBatch}`);
+  if (walk.status !== "flew" && check.reached === false) why.push(`she wasn't on her cushion at step ${RULES.by}`);
+  else if (offAt) why.push(`she hopped off her cushion at step ${offAt}`);
+  const tryIt = walk.status === "flew" ? "Try a smaller learning rate, or turn it down."
+    : !check.small ? `Slide the batch size to ${RULES.maxBatch} or fewer.`
+    : offAt ? "Try turning the rate down, or a new shuffle." : "";
+  const said = andList(why.slice(0, 2));
+  return say(`${state.solved ? "Not settled this time" : "Not yet"}: ${said}.`, state.solved ? "" : `${n} of 3 checks.`, tryIt);
 }
 
 function card({ mode, step }) {

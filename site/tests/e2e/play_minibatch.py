@@ -1,4 +1,7 @@
 # tests/e2e/play_minibatch.py · play Toy 2.4 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson
+#   v0.2 (24DEC2026): the verdict line. After a wrong attempt and a partly right one, the plain answer in
+#   #challenge-status (and the line in the stage) is checked, polled rather than slept on.
 # v0.1 · 23DEC2026 · Flame Johnson
 # Run: pnpm build, serve dist/ (python -m http.server 4405 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_minibatch.py [port]
@@ -18,6 +21,15 @@ def check(ok, what):
     print(("  ok  " if ok else "  FAIL ") + what)
     if not ok:
         fails.append(what)
+
+
+def said(pg, text, sel="#challenge-status", timeout=8000):
+    """Poll until `sel` contains `text` (the verdict line, 24DEC2026). Returns True or False."""
+    try:
+        pg.wait_for_function("([s, t]) => (document.querySelector(s)?.textContent || '').includes(t)", arg=[sel, text], timeout=timeout)
+        return True
+    except Exception:
+        return False
 
 
 def slide(pg, sel, idx):
@@ -76,6 +88,15 @@ with sync_playwright() as p:
     pg.focus("#map"); pg.keyboard.press("ArrowRight"); pg.wait_for_timeout(80)
     check("paw print" in pg.inner_text("#challenge-status"), "moving the start says the checklist counts from the paw print")
     pg.click("#paw-btn"); pg.wait_for_timeout(60)
+    # the verdict line: a jittery walk, then a settled one with too big a batch
+    check(said(pg, "the tour's don't count"), "the challenge opens saying the tour's settings don't count")
+    slide(pg, "#batch", BATCHES.index(4)); slide(pg, "#size", SIZES.index(0.1)); walk_to_end(pg)
+    check(said(pg, "Not yet: ") and said(pg, "of 3 checks"), "a jittery walk: 'Not yet', what it missed, and the checks")
+    check(said(pg, "Not yet", ".stage-say"), "the verdict shows in the pinned stage")
+    check(pg.get_attribute("#walk-status", "data-verdict") == "short", "a failed walk isn't a green 'Finished'")
+    slide(pg, "#batch", BATCHES.index(6)); pg.check("#decay"); walk_to_end(pg)
+    check(said(pg, "6 weigh-ins a step is more than 4"), "too big a batch is named, even when she stays put")
+    pg.uncheck("#decay")
     slide(pg, "#batch", BATCHES.index(4))
     slide(pg, "#size", SIZES.index(0.11))
     pg.check("#decay")

@@ -1,4 +1,7 @@
 # tests/e2e/play_downhill.py · play Toy 2.3 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson
+#   v0.2 (24DEC2026): the verdict line. After a wrong attempt and a partly right one, the plain answer in
+#   #challenge-status (and the line in the stage) is checked, polled rather than slept on.
 # v0.1 · 23DEC2026 · Flame Johnson
 # Run: pnpm build, serve dist/ (python -m http.server 4405 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_downhill.py [port]
@@ -18,6 +21,15 @@ def check(ok, what):
     print(("  ok  " if ok else "  FAIL ") + what)
     if not ok:
         fails.append(what)
+
+
+def said(pg, text, sel="#challenge-status", timeout=8000):
+    """Poll until `sel` contains `text` (the verdict line, 24DEC2026). Returns True or False."""
+    try:
+        pg.wait_for_function("([s, t]) => (document.querySelector(s)?.textContent || '').includes(t)", arg=[sel, text], timeout=timeout)
+        return True
+    except Exception:
+        return False
 
 
 def size(pg, s):
@@ -81,6 +93,15 @@ with sync_playwright() as p:
     # the challenge: four notes, each with a step size the learner picks
     pg.click("#tour-next"); pg.click("#tour-next"); pg.wait_for_timeout(80)
     print("challenge:", pg.inner_text("#tour-title"), "|", pg.inner_text("#challenge-status"))
+    # the verdict line (24DEC2026, a 14-year-old's "I can't tell when I've won"): every walk gets a
+    # plain answer in #challenge-status, which the tour mirrors into the pinned stage
+    check(said(pg, "Move the learning-rate slider"), "the challenge opens saying to choose a rate (the tour's doesn't count)")
+    size(pg, 0.05); walk(pg)
+    check(said(pg, "Not yet: 20 steps to her cushion") and said(pg, "10 or fewer: try a bigger learning rate"), "a slow walk: 'Not yet', the limit, and which way to go")
+    check(said(pg, "Not yet", ".stage-say"), "the verdict shows in the pinned stage")
+    check(pg.get_attribute("#walk-status", "data-verdict") == "short" and pg.inner_text("#walk-status") == "Home in 20 steps", "a slow arrival says its count and isn't painted green")
+    size(pg, 0.18); walk(pg)
+    check(said(pg, "Not yet: she flew off the map") and said(pg, "\u2713 New field note: Flew off"), "a fly-off: 'Not yet', plus the new field note")
     for s, note in [(0.02, "timid"), (0.14, "zigzag"), (0.18, "flew"), (0.12, "right")]:
         size(pg, s)
         st, n = walk(pg)
@@ -88,6 +109,7 @@ with sync_playwright() as p:
         print(f"  size {s}: {st} at step {n} | note {note}: {done} | {pg.inner_text('#notes-count')}")
         check(done == "true", f"size {s} earns the '{note}' note")
     check(pg.inner_text("#notes-count") == "4 of 4", "all four field notes")
+    check(said(pg, "Just right: on her cushion in") and said(pg, "That's the challenge"), "the win says so in words")
     print("status:", pg.inner_text("#challenge-status"))
     check("blep" in (pg.get_attribute("#tour-face", "src") or ""), "Siggy bleps when it's solved")
     check(pg.is_visible("#found"), "'What we found' opens after a solve")

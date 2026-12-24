@@ -1,4 +1,7 @@
 # tests/e2e/play_gradcheck.py · play Toy 2.5 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson
+#   v0.2 (24DEC2026): the verdict line. After a wrong attempt and a partly right one, the plain answer in
+#   #challenge-status (and the line in the stage) is checked, polled rather than slept on.
 # v0.1 · 23DEC2026 · Flame Johnson
 # Run: pnpm build, serve dist/ (python -m http.server 4413 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_gradcheck.py 4413
@@ -10,6 +13,23 @@ import sys
 from playwright.sync_api import sync_playwright
 PORT = sys.argv[1] if len(sys.argv) > 1 else "4413"
 U = f"http://127.0.0.1:{PORT}"
+
+fails = []
+
+
+def check(ok, what):
+    print(("  ok  " if ok else "  FAIL ") + what)
+    if not ok:
+        fails.append(what)
+
+
+def said(pg, text, sel="#challenge-status", timeout=8000):
+    """Poll until `sel` contains `text` (the verdict line, 24DEC2026). Returns True or False."""
+    try:
+        pg.wait_for_function("([s, t]) => (document.querySelector(s)?.textContent || '').includes(t)", arg=[sel, text], timeout=timeout)
+        return True
+    except Exception:
+        return False
 
 def pick(pg, i):
     pg.click(f'#graph-relay [data-id="{i}"]'); pg.wait_for_timeout(60)
@@ -55,9 +75,15 @@ with sync_playwright() as p:
     # the challenge
     pg.locator("#tour-next").click(); pg.wait_for_timeout(200)
     print("challenge start:", pg.inner_text("#challenge-status"), "| tracker:", pg.inner_text("#tracker-count"))
+    # the verdict line: grading answers right under the sheet; a mission line under the tracker
+    check(said(pg, "Next, \u201cToo big a nudge\u201d", "#mission-say"), "the mission line names the first mission")
+    for i in ("a", "b", "x", "w"):
+        pg.check(f'input[name="gc-v-{i}"][value="right"]', force=True); pg.wait_for_timeout(40)
+    check(said(pg, "Not yet: at least one grade is off", "#gc-sheet-say") and said(pg, "Not yet for \u201cGrade the homework\u201d"), "four grades, two wrong: 'Not yet' under the sheet and in the mission line")
     pick(pg, "b")
     pg.check('input[name="gc-way"][value="one"]', force=True); slide(pg, "#gc-k", 1)
     print("mood, one way, a tenth:", verdict(pg), "| tracker:", pg.inner_text("#tracker-count"))
+    check(said(pg, "\u2713 Too big a nudge! 2 of 4 missions done."), "a mission done: named and counted (the tour's step 5 already earned one)")
     slide(pg, "#gc-k", 12)
     print("mood, one way, a trillionth:", verdict(pg), "| tracker:", pg.inner_text("#tracker-count"))
     pg.check('input[name="gc-way"][value="both"]', force=True); slide(pg, "#gc-k", 4)
@@ -69,6 +95,7 @@ with sync_playwright() as p:
     for i, v in (("a", "right"), ("b", "right"), ("x", "wrong"), ("w", "wrong")):
         pg.check(f'input[name="gc-v-{i}"][value="{v}"]', force=True); pg.wait_for_timeout(40)
     print("challenge solved:", pg.inner_text("#challenge-status"), "| tracker:", pg.inner_text("#tracker-count"))
+    check(said(pg, "\u2713 All four grades right.", "#gc-sheet-say"), "the right grades say so under the sheet")
     print("face:", pg.get_attribute("#tour-face", "src"))
     pg.reload(); pg.wait_for_timeout(400)
     print("after reload:", pg.inner_text("#tracker-count"), "| pull grade kept:", pg.eval_on_selector('input[name="gc-v-w"][value="wrong"]', "e=>e.checked"))
@@ -85,3 +112,6 @@ with sync_playwright() as p:
           "| overflow:", m.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"))
     print("errors:", errs)
     b.close()
+
+print("FAILED:" if fails else "all good", fails if fails else "")
+sys.exit(1 if fails else 0)

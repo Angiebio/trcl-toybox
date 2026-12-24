@@ -1,4 +1,9 @@
 // toy.js · the bench for Toy 2.5, "Check Your Homework": pick a step, pick a nudge, check Siggy's answer.
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (a 14-year-old's "I can't tell when I've won"): after every change, a mission line under the
+//   tracker and in #challenge-status says which mission just landed or what the one being tried still
+//   needs: "Not yet for “Too big a nudge”: this check is off by 1 part in 4,000 (0.025%); it needs more
+//   than 1 part in 100." Grading all four now answers at once, right or not. (widgets/graph/missions.js)
 // v0.1 · 23DEC2026 · Flame Johnson
 //
 // Practical: one state object, one render(). The relay (graph widget) shows Siggy's homework in green on the
@@ -15,7 +20,8 @@ import { createGraph, fmt } from "../../widgets/graph/view.js";
 import { createErrChart } from "../../widgets/graph/errchart.js";
 import { sharedDigits, verdict } from "../../widgets/graph/check.js";
 import { gapWords, oneIn, NUDGE_WORDS, nudgeDecimal } from "../../widgets/graph/words.js";
-import { RELAY, LOOK, END, RANGES, START, CHECKABLE, MISSIONS, work, check, valley, meets } from "./homework.js";
+import { RELAY, LOOK, END, RANGES, START, CHECKABLE, MISSIONS, work, check, valley, meets, fair } from "./homework.js";
+import { missionLine, showLine } from "../../widgets/graph/missions.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 
@@ -36,6 +42,8 @@ const state = {
   verdicts: {},  // { a: "right" | "wrong", ... } the learner's grades
   touched: false,
   done: new Set(),
+  fresh: null,   // the mission ticked most recently, praised while it's still met
+  graded: false, // was the last change a grade on the homework sheet? (then the line is about grading)
 };
 
 // ---------- the widgets ----------
@@ -49,6 +57,7 @@ const view = createGraph(need("#graph-relay"), {
   narrow: { w: 344, h: 372, col: 98, row: 73, x0: 113, y0: 34, r: 22 },
   onPick: (id, how) => {
     state.picked = state.picked === id ? null : id;
+    state.graded = false;
     tour.draw();
     if (how === "key" && state.picked) ($("#gc-slider:not([hidden])") || $("#gc-k"))?.focus();
   },
@@ -178,7 +187,7 @@ function render() {
 
   // missions: met now, by the learner's own setting, and remembered once met
   const now = meets(state);
-  for (const m of MISSIONS) if (now[m.key] && state.touched) state.done.add(m.key);
+  for (const m of MISSIONS) if (now[m.key] && state.touched && !state.done.has(m.key)) { state.done.add(m.key); state.fresh = m.key; }
   MISSIONS.forEach((m) => {
     const ok = state.done.has(m.key);
     const tk = need(`[data-mission="${m.key}"]`);
@@ -194,14 +203,54 @@ function render() {
   const solved = n === MISSIONS.length;
   bench.dataset.solved = String(solved);
   const graded = CHECKABLE.filter((id) => state.verdicts[id]).length;
-  need("#challenge-status").textContent = solved
+  const said = solved
     ? "All four missions done. You can check a slope like a programmer: the right nudge, both ways, at more than one setting."
-    : `${n} of ${MISSIONS.length} missions done so far.` + (graded === 4 && !state.done.has("grade") ? " Not every grade is right yet: one of Siggy's mistakes hides at some settings." : "");
+    : missionLine({ missions: MISSIONS, done: state.done, now, touched: state.touched, fresh: state.fresh, why: (m) => why(m, w, graded), fits });
+  need("#challenge-status").textContent = said;
+  showLine(need("#mission-say"), said, tour.mode === "free" || step.id === "challenge" || said.startsWith("\u2713"));
+  // right under the homework sheet, where the grading happens: an answer once anything is graded
+  showLine(need("#gc-sheet-say"), graded === 0 ? "" : state.done.has("grade") && now.grade ? "\u2713 All four grades right."
+    : graded < 4 ? `${graded} of 4 graded.`
+    : "Not yet: at least one grade is off. One of Siggy's mistakes only shows at some settings.");
   const saved = tour.load();
   const keep = { missions: [...state.done], verdicts: state.verdicts };
   if ((saved.missions || []).length !== n || JSON.stringify(saved.verdicts || {}) !== JSON.stringify(state.verdicts) || (solved && !saved.solved))
     tour.save({ ...keep, ...(solved ? { solved: true } : {}) });
   cardNow = { solved };
+}
+
+// Which mission the player is plausibly trying, from what they just did: a grade means grading; a
+// nudge of a billionth or smaller means "too small"; the mood means the sweet spot; a one-way check
+// with a bigger nudge means "too big".
+function fits(m) {
+  if (state.graded) return m.key === "grade";
+  if (!CHECKABLE.includes(state.picked)) return false;
+  if (m.key === "big") return state.way === "one" && state.k < 9;
+  if (m.key === "small") return state.k >= 9;
+  if (m.key === "sweet") return state.picked === "b";
+  return false;
+}
+// What a mission still needs, first unmet condition first (the same tests as homework.js's MISSIONS).
+// It never says which of Siggy's slopes are wrong: only the rule, which "Try this" already states.
+function why(m, w, graded) {
+  if (m.key === "grade") return graded < 4 ? `${graded} of 4 slopes graded on her homework sheet` : "at least one grade is off, and one of Siggy's mistakes only shows at some settings";
+  if (!CHECKABLE.includes(state.picked)) return "tap a green step (score, mood, clue or pull) and run a check";
+  const c = check(state.inputs, state.picked, state.k, state.way);
+  const off = `this check is ${gapWords(c.gap)}`;
+  const rightOne = "it needs a slope Siggy got right that isn't tiny (her score and mood slopes are right everywhere)";
+  if (m.key === "big") {
+    if (state.way !== "one") return "it needs a one-way check (up only)";
+    if (!(c.gap > 1e-2)) return `${off}; it needs more than 1 part in 100`;
+    return rightOne;
+  }
+  if (m.key === "small") {
+    if (state.k < 9) return `the nudge is ${NUDGE_WORDS[state.k]}; it needs a billionth or smaller`;
+    if (!(c.gap > 1e-4)) return `${off}; it needs more than 1 part in 10,000`;
+    return rightOne;
+  }
+  if (state.picked !== "b") return "it needs a check of Siggy's slope for the mood";
+  if (!fair(w, "b")) return "her slope for the mood is too close to 0 here to judge: change a setting";
+  return `${off}; it needs to be within 1 part in a billion`;
 }
 
 function card({ mode, step }) {
@@ -226,14 +275,14 @@ function apply(step) {
 }
 
 // ---------- wiring ----------
-function changed() { state.touched = true; tour.draw(); }
+function changed(grading = false) { state.touched = true; state.graded = grading; tour.draw(); }
 need("#gc-slider").addEventListener("input", (e) => { state.inputs[e.target.dataset.input] = +e.target.value; changed(); });
 $$('input[name="gc-should"]').forEach((i) => i.addEventListener("change", () => { state.inputs.y = +i.value; changed(); }));
 need("#gc-k").addEventListener("input", (e) => { state.k = +e.target.value; changed(); });
 $$('input[name="gc-way"]').forEach((i) => i.addEventListener("change", () => { state.way = i.value; changed(); }));
-for (const id of CHECKABLE) $$(`input[name="gc-v-${id}"]`).forEach((i) => i.addEventListener("change", () => { state.verdicts[id] = i.value; changed(); }));
+for (const id of CHECKABLE) $$(`input[name="gc-v-${id}"]`).forEach((i) => i.addEventListener("change", () => { state.verdicts[id] = i.value; changed(true); }));
 $$("[data-pick]").forEach((b) => b.addEventListener("click", () => {
-  state.picked = b.dataset.pick; tour.draw();
+  state.picked = b.dataset.pick; state.graded = false; tour.draw();
   need(".gr-stage").scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
 }));
 $("[data-goto-challenge]")?.addEventListener("click", () => {

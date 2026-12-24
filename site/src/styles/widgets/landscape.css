@@ -1,4 +1,6 @@
 /* toybox.therealcat.ai · src/styles/widgets/landscape.css
+   v0.2 · 24DEC2026 · Flame Johnson (v0.2: data-verdict on the big status word. A walk that reaches
+     the cushion but misses the challenge, or doesn't count, is no longer painted the green of a win.)
    v0.1 · 23DEC2026 · Flame Johnson
 
    Practical: the landscape widget (Toys 2.3, 2.4, 2.6, and later 4.3, 4.6, 4.7): the map, its
@@ -45,6 +47,9 @@
 .walk-status[data-state="arrived"] { color: var(--green-ink); }
 .walk-status[data-state="flew"] { color: var(--orange-lg); }
 .walk-status[data-state="walking"] { color: var(--purple); }
+/* the challenge's verdict on the walk, set only on "Your turn" and in free play: green is for a walk
+   that meets it; one that reaches the cushion too slowly, or doesn't count, reads in plain purple */
+.walk-status[data-verdict="short"] { color: var(--purple); }
 .notes { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; border-top: 1px dashed var(--hair); padding-top: 8px; }
 .notes > .k { font-weight: 700; color: var(--purple); }
 .note { display: inline-flex; align-items: center; gap: 5px; font: 400 12.5px var(--mono); color: var(--ink-soft); border: 1.5px solid var(--hair); padding: 3px 8px 3px 6px; background: var(--paper); }

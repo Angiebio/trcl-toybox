@@ -1,6 +1,7 @@
 ---
 // fading.astro · Toy 4.2, "The Fading Signal": pass the learning signal down a tall stack and watch it fade,
 // or explode.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: a mission line under the tracker (#mission-say) says which mission just landed or what the next one needs, after every change)
 // v0.2 · 23DEC2026 · Flame Johnson (facts from research/toy-2.5-4.2-4.5-facts.md)
 //   v0.2 (reviews/fading-v1/): the goal card asks instead of telling; the terms (total, pull, mood, bend)
 //   said plainly before they're used; a sketch of the bend for the picked layer; the multiplication in the
@@ -81,6 +82,7 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
               {MISSIONS.map((m, i) => <span class="tk" data-mission={m.key} aria-label={`${m.title}: not yet`}><span>{i + 1}</span><i aria-hidden="true"></i></span>)}
               <b id="tracker-count">0 of 4</b>
             </span>
+            <p class="stage-say mission-say" id="mission-say" aria-hidden="true" hidden><b class="stage-say__k">Your turn:</b> <span class="stage-say__t"></span></p>
           </figcaption>
         </figure>
       </div>

@@ -1,5 +1,10 @@
 // toy.js · the bench for "Squash the Valley": two switches change how age is measured, and the hill
 // changes shape under Siggy's paws.
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3 (a 14-year-old's "I can't tell when I've won"): every walk on "Your turn" and in free play ends
+//   with a verdict in #challenge-status, which lib/tour.js shows in the pinned stage: "Not yet: 10 steps
+//   on this hill. The challenge is 3 or fewer, and no learning rate does it here (the fewest is 8):
+//   squash the valley more." "On her cushion!" became "Home in 10 steps", green only at 3 or fewer.
 // v0.2 · 23DEC2026 · Flame Johnson
 //   v0.2 (outside reviews): switching rulers carries Siggy's CURRENT line across, and her path as a
 //   ghost, so the growth chart never jumps back to the start and contradicts the lesson (GPT); the
@@ -18,6 +23,8 @@
 
 import { HILLS, HILL_ORDER, NAMES, STEP_SIZES, RULES, hillFor, walkOn, touchiness, typicalTouch } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
+import { search } from "./search.js";
+import { toward, say } from "../../widgets/landscape/say.js";
 import { CUSHION, WEIGH_INS } from "../litter.js";
 import { createLandscape } from "../../widgets/landscape/view.js";
 import { drawFit } from "../../widgets/landscape/charts.js";
@@ -44,6 +51,7 @@ const state = {
   start: [...HILLS.birth.first], walk: null, ghost: null,
   best: { birth: null, scaled: null, centered: null, both: null }, // fewest steps the learner managed
   solved: false, playing: false,
+  fresh: false, // did the walk on screen just solve it? (its verdict is the win line)
 };
 
 const bench = need("[data-bench]");
@@ -59,6 +67,7 @@ const atPaw = () => { const p = HILLS[viewOf()].first, s = state.walk.start; ret
 // ---------- walks ----------
 function fresh({ keepGhost = false } = {}) {
   stop();
+  state.fresh = false;
   state.ghost = keepGhost && state.walk && state.walk.path.length > 1 ? state.walk.path : null;
   state.walk = walkOn(viewOf(), state.size, state.start);
 }
@@ -70,6 +79,7 @@ function reruler(next) {
   const carry = (w) => unwrite(w, from);
   const here = carry(state.walk.at), startLine = carry(state.start), trail = state.walk.path.map(carry);
   Object.assign(state, next);
+  state.fresh = false;
   const to = HILLS[viewOf()].ruler;
   state.start = rewrite(startLine, to);
   stop();
@@ -125,9 +135,14 @@ function render() {
     flew: "Flew off the map!",
     tired: `Still walking at step ${RULES.maxSteps}`,
   };
+  // on "Your turn" and in free play, an arrival says its count, and is green only if it meets the challenge
+  const scoring = tour.mode === "free" || tour.step.id === "challenge";
+  const home = walk.status === "arrived" && state.size < sh.flyOff;
+  if (scoring && home) words.arrived = `Home in ${walk.arrivedAt} step${walk.arrivedAt === 1 ? "" : "s"}${walk.arrivedAt <= RULES.steps && atPaw() ? "!" : ""}`;
   const st = need("#walk-status");
   st.textContent = words[walk.status];
   st.dataset.state = walk.status;
+  st.dataset.verdict = scoring && walk.status === "arrived" && !(home && atPaw() && walk.arrivedAt <= RULES.steps) ? "short" : "";
   if (walk.done && walk.status !== lastStatus) {
     need("#announce").textContent = walk.status === "arrived" ? `Siggy reached her cushion in ${walk.t} steps.` : walk.status === "flew" ? `Siggy flew off the map after ${walk.t} steps.` : `Siggy is still walking after ${walk.t} steps.`;
   }
@@ -162,7 +177,7 @@ function render() {
   if (atPaw() && walk.status === "arrived" && state.size < shape(hill).flyOff) {
     const prev = state.best[view];
     if (prev === null || walk.arrivedAt < prev) { state.best[view] = walk.arrivedAt; tour.save({ best: state.best }); }
-    if (walk.arrivedAt <= RULES.steps && !state.solved) { state.solved = true; tour.save({ solved: true, best: state.best }); }
+    if (walk.arrivedAt <= RULES.steps && !state.solved) { state.solved = true; state.fresh = true; tour.save({ solved: true, best: state.best }); }
   }
   for (const v of HILL_ORDER) {
     const b = state.best[v];
@@ -173,12 +188,34 @@ function render() {
       c.setAttribute("aria-label", `${NAMES[v].name}: ${b === null ? "no walk yet" : `fewest ${b} steps`}${v === view ? " (this hill)" : ""}`);
     }
   }
-  need("#challenge-status").textContent = state.solved
-    ? `Squashed! Paw print to cushion in ${RULES.steps} steps or fewer.`
-    : !atPaw() ? "The tracker counts walks that begin at the paw print. Press Walk again or Back to the paw print."
-    : "Fewest steps so far on each hill, from the paw print.";
+  need("#challenge-status").textContent = verdict(view, sh);
   bench.dataset.solved = String(state.solved);
   need("#found").hidden = !state.solved;
+}
+
+// The sentence after every walk (#challenge-status, which the tour mirrors into the pinned stage): did
+// it meet the challenge, and if not, what's in the way on this hill. search.js walked every learning
+// rate on every hill from its paw print, so "no learning rate does it here" is a fact, not a guess.
+const FOUND = search().hills;
+const lim = (v) => (v < 0.1 ? v.toFixed(5) : v.toFixed(3));
+function verdict(view, sh) {
+  const walk = state.walk, t = walk.t, f = FOUND[view];
+  if (!atPaw()) return "The tracker counts walks that begin at the paw print. Press Back to the paw print, then Walk.";
+  if (!walk.done) return t ? "Walking\u2026" : `Press Walk: paw print to cushion in ${RULES.steps} steps or fewer.`;
+  const home = walk.status === "arrived" && state.size < sh.flyOff;
+  if (home && walk.arrivedAt <= RULES.steps) {
+    return state.fresh ? `Squashed! Paw print to cushion in ${walk.arrivedAt} step${walk.arrivedAt === 1 ? "" : "s"}. That's the challenge.` : `Home in ${walk.arrivedAt} step${walk.arrivedAt === 1 ? "" : "s"}: squashed again.`;
+  }
+  const what = home ? `${walk.arrivedAt} steps.`
+    : walk.status === "arrived" ? "She passed over her cushion, but at this rate she won't stay."
+    : walk.status === "flew" ? `She flew off the map at step ${t}.`
+    : `Still walking after ${t} steps.`;
+  if (state.solved) return what;
+  const way = toward(state.size, f.solves);
+  const fix = !f.solves.length ? `On this hill no learning rate can do it in ${RULES.steps} (the fewest is ${f.fewest}): squash the valley more.`
+    : walk.status === "flew" || (walk.status === "arrived" && !home) ? `Here she settles only below ${lim(sh.flyOff)}: try a smaller learning rate.`
+    : way ? `This hill can do it: try a ${way} learning rate.` : "";
+  return say(`Not yet: ${what[0].toLowerCase()}${what.slice(1)}`, home && f.solves.length ? `The challenge is ${RULES.steps} or fewer.` : "", fix);
 }
 
 function card({ mode, step }) {

@@ -1,4 +1,7 @@
 # tests/e2e/play_cliffs.py · play Toy 4.3 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson
+#   v0.3 (24DEC2026): the verdict line. After a wrong attempt and a partly right one, the plain answer in
+#   #challenge-status (and the line in the stage) is checked, polled rather than slept on.
 # v0.2 · 23DEC2026 · Flame Johnson (v0.2: the leash slider runs short to long; Tiptoe needs 0.1 or less)
 # Run: pnpm build, serve dist/ (python -m http.server 4412 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_cliffs.py 4412
@@ -19,6 +22,15 @@ def check(ok, what):
     print(("  ok  " if ok else "  FAIL ") + what)
     if not ok:
         fails.append(what)
+
+
+def said(pg, text, sel="#challenge-status", timeout=8000):
+    """Poll until `sel` contains `text` (the verdict line, 24DEC2026). Returns True or False."""
+    try:
+        pg.wait_for_function("([s, t]) => (document.querySelector(s)?.textContent || '').includes(t)", arg=[sel, text], timeout=timeout)
+        return True
+    except Exception:
+        return False
 
 
 def slide(pg, sel, i):
@@ -87,6 +99,14 @@ with sync_playwright() as p:
     # the challenge, with settings the learner picks
     pg.click("[data-dot]:nth-child(7)"); pg.wait_for_timeout(150)
     check(pg.inner_text("#tour-title") == "Your turn", "the last step is the challenge")
+    # the verdict line: every walk gets a plain answer, in the pinned stage too
+    check(said(pg, "Move the learning rate or the leash"), "the challenge opens saying to choose settings (the tour's don't count)")
+    slide(pg, "#rate", RATES.index(0.4)); walk(pg)
+    check(said(pg, "Not yet: home in 20 steps") and said(pg, "Try a bigger learning rate and a leash"), "a slow walk: 'Not yet', and the nearest setting that works")
+    check(said(pg, "Not yet", ".stage-say"), "the verdict shows in the pinned stage")
+    check(pg.get_attribute("#walk-status", "data-verdict") == "short" and pg.inner_text("#walk-status") == "Home in 20 steps", "a 20-step arrival says its count and isn't painted green")
+    slide(pg, "#rate", RATES.index(1.2)); slide(pg, "#leash", LEASHES.index(30)); walk(pg)
+    check(said(pg, "Not yet: flung off the map") and said(pg, "Try a shorter leash") and said(pg, "\u2713 New field note: Flung off"), "flung with a long leash: 'Not yet', which knob, and the new note")
     plays = [(0.8, 0, "flew"), (0.05, 0, "tiptoe"), (0.8, 0.5, "short"), (0.8, 2, "right")]
     for rate, m, key in plays:
         slide(pg, "#rate", RATES.index(rate)); slide(pg, "#leash", LEASHES.index(m))
@@ -95,6 +115,7 @@ with sync_playwright() as p:
         print(f"  rate {rate}, leash {m or 'off'}: {s} at step {n}; note {key}: {done}")
         check(done == "true", f"the {key} note ticks")
     check(pg.inner_text("#notes-count") == "4 of 4", "4 of 4 field notes")
+    check(said(pg, "past the cliff! That's the challenge"), "the win says so in words")
     check("blep" in pg.get_attribute("#tour-face", "src"), "Siggy bleps when she's home in 8")
     check(pg.is_visible("#found"), "What we found opens once she's home in 8")
     check(pg.query_selector('[data-note-row="right"]').get_attribute("data-right") == "true", "Try this ticks too")

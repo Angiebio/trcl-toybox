@@ -1,4 +1,7 @@
 # tests/e2e/play_newton.py · play Toy 4.7 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson
+#   v0.3 (24DEC2026): the verdict line. After a wrong attempt and a partly right one, the plain answer in
+#   #challenge-status (and the line in the stage) is checked, polled rather than slept on.
 # v0.2 · 24DEC2026 · Flame Johnson
 #   v0.2 (reviews/newton-gemini/): Fig. 2 names a pass and says the slice arches down from the paw
 #   print; GD waits beside Siggy before a walk; Shift + Down from the paw print puts the start exactly
@@ -21,6 +24,15 @@ def check(ok, what):
     print(("  ok  " if ok else "  FAIL ") + what)
     if not ok:
         fails.append(what)
+
+
+def said(pg, text, sel="#challenge-status", timeout=8000):
+    """Poll until `sel` contains `text` (the verdict line, 24DEC2026). Returns True or False."""
+    try:
+        pg.wait_for_function("([s, t]) => (document.querySelector(s)?.textContent || '').includes(t)", arg=[sel, text], timeout=timeout)
+        return True
+    except Exception:
+        return False
 
 
 def walk(pg):
@@ -85,16 +97,24 @@ with sync_playwright() as p:
 
     # the challenge, from starts the learner taps
     pg.click("[data-dot]:nth-child(7)"); pg.wait_for_timeout(150)
+    # the verdict line: a walk from the tour's start doesn't count, and the page says so
+    check(said(pg, "Tap the map to choose my start"), "the challenge opens saying to tap a start (the tour's doesn't count)")
+    walk(pg)
+    check(said(pg, "walks from the tour's start don't count") and said(pg, "don't count", ".stage-say"), "a walk from the paw print: it doesn't count, said in the stage")
+    check(pg.get_attribute("#walk-status", "data-verdict") == "short", "an uncounted 'Siggy's home!' isn't painted green")
     tap(pg, "bowl", 380, 300)
     n, g = walk(pg)
     print("  kittens' bowl from a tapped start:", n, "· GD", g)
     check(note(pg, "leap") == "true", "One leap ticks")
+    check(said(pg, "\u2713 Field note: One leap!") and said(pg, "Still to find:"), "a new note is named, and what's still to find")
     pg.click('.hill-acts input[value="dip"]'); pg.wait_for_timeout(150)
     tap(pg, "dip", 1.0, 0.25)
     n, g = walk(pg)
     print("  double dip from a tapped start:", n, "· GD", g)
     check(note(pg, "wrong") == "true", "Wrong way ticks")
     pg.click('.hill-acts input[value="soft"]'); pg.wait_for_timeout(150)
+    tap(pg, "soft", 0.6, 0.4); walk(pg)
+    check(said(pg, "Not yet: Newton reached the cushion") and said(pg, "tap a start farther out"), "a soft-valley start too near the middle: 'Not yet', and where to tap")
     tap(pg, "soft", 2.2, -0.5)
     n, g = walk(pg)
     print("  soft valley from a tapped start:", n, "· GD", g)

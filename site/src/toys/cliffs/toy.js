@@ -1,4 +1,10 @@
 // toy.js · the bench for "Cliffs and Valleys": a learning rate and a leash in, a walk past a cliff out.
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3 (a 14-year-old's "I can't tell when I've won"): every walk on "Your turn" and in free play ends
+//   with a verdict in #challenge-status, which lib/tour.js shows in the pinned stage: "Not yet: home in 9
+//   steps, one too many. The challenge is 8 or fewer: try a longer leash." The hint names the nearest
+//   setting search.js found that works. "On her cushion!" became "Home in 9 steps", green only when it
+//   meets the challenge; walks on the tour's settings, or from elsewhere, say they don't count.
 // v0.2 · 23DEC2026 · Flame Johnson
 //   v0.2 (reviews/cliffs-v1/): Tiptoe needs the learning rate too; the step's length rule under the
 //   leash names the leash.
@@ -19,6 +25,8 @@
 
 import { HILL, PAW, RATES, LEASHES, RULES, NOTES, walkFrom, notesFor, partsOf, indexOf, leashText } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
+import { search } from "./search.js";
+import { newsWords, stillWords, say } from "../../widgets/landscape/say.js";
 import { steepness, leash } from "../../widgets/landscape/leash.js";
 import { createLandscape } from "../../widgets/landscape/view.js";
 import { drawSteep } from "../../widgets/landscape/charts.js";
@@ -37,6 +45,19 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 const num = (n) => (!Number.isFinite(n) ? "huge" : n >= 1000 ? Math.round(n).toLocaleString("en-US") : n >= 10 ? n.toFixed(1) : n.toFixed(2));
 const GREEN = "#47993a", ORANGE = "#cf690f";
 const PART_WORDS = { plateau: "on the plateau", cliff: "on the cliff's face", valley: "in the valley" };
+// The settings that meet the challenge from the paw print (search.js walked all 72), and the nearest
+// one to where the sliders are, counted in slider notches. A hint names only the knob(s) that differ.
+// On the leash slider "off" is the last notch: no leash is the longest leash of all.
+const WORKING = search().right.map((w) => ({ r: RATES.indexOf(w.rate), m: LEASHES.indexOf(w.max) }));
+function nearestHint(rate, max) {
+  const r = RATES.indexOf(rate), m = LEASHES.indexOf(max);
+  if (!WORKING.length || WORKING.some((w) => w.r === r && w.m === m)) return "";
+  const best = WORKING.reduce((a, w) => (Math.abs(w.r - r) + Math.abs(w.m - m) < Math.abs(a.r - r) + Math.abs(a.m - m) ? w : a));
+  const knobs = [];
+  if (best.r !== r) knobs.push(`a ${best.r > r ? "bigger" : "smaller"} learning rate`);
+  if (best.m !== m) knobs.push(!max ? "a leash" : `a ${best.m > m ? "longer" : "shorter"} leash`);
+  return knobs.length ? `Try ${knobs.join(" and ")}.` : "";
+}
 
 const state = {
   rate: 0.8,
@@ -46,6 +67,7 @@ const state = {
   ghost: null,
   touched: false, // has the learner picked these settings herself since the last tour preset?
   notes: { flew: false, tiptoe: false, short: false, right: false },
+  news: [], // field notes first earned on the current walk, for its verdict
   playing: false,
 };
 
@@ -63,6 +85,7 @@ function fresh({ keepGhost = false } = {}) {
   if (keepGhost && state.walk && state.walk.path.length > 1) state.ghost = state.walk.path;
   else if (!keepGhost) state.ghost = null;
   state.walk = walkFrom(state.start, state.rate, state.max);
+  state.news = [];
 }
 let timer = 0;
 function stop() { state.playing = false; clearTimeout(timer); }
@@ -123,9 +146,14 @@ function render() {
     flew: "Flung off the map!",
     tired: `Still walking at step ${RULES.maxSteps}`,
   };
+  // on "Your turn" and in free play, an arrival says its count, and is green only if it meets the challenge
+  const scoring = tour.mode === "free" || tour.step.id === "challenge";
+  const counted = state.touched && atPaw();
+  if (scoring && walk.status === "arrived") words.arrived = `Home in ${walk.arrivedAt} step${walk.arrivedAt === 1 ? "" : "s"}${walk.arrivedAt <= RULES.steps && counted ? "!" : ""}`;
   const st = need("#walk-status");
   st.textContent = words[walk.status];
   st.dataset.state = walk.status;
+  st.dataset.verdict = scoring && walk.status === "arrived" && !(counted && walk.arrivedAt <= RULES.steps) ? "short" : "";
   if (walk.status !== lastStatus && walk.done) {
     const last = walk.strides.at(-1);
     need("#announce").textContent =
@@ -165,7 +193,7 @@ function render() {
   // field notes: from the paw print, with settings the learner chose
   if (state.touched && atPaw()) {
     const earned = notesFor(walk, state.max, state.rate);
-    for (const n of NOTES) if (earned[n.key]) state.notes[n.key] = true;
+    for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; state.news.push(n.key); }
     if (Object.values(earned).some(Boolean)) tour.save({ notes: state.notes, ...(state.notes.right ? { solved: true } : {}) });
   }
   const got = NOTES.filter((n) => state.notes[n.key]).length;
@@ -182,11 +210,32 @@ function render() {
     c.setAttribute("aria-label", state.notes[n.key] ? "found" : "not yet");
   });
   need("#notes-count").textContent = `${got} of ${NOTES.length}`;
-  need("#challenge-status").textContent = state.notes.right
-    ? `Home in ${RULES.steps} steps or fewer. ${got} of ${NOTES.length} field notes.`
-    : `${got} of ${NOTES.length} field notes so far.${!atPaw() ? " Field notes count from the paw print." : ""}`;
+  need("#challenge-status").textContent = verdict(got);
   bench.dataset.solved = String(state.notes.right);
   need("#found").hidden = !state.notes.right;
+}
+
+// The sentence after every walk (#challenge-status, which the tour mirrors into the pinned stage):
+// did it count, did it meet the challenge, and if not, which knob to turn. Only what the walk and the
+// toy's own search computed.
+function verdict(got) {
+  const walk = state.walk, t = walk.t, solved = state.notes.right;
+  const news = newsWords(state.news.filter((k) => k !== "right"), NOTES);
+  const tally = solved ? (stillWords(NOTES, state.notes) || `All ${NOTES.length} field notes.`) : "";
+  if (!atPaw()) return "Walks from here don't count: field notes count only from the paw print. Press Back to the paw print.";
+  if (!state.touched) return t ? "That walk used the tour's settings, so it doesn't count: move a slider to make it yours." : "Move the learning rate or the leash to choose your own, then press Walk.";
+  if (!walk.done) return t ? `Walking\u2026` : `Press Walk: her cushion in ${RULES.steps} steps or fewer.`;
+  if (walk.status === "arrived" && walk.arrivedAt <= RULES.steps) {
+    return state.news.includes("right")
+      ? say(`Home in ${walk.arrivedAt} steps, past the cliff! That's the challenge.`, news, `${got} of ${NOTES.length} field notes.`)
+      : say(`Home in ${walk.arrivedAt} steps: that one meets the challenge again.`, news, tally);
+  }
+  const over = walk.arrivedAt !== null ? walk.arrivedAt - RULES.steps : 0;
+  const what = walk.status === "arrived" ? `Home in ${walk.arrivedAt} steps${over === 1 ? ", one too many" : ""}.`
+    : walk.status === "flew" ? `Flung off the map at step ${t}.`
+    : `Still walking after ${t} steps.`;
+  if (solved) return say(what, news, tally);
+  return say(`Not yet: ${what[0].toLowerCase()}${what.slice(1)}`, walk.status === "arrived" ? `The challenge is ${RULES.steps} or fewer.` : "", nearestHint(state.rate, state.max), news);
 }
 
 // Siggy's face and words, where the walk decides them (the challenge and free play).

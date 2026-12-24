@@ -1,6 +1,12 @@
 // toy.js · the bench for "Newton's Shortcut": a hill and a start in, two walks out (Newton's, which
 // reads the curve, and plain gradient descent's, which feels only the slope), plus the dial for what
 // the curve costs.
+// v0.4 · 24DEC2026 · Flame Johnson
+//   v0.4 (a 14-year-old's "I can't tell when I've won"): every walk and every turn of the dial on "Your
+//   turn" and in free play gets a verdict in #challenge-status, which lib/tour.js shows in the pinned
+//   stage: "Siggy's home, but walks from the tour's start don't count: tap the map to choose her start."
+//   / "Not yet: Newton got home without flying off. On the soft valley, tap a start farther from the
+//   middle." "Siggy's home!" is green only when the walk counts.
 // v0.3 · 24DEC2026 · Flame Johnson
 //   v0.3 (reviews/newton-gemini/): Fig. 2's words name the sketch's real shape (world.js sketchKind):
 //   a pass can slice as an upright curve along a leap, so "upside down" is said only when it is;
@@ -29,6 +35,8 @@ import { curveAt } from "../../widgets/landscape/surface.js";
 import { createLandscape } from "../../widgets/landscape/view.js";
 import { drawGuess } from "../../widgets/landscape/charts.js";
 import { createTour } from "../../lib/tour.js";
+import { andList, stillWords, say } from "../../widgets/landscape/say.js";
+import { overshootLine } from "./search.js";
 
 const KEY = "trcl-toys:newton";
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -52,6 +60,8 @@ const state = {
   dialTouched: false, // has she moved the dial herself?
   size: 0,
   notes: { leap: false, wrong: false, over: false, big: false },
+  news: [],     // field notes first earned by the walk (or dial turn) on screen, for its verdict
+  lastAct: "",  // "dial" after a turn of the dial, "walk" otherwise: which one the verdict is about
 };
 
 const bench = need("[data-bench]");
@@ -66,6 +76,8 @@ const atPaw = () => Math.hypot(state.start[0] - hill().start[0], state.start[1] 
 // ---------- walks ----------
 function fresh() {
   stop();
+  state.news = [];
+  state.lastAct = "walk";
   state.pair = walkPair(state.hill, state.start, { saddleFree: state.saddleFree });
 }
 const bothDone = () => finished(state.pair.newton) && finished(state.pair.gd);
@@ -161,6 +173,8 @@ function render() {
   const st = need("#walk-status");
   st.textContent = nw.status === "arrived" ? "Siggy's home!" : nw.status === "flew" ? "Siggy flew off!" : stopped(nw) ? "Siggy stopped" : nw.t ? "Walking\u2026" : "Ready";
   st.dataset.state = nw.status === "arrived" ? "arrived" : nw.status === "flew" ? "flew" : stopped(nw) ? "tired" : nw.t ? "walking" : "ready";
+  // on "Your turn" and in free play, "Siggy's home!" is green only when the walk counts for the notes
+  st.dataset.verdict = (tour.mode === "free" || tour.step.id === "challenge") && nw.status === "arrived" && !(state.tapped && !state.saddleFree) ? "short" : "";
   need("#gd-rate").textContent = String(GD_RATE[h.key]);
   need("#hill-about").textContent = h.about;
 
@@ -210,9 +224,9 @@ function render() {
   // field notes: from a start the learner tapped (and, for the dial, her own drag)
   if (state.tapped && done && !state.saddleFree) {
     const earned = notesFor(state.hill, state.pair);
-    for (const k of ["leap", "wrong", "over"]) if (earned[k]) state.notes[k] = true;
+    for (const k of ["leap", "wrong", "over"]) if (earned[k] && !state.notes[k]) { state.notes[k] = true; state.news.push(k); }
   }
-  if (state.dialTouched && c.bytes > DRIVE) state.notes.big = true;
+  if (state.dialTouched && c.bytes > DRIVE && !state.notes.big) { state.notes.big = true; state.news.push("big"); }
   const got = NOTES.filter((n) => state.notes[n.key]).length;
   if (got) tour.save({ notes: state.notes, ...(got === NOTES.length ? { solved: true } : {}) });
   NOTES.forEach((n) => {
@@ -229,9 +243,50 @@ function render() {
   });
   need("#notes-count").textContent = `${got} of ${NOTES.length}`;
   const all = got === NOTES.length;
-  need("#challenge-status").textContent = all ? `All ${NOTES.length} field notes.` : `${got} of ${NOTES.length} field notes so far.${state.tapped ? "" : " Tap the map to choose a start: the walks count from starts you choose."}`;
+  need("#challenge-status").textContent = verdict(got, all, c);
   bench.dataset.solved = String(all);
   need("#found").hidden = !all;
+}
+
+// The sentence after every walk or turn of the dial (#challenge-status, which the tour mirrors into the
+// pinned stage): did it count, which note it earned, and if not, what that hill's note needs. The soft
+// valley's line is search.js's overshootLine(), worked out from the hill itself.
+const SOFT_LINE = overshootLine();
+// what a finished walk did, as a verb phrase ("reached a dip in 4 steps"), from the same tests words() uses
+function did(walk) {
+  const h = hill();
+  if (walk.strides.at(-1)?.note === "flat") return "got stuck where the ground has no bend";
+  if (walk.status === "arrived") return `reached ${h.key === "dip" ? "a dip" : "the cushion"} in ${walk.arrivedAt} step${walk.arrivedAt === 1 ? "" : "s"}`;
+  if (walk.status === "flew") return `flew off the map at step ${walk.t}`;
+  if (stopped(walk)) return h.key === "dip" && Math.hypot(walk.at[0] - h.saddle[0], walk.at[1] - h.saddle[1]) < 0.05 ? "stopped on the pass" : "stopped on flat ground";
+  return `was still walking at step ${walk.t}`;
+}
+function verdict(got, all, c) {
+  const nw = state.pair.newton, gd = state.pair.gd, h = hill();
+  const won = state.news.map((k) => NOTES.find((n) => n.key === k).name);
+  const still = stillWords(NOTES, state.notes);
+  const tally = `${got} of ${NOTES.length}.`;
+  if (all) return won.length ? `\u2713 Field note: ${andList(won)}! All ${NOTES.length} field notes.` : `All ${NOTES.length} field notes.`;
+  if (state.lastAct === "dial") {
+    if (won.length) return say(`\u2713 Field note: ${andList(won)}!`, tally, still);
+    if (c.bytes <= DRIVE) return say(`Not yet: that curve still fits on one drive (${bytes(c.bytes)}).`, "Turn the dial bigger.");
+    return say(`That curve needs ${big(c.drives)} drives: you have that note.`, still);
+  }
+  if (!bothDone()) {
+    if (nw.t || gd.t) return "Walking\u2026";
+    return state.tapped ? (state.saddleFree ? "Saddle-free is on, so this walk won't count: switch it off for the field notes." : "Press Walk.") : "Tap the map to choose my start (the tour's start doesn't count), then press Walk.";
+  }
+  const told = `Newton ${did(nw)}`;
+  if (!state.tapped) return `${nw.status === "arrived" ? "Siggy's home" : told}, but walks from the tour's start don't count: tap the map to choose her start, then Walk.`;
+  if (state.saddleFree) return "Saddle-free is on, so this walk doesn't count: switch it off for the field notes.";
+  if (won.length) return say(`\u2713 Field note: ${andList(won)}!`, tally, still);
+  const have = { bowl: "leap", soft: "over", dip: "wrong" }[h.key];
+  if (state.notes[have]) return say(`${told}: you already have this hill's note.`, still);
+  if (h.key === "soft") return `Not yet: ${told}. To overshoot on the soft valley, tap a start farther out, with a setting past \u00b1${SOFT_LINE.toFixed(2)}.`;
+  if (h.key === "dip") return h.dome(state.start)
+    ? `Not yet: ${told}, and plain steps ${did(gd)}. The wrong way needs Newton stopped on the pass while plain steps reach a dip.`
+    : `Not yet: ${told}. For the wrong way, tap a start in the band between the dips, near the middle line.`;
+  return `Not yet: ${told}. One leap means the cushion in 1 step.`;
 }
 
 function card({ mode, step }) {
@@ -272,7 +327,7 @@ for (const input of $$('input[name="hill"]')) {
   });
 }
 need("#flip").addEventListener("change", (e) => { state.saddleFree = e.target.checked; fresh(); tour.draw(); });
-need("#size").addEventListener("input", (e) => { state.size = +e.target.value; state.dialTouched = true; tour.draw(); });
+need("#size").addEventListener("input", (e) => { state.size = +e.target.value; state.dialTouched = true; state.lastAct = "dial"; state.news = []; tour.draw(); });
 need("#step-btn").addEventListener("click", () => { stop(); if (bothDone()) fresh(); stepBoth(); tour.draw(); });
 need("#walk-btn").addEventListener("click", () => { if (state.playing) { stop(); tour.draw(); } else play(); });
 need("#paw-btn").addEventListener("click", () => { state.start = [...hill().start]; state.tapped = false; fresh(); tour.draw(); });

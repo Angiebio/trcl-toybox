@@ -1,5 +1,6 @@
 ---
 // blame.astro · Toy 2.1, "Pass the Blame": the chain rule as a relay of tiny calculations.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: a mission line under the tracker (#mission-say) says which mission just landed or what the next one needs, after every change)
 // v0.2 · 23DEC2026 · Flame Johnson (facts from research/toy-1.7-2.1-2.2-facts.md)
 //   v0.2: the outside reviews (reviews/blame-v1/): blame is sensitivity, said in the goal and early;
 //   finding blames (backprop) is kept apart from using them (learning); a nudge's move is divided
@@ -81,6 +82,7 @@ const codeLines = graphSrc.trimEnd().split("\n").length;
               {MISSIONS.map((m, i) => <span class="tk" data-mission={m.key} aria-label={`${m.title}: not yet`}><span>{i + 1}</span><i aria-hidden="true"></i></span>)}
               <b id="tracker-count">0 of 4</b>
             </span>
+            <p class="stage-say mission-say" id="mission-say" aria-hidden="true" hidden><b class="stage-say__k">Your turn:</b> <span class="stage-say__t"></span></p>
           </figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>

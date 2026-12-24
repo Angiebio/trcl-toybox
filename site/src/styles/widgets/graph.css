@@ -1,4 +1,6 @@
 /* toybox.therealcat.ai · src/styles/widgets/graph.css
+   v0.2 · 24DEC2026 · Flame Johnson (v0.2: the mission line under the tracker keeps the stage line's
+     sans type inside the figure caption)
    v0.1 · 23DEC2026 · Flame Johnson
 
    Practical: the graph widget (src/widgets/graph/view.js) and Toy 2.1's bench, which lays itself
@@ -84,6 +86,9 @@ svg.gr[data-shape="narrow"] .note, svg.gr[data-shape="narrow"] .blame { font-siz
 .gr-foot .tk[data-right="true"] i::after { content: "\2713"; }
 .gr-foot .tk[data-right="false"] i::after { content: ""; }
 .gr-foot .tracker > b { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
+/* the mission line (widgets/graph/missions.js): global.css's .stage-say look, kept in sans type here,
+   where the figure caption around it would otherwise set its label in mono */
+.gr-foot .mission-say .stage-say__k { font: inherit; font-weight: 900; margin-right: 0; color: var(--orange-lg); }
 
 /* ---------- the missions below ---------- */
 .missions { list-style: none; margin: 22px 0 0; padding: 0; border-top: 2px solid var(--purple); max-width: 820px; }

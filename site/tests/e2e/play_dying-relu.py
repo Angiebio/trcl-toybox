@@ -1,4 +1,7 @@
 # tests/e2e/play_dying-relu.py · play Toy 4.4 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson
+#   v0.3 (24DEC2026): the verdict line. After a wrong attempt and a partly right one, the plain answer in
+#   #challenge-status (and the line in the stage) is checked, polled rather than slept on.
 # v0.2 · 24DEC2026 · Flame Johnson
 #   v0.2 (reviews/dying-relu-gemini/): the knock-out card's warnings at 9.2 (pull flipped) and 9.5
 #   (no band), each on a fresh page; step 2's blame reads clearly non-zero.
@@ -12,6 +15,23 @@ import sys
 from playwright.sync_api import sync_playwright
 PORT = sys.argv[1] if len(sys.argv) > 1 else "4414"
 U = f"http://127.0.0.1:{PORT}"
+
+fails = []
+
+
+def check(ok, what):
+    print(("  ok  " if ok else "  FAIL ") + what)
+    if not ok:
+        fails.append(what)
+
+
+def said(pg, text, sel="#challenge-status", timeout=8000):
+    """Poll until `sel` contains `text` (the verdict line, 24DEC2026). Returns True or False."""
+    try:
+        pg.wait_for_function("([s, t]) => (document.querySelector(s)?.textContent || '').includes(t)", arg=[sel, text], timeout=timeout)
+        return True
+    except Exception:
+        return False
 
 def txt(pg, sel):
     return (pg.text_content(sel) or "").strip()
@@ -63,12 +83,23 @@ with sync_playwright() as p:
     # the challenge, by hand
     pg.click("#tour-next"); pg.wait_for_timeout(200)
     print("challenge:", txt(pg, "#tour-title"), "|", txt(pg, "#on-ramp"), "|", txt(pg, "#tracker-count"))
+    # the verdict line, the tracker that was never shown, and "in one step" enforced
+    check(said(pg, "First, knock it out"), "the challenge opens with the first part, by name")
+    check(pg.is_visible(".relu-tracker"), "the challenge tracker shows (its two-word data-group hid it on every step)")
+    rate(pg, 5); pg.click("#one-step")
+    check(said(pg, "Not yet: 1 of 5 practice laps is still on the ramp") and said(pg, "Not yet", ".stage-say"), "a step too small: 'Not yet', how many laps are left, in the stage too")
+    pg.click("#restart"); pg.wait_for_timeout(60); rate(pg, 5); train(pg)
+    check(said(pg, "Knocked out, but by Train") and txt(pg, "#tracker-count") == "0 of 3", "a knock-out by Train (a hundred steps) doesn't count, and the page says why")
+    pg.click("#restart"); pg.wait_for_timeout(60); rate(pg, 0.5)
     rate(pg, 7); pg.click("#one-step"); pg.wait_for_timeout(80)
+    check(said(pg, "\u2713 Knocked out in one step! 1 of 3 done.") and txt(pg, "#tracker-count") == "1 of 3", "one giant step: the part is named, counted, and the next one")
     print("knocked:", txt(pg, "#on-ramp"), "|", txt(pg, "#tracker-count"), "| rate now", txt(pg, "#rate-out"), "| card:", txt(pg, "#tour-say")[:70])
     train(pg)
     print("still dead after 100:", txt(pg, "#on-ramp"), "| card:", txt(pg, "#tour-say")[:70])
+    check(said(pg, "Still knocked out: its blame is exactly 0"), "training a dead helper: the page says why it stays dead")
     probe_end(pg); pg.click("#add-lap"); pg.wait_for_timeout(60); train(pg)
     print("woken by a lap:", txt(pg, "#on-ramp"), "|", txt(pg, "#tracker-count"), "| card:", txt(pg, "#tour-say")[:60])
+    check(said(pg, "\u2713 Awake, with a new lap! 2 of 3 done."), "woken by a lap: named and counted")
     pg.click("#restart"); pg.wait_for_timeout(60); rate(pg, 7); pg.click("#one-step"); pg.wait_for_timeout(60); rate(pg, 0.5)
     pg.check('input[name="shape"][value="leaky"]'); pg.wait_for_timeout(60); train(pg, 2)
     print("woken by a leak:", txt(pg, "#on-ramp"), "|", txt(pg, "#tracker-count"), "| card:", txt(pg, "#tour-say")[:60])
@@ -98,3 +129,6 @@ with sync_playwright() as p:
     print("phone overflow:", ph.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"))
     print("errors:", errs)
     b.close()
+
+print("FAILED:" if fails else "all good", fails if fails else "")
+sys.exit(1 if fails else 0)

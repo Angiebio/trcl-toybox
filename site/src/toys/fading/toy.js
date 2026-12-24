@@ -1,4 +1,9 @@
 // toy.js · the bench for Toy 4.2, "The Fading Signal": a tall stack, its settings, the signal passed back.
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (a 14-year-old's "I can't tell when I've won"): after every change, a mission line under the
+//   tracker and in #challenge-status says which mission just landed or what the one being tried still
+//   needs: "Not yet for “Steady, with an S”: the signal at the clue is 1 in 211 billion; it needs to be
+//   between 1/2 and 2. 0 of 4 done." (widgets/graph/missions.js)
 // v0.1 · 23DEC2026 · Flame Johnson
 //
 // Practical: one state object, one render(). The ladder (graph widget, ladder.js) draws the stack on its side
@@ -16,6 +21,7 @@ import { sizeWords } from "../../widgets/graph/words.js";
 import { RANGES, BENDS_SHOWN, START, MISSIONS, work, meets } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
+import { missionLine, showLine } from "../../widgets/graph/missions.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -26,7 +32,7 @@ const need = (sel) => {
 };
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const state = { ...START, layer: 1, touched: false, done: new Set() };
+const state = { ...START, layer: 1, touched: false, done: new Set(), fresh: null };
 const bench = need("[data-bench]");
 const sketch = createBendSketch(need("#fd-sketch"));
 const ladder = createLadder(need("#ladder"), {
@@ -85,7 +91,7 @@ function render() {
   if (show.includes("layer")) inspect(w);
 
   const now = meets(state);
-  for (const m of MISSIONS) if (now[m.key] && state.touched) state.done.add(m.key);
+  for (const m of MISSIONS) if (now[m.key] && state.touched && !state.done.has(m.key)) { state.done.add(m.key); state.fresh = m.key; }
   MISSIONS.forEach((m) => {
     const ok = state.done.has(m.key);
     const tk = need(`[data-mission="${m.key}"]`);
@@ -100,12 +106,33 @@ function render() {
   need("#tracker-count").textContent = `${n} of ${MISSIONS.length}`;
   const solved = n === MISSIONS.length;
   bench.dataset.solved = String(solved);
-  need("#challenge-status").textContent = solved
+  const said = solved
     ? "All four missions done. Fading, exploding and the knife edge between them: it's all one multiplication, layer after layer."
-    : `${n} of ${MISSIONS.length} missions done so far.`;
+    : missionLine({ missions: MISSIONS, done: state.done, now, touched: state.touched, fresh: state.fresh, why: (m) => why(m, w), fits: (m) => fits(m, w) });
+  need("#challenge-status").textContent = said;
+  showLine(need("#mission-say"), said, tour.mode === "free" || step.id === "challenge" || said.startsWith("\u2713"));
   const saved = tour.load();
   if ((saved.missions || []).length !== n || (solved && !saved.solved)) tour.save({ missions: [...state.done], ...(solved ? { solved: true } : {}) });
   cardNow = { solved };
+}
+
+// Which mission the player is plausibly trying: the bend picks two of the four; then a signal that's
+// grown past 2 (S) means exploding, and a negative mood or a switched-off layer (ReLU) means "off".
+function fits(m, w) {
+  const off = state.mood < 0 || w.layers.some((l) => l.total < 0);
+  if (m.key === "steadyS") return state.bend === "S" && Math.abs(w.bottom) <= 2;
+  if (m.key === "boom") return state.bend === "S" && Math.abs(w.bottom) > 2;
+  if (m.key === "steadyR") return state.bend === "relu" && !off;
+  return state.bend === "relu" && off;
+}
+// What a mission still needs, first unmet condition first (the same tests as world.js's MISSIONS).
+function why(m, w) {
+  const sig = `the signal at the clue is ${sizeWords(w.bottom)}`;
+  const want = m.key === "steadyS" || m.key === "boom" ? "S" : "relu";
+  if (state.bend !== want) return `it needs ${want === "S" ? "the S curve" : "ReLU"}: switch the bend`;
+  if (m.key === "steadyS" || m.key === "steadyR") return state.depth < 20 ? `${state.depth} layers; it needs 20 or more` : `${sig}; it needs to be between 1/2 and 2`;
+  if (m.key === "off") return !w.layers.some((l) => l.total < 0) ? "no layer is switched off yet: every total is 0 or more" : `a layer is off, but ${sig}; it needs to be exactly 0`;
+  return `${sig}; it needs to be bigger than 1,000${w.bottom < 0 ? " (and positive)" : ""}`;
 }
 
 function card({ mode, step }) {

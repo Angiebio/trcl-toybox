@@ -1,4 +1,7 @@
 # tests/e2e/play_blame.py · play Toy 2.1 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson
+#   v0.2 (24DEC2026): the verdict line. After a wrong attempt and a partly right one, the plain answer in
+#   #challenge-status (and the line in the stage) is checked, polled rather than slept on.
 # v0.1 · 23DEC2026 · Flame Johnson
 # Run: pnpm build, serve dist/ (python -m http.server 4403 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_blame.py [base-url]
@@ -8,6 +11,23 @@
 import sys
 from playwright.sync_api import sync_playwright
 U = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:4403"
+
+fails = []
+
+
+def check(ok, what):
+    print(("  ok  " if ok else "  FAIL ") + what)
+    if not ok:
+        fails.append(what)
+
+
+def said(pg, text, sel="#challenge-status", timeout=8000):
+    """Poll until `sel` contains `text` (the verdict line, 24DEC2026). Returns True or False."""
+    try:
+        pg.wait_for_function("([s, t]) => (document.querySelector(s)?.textContent || '').includes(t)", arg=[sel, text], timeout=timeout)
+        return True
+    except Exception:
+        return False
 
 def pick(pg, g, i):
     pg.click(f'#graph-{g} [data-id="{i}"]'); pg.wait_for_timeout(60)
@@ -59,7 +79,12 @@ with sync_playwright() as p:
     # step 7: the missions
     pg.click("#tour-next"); pg.wait_for_timeout(200)
     print("challenge start:", pg.inner_text("#challenge-status"), "| graph:", "relay" if pg.is_visible("#graph-relay") else "roads")
+    # the verdict line: a mission line under the tracker answers every change
+    check(said(pg, "Next, \u201cA toy in the grass\u201d", "#mission-say"), "the mission line under the tracker names the first mission")
+    pick(pg, "relay", "w"); slide(pg, 1)
+    check(said(pg, "Not yet for \u201cA toy in the grass\u201d: \u201cshould\u201d is 0"), "a change that misses: 'Not yet', by name, and what's wrong")
     pick(pg, "relay", "y"); pg.check('input[name="should"][value="1"]', force=True); pg.wait_for_timeout(60)
+    check(said(pg, "\u2713 A toy in the grass! 1 of 4 missions done.", "#mission-say"), "a mission done: named, counted, and the next one")
     print("after should=1:", pg.inner_text("#tracker-count"))
     pg.check('input[name="should"][value="0"]', force=True)
     pick(pg, "relay", "x"); slide(pg, 0)
@@ -93,3 +118,6 @@ with sync_playwright() as p:
     print("phone shape:", ph.get_attribute("#graph-relay", "data-shape"), "| overflow:", ph.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"))
     print("errors:", errs)
     b.close()
+
+print("FAILED:" if fails else "all good", fails if fails else "")
+sys.exit(1 if fails else 0)
