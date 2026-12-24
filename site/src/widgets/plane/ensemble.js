@@ -36,20 +36,26 @@ export const center = (x) => [2 * x[0] - 1, 2 * x[1] - 1];
 export function bendyKitten(points, { hidden, steps, rate, seed }) {
   const net = makeNet({ hidden, bend: "tanh", seed });
   const H = hidden, n = points.length;
-  const X = points.map((p) => center(p.x)), Y = points.map((p) => p.c);
-  const w0 = net.units.map((u) => u.w[0]);
-  const w1 = net.units.map((u) => u.w[1]);
-  const b = net.units.map((u) => u.b);
-  const v = [...net.v];
+  // the clues, re-centered, and the answers, in flat lists
+  const X0 = new Float64Array(n), X1 = new Float64Array(n);
+  const Y = new Float64Array(n);
+  points.forEach((p, j) => {
+    [X0[j], X1[j]] = center(p.x);
+    Y[j] = p.c;
+  });
+  const w0 = Float64Array.from(net.units, (u) => u.w[0]);
+  const w1 = Float64Array.from(net.units, (u) => u.w[1]);
+  const b = Float64Array.from(net.units, (u) => u.b);
+  const v = Float64Array.from(net.v);
   let c = net.c;
-  const h = new Array(H).fill(0);
-  const g0 = new Array(H), g1 = new Array(H);
-  const gb = new Array(H), gv = new Array(H);
+  const h = new Float64Array(H);
+  const g0 = new Float64Array(H), g1 = new Float64Array(H);
+  const gb = new Float64Array(H), gv = new Float64Array(H);
   for (let s = 0; s < steps && n > 0; s++) {
     g0.fill(0); g1.fill(0); gb.fill(0); gv.fill(0);
     let gc = 0;
     for (let j = 0; j < n; j++) {
-      const [x0, x1] = X[j];
+      const x0 = X0[j], x1 = X1[j];
       let z = c;
       for (let i = 0; i < H; i++) {
         h[i] = Math.tanh(w0[i] * x0 + w1[i] * x1 + b[i]);
@@ -71,7 +77,7 @@ export function bendyKitten(points, { hidden, steps, rate, seed }) {
     c -= k * gc;
   }
   net.units.forEach((u, i) => { u.w = [w0[i], w1[i]]; u.b = b[i]; });
-  net.v = v; net.c = c;
+  net.v = [...v]; net.c = c;
   // its score: above 0 means "toy" (the answer minus a half)
   const sc = (x) => run(net, center(x)).a - 0.5;
   return { kind: "bendy", net, score: sc, says: (x) => sc(x) > 0 };
@@ -91,19 +97,23 @@ export function straightKitten(points) {
 
 // ---------- the litter ----------
 // Each kitten gets its own handful and its own random start;
-// the seed makes the whole litter replayable.
-export function litter(points, size, kind, opts, seed) {
+// the seed makes the whole litter replayable. All the handfuls
+// are drawn first, then each kitten learns from its own, so a
+// page can teach them one at a time and get the same litter.
+export function handfuls(n, size, seed) {
   const rnd = seeded(seed);
-  const out = [];
-  for (let k = 0; k < size; k++) {
-    const copies = handful(points.length, rnd);
-    const mine = unpack(points, copies);
-    const kitten = kind === "bendy"
-      ? bendyKitten(mine, { ...opts, seed: seed * 101 + k })
-      : straightKitten(mine);
-    out.push({ ...kitten, copies });
-  }
-  return out;
+  return Array.from({ length: size }, () => handful(n, rnd));
+}
+export function kitten(points, copies, kind, opts, seed, k) {
+  const mine = unpack(points, copies);
+  const one = kind === "bendy"
+    ? bendyKitten(mine, { ...opts, seed: seed * 101 + k })
+    : straightKitten(mine);
+  return { ...one, copies };
+}
+export function litter(points, size, kind, opts, seed) {
+  return handfuls(points.length, size, seed)
+    .map((copies, k) => kitten(points, copies, kind, opts, seed, k));
 }
 
 // The vote at one spot: how many kittens say "toy".

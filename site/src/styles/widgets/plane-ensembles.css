@@ -1,0 +1,55 @@
+/* styles/widgets/plane-ensembles.css · Toy 5.6 "Ask the Whole Litter" on the plane widget
+   v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+
+   Practical: the litter's marks on the map (each kitten's faint border, the lone kitten's dashed
+   one, the new things as small dots and rings, the real border, a handful's left-out notes faded
+   and "×2" labels) and the bench's read-outs. A file of its own, so batch 3's builders never edit
+   the same lines; the map itself is plane.css.
+
+   Philosophical: twenty-five pencil lines, each faint, drawn over each other. Where they bunch, the
+   litter agrees; where they fan out, it doesn't. The wash says the same thing in color. */
+
+.ov-path.kitten { fill: none; stroke: var(--green-ink); stroke-width: 1.2; opacity: 0.4; stroke-linecap: round; }
+.hint.kitten { stroke: var(--green-ink); stroke-width: 1.2; stroke-dasharray: none; opacity: 0.4; }
+.ov-path.lone, .hint.lone { fill: none; stroke: var(--orange-lg); stroke-width: 2.6; stroke-dasharray: 7 5; opacity: 0.95; stroke-linecap: round; }
+.ov-dot.fresh { stroke: none; opacity: 0.8; }
+.ov-dot.fresh.c1 { fill: var(--orange); }
+.ov-dot.fresh.c0 { fill: var(--purple); }
+.ov-ring.fresh-wrong { fill: none; stroke: var(--orange-lg); stroke-width: 1.6; }
+.ov-poly.truth { fill: none; stroke: var(--green-lg); stroke-width: 2.5; stroke-dasharray: 2 5; stroke-linecap: round; }
+.hint-label.copies { font: 700 12px var(--mono); fill: var(--purple); }
+.pt-g.out { opacity: 0.22; }
+.pt-g.flipped .pt { stroke: var(--green-lg); stroke-width: 3.5; }
+
+/* the key in the caption */
+.sw-kitten, .sw-lone { display: inline-block; width: 22px; height: 0; margin-right: 4px; vertical-align: 3px; }
+.sw-kitten { border-top: 2px solid var(--green-ink); opacity: 0.6; }
+.sw-lone { border-top: 3px dashed var(--orange-lg); }
+.sw-fresh { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); margin-right: 4px; vertical-align: 1px; }
+
+/* the bench */
+.en-status strong { font-size: 16px; font-weight: 800; }
+.en-tally tr[data-better="true"] td { background: rgba(91, 181, 69, 0.12); }
+.en-tally tr[data-better="true"] td.n { color: var(--green-ink); }
+.en-tally .nm { display: inline-flex; align-items: center; gap: 6px; }
+.en-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.en-acts .btn { padding: 9px 14px; font-size: 15px; }
+.en-acts .btn:disabled { opacity: 0.55; cursor: default; }
+.en-acts .btn.ghosty { background: #fff; color: var(--purple); border: 1.5px solid var(--purple); padding: 7.5px 12.5px; }
+.en-check { display: flex; gap: 10px; align-items: flex-start; font-size: 15.5px; color: var(--purple); font-weight: 650; cursor: pointer; }
+.en-check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--purple); flex: none; }
+[data-bench][data-busy="true"] .plane-svg { cursor: progress; }
+
+/* the goal card's litter */
+.en-litter-pics { display: flex; align-items: center; gap: 2px; margin-top: 6px; }
+.en-litter-pics img { width: 40px; height: 40px; }
+.en-litter-pics span { font: 700 14px var(--mono); color: var(--purple); margin-left: 4px; }
+.en-goal-cap { font: 400 12px var(--mono); color: var(--ink-soft); margin-top: 2px; }
+.en-goal .goal-pics img { width: 64px; height: 64px; }
+
+@media (max-width: 960px) {
+  .en-status strong { font-size: 14px; }
+}
+@media (max-width: 560px) {
+  .en-litter-pics img { width: 32px; height: 32px; }
+}

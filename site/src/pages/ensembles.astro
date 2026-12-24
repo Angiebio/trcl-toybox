@@ -1,0 +1,268 @@
+---
+// ensembles.astro · Toy 5.6, "Ask the Whole Litter": one kitten that overfits, a litter of kittens
+// each taught from its own bootstrap handful, and their vote (bagging), honest about when it helps.
+// v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder; fact desk: research/toy-4.8-12.3-5.6-facts.md)
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the plane widget with a new adapter
+// (widgets/plane/ensemble-model.js). toy.js teaches the kittens; this file lays the page out. The
+// "sixty worlds" numbers come from runs.json (scripts/ensemble-runs.mjs, the same code the bench
+// runs); world 1's numbers are worked out here at build time, and the page refuses to build if the
+// story it tells stops being true.
+//
+// Philosophical: "many rough guesses beat one confident one" is a slogan until you see the worlds
+// where it fails. This page puts those worlds in the learner's hands on purpose.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import Plane from "../widgets/plane/Plane.astro";
+import "../styles/widgets/plane.css";
+import "../styles/widgets/plane-ensembles.css";
+import { STEPS } from "../toys/ensembles/steps.js";
+import { AXES, NAMES, SIZES, MAX_LITTER, N_PRACTICE, N_NEW, FLIP, BENDY, TOUR_WORLD, makeWorld, runWorld, manyWorlds } from "../toys/ensembles/world.js";
+import { GOAL } from "../toys/ensembles/guide.js";
+import code from "../widgets/plane/ensemble.js?raw";
+
+const B = manyWorlds("bendy"), S = manyWorlds("straight");
+const w1 = runWorld(TOUR_WORLD), w1s = runWorld(TOUR_WORLD, { kind: "straight" });
+if (B.wins <= B.losses + B.ties || B.losses === 0 || B.bySize[1] <= B.lone || B.bySize[MAX_LITTER] >= B.lone
+  || Math.abs(S.bySize[MAX_LITTER] - S.lone) > 2 || w1.lone.practice > 1 || w1.litter.fresh >= w1.lone.fresh || Math.abs(w1s.litter.fresh - w1s.lone.fresh) > 3) {
+  throw new Error(`WIRING FAILURE: Toy 5.6's worlds no longer behave as the page says: ${JSON.stringify({ B, S, w1 })}`);
+}
+const world1 = makeWorld(TOUR_WORLD);
+const f1 = (v: number) => v.toFixed(1);
+const pct = (v: number, of: number) => `${Math.round((100 * v) / of)}%`;
+const codeLines = code.trimEnd().split("\n").length;
+---
+<ToyShell slug="ensembles"
+  together="Playing together? Before each new world, one of you bets on the lone kitten and the other on the litter."
+  goal={GOAL}
+  lead="The trick is called bagging: give every kitten its own random handful of the notes, let each learn, then take a vote. It often beats one careful learner on new things. Not always, and you'll find out when it doesn't."
+  description="A free toy about bagging and ensembles: one kitten overfits forty noisy notes; a litter of kittens, each taught from its own bootstrap handful, votes. See when the litter wins on new things, and when it doesn't.">
+  <div slot="goal" class="goal-card label en-goal" aria-label={`The goal: one kitten, or a litter of ${MAX_LITTER} voting, sorting ${N_NEW} new things. Who makes fewer mistakes?`}>
+    <div class="goal-group"><b>ONE KITTEN</b>
+      <div class="goal-pics"><figure><img src="/art/siggy-face-happy.webp" width="240" height="240" alt="" /><figcaption>learns from all {N_PRACTICE} notes</figcaption></figure></div>
+    </div>
+    <div class="goal-group"><b>OR A LITTER</b>
+      <div class="en-litter-pics" aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <img src={`/art/siggy-face-${["happy", "blep", "puzzled", "amazed", "happy"][i]}.webp`} width="240" height="240" alt="" />)}<span>×{MAX_LITTER / 5}</span></div>
+      <p class="en-goal-cap">each from its own handful, then a vote</p>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" data-busy="false" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <Plane x={AXES.x} y={AXES.y} points={world1.practice} names={NAMES} fig={1}
+          caption="Siggy's map. The wash is the verdict in view: orange says toy, lilac says not a toy, deeper where the litter agrees, paler where it's split. Some notes are labeled wrong on purpose.">
+          <Fragment slot="legend"><span><span class="sw-kitten" aria-hidden="true"></span>a kitten's border</span> <span><span class="sw-lone" aria-hidden="true"></span>the lone kitten's</span> <span><span class="sw-fresh" aria-hidden="true"></span>a new thing</span></Fragment>
+          <div class="plane-status en-status" aria-live="off">
+            <strong id="st-line">…</strong>
+          </div>
+          <div class="tracker" data-group="challenge" aria-label="Try this: three things to find">
+            <a class="k" href="#try">Try this</a>
+            <span class="tick" data-tick="split"><i></i>split</span>
+            <span class="tick" data-tick="wiser"><i></i>wiser</span>
+            <span class="tick" data-tick="loses"><i></i>it loses</span>
+            <b id="tracker-count">0 of 3</b>
+          </div>
+        </Plane>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+        <div class="controls">
+          <fieldset class="group">
+            <legend>Mistakes <span>· on the notes they learned from, and on new things</span></legend>
+            <table class="tally en-tally">
+              <thead><tr><th scope="col">Who</th><th scope="col" class="n">notes</th><th scope="col" class="n">new things</th></tr></thead>
+              <tbody>
+                <tr data-row-who="lone"><td><span class="nm"><span class="sw-lone" aria-hidden="true"></span><b>My lone kitten</b></span></td><td class="n" id="t-lone-notes">0</td><td class="n" id="t-lone-new">?</td></tr>
+                <tr data-row-who="litter"><td><span class="nm"><span class="sw-kitten" aria-hidden="true"></span><b id="t-litter-name">The litter</b></span></td><td class="n" id="t-litter-notes">–</td><td class="n" id="t-litter-new">–</td></tr>
+              </tbody>
+            </table>
+            <p class="rule" id="t-note"></p>
+          </fieldset>
+          <fieldset class="group" data-group="fresh">
+            <legend>New things <span>· what none of the kittens learned from</span></legend>
+            <label class="en-check"><input type="checkbox" id="fresh" /> <span>Show new things ({N_NEW} the kittens never saw)</span></label>
+          </fieldset>
+          <fieldset class="group" data-group="handful">
+            <legend>Handfuls <span>· each kitten's own bootstrap sample</span></legend>
+            <p class="en-acts"><button class="btn" id="next-handful" type="button">Next kitten's handful</button></p>
+            <p class="rule" id="handful-line"></p>
+          </fieldset>
+          <fieldset class="group" data-group="ask">
+            <legend>The litter <span>· {MAX_LITTER} kittens, each from its own handful, then a vote</span></legend>
+            <p class="en-acts"><button class="btn orange" id="ask" type="button">Ask the litter</button></p>
+            <p class="points-acts">
+              <label><input type="checkbox" id="members" /> each kitten's border</label>
+              <label><input type="checkbox" id="lone-line" /> the lone kitten's border</label>
+            </p>
+          </fieldset>
+          <fieldset class="group" data-group="size">
+            <legend>Litter size <span>· how many kittens vote</span></legend>
+            <div class="row"><label for="size">Kittens voting</label><input id="size" type="range" min="0" max={SIZES.length - 1} step="1" value={SIZES.length - 1} aria-valuetext={`${MAX_LITTER} kittens`} /><output id="size-out" for="size">{MAX_LITTER} kittens</output></div>
+            <p class="rule">Always an odd number, so the vote can't tie.</p>
+          </fieldset>
+          <fieldset class="group" data-group="worlds">
+            <legend>Worlds <span>· new notes, new things, new handfuls</span></legend>
+            <p class="en-acts"><button class="btn" id="new-world" type="button">New world</button>
+              <button class="btn ghosty" id="new-litter" type="button">New litter, same world</button></p>
+            <p class="rule">World <b id="world-n">1</b> · litter <b id="litter-n">1</b></p>
+          </fieldset>
+          <fieldset class="group" data-group="kind">
+            <legend>Kittens <span>· what each one can draw</span></legend>
+            <div class="acts tight" role="radiogroup" aria-label="What kind of kittens">
+              <label><input type="radio" name="kind" value="bendy" checked /><span>Bendy (little networks)</span></label>
+              <label><input type="radio" name="kind" value="straight" /><span>Straight-line kittens</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="view">
+            <legend>The map shows <span>· whose verdict is the color</span></legend>
+            <div class="acts tight" role="radiogroup" aria-label="Whose verdict the map shows">
+              <label><input type="radio" name="view" value="lone" /><span>My lone kitten</span></label>
+              <label><input type="radio" name="view" value="litter" /><span>The litter's vote</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="probe">
+            <legend>Ask about a spot <span>· tap the map</span></legend>
+            <p class="rule" id="probe-line" aria-live="polite"></p>
+          </fieldset>
+          <fieldset class="group" data-group="truth">
+            <legend>Peek <span>· we made this world, so we know</span></legend>
+            <label class="en-check"><input type="checkbox" id="truth" /> <span>Show the real border, and ring the notes labeled wrong</span></label>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Split, wiser, <em>and the world where it loses.</em></h2>
+        <p class="lead">Three things to find with the bendy litter of {MAX_LITTER}. They count from the tour's last step on, or in free play, and stay ticked once found.</p>
+        <div class="challenge" role="list">
+          <div class="trow plane-row" role="listitem" data-row="split">
+            <p class="num" aria-hidden="true">1</p>
+            <div><p class="name">A split decision</p>
+              <p class="how">Tap a spot on the map where the litter votes 12 to 13 or 13 to 12, as evenly split as {MAX_LITTER} kittens can be.</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow plane-row" role="listitem" data-row="wiser">
+            <p class="num" aria-hidden="true">2</p>
+            <div><p class="name">Where the litter is wiser</p>
+              <p class="how">With the new things showing, tap one that the lone kitten gets wrong and the litter gets right. (Switch “The map shows” to see each one's rings.)</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow plane-row" role="listitem" data-row="loses">
+            <p class="num" aria-hidden="true">3</p>
+            <div><p class="name">A world where the litter loses</p>
+              <p class="how">Press “New world” until the litter of {MAX_LITTER} gets more new things wrong than the lone kitten. In our sixty worlds it happened {B.losses} times.</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Press “New litter, same world” a few times. Same notes, different handfuls: how much does the litter's score move? How much would one kitten's?</li>
+          <li>Tick “Show the real border”. Which notes are labeled wrong? Does the litter's border pass closer to the real one than the lone kitten's?</li>
+          <li>Set the litter to one kitten. Why does it usually do worse than the lone kitten, which is the same kind of network?</li>
+          <li>With straight-line kittens, turn on each kitten's border. How different are their lines? Try a few worlds: does their vote help in some and hurt in others?</li>
+          <li>Playing together: each of you predicts how many of the {MAX_LITTER} kittens will say “toy” at a spot, then tap it.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You asked a crowd, <em>and checked its work.</em></h2>
+        <p style="margin-top:14px">One kitten, a small neural network, learned from all forty notes and bent its border to fit every one, including the notes that were wrong. On new things it paid for that. A litter of kittens each learned from a bootstrap handful: forty notes drawn at random with replacement, so each kitten saw a slightly different world. Each one wobbled in its own places, and the vote smoothed the wobbles out. That's bagging, short for bootstrap aggregating.</p>
+        <p>It's a real improvement, and an honest-sized one. Over sixty worlds, the lone kitten got {f1(B.lone)} of {N_NEW} new things wrong on average and the litter of {MAX_LITTER} {f1(B.bySize[MAX_LITTER])}; the litter won in {B.wins} worlds, tied in {B.ties} and lost in {B.losses}. A litter of straight-line kittens didn't help on average ({f1(S.lone)} alone, {f1(S.bySize[MAX_LITTER])} as a litter): no line can go round the middle, so each straight kitten gets nearly half the new things wrong, barely better than a coin flip, and a vote of near-coin-flips sometimes helps and sometimes hurts. Averaging calms wobble (variance); it doesn't cure a blind spot every learner shares (bias).</p>
+        <table class="map en-map">
+          <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a note</td><td>a training example (some with label noise)</td></tr>
+            <tr><td>a new thing</td><td>a test example</td></tr>
+            <tr><td>a kitten's handful</td><td>a bootstrap sample (drawn with replacement)</td></tr>
+            <tr><td>the litter's vote</td><td>bagging: bootstrap aggregating, by majority vote</td></tr>
+            <tr><td>the lone kitten's islands</td><td>overfitting (high variance)</td></tr>
+            <tr><td>a pale spot on the map</td><td>where ensemble members disagree</td></tr>
+            <tr><td>straight-line kittens</td><td>a stable, high-bias learner (logistic regression)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the method, the numbers, the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the details.</p>
+        <details class="deep">
+          <summary>Bagging, exactly</summary>
+          <p>Leo Breiman introduced it in 1996: make many “bootstrap replicates of the learning set”, train a predictor on each, and combine them, by averaging for numbers or by “a plurality vote when predicting a class”. A replicate has as many cases as the original, “drawn at random, but with replacement”, so any one case “may appear repeated times or not at all”. On average about 63% of the cases appear at least once (1 − 1/e) and about 37% are left out. He named it in the same paper: “We call this procedure ‘bootstrap aggregating’ and use the acronym bagging.” The bootstrap itself is Bradley Efron's, from 1979.</p>
+          <p>The bench's bendy kittens are the little network from Toy 1.8, with {BENDY.hidden} tanh units, trained by plain gradient descent for {BENDY.steps} steps at a rate of {BENDY.rate}, on clues re-centered to run from −1 to 1. The straight kittens are logistic regression (Toy 3.1). Each world has {N_PRACTICE} notes, about {Math.round(FLIP * 100)}% of them labeled wrong on purpose, and {N_NEW} new things labeled by the real border. In world {TOUR_WORLD}, where the tour plays, the lone kitten gets {w1.lone.practice} of its notes wrong and {w1.lone.fresh} of the new things; the litter of {MAX_LITTER}, {w1.litter.fresh}. Straight-line kittens there: {w1s.lone.fresh} alone, {w1s.litter.fresh} as a litter.</p>
+        </details>
+        <details class="deep">
+          <summary>Why a vote helps, and when it doesn't</summary>
+          <p>Breiman put the condition plainly: “The vital element is the instability of the prediction method. If perturbing the learning set can cause significant changes in the predictor constructed, then bagging can improve accuracy.” Neural networks are unstable in that sense: change a few notes, or where training starts, and the border moves. Stable methods are another story: bagging “can slightly degrade the performance of stable procedures”, and “Bagging stable classifiers is not a good idea.”</p>
+          <p>Anders Krogh and Jesper Vedelsby showed in 1995 that, for averaged answers, the crowd's error is the average member's error minus how much the members disagree. Disagreement is what buys the improvement: “We want the networks to disagree!” Copies of one network add nothing. For votes, Lars Kai Hansen and Peter Salamon pointed out in 1990 that it works when each member is right more than half the time and their mistakes are independent; with members worse than chance, voting makes things worse. The straight-line kittens here get about {pct(S.lone, N_NEW)} of new things wrong, hardly better than chance, which is why their vote goes nowhere. Kittens taught from overlapping handfuls aren't fully independent, which is one reason the gains level off.</p>
+          <p>How many kittens? Breiman used 50 replicates for classification and found most of the gain within about 10: “More than 25 bootstrap replicates is love's labor lost.” Over our sixty worlds, the average mistakes on new things by litter size were {SIZES.map((s) => `${s}: ${f1(B.bySize[s])}`).join(", ")} (the lone kitten: {f1(B.lone)}). A litter of one does worse than the lone kitten on average, because a handful covers only about two-thirds of the notes.</p>
+        </details>
+        <details class="deep">
+          <summary>Sixty worlds, not one</summary>
+          <p>One world can say anything. So we ran sixty, each with its own notes, wrong labels, new things, handfuls and starting weights (all seeded, so anyone can rerun them: <code>node scripts/ensemble-runs.mjs</code> in the toy box's source). The bendy litter of {MAX_LITTER} made fewer mistakes than the lone kitten in {B.wins} of them ({pct(B.wins, B.worlds)}), tied in {B.ties} and made more in {B.losses}. The worlds where it lost: {B.losing.join(", ")}. With straight-line kittens it won {S.wins}, tied {S.ties} and lost {S.losses}: no gain on average. (On a round border, the best line is itself unsteady: small changes in the notes can swing it right round, so a vote of lines can help a lot in one world and hurt in the next.) That's this toy's small world, with noisy labels and forty notes; how much bagging helps elsewhere depends on how unstable the learner is and how noisy the data are.</p>
+        </details>
+        <details class="deep">
+          <summary>Other ways to make a crowd</summary>
+          <p>Aggarwal's chapter on generalization files several ideas under ensemble methods: bagging and subsampling (§5.5.1), choosing among or averaging differently built models (§5.5.2), randomly dropping connections (§5.5.3), and dropout (§5.5.4, Toy 5.5), which trains a huge crowd of thinned networks that share their weights. The batch normalization paper's best ImageNet result (Toy 4.8) was an ensemble too: “For our ensemble, we used 6 networks.”</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Ensemble methods are §5.5 (p. 182): bagging and subsampling §5.5.1, parametric model selection and averaging §5.5.2, randomized connection dropping §5.5.3; the bias-variance trade-off is §5.2.</li>
+            <li>Leo Breiman, “Bagging predictors,” <i>Machine Learning</i> 24 (1996): 123–140, <a href="https://doi.org/10.1007/BF00058655">doi:10.1007/BF00058655</a>; <a href="https://www.stat.berkeley.edu/~breiman/bagging.pdf">free technical report</a>.</li>
+            <li>Bradley Efron, “Bootstrap methods: another look at the jackknife,” <i>Annals of Statistics</i> 7 (1979): 1–26, <a href="https://doi.org/10.1214/aos/1176344552">doi:10.1214/aos/1176344552</a>.</li>
+            <li>Lars Kai Hansen and Peter Salamon, “Neural network ensembles,” <i>IEEE Transactions on Pattern Analysis and Machine Intelligence</i> 12 (1990): 993–1001, <a href="https://doi.org/10.1109/34.58871">doi:10.1109/34.58871</a>.</li>
+            <li>Anders Krogh and Jesper Vedelsby, “Neural network ensembles, cross validation, and active learning,” <i>Advances in Neural Information Processing Systems 7</i> (1995), <a href="https://proceedings.neurips.cc/paper/1994/hash/b8c37e33defde51cf91e1e03e51657da-Abstract.html">NeurIPS proceedings</a>.</li>
+            <li>Francis Galton, “Vox populi,” <i>Nature</i> 75 (1907): 450–451, <a href="https://doi.org/10.1038/075450a0">doi:10.1038/075450a0</a>; Kenneth F. Wallis, “Revisiting Francis Galton's forecasting competition,” <i>Statistical Science</i> 29 (2014): 420–424, <a href="https://doi.org/10.1214/14-STS468">doi:10.1214/14-STS468</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Ask the litter, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs to make handfuls, teach kittens and count votes, with no machine-learning library: plain JavaScript you can read top to bottom. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="ensemble.js, the code the toy runs"><code>{code}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>ensemble.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1907</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The ox, the crowd, and the middle guess.</h2>
+          <p style="margin-top:8px">At a livestock show in Plymouth, England, a fat ox was put up for a guessing contest: sixpence a card to guess its weight once it was slaughtered and dressed. Francis Galton borrowed the cards afterwards, about 800 of them, 787 readable. In <i>Nature</i> in 1907 he reported the middle guess, the median: “the middlemost estimate is 1207 lb., and the weight of the dressed ox proved to be 1198 lb.” The crowd was within 1 percent.</p>
+          <p>The story usually told is that the crowd's <i>average</i> was almost exactly right. Galton didn't print an average at first. A reader, R. H. Hooker, estimated one, and in his reply Galton gave it: 1197 lb. A 2014 recheck of Galton's own papers found the true weight was 1197 lb, so the average was spot on and the median 11 lb high. And another reader pointed out that many guessers were butchers and farmers: “not a vox populi, but a vox expertorum.” A crowd is wise when its members know something and err in different directions, as Siggy's litter does in most worlds.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/ensembles/toy.js";
+</script>
