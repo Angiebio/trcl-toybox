@@ -1,0 +1,9 @@
+[
+  {
+    "label": "naive-teen",
+    "model": "gemini-4-hydrogen-low",
+    "tool": "agy -p",
+    "seconds": 19,
+    "date": "2026-12-23 20:51"
+  }
+]

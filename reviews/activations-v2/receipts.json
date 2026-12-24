@@ -1,0 +1,9 @@
+[
+  {
+    "label": "naive-nursing",
+    "model": "gemini-4-hydrogen-low",
+    "tool": "agy -p",
+    "seconds": 24,
+    "date": "2026-12-23 20:51"
+  }
+]
