@@ -1,7 +1,11 @@
 ---
 // four-lines.astro · Toy 3.1, "Four Ways to Draw a Line": the perceptron, least squares, an SVM and
 // logistic regression on one map, and a ball of yarn that shows who listens to whom.
-// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.3 · 24DEC2026 · Flame Johnson (plane builder)
+//   v0.3 (Gemini's review): a halo is a point's say, not a tug, and says which way it acts; arrows
+//   point into the point (the line comes to it); "to split", not "through"; scores past ±1, not
+//   points; halos compared by the ring beyond each mark, within one teacher; "bore one", not "fool
+//   one"; "SVM (SVM)" gone; weights and bias named; when to want logistic regression's 0-to-1 number.
 //   v0.2 (GPT's review): a capped pull, not a capped price; the perceptron minimizes nothing useful
 //   (all zeros scores 0) and is described by what it does; a halo is sensitivity, not a forecast;
 //   the two-point claim corrected (least squares' answer isn't unique there); recap numbers tied
@@ -45,11 +49,11 @@ const TEACH = [
 <ToyShell slug="four-lines"
   together="Playing together? One of you drags the yarn; the other calls out which line will jump before it does."
   goal={GOAL}
-  lead="Four rules draw the same kind of straight line through the same twelve things. They just disagree about what makes a line good."
+  lead="Four rules each draw a straight line to split the same twelve things in two. They just disagree about what makes a line good."
   bookWords="the perceptron · least squares · the support vector machine · logistic regression"
   description="A free toy about four classic ways to fit a straight line between two kinds (perceptron, least squares, SVM, logistic regression): drag one point and see which line flinches, and why.">
   <div slot="goal" class="goal-card label" aria-label="The goal: drag the ball of yarn, and watch four lines: perceptron, least squares, SVM and logistic regression">
-    <div class="goal-group"><b>DRAG THIS</b>
+    <div class="goal-group"><b>ON THE MAP, DRAG</b>
       <div class="goal-pics"><figure><img src="/art/thing-yarn.webp" width="220" height="220" alt="" /><figcaption>yarn</figcaption></figure></div>
     </div>
     <div class="goal-group"><b>WATCH THESE</b>
@@ -61,8 +65,8 @@ const TEACH = [
     <div class="bench__in">
       <div class="stage-col">
         <Plane x={AXES.x} y={AXES.y} points={POINTS} names={NAMES} fig={1}
-          caption="Siggy's map, with four teachers' lines. The thick line is the teacher you picked: on its orange side it says “toy”, on its lilac side “not a toy”. A halo shows how hard a point tugs on the thick line.">
-          <Fragment slot="legend"><span><span class="sw-halo" aria-hidden="true"></span>a tug</span> <span><span class="sw-arrow" aria-hidden="true"></span>least squares pulls toward it</span></Fragment>
+          caption="Siggy's map, with four teachers' lines. The thick line is the teacher you picked: on its orange side it says “toy”, on its lilac side “not a toy”. A halo shows how much say a point has over the thick line.">
+          <Fragment slot="legend"><span><span class="sw-halo" aria-hidden="true"></span>a say</span> <span><span class="sw-arrow" aria-hidden="true"></span>least squares pulls its line toward this point</span></Fragment>
           <div class="plane-status" aria-live="off">
             <strong id="st-mistakes">…</strong>
             <span class="k" id="st-more"></span>
@@ -87,7 +91,7 @@ const TEACH = [
               <tbody>
                 {TEACH.map((x) => (
                   <tr data-row-t={x.t}>
-                    <td><span class="nm"><span class={`sw-line t-${x.t}`} aria-hidden="true"></span><span><b>{x.name}</b> <span class="k">({x.short}) {x.what}</span></span></span></td>
+                    <td><span class="nm"><span class={`sw-line t-${x.t}`} aria-hidden="true"></span><span><b>{x.name}</b> <span class="k">{x.short === x.name ? "" : `(${x.short}) `}{x.what}</span></span></span></td>
                     <td class="n" data-wrong>0</td>
                     <td class="n" data-moved>–</td>
                   </tr>
@@ -103,14 +107,14 @@ const TEACH = [
               {TEACH.map((x) => <label><input type="radio" name="teacher" value={x.t} /><span>{x.short === "SVM" ? "SVM" : x.name}</span></label>)}
             </div>
             <p class="points-acts">
-              <label><input type="checkbox" id="show-tugs" /> halos (each point's tug)</label>
+              <label><input type="checkbox" id="show-tugs" /> halos (each point's say)</label>
               <label><input type="checkbox" id="show-street" /> the SVM's street</label>
             </p>
           </fieldset>
           <fieldset class="group" data-group="tugs">
             <legend>Halos <span>· who the thick-line teacher listens to</span></legend>
-            <p class="rule" style="margin-top:2px"><span class="sw-halo" aria-hidden="true"></span>A wider halo means that teacher's ouch for the point is more sensitive to the point's score, right now: the point tugs harder on the thick line. It can't tell you exactly how far the line will move if you drag the point. For the SVM, no halo means no say: the point could move anywhere beyond the street and the line wouldn't change.</p>
-            <p class="rule"><span class="sw-arrow" aria-hidden="true"></span>An arrow means least squares is pulling its line toward that point, because the point is past +1 or −1, too far on its own side.</p>
+            <p class="rule" style="margin-top:2px"><span class="sw-halo" aria-hidden="true"></span>A thicker halo means the point has more say over the thick line right now: that teacher's total would change faster if the point's score moved a little. Read the ring beyond each mark (pictured things have bigger marks), and compare points under one teacher at a time. A haloed point on its own side pushes the line away (least squares' arrowed points are the exception); a point on the wrong side pulls it closer. A halo can't tell you exactly how far the line will move if you drag the point. For the SVM, no halo means no say: the point could move anywhere beyond the street and the line wouldn't change.</p>
+            <p class="rule"><span class="sw-arrow" aria-hidden="true"></span>An arrow, pointing into a point, means least squares is pulling its line toward that point: the point's score is past +1 or −1, too far on its own side by least squares' count.</p>
           </fieldset>
           <fieldset class="group" data-group="street">
             <legend>The street <span>· the SVM's</span></legend>
@@ -136,13 +140,13 @@ const TEACH = [
     <section class="band alt" id="try" aria-labelledby="try-h">
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
-        <h2 class="h2" id="try-h" style="margin-top:6px">Trip one, fool one, <em>tempt one.</em></h2>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Trip one, bore one, <em>tempt one.</em></h2>
         <p class="lead">Three things to do on the map above. Each row ticks itself when you've done it, and so does the tracker under the map.</p>
         <div class="challenge" role="list">
           <div class="trow plane-row" role="listitem" data-row="trip">
             <p class="num" aria-hidden="true">1</p>
             <div><p class="name">Trip up least squares</p>
-              <p class="how">Using only points that are obviously right, every one of them on or beyond the edges of the SVM's street, make least squares get some point wrong. Far toys deep in the bottom-right corner work. The yarn alone isn't quite enough here; the yarn and one more far toy are.</p></div>
+              <p class="how">Using only points that are obviously right, every one of them on or beyond the edges of the SVM's street (switch on “the SVM's street” to see them), make least squares get some point wrong. Far toys deep in the bottom-right corner work. The yarn alone isn't quite enough here; the yarn and one more far toy are (with “Add a toy” on, tap the map to add one).</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow plane-row" role="listitem" data-row="ignore">
@@ -175,11 +179,12 @@ const TEACH = [
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">Four ideas of a good line, and who each one listens to.</h2>
-        <p style="margin-top:14px">All four teachers draw the same kind of line and score a thing the same way: a pull for each feature, plus a mood. What differs is the ouch each one adds up. The perceptron feels nothing for a point on its own side, so it stops at the first line with no mistakes. Least squares wants every score to be exactly +1 or −1, so a point far on its own side still hurts, and it tilts its line toward that point. The SVM feels nothing for a point beyond its street's edge, so only the edge points hold it. Logistic regression gives everyone a small ouch that fades the farther a point is on its own side.</p>
+        <p style="margin-top:14px">All four teachers draw the same kind of line and score a thing the same way: a pull (weight) for each feature, plus a mood (bias). What differs is the ouch each one adds up. The perceptron feels nothing for a point on its own side, so it stops at the first line with no mistakes. Least squares wants every score to be exactly +1 or −1, so a point far on its own side still hurts, and it tilts its line toward that point. The SVM feels nothing for a point beyond its street's edge, so only the edge points hold it. Logistic regression gives everyone a small ouch that fades the farther a point is on its own side.</p>
         <p>The yarn made the difference plain. Dragged to the bottom-right corner, it got more obviously a toy, and least squares' line still moved {r2(f.flinch.squares)}, the SVM's line didn't move at all, and logistic regression's barely moved ({r3(f.flinch.logistic)}). Dragged to ({f.notToyCorner.join(", ")}), deep among the not-toys, it became a bad apple: now no line could get all twelve right. Least squares leaned toward it and gave up {f.lsOthers === 1 ? "a good point" : `${f.lsOthers} good points`} ({f.badWrong.squares} wrong in all, against {f.badWrong.svm} for the SVM and {f.badWrong.logistic} for logistic regression), and the perceptron never settled. Which teacher to trust depends on what your data might do.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
+            <tr><td>a pull, a mood</td><td>w₁, w₂; b</td><td>the weights; the bias</td></tr>
             <tr><td>a teacher's ouch</td><td>ℓ(m)</td><td>the loss function</td></tr>
             <tr><td>how far on the right side, in score units</td><td>m = y · s</td><td>the (functional) margin</td></tr>
             <tr><td>fix each mistake</td><td>max(0, −m)</td><td>the perceptron criterion</td></tr>
@@ -188,7 +193,7 @@ const TEACH = [
             <tr><td>everyone gets a say</td><td>log(1 + e^−m)</td><td>log loss: logistic regression</td></tr>
             <tr><td>the street's width</td><td>2 / ‖w‖</td><td>twice the (geometric) margin</td></tr>
             <tr><td>the points with halos, for the SVM</td><td>αᵢ &gt; 0</td><td>support vectors</td></tr>
-            <tr><td>a tug (a halo's width)</td><td>|dℓ/dm|; for the SVM, αᵢ/C</td><td>how sensitive one point's loss is to its score; the SVM's dual multiplier</td></tr>
+            <tr><td>a say (a halo's width)</td><td>|dℓ/dm|; for the SVM, αᵢ/C</td><td>how sensitive one point's loss is to its score; the SVM's dual multiplier</td></tr>
             <tr><td>a bad apple</td><td></td><td>an outlier, or a mislabeled example</td></tr>
           </tbody>
         </table>
@@ -213,16 +218,16 @@ const TEACH = [
           <p>Read across the m = 3 row, a point well inside its own side: the perceptron and the SVM feel nothing, logistic regression almost nothing, and least squares feels 4. Christopher Bishop's textbook puts it this way: “The sum-of-squares error function penalizes predictions that are ‘too correct’ in that they lie a long way on the correct side of the decision boundary.”</p>
         </details>
         <details class="deep">
-          <summary>Tugs, halos and support vectors</summary>
-          <p>A point's tug is how fast its ouch changes as its margin does, |dℓ/dm|: how sensitive that point's ouch is to its score, right now. It's a local measure. How far the line actually moves when you drag a point also depends on where the point goes and on all the other points. At each teacher's best line the tugs balance, and the line's pulls are a tug-weighted sum of the points. For least squares that's Σ (y − s) · (x, 1) = 0: every point with y − s ≠ 0 has a say, and a toy scoring above +1 has y − s &lt; 0, so it pulls the line toward itself (the arrows). For logistic regression, {LAMBDA} · w = Σ σ(−m) · y · x, where σ(−m) shrinks toward 0 the farther a point is on its own side, but never reaches it.</p>
+          <summary>Say, halos and support vectors</summary>
+          <p>A point's say is how fast its ouch changes as its margin does, |dℓ/dm|: how sensitive that point's ouch is to its score, right now (the code calls it a <code>tug</code>). It's a local measure. How far the line actually moves when you drag a point also depends on where the point goes and on all the other points. Which way a point acts depends on its side: for every teacher, a point on the wrong side draws the line toward itself (the line wants to get past it), and a point on its own side that has any say pushes the line away, except under least squares once its score is past ±1. At each teacher's best line the says balance, and the line's pulls are a say-weighted sum of the points. For least squares that's Σ (y − s) · (x, 1) = 0: every point with y − s ≠ 0 has a say, and a toy scoring above +1 has y − s &lt; 0, so it pulls the line toward itself (the arrows). For logistic regression, {LAMBDA} · w = Σ σ(−m) · y · x, where σ(−m) shrinks toward 0 the farther a point is on its own side, but never reaches it.</p>
           <p>The hinge has a corner at m = 1, where its slope isn't defined, so for the SVM the toy uses the solver's own numbers instead. It gives each point a number αᵢ between 0 and C, and w = Σ αᵢ · y · x. Points beyond the street's edge get αᵢ = 0: no say at all, which is why the SVM's line ignores them. Points with αᵢ &gt; 0 are the support vectors. With a soft margin like this one, they're the points on the edges, inside the street, or on the wrong side, not only the ones on the edges. Corinna Cortes and Vladimir Vapnik's 1995 paper: to build the widest street, “one only has to take into account a small amount of the training data, the so called <i>support vectors</i>, which determine this margin.” The toy's halo for the SVM is αᵢ / C.</p>
-          <p>Halos are scaled within each teacher, so compare them on one map, not across teachers. Their units differ: least squares' tugs can grow without limit; the others' stay between 0 and 1.</p>
+          <p>Halos are scaled within each teacher, so compare them on one map, not across teachers. Their units differ: least squares' says can grow without limit; the others' stay between 0 and 1. A halo's size is the ring beyond the point's own mark, so a pictured thing's bigger circle isn't a bigger say.</p>
         </details>
         <details class="deep">
           <summary>The settings, said plainly</summary>
           <p>The SVM pays C = {C} for each unit a point trespasses into its street. On the starting points that's enough that nothing trespasses, so its street, {r3(f.street)} wide, is exactly the widest empty street any line could leave between the two kinds (the toy checks that against an exact geometric calculation). A smaller C would let points into the street sooner and widen it.</p>
           <p>Logistic regression carries a small penalty, {LAMBDA / 2} · (w₁² + w₂²), on big pulls; the mood b is free. Without it, on points a line can split perfectly, there's no best line at all: the pulls can grow forever, making every score more extreme and the ouch ever smaller. Bishop: “the magnitude of w goes to infinity.” Plain gradient descent on that unpenalized ouch does drift, very slowly, toward the SVM's direction (Soudry and colleagues proved it in 2018, for lines through the corner of the map), but that's a limit, not a destination.</p>
-          <p>The perceptron starts from all zeros, checks the points in order, nudges by 1, and gets {ROUNDS} rounds to settle. Its line depends on that order: Bishop again, “which one is found will depend on the initialization of the parameters and on the order of presentation of the data points.” That's why its line can shift a little even when a point it already got right moves.</p>
+          <p>The perceptron starts from all zeros, checks the points in order, nudges by 1, and gets {ROUNDS} rounds (passes through all the points) to settle. Its line depends on that order: Bishop again, “which one is found will depend on the initialization of the parameters and on the order of presentation of the data points.” That's why its line can shift a little even when a point it already got right moves.</p>
         </details>
         <details class="deep">
           <summary>How the toy finds each line</summary>
@@ -236,7 +241,7 @@ const TEACH = [
         </details>
         <details class="deep">
           <summary>So whose line should you trust?</summary>
-          <p>None of them, always. On tidy data the four mostly agree. If your data might hold points far on the right side (very typical cases, measured well), least squares can be dragged around by them; the other three won't be. If it might hold mistakes (a mistyped number, a mislabeled example), every teacher's line can move. On a badly wrong point, least squares' ouch grows with the square of how wrong it is, while the SVM's and logistic regression's grow only in step with it: their pull per point is capped, though the ouch isn't. If the mistakes leave no line that gets every point right, the perceptron never settles. And the perceptron's line is only one of many that work, so a small change in a measurement can flip its answer for a new thing just past the line. To choose a teacher for real, test each one on labeled examples it hasn't seen. Two features and twelve points are a toy, too; with many features you can't see the street, but the same ouches are doing the same things.</p>
+          <p>None of them, always. On tidy data the four mostly agree. If your data might hold points far on the right side (very typical cases, measured well), least squares can be dragged around by them; the other three won't be. If it might hold mistakes (a mistyped number, a mislabeled example), every teacher's line can move. On a badly wrong point, least squares' ouch grows with the square of how wrong it is, while the SVM's and logistic regression's grow only in step with it: their pull per point is capped, though the ouch isn't. If the mistakes leave no line that gets every point right, the perceptron never settles. And the perceptron's line is only one of many that work, so a small change in a measurement can flip its answer for a new thing just past the line. To choose a teacher for real, test each one on labeled examples it hasn't seen. And if you need a chance to act on, not just a side, logistic regression's 0-to-1 number is built to be one; check it against what really happens (calibration) before you lean on it. Two features and twelve points are a toy, too; with many features you can't see the street, but the same ouches are doing the same things.</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>

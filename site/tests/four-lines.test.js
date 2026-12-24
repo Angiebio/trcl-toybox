@@ -1,10 +1,10 @@
 // tests/four-lines.test.js · the promises Toy 3.1's page and tour make, checked against its code.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 24DEC2026 · Flame Johnson (plane builder) (v0.2: Gemini's review; the last block)
 // Philosophical: every sentence Siggy says at a preset is a claim about numbers at that preset.
 // "The SVM's line didn't move at all" is a test with a tolerance of a billionth, not a hope.
 
 import { describe, expect, it } from "vitest";
-import { POINTS, YARN, C, LAMBDA, TOY_CORNER, NOT_TOY_CORNER, IGNORE_DRAG, IGNORE_STILL, IGNORE_LS, fitAll, mistakesOf, moved } from "../src/toys/four-lines/world.js";
+import { POINTS, YARN, C, LAMBDA, TOY_CORNER, NOT_TOY_CORNER, IGNORE_DRAG, IGNORE_STILL, IGNORE_LS, fitAll, mistakesOf, moved, pullInward } from "../src/toys/four-lines/world.js";
 import { STEPS, SHOW_ALL } from "../src/toys/four-lines/steps.js";
 import { facts, fourLinesGuide, GOAL } from "../src/toys/four-lines/guide.js";
 import { agentsMd } from "../src/lib/agents.js";
@@ -69,7 +69,7 @@ describe("steps 2 to 5: what each teacher's line and halos show at the preset", 
     expect(moved(f.svm, g.svm)).toBeLessThan(1e-9);
     expect(moved(f.squares, g.squares)).toBeGreaterThan(IGNORE_LS);
   });
-  it("step 5: logistic regression never pulls toward a point (being more right never costs more), and its narrowest halos are the far points", () => {
+  it("step 5: logistic regression never pulls toward a point on its own side (being more right never costs more), and its narrowest halos are the far points", () => {
     for (let m = -5; m <= 8; m += 0.25) expect(ouch.log(m + 0.01)).toBeLessThan(ouch.log(m));
     const tg = tugsFor("logistic", f, POINTS);
     const order = POINTS.map((p, i) => i).sort((a, b) => tg[a] - tg[b]);
@@ -212,5 +212,52 @@ describe("Toy 3.1's guide for AI helpers", () => {
     expect(md).toContain(`least squares ${f.flinch.squares.toFixed(3)}`);
     expect(md).toContain(`C = ${C}`);
     expect(md).toContain(`λ = ${LAMBDA}`);
+  });
+});
+
+describe("v0.3: what Gemini's review asked us to make true", () => {
+  const without = (i, pts = POINTS) => pts.filter((_, j) => j !== i);
+  it("the toy's arrows point into their points, from the line's side", () => {
+    const m = fourLinesModel({ C, lambda: LAMBDA });
+    m.fit(POINTS); m.tugs = true; m.teacher = "squares";
+    const f = fitAll(POINTS);
+    const raw = m.overlays(), flipped = pullInward(raw);
+    const arrows = flipped.filter((o) => o.kind === "arrow");
+    expect(arrows.length).toBeGreaterThanOrEqual(3);
+    for (const a of arrows) expect(Math.abs(score(f.squares, a.b))).toBeGreaterThan(Math.abs(score(f.squares, a.a))); // head away from the line, at the point
+    expect(flipped.filter((o) => o.kind !== "arrow")).toEqual(raw.filter((o) => o.kind !== "arrow"));
+  });
+  it("…which is the way least squares' line really moves: with the far yarn in, its line sits closer to the yarn", () => {
+    const pts = at(YARN, TOY_CORNER);
+    const yarn = { ...pts[YARN] };
+    expect(margin(fitAll(pts).squares, yarn)).toBeGreaterThan(1);
+    expect(dist(fitAll(pts).squares, yarn)).toBeLessThan(dist(fitAll(without(YARN, pts)).squares, yarn));
+  });
+  it("a point on the wrong side draws every teacher's line toward it (the bad apple), so 'never pulls' needs 'on its own side'", () => {
+    const pts = at(YARN, NOT_TOY_CORNER), yarn = pts[YARN];
+    const w = fitAll(pts), wo = fitAll(without(YARN, pts));
+    for (const t of ["squares", "svm", "logistic"]) {
+      expect(margin(w[t], yarn), t).toBeLessThan(0);
+      expect(dist(w[t], yarn), t).toBeLessThan(dist(wo[t], yarn));
+    }
+    expect(STEPS.find((s) => s.id === "logistic").task).toMatch(/never pulls its line toward a point that's on its own side/);
+  });
+  it("on the starting map, every point on its own side with a say pushes logistic regression's line away", () => {
+    const f = fitAll(POINTS);
+    POINTS.forEach((p, i) => {
+      expect(margin(f.logistic, p)).toBeGreaterThan(0);
+      expect(dist(f.logistic, p), String(i)).toBeGreaterThan(dist(fitAll(without(i)).logistic, p));
+    });
+  });
+  it("the tour says 'say', not 'tug', and names the weights and the bias", () => {
+    for (const s of STEPS) expect(`${s.say} ${s.task} ${s.note || ""}`, s.id).not.toMatch(/\btugs?\b/i);
+    const p = STEPS.find((s) => s.id === "perceptron").say;
+    expect(p).toMatch(/weight/); expect(p).toMatch(/bias/);
+    expect(STEPS.find((s) => s.id === "challenge").say).toMatch(/whose line do I trust/);
+  });
+  it("the guide no longer says all four teachers add up an ouch", () => {
+    const g = fourLinesGuide("// code");
+    expect(g.tutoring.join(" ")).toMatch(/three teachers add up an ouch/);
+    expect(g.tutoring.join(" ")).not.toMatch(/each teacher has its own ouch/);
   });
 });
