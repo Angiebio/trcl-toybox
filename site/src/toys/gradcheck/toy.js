@@ -1,0 +1,240 @@
+// toy.js · the bench for Toy 2.5, "Check Your Homework": pick a step, pick a nudge, check Siggy's answer.
+// v0.1 · 23DEC2026 · Flame Johnson
+//
+// Practical: one state object, one render(). The relay (graph widget) shows Siggy's homework in green on the
+// four steps she worked out. The check panel under it runs the nudge the learner chose, one way or both
+// ways, and writes it out: the ouches with the digits they share greyed (those cancel), what moved, the
+// measured slope beside Siggy's, and the gap in words with the CS231n rule of thumb. The chart (errchart.js)
+// draws the gap at every nudge size. The homework sheet takes the learner's verdicts. Missions tick once met
+// by a setting the learner made (state.touched) and stay ticked (saved with the tour).
+//
+// Philosophical: Siggy's homework is a claim; the nudge is an experiment. The bench never shows the answer
+// key, only the experiment, so a learner's verdict is theirs.
+
+import { createGraph, fmt } from "../../widgets/graph/view.js";
+import { createErrChart } from "../../widgets/graph/errchart.js";
+import { sharedDigits, verdict } from "../../widgets/graph/check.js";
+import { gapWords, NUDGE_WORDS, nudgeDecimal } from "../../widgets/graph/words.js";
+import { RELAY, LOOK, END, RANGES, START, CHECKABLE, MISSIONS, work, check, valley, meets } from "./homework.js";
+import { STEPS, SHOW_ALL } from "./steps.js";
+import { createTour } from "../../lib/tour.js";
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const need = (sel) => {
+  const el = $(sel);
+  if (!el) throw new Error(`gradcheck/toy.js: the page is missing ${sel}`);
+  return el;
+};
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const state = {
+  inputs: { ...START },
+  picked: null,
+  k: 2,          // which nudge: 1 = a tenth ... 15 = a quadrillionth
+  way: "one",    // "one" (up only) or "both" (up and down)
+  verdicts: {},  // { a: "right" | "wrong", ... } the learner's grades
+  touched: false,
+  done: new Set(),
+};
+
+// ---------- the widgets ----------
+const bench = need("[data-bench]");
+const view = createGraph(need("#graph-relay"), {
+  graph: RELAY, look: LOOK, end: END, blameWord: "Siggy:",
+  wide: { w: 556, h: 292, col: 113, row: 128, x0: 50, y0: 98, r: 24 },
+  narrow: { w: 344, h: 360, col: 98, row: 73, x0: 118, y0: 34, r: 22 },
+  onPick: (id, how) => {
+    state.picked = state.picked === id ? null : id;
+    tour.draw();
+    if (how === "key" && state.picked) ($("#gc-slider:not([hidden])") || $("#gc-k"))?.focus();
+  },
+});
+const chart = createErrChart(need("#gc-chart"));
+
+// ---------- formatting ----------
+const name = (id) => LOOK[id].name;
+// a decimal written out in full, never "1e-13", with `sig` significant digits
+function plain(v, sig) {
+  if (v === 0) return "0";
+  const d = Math.max(0, Math.min(40, sig - 1 - Math.floor(Math.log10(Math.abs(v)))));
+  return fmt(v, d);
+}
+// where the first n significant digits of a written-out number end
+function cutAfter(s, n) {
+  let cut = 0, seen = 0, lead = true;
+  for (; cut < s.length && seen < n; cut++) {
+    if (s[cut] >= "1" && s[cut] <= "9") lead = false;
+    if (!lead && s[cut] >= "0" && s[cut] <= "9") seen++;
+  }
+  return cut;
+}
+// an ouch shown with its 16 digits, the ones it shares with its partner greyed: they cancel when subtracted
+function ouchCells(v, other) {
+  const s = Math.abs(v).toPrecision(16), cut = cutAfter(s, sharedDigits(v, other));
+  return `${v < 0 ? "\u2212" : ""}<span class="gc-same">${s.slice(0, cut)}</span><b>${s.slice(cut)}</b>`;
+}
+// the measured slope and Siggy's, with the digits they agree on underlined green and the rest orange
+function agreeCells(v, other, sig) {
+  const s = plain(v, sig), cut = cutAfter(s, Math.min(sig, sharedDigits(v, other)));
+  return `<span class="gc-agree">${s.slice(0, cut)}</span><span class="gc-differ">${s.slice(cut)}</span>`;
+}
+
+// ---------- the check panel ----------
+function panel(show, w) {
+  const id = state.picked;
+  const head = need("#gc-head"), row = need("#gc-row"), should = need("#gc-should");
+  const nudge = need("#gc-nudge"), way = need("#gc-way"), out = need("#gc-out"), say = need("#gc-say");
+  const checkable = CHECKABLE.includes(id);
+  if (!id) {
+    head.innerHTML = "Tap a green step in the relay (answer, mood, clue or pull) to check Siggy's answer for it.";
+    for (const e of [row, should, nudge, way]) e.hidden = true;
+    out.innerHTML = ""; say.textContent = "";
+    return;
+  }
+  const v = w.value[id];
+  head.innerHTML = `<b>${name(id)}</b> <span class="note">${LOOK[id].note}</span> = <b class="v">${fmt(v, 3)}</b>` +
+    (checkable ? ` <span class="bl">Siggy's answer ${plain(w.hw[id], 4)}</span>` : "");
+  row.hidden = !RANGES[id];
+  should.hidden = id !== "y";
+  if (!row.hidden) {
+    const sl = need("#gc-slider"), r = RANGES[id];
+    Object.assign(sl, { min: r.min, max: r.max, step: r.step });
+    sl.value = state.inputs[id];
+    sl.dataset.input = id;
+    need("#gc-label").textContent = name(id);
+    need("#gc-val").textContent = fmt(state.inputs[id], r.step < 0.5 ? 2 : 1);
+  }
+  if (!should.hidden) $$('input[name="gc-should"]').forEach((i) => { i.checked = +i.value === state.inputs.y; });
+  nudge.hidden = !show.includes("check") || !checkable;
+  way.hidden = nudge.hidden || !show.includes("both");
+  if (nudge.hidden) {
+    out.innerHTML = "";
+    say.textContent = checkable ? "" : `Siggy didn't work out a slope for the ${name(id)}. Her homework covers the answer, the mood, the clue and the pull.`;
+    return;
+  }
+  const kEl = need("#gc-k");
+  kEl.value = state.k;
+  need("#gc-kout").innerHTML = `${nudgeDecimal(state.k)} <span>(${NUDGE_WORDS[state.k]})</span>`;
+  $$('input[name="gc-way"]').forEach((i) => { i.checked = i.value === state.way; });
+
+  // the experiment, written out
+  const c = check(state.inputs, id, state.k, state.way);
+  const hs = nudgeDecimal(state.k), nm = name(id);
+  const both = state.way === "both";
+  const kept = Math.max(1, 16 - sharedDigits(c.up, c.down));
+  const sig = Math.max(4, Math.min(16, Math.ceil(-Math.log10(c.gap || 1e-17)) + 2));
+  const rows = [
+    [`ouch with ${nm} + ${hs}`, ouchCells(c.up, c.down)],
+    [both ? `ouch with ${nm} \u2212 ${hs}` : `ouch with ${nm} as it is`, ouchCells(c.down, c.up)],
+    [both ? "moved (up minus down)" : "moved", c.moved === 0 ? "<b>0</b> (not at all)" : `<b>${plain(c.moved, kept)}</b>`],
+    [both ? `\u00f7 (2 \u00d7 ${hs}) = measured slope` : `\u00f7 ${hs} = measured slope`, agreeCells(c.slope, c.homework, sig)],
+    ["Siggy's answer", agreeCells(c.homework, c.slope, sig)],
+  ];
+  out.innerHTML = rows.map(([k, v], i) => `<div class="gc-r${i === 1 ? " gc-sub" : ""}${i === 3 ? " gc-meas" : ""}"><span class="k">${k}</span><span class="n">${v}</span></div>`).join("") +
+    `<p class="gc-verdict" data-v="${verdict(c.gap).replace(/ /g, "-")}"><b>${gapWords(c.gap)}</b> \u00b7 ${verdict(c.gap)}</p>`;
+  const shared = sharedDigits(c.up, c.down);
+  say.textContent = !show.includes("digits") ? "" : c.up === c.down
+    ? "The two ouches came out exactly the same: the nudge was too small for the computer to notice at all."
+    : `The two ouches agree on their first ${shared} of about 16 digits (grey). Subtracting cancels those, so what moved is known to only about ${kept} digit${kept === 1 ? "" : "s"}.`;
+  need("#announce").textContent = `${gapWords(c.gap)}, ${verdict(c.gap)}.`;
+}
+
+// ---------- the homework sheet ----------
+function sheet(w) {
+  for (const id of CHECKABLE) {
+    need(`[data-hw-val="${id}"]`).textContent = plain(w.hw[id], 4);
+    $$(`input[name="gc-v-${id}"]`).forEach((i) => { i.checked = state.verdicts[id] === i.value; });
+  }
+}
+
+// ---------- render ----------
+let cardNow = { solved: false };
+function render() {
+  const step = tour.step;
+  const show = tour.mode === "free" ? SHOW_ALL : step.show;
+  $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
+  const w = work(state.inputs);
+  view.draw({ run: w, blame: w.hw, picked: state.picked, show: { blame: true, local: false } });
+  panel(show, w);
+  if (show.includes("chart")) {
+    const id = CHECKABLE.includes(state.picked) ? state.picked : null;
+    need("#gc-chart-cap").innerHTML = id
+      ? `<b>Fig. 2.</b> How far the measured slope lands from Siggy's answer for the <b>${name(id)}</b>, at every nudge size: <span class="one">one way</span> and <span class="both">both ways</span>. The big dot is the check you're running.`
+      : "<b>Fig. 2.</b> Pick a green step to draw its chart.";
+    if (id) chart.draw({ ...valley(state.inputs, id), k: state.k, way: state.way });
+    need("#gc-chart").style.visibility = id ? "" : "hidden";
+  }
+  sheet(w);
+
+  // missions: met now, by the learner's own setting, and remembered once met
+  const now = meets(state);
+  for (const m of MISSIONS) if (now[m.key] && state.touched) state.done.add(m.key);
+  MISSIONS.forEach((m) => {
+    const ok = state.done.has(m.key);
+    const tk = need(`[data-mission="${m.key}"]`);
+    tk.dataset.right = String(ok);
+    tk.setAttribute("aria-label", `${m.title}: ${ok ? "done" : "not yet"}`);
+    const rowEl = need(`[data-mission-row="${m.key}"]`);
+    rowEl.dataset.right = String(ok);
+    $("[data-check]", rowEl).textContent = ok ? "\u2713" : "\u00b7";
+    $("[data-check]", rowEl).setAttribute("aria-label", ok ? "done" : "not yet");
+  });
+  const n = state.done.size;
+  need("#tracker-count").textContent = `${n} of ${MISSIONS.length}`;
+  const solved = n === MISSIONS.length;
+  bench.dataset.solved = String(solved);
+  const graded = CHECKABLE.filter((id) => state.verdicts[id]).length;
+  need("#challenge-status").textContent = solved
+    ? "All four missions done. You can check a slope like a programmer: the right nudge, both ways, at more than one setting."
+    : `${n} of ${MISSIONS.length} missions done so far.` + (graded === 4 && !state.done.has("grade") ? " Not every grade is right yet: one of Siggy's mistakes hides at some settings." : "");
+  const saved = tour.load();
+  const keep = { missions: [...state.done], verdicts: state.verdicts };
+  if ((saved.missions || []).length !== n || JSON.stringify(saved.verdicts || {}) !== JSON.stringify(state.verdicts) || (solved && !saved.solved))
+    tour.save({ ...keep, ...(solved ? { solved: true } : {}) });
+  cardNow = { solved };
+}
+
+function card({ mode, step }) {
+  if (mode !== "free" && step.id !== "challenge") return {};
+  const face = cardNow.solved ? "blep" : "happy";
+  if (mode !== "free") return { face };
+  return {
+    face,
+    say: cardNow.solved
+      ? "Four for four, and my homework is graded. Next time I'll check mine before I hand it in."
+      : "Everything's on the bench. Tap a step, pick a nudge, and check. My homework sheet is waiting for your grades.",
+  };
+}
+
+function apply(step) {
+  const set = step.set || {};
+  if (set.inputs) state.inputs = { ...set.inputs };
+  if ("picked" in set) state.picked = set.picked;
+  if (set.k) state.k = set.k;
+  if (set.way) state.way = set.way;
+  state.touched = false;
+}
+
+// ---------- wiring ----------
+function changed() { state.touched = true; tour.draw(); }
+need("#gc-slider").addEventListener("input", (e) => { state.inputs[e.target.dataset.input] = +e.target.value; changed(); });
+$$('input[name="gc-should"]').forEach((i) => i.addEventListener("change", () => { state.inputs.y = +i.value; changed(); }));
+need("#gc-k").addEventListener("input", (e) => { state.k = +e.target.value; changed(); });
+$$('input[name="gc-way"]').forEach((i) => i.addEventListener("change", () => { state.way = i.value; changed(); }));
+for (const id of CHECKABLE) $$(`input[name="gc-v-${id}"]`).forEach((i) => i.addEventListener("change", () => { state.verdicts[id] = i.value; changed(); }));
+$$("[data-pick]").forEach((b) => b.addEventListener("click", () => {
+  state.picked = b.dataset.pick; tour.draw();
+  need(".gr-stage").scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+}));
+$("[data-goto-challenge]")?.addEventListener("click", () => {
+  tour.goto(STEPS.length - 1, { user: true });
+  bench.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+});
+const tour = createTour({ steps: STEPS, storageKey: "trcl-toys:gradcheck", apply, render, card });
+{
+  const saved = tour.load();
+  for (const k of saved.missions || []) if (MISSIONS.some((m) => m.key === k)) state.done.add(k);
+  for (const [id, v] of Object.entries(saved.verdicts || {})) if (CHECKABLE.includes(id) && (v === "right" || v === "wrong")) state.verdicts[id] = v;
+}
+tour.start();
