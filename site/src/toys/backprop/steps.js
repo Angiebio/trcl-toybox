@@ -95,7 +95,7 @@ export const STEPS = [
     title: "Your turn",
     face: "happy",
     say: "A new example: the big dog next door, with different pulls. My blame is hidden this time. Work out four blames by hand, the way we walked backward, then take steps until my ouch is half what it started at.",
-    task: "Fill in the four blanks under the network, using the numbers on it. Then take steps.",
+    task: "Fill in the four blanks under this card, using the numbers on the network. Then take steps.",
     show: ["step", "blanks"],
     set: { example: "challenge", stage: 0, picked: null, rate: 2 },
   },

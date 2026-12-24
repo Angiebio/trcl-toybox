@@ -29,7 +29,7 @@ svg.net text { font-family: var(--mono); }
 .net .edge-label.labelled .knob { display: none; }
 .net .edge-label.picked .knob { stroke: var(--orange); stroke-width: 3; }
 .net .edge-label .knob-hit { fill: transparent; }
-.net .edge-label.dim { opacity: .45; }
+.net .edge-label.dim .knob { opacity: .45; }
 .net .edge .flow { stroke: var(--orange); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 5 15; opacity: 0; pointer-events: none; }
 .net .edge.flowing .flow { opacity: .95; animation: net-flow .45s linear infinite; }
 @keyframes net-flow { to { stroke-dashoffset: -20; } }
@@ -62,7 +62,8 @@ svg.net text { font-family: var(--mono); }
 .net .node .val.beside { font-size: 15px; }
 .net .node .name { font-family: var(--sans); font-size: 14.5px; font-weight: 750; fill: var(--purple); pointer-events: none; }
 .net .node .blame { font-size: 12.5px; font-weight: 700; fill: var(--green-ink); pointer-events: none; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
-.net .node.dim { opacity: .55; }
+/* not reached yet by the forward pass: the circle fades, its words stay readable (contrast) */
+.net .node.dim .body, .net .node.dim .rim, .net .node.dim .val, .net .node.dim image { opacity: .5; }
 .net .node.off .body { fill: var(--sand); }
 .net .node.off .rim { stroke-dasharray: 4 3; }
 .net .node.output image { pointer-events: none; }
@@ -76,7 +77,7 @@ svg.net text { font-family: var(--mono); }
 .net-editor__what .sum .term { padding: 0 4px; }
 .net-editor__what .sum .who { color: var(--ink-soft); }
 .net-editor__what .sum .total { font-size: 14.5px; padding: 0 6px; }
-.net-editor__what .sum .ans { color: var(--orange-lg); }
+.net-editor__what .sum .ans { color: var(--purple); box-shadow: inset 0 -3px 0 var(--warm); }
 .net-editor .row { min-height: 38px; grid-template-columns: 118px minmax(0, 1fr) 58px; }
 .net-editor__hint { font-size: 13px; color: var(--ink-soft); }
 .net-editor__hint:empty { display: none; }
@@ -123,7 +124,7 @@ svg.net text { font-family: var(--mono); }
 .lg-cell small { grid-column: 1; color: var(--ink-soft); font-size: 12px; }
 .lg-cell i { grid-column: 2; grid-row: 1 / span 2; font: 900 22px var(--sans); font-style: normal; text-align: center; color: var(--ink-soft); }
 .lg-cell[data-right="true"] i { color: var(--green-lg); }
-.lg-cell[data-right="false"] i { color: var(--orange-lg); }
+.lg-cell[data-right="false"] i { color: var(--orange-lg); }  /* 22px bold: large type, 3:1 is enough */
 
 /* ---------- Toy 2.2: the inspector, the readout, the blanks, the ouch's history ---------- */
 .bp-inspect { margin-top: 8px; padding: 8px 12px 6px; background: #fff; border: 1.5px solid var(--purple); box-shadow: 3px 3px 0 rgba(74, 8, 115, 0.12); display: grid; gap: 6px; }
@@ -147,8 +148,11 @@ svg.net text { font-family: var(--mono); }
 .bp-readout { margin-left: auto; font-size: 13px; display: flex; gap: 4px 6px; align-items: baseline; flex-wrap: wrap; justify-content: flex-end; }
 .bp-readout .k { font-size: 12.5px; }
 .bp-readout b { font: 700 16px var(--mono); color: var(--purple); margin-right: 6px; }
-.bp-readout b.ouch { color: var(--orange-lg); font-size: 19px; }
+.bp-readout b.ouch { color: var(--purple); font-size: 19px; box-shadow: inset 0 -4px 0 var(--warm); padding: 0 2px; }
 .bp-foot .tracker > span.tk > span { min-width: 10px; }
+/* a blank not done yet isn't wrong, so it's an empty circle here, not Toy 1.1's ✗ */
+.bp-foot .tk[data-right="false"] i { border-color: var(--ink-soft); }
+.bp-foot .tk[data-right="false"] i::after { content: ""; }
 .bp-actions { margin-top: 6px; }
 .bp-actions .hint { font-size: 13.5px; }
 .net-actions .bp-back { background: var(--green-ink); }
@@ -160,7 +164,7 @@ svg.net text { font-family: var(--mono); }
 .blank label small { font: 400 12.5px/1.4 var(--mono); color: var(--ink-soft); }
 .blank input { font: 700 16px var(--mono); color: var(--purple); padding: 8px 10px; border: 1.5px solid var(--purple); background: #fff; width: 100%; min-height: 42px; }
 .blank input::placeholder { color: rgba(74, 8, 115, .35); }
-.blank .mark { grid-column: 1 / -1; font: 700 13px var(--mono); color: var(--orange-lg); min-height: 0; }
+.blank .mark { grid-column: 1 / -1; font: 700 13px var(--mono); color: var(--purple); min-height: 0; }
 .blank .mark:empty { display: none; }
 .blank[data-right="true"] input { border-color: var(--green-lg); background: #f3faf0; }
 .blank[data-right="true"] .mark { color: var(--green-ink); }
@@ -176,7 +180,7 @@ svg.net text { font-family: var(--mono); }
 .bp-hist .goal { stroke: var(--green-lg); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .bp-hist text { font: 400 10px var(--mono); fill: var(--ink-soft); }
 .bp-hist .goal-t { fill: var(--green-ink); font-weight: 700; }
-.bp-hist figcaption span { font: 700 13px var(--mono); color: var(--orange-lg); }
+.bp-hist figcaption span { font: 700 13px var(--mono); color: var(--purple); }
 .bp-halve { font-size: 15px; margin-top: 8px; }
 .bp-halve b { font-family: var(--mono); color: var(--purple); }
 .bp-goal__path { margin-top: 8px; font: 700 14px/1.6 var(--sans); color: var(--purple); max-width: 18rem; }

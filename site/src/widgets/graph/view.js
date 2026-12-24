@@ -131,7 +131,9 @@ export function createGraph(svg, opts) {
       if (asLine) tagRect.style.display = "none";
       g.addEventListener("click", () => onPick(n.id, "pointer"));
       g.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); onPick(n.id, "key"); } });
-      nodes[n.id] = { g, val, name, note, blame, tag, tagRect, tagText, lk };
+      // on phones the ripple line takes the blame line's place while there's no blame to show
+      const lineYs = asLine ? [ys[2], ys[2] + lh] : null;
+      nodes[n.id] = { g, val, name, note, blame, tag, tagRect, tagText, lk, lineYs };
     }
   }
 
@@ -158,6 +160,7 @@ export function createGraph(svg, opts) {
         const t0 = fmtSigned(dv, Math.abs(dv) < 0.001 ? 5 : Math.abs(dv) < 0.01 ? 4 : 3);
         const t = N.tag.classList.contains("as-line") ? `moved ${t0}` : t0;
         N.tagText.textContent = t;
+        if (N.lineYs) N.tagText.setAttribute("y", showB ? N.lineYs[1] : N.lineYs[0]);
         const w = 7 * t.length + 12;
         N.tagRect.setAttribute("x", (-w / 2).toFixed(1));
         N.tagRect.setAttribute("width", w.toFixed(1));
