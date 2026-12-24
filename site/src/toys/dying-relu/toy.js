@@ -1,4 +1,13 @@
 // toy.js · the bench for Toy 4.4, "Dying ReLUs": train a helper, knock it out, wake it up.
+// v0.4 · 24DEC2026 · Flame Johnson
+//   v0.4 (a 14-year-old's "I can't tell when I've won", and an audit): the challenge tracker shows (its
+//   data-group "shape newlap" never matched one word, so it was hidden on every step); "in one step" is
+//   enforced: only a press of One step knocks it out (Train at a giant rate used to count: its third
+//   step took all five laps off), and not a press that finishes what an earlier giant press started;
+//   the page says why when either happens; every step, Train, lap and shape change on "Your turn" and in free
+//   play gets a verdict in #challenge-status, which lib/tour.js shows in the pinned stage ("Not yet: 1
+//   of 5 practice laps is still on the ramp. Every one has to go in one step: Start over and try a
+//   bigger rate.").
 // v0.3 · 24DEC2026 · Flame Johnson
 //   v0.3 (reviews/dying-relu-gemini/): the purr graph reaches down to −1.8, so a knocked-out guess
 //   (her mood alone, as low as −1.78 from the challenge's biggest step) stays on the graph; the
@@ -13,7 +22,8 @@
 // graph (Siggy's guess against warmth, the laps as dots, the wake zone as an orange band, and a
 // marker you drag to try a new lap). Steps and training run purr.js, the code the page shows.
 // The challenge counts only the learner's own moves, in the challenge step or free play:
-//   knock  one step that takes a plain-ReLU helper from some laps on the ramp to none
+//   knock  one press of One step that takes a plain-ReLU helper from some laps on the ramp to none,
+//          unless an earlier giant press pushed some off and the helper hasn't recovered since (two steps)
 //   lap    while it's dead, a new lap added on the ramp, then training brings a practice lap back
 //   leak   while it's dead, a leak switched on, then training brings a practice lap back
 //
@@ -44,6 +54,8 @@ const state = {
   laps: [...LAPS], steps: 0, probe: 0.6, running: false,
   done: new Set(), event: null, deadLap: false, deadLeak: false, wasDead: false,
   deadAt: null, backAfter: null, runaway: false, rateNote: "", sinceAdd: 0,
+  cut: false,   // did a giant press push some practice laps off, but not all, with no recovery since?
+  last: null,   // the last One step press: { before, after } practice laps on the ramp, for its verdict
 };
 const GIANT = 2; // above this, one step is a "giant" one: the rate goes back to 0.5 afterwards
 const finite = (p) => [p.w, p.b, p.v, p.c].every((v) => Number.isFinite(v) && Math.abs(v) < 1e6);
@@ -83,7 +95,7 @@ function probeWords(x) {
 }
 
 // ---------- learning ----------
-function oneStep() {
+function oneStep(press = false) {
   const before = practiceOnRamp();
   const next = step(state.p, state.laps, leak(), state.rate);
   // runaway guard: a step that size overshoots further every time; stop before the numbers blow up
@@ -94,8 +106,19 @@ function oneStep() {
   const after = practiceOnRamp();
   if (after === 0 && before > 0) { state.deadAt = state.steps; state.backAfter = null; }
   if (after > 0 && before === 0 && state.deadAt !== null) { state.backAfter = state.steps - state.deadAt; state.deadAt = null; }
+  // "every practice lap off the ramp in one step": a press of One step, the way the challenge says. Train
+  // is a hundred steps (at a giant rate its third step can sweep all five off; that isn't one step), and a
+  // press that pushes off what an earlier giant press left is the second of two. A recovery (more laps
+  // back on the ramp) starts the count again.
+  const twoSteps = state.cut;
+  if (after > before) state.cut = false;
+  if (press && state.rate > GIANT && after < before && after > 0) state.cut = true;
   if (!crediting()) return true;
-  if (state.shape === "relu" && before > 0 && after === 0 && !state.done.has("knock")) { state.done.add("knock"); state.event = "knock"; }
+  if (state.shape === "relu" && before > 0 && after === 0 && !state.done.has("knock")) {
+    if (!press) state.event = "trained";
+    else if (twoSteps) state.event = "twostep";
+    else { state.done.add("knock"); state.event = "knock"; }
+  }
   if (after === 0) { state.wasDead = true; if (state.shape !== "relu") state.deadLeak = true; }
   if (after > 0 && state.wasDead) {
     if (state.deadLap && state.shape === "relu" && !state.done.has("lap")) { state.done.add("lap"); state.event = "lap"; }
@@ -108,6 +131,7 @@ function train(n) {
   if (state.running) return;
   state.running = true;
   state.event = null;
+  state.last = null;
   const chunk = reduced() ? n : 5;
   let left = n;
   const tick = () => {
@@ -126,6 +150,7 @@ function restart(p = state.origin) {
   state.laps = [...LAPS];
   state.steps = 0;
   state.event = null; state.deadLap = false; state.deadLeak = false; state.runaway = false;
+  state.cut = false; state.last = null;
   state.wasDead = practiceOnRamp() === 0;
   state.deadAt = state.wasDead ? 0 : null; state.backAfter = null;
 }
@@ -134,7 +159,9 @@ function restart(p = state.origin) {
 let cardNow = {};
 function render() {
   const show = showNow();
-  $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
+  // a group can belong to several ("shape newlap": the tracker shows with either); the old test compared
+  // the whole string and hid the tracker on every step
+  $$("[data-group]").forEach((g) => { g.hidden = !g.dataset.group.split(" ").some((k) => show.includes(k)); });
   const L = leak();
   const rows = run(state.p, state.laps, L);
   const { ouch, g } = blame(state.p, state.laps, L);
@@ -204,10 +231,45 @@ function render() {
   need("[data-bench]").dataset.solved = String(solved);
   need("#challenge-status").textContent = solved
     ? "All three: you knocked a helper out with one giant step, and woke it twice, once with a new lap and once through a leak."
-    : `${n} of 3 parts done so far.`;
+    : verdict({ n, pr, wz, nAdded });
   const saved = tour.load();
   if ((saved.done || []).length !== state.done.size || (solved && !saved.solved)) tour.save({ done: [...state.done], ...(solved ? { solved: true } : {}) });
   cardNow = { solved, pr, wz, nAdded };
+}
+
+// The sentence after every move on "Your turn" and in free play (#challenge-status, mirrored into the
+// pinned stage by lib/tour.js): which part just landed, or what's in the way, from the same flags that
+// award the parts. Siggy's card says the longer story; this is the one line a player can't miss.
+const NEXT = { knock: "knock it out, every practice lap off the ramp in one step", lap: "wake it with a new lap in the orange band", leak: "wake it with a leak" };
+function verdict({ n, pr, wz, nAdded }) {
+  const left = ["knock", "lap", "leak"].filter((k) => !state.done.has(k));
+  const next = (skip) => { const k = left.find((x) => x !== skip); return k ? ` Next: ${NEXT[k]}.` : ""; };
+  const relu = state.shape === "relu";
+  const landed = added().some((l) => state.p.w * l.warmth + state.p.b > 0);
+  if (state.runaway) return "Not yet: that rate made the numbers run away, so training stopped. Press Start over and use a gentler rate.";
+  if (state.event === "knock") {
+    return wz.empty || state.p.v <= 0
+      ? `\u2713 Knocked out in one step! ${n} of 3 done. But that step was so big that only a leak can wake it now, or Start over with a smaller giant step.`
+      : `\u2713 Knocked out in one step! ${n} of 3 done.${next("knock")}`;
+  }
+  if (state.event === "lap") return `\u2713 Awake, with a new lap! ${n} of 3 done.${left.length ? " Next: Start over, knock it out again, then wake it with a leak." : ""}`;
+  if (state.event === "leak") return `\u2713 Awake, through the leak! ${n} of 3 done.${left.includes("lap") ? " Next: Start over, knock it out again, then wake it with a new lap." : left.includes("knock") ? next() : ""}`;
+  if (state.event === "twostep") return "Knocked out, but it took two big steps. Every practice lap has to go in one step: Start over and try a bigger rate.";
+  if (state.event === "trained") return "Knocked out, but by Train, which is a hundred steps. The challenge wants one: Start over, pick a big rate and press One step.";
+  if (pr > 0) {
+    if (state.last && state.last.before > 0 && relu && !state.done.has("knock"))
+      return `Not yet: ${pr} of 5 practice laps ${pr === 1 ? "is" : "are"} still on the ramp. Every one has to go in one step: ${state.cut ? "Start over and try " : "try "}a bigger rate.`;
+    if (!state.done.has("knock")) return `First, knock it out: every practice lap off the ramp in one step. Pick a big learning rate and press One step. ${n} of 3 done.`;
+    return `${n} of 3 done.${left.length ? ` Next: ${state.done.has("lap") ? "Start over, knock it out again, then wake it with a leak" : state.done.has("leak") ? "Start over, knock it out again, then wake it with a new lap" : NEXT[left[0]]}.` : ""}`;
+  }
+  // knocked out (no practice lap on the ramp)
+  if (!relu) return `Leak on: every lap is below zero, but blame still trickles through. Press Train and watch the numbers move.`;
+  if (nAdded > 0 && !landed) return "Not yet: that new lap's total is below zero too, so it can't send blame back. Add a warmer one, inside the orange band.";
+  if (nAdded > 0 && state.sinceAdd >= TRAIN) return "Not yet: that lap lands on the ramp, but Siggy's pull from the helper is about zero or below, so it pushes the wrong way. Try a leak, or Start over with a smaller giant step.";
+  if (nAdded > 0) return "That lap lands on the ramp, so it sends blame back. Press Train to see if it wakes the helper.";
+  if (wz.empty) return "Knocked out, and no orange band is left: no lap on this graph can wake it. A leak still can, or Start over with a smaller giant step.";
+  if (state.steps - (state.deadAt ?? state.steps) >= TRAIN) return "Still knocked out: its blame is exactly 0, so training alone won't wake it. Add a lap in the orange band, or switch on a leak.";
+  return `Knocked out: every practice lap is off the ramp. ${n} of 3 done.${state.done.has("knock") ? next("knock") : ""}`;
 }
 
 function card({ mode, step: st }) {
@@ -254,7 +316,9 @@ need("#one-step").addEventListener("click", () => {
   if (state.running) return;
   state.event = null;
   const giant = state.rate > GIANT;
-  oneStep();
+  const before = practiceOnRamp();
+  oneStep(true);
+  state.last = { before, after: practiceOnRamp() };
   // after one giant step, the rate goes back to the usual 0.5: a rescue at a giant rate runs away
   if (giant) { state.rate = RATE.start; state.rateNote = `That was one giant step. The learning rate is back to ${RATE.start} for what comes next.`; }
   tour.draw();

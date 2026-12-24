@@ -1,5 +1,6 @@
 ---
 // gradcheck.astro · Toy 2.5, "Check Your Homework": is a worked-out slope right? Nudge it and compare.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: a mission line under the tracker (#mission-say), and an answer under the homework sheet (#gc-sheet-say) once anything is graded)
 // v0.2 · 23DEC2026 · Flame Johnson (facts from research/toy-2.5-4.2-4.5-facts.md)
 //   v0.2 (reviews/gradcheck-v1/): the goal says "how fast", not "how far"; Siggy's homework items are
 //   "slopes" and her answer step is her "score"; a key under the relay; the digits left after cancelling
@@ -86,6 +87,7 @@ const LABEL: Record<string, string> = { a: "score", b: "mood", x: "clue", w: "pu
               {MISSIONS.map((m, i) => <span class="tk" data-mission={m.key} aria-label={`${m.title}: not yet`}><span>{i + 1}</span><i aria-hidden="true"></i></span>)}
               <b id="tracker-count">0 of 4</b>
             </span>
+            <p class="stage-say mission-say" id="mission-say" aria-hidden="true" hidden><b class="stage-say__k">Your turn:</b> <span class="stage-say__t"></span></p>
           </figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
@@ -109,6 +111,7 @@ const LABEL: Record<string, string> = { a: "score", b: "mood", x: "clue", w: "pu
             </div>
           ))}
         </fieldset>
+        <p class="stage-say gc-sheet-say" id="gc-sheet-say" aria-hidden="true" hidden><b class="stage-say__k">Your grades:</b> <span class="stage-say__t"></span></p>
         <p class="hint gc-hint">Tap any step to look at it; tap clue, pull or mood to change it. Every check is live: change a setting and it runs again.</p>
         <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
       </div>

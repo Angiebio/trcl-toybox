@@ -1,4 +1,9 @@
 // toy.js · the bench for Toy 4.5, "Skip the Queue": the same stack plain and with skips, one block up close.
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (a 14-year-old's "I can't tell when I've won"): after every change, a mission line under the
+//   tracker and in #challenge-status says which mission just landed or what the one being tried still
+//   needs: "Not yet for “Through thirty”: 10 layers; it needs exactly 30. 0 of 4 done."
+//   (widgets/graph/missions.js)
 // v0.1 · 23DEC2026 · Flame Johnson
 //
 // Practical: one state object, one render(). Two views share the sliders. "The whole stack": the ladder
@@ -17,6 +22,7 @@ import { sizeWords } from "../../widgets/graph/words.js";
 import { RANGES, START, MISSIONS, BLOCK_LOOK, work, block, meets } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
+import { missionLine, showLine } from "../../widgets/graph/missions.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -28,7 +34,7 @@ const need = (sel) => {
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const p4 = (v) => (v === 0 ? "0" : Number(v.toPrecision(4)).toString().replace("-", "\u2212"));
 
-const state = { ...START, view: "stack", layer: 1, lit: false, touched: false, done: new Set() };
+const state = { ...START, view: "stack", layer: 1, lit: false, touched: false, done: new Set(), fresh: null };
 const bench = need("[data-bench]");
 const ladder = createLadder(need("#ladder"), {
   onPick: (i) => { state.layer = Math.max(1, Math.min(state.depth, i || 1)); tour.draw(); },
@@ -104,7 +110,7 @@ function render() {
   if (show.includes("layer")) inspect(w);
 
   const now = meets(state);
-  for (const m of MISSIONS) if (now[m.key] && state.touched) state.done.add(m.key);
+  for (const m of MISSIONS) if (now[m.key] && state.touched && !state.done.has(m.key)) { state.done.add(m.key); state.fresh = m.key; }
   MISSIONS.forEach((m) => {
     const ok = state.done.has(m.key);
     const tk = need(`[data-mission="${m.key}"]`);
@@ -119,12 +125,42 @@ function render() {
   need("#tracker-count").textContent = `${n} of ${MISSIONS.length}`;
   const solved = n === MISSIONS.length;
   bench.dataset.solved = String(solved);
-  need("#challenge-status").textContent = solved
+  const said = solved
     ? "All four missions done. A skip adds a road whose slope is exactly 1: a way around, not a guarantee."
-    : `${n} of ${MISSIONS.length} missions done so far.`;
+    : missionLine({ missions: MISSIONS, done: state.done, now, touched: state.touched, fresh: state.fresh, why: (m) => why(m, w), fits: (m) => fits(m, w) });
+  need("#challenge-status").textContent = said;
+  showLine(need("#mission-say"), said, tour.mode === "free" || step.id === "challenge" || said.startsWith("\u2713"));
   const saved = tour.load();
   if ((saved.missions || []).length !== n || (solved && !saved.solved)) tour.save({ missions: [...state.done], ...(solved ? { solved: true } : {}) });
   cardNow = { solved };
+}
+
+// Which mission the player is plausibly trying, read from the pull: 0 is "only the skip road", below 0
+// is "the +1 is no promise", and above 0 it's "through thirty" until the skip signal grows past 2 (or
+// with ReLU), then "too much of a good thing".
+function fits(m, w) {
+  if (m.key === "alone") return state.pull === 0;
+  if (m.key === "cancel") return state.pull < 0;
+  const growing = state.bend === "relu" || Math.abs(w.skipBottom) > 2;
+  return state.pull > 0 && (m.key === "boom" ? growing : !growing);
+}
+// What a mission still needs, first unmet condition first (the same tests as world.js's MISSIONS).
+function why(m, w) {
+  const skip = `through the skips the signal is ${sizeWords(w.skipBottom)}`;
+  if (m.key === "thirty") {
+    if (state.bend !== "S") return "it needs the S curve: switch the bend";
+    if (state.depth !== 30) return `${state.depth} layers; it needs exactly 30`;
+    if (!(Math.abs(w.skipBottom) >= 0.5 && Math.abs(w.skipBottom) <= 2)) return `${skip}; it needs to be between 1/2 and 2`;
+    return `the plain stack's signal is ${sizeWords(w.plainBottom)}; it needs to be below a millionth`;
+  }
+  if (m.key === "alone") {
+    if (state.depth < 3) return `${state.depth} layer${state.depth === 1 ? "" : "s"}; it needs 3 or more`;
+    const busy = w.skip.layers.filter((l) => l.road !== 0).length;
+    if (busy) return `${busy} of ${state.depth} layers still pass something back on their own road; every one needs to pass back exactly 0`;
+    return `${skip}; it needs to be exactly 1`;
+  }
+  if (m.key === "cancel") return state.depth < 5 ? `${state.depth} layers; it needs 5 or more` : `${skip}; its size needs to be below 1/1000`;
+  return `${skip}; it needs to be bigger than 1,000${w.skipBottom < 0 ? " (and positive)" : ""}`;
 }
 
 function card({ mode, step }) {

@@ -1,4 +1,6 @@
 // homework.js · Toy 2.5's world: Siggy's vacuum relay, her homework on it, and four missions.
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: fair() is exported, so the mission line can say when a check
+//   doesn't count because the slope isn't one Siggy got right; the rule itself is unchanged)
 // v0.1 · 23DEC2026 · Flame Johnson (facts from research/toy-2.5-4.2-4.5-facts.md)
 //
 // Practical: the relay is Toy 2.1's (clue × pull, plus mood, through the S, then the ouch), copied here
@@ -91,7 +93,7 @@ export function valley(inputs, id) {
 // The four missions. state: { inputs, picked, k, way, verdicts }. Missions 1 to 3 are about the nudge,
 // so they count only on a slope Siggy got right at that setting, and one that isn't zero (a zero slope
 // measured as zero would be a free pass). Mission 4 is the grading.
-const fair = (w, id) => CHECKABLE.includes(id) && rightHere(w, id) && Math.abs(w.hw[id]) >= 0.01;
+export const fair = (w, id) => CHECKABLE.includes(id) && rightHere(w, id) && Math.abs(w.hw[id]) >= 0.01;
 export const MISSIONS = [
   { key: "big", title: "Too big a nudge",
     task: "Make a one-way check say “probably wrong” (off by more than 1 part in 100) about a slope Siggy got right.",

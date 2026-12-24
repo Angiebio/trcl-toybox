@@ -1,5 +1,6 @@
 ---
 // skip.astro · Toy 4.5, "Skip the Queue": a skip around every layer, and the learning signal survives depth.
+// v0.4 · 24DEC2026 · Flame Johnson (v0.4: a mission line under the tracker (#mission-say) says which mission just landed or what the next one needs, after every change)
 // v0.3 · 24DEC2026 · Flame Johnson (facts from research/toy-2.5-4.2-4.5-facts.md)
 //   v0.3 (reviews/skip-gemini/): the block is no longer called the follow-up paper's recommended form
 //   (its layer ends in the bend, so it can only add: the "ReLU before addition" variant He and
@@ -94,6 +95,7 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
               {MISSIONS.map((m, i) => <span class="tk" data-mission={m.key} aria-label={`${m.title}: not yet`}><span>{i + 1}</span><i aria-hidden="true"></i></span>)}
               <b id="tracker-count">0 of 4</b>
             </span>
+            <p class="stage-say mission-say" id="mission-say" aria-hidden="true" hidden><b class="stage-say__k">Your turn:</b> <span class="stage-say__t"></span></p>
           </figcaption>
         </figure>
       </div>

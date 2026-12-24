@@ -1,4 +1,9 @@
 // toy.js · the bench for Toy 2.1, "Pass the Blame": tap a step, nudge it, pass the blame back.
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3 (a 14-year-old's "I can't tell when I've won"): after every change, a mission line under the
+//   tracker and in #challenge-status says which mission just landed or what the next one still needs,
+//   by name and number: "Not yet for “A toy in the grass”: the pull's blame is +0.140; it needs to be
+//   below 0. 0 of 4 done." (widgets/graph/missions.js)
 // v0.2 · 23DEC2026 · Flame Johnson
 //   v0.2 (reviews/blame-v1/): each factor in the written-out multiplication is labeled by its
 //   arrow (from → to) and shown to four significant figures, so multiplying what's on screen gives
@@ -17,6 +22,7 @@ import { createGraph, fmt, fmtSigned } from "../../widgets/graph/view.js";
 import { GRAPHS, LOOK, ENDS, RANGES, START, MISSIONS, work, meets } from "./relay.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
+import { missionLine, showLine, exactWords } from "../../widgets/graph/missions.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 // what the green numbers measure: the vacuum relay ends at an ouch (blame), two roads at an urge
@@ -37,6 +43,7 @@ const state = {
   nudge: null, // { id, by } the last nudge, until something changes
   touched: false,
   done: new Set(),
+  fresh: null, // the mission ticked most recently, praised while it's still met
 };
 
 // ---------- the widgets ----------
@@ -145,7 +152,7 @@ function render() {
 
   // missions: met now, by the learner's own setting, and remembered once met
   const now = meets(state);
-  for (const m of MISSIONS) if (now[m.key] && state.touched) state.done.add(m.key);
+  for (const m of MISSIONS) if (now[m.key] && state.touched && !state.done.has(m.key)) { state.done.add(m.key); state.fresh = m.key; }
   MISSIONS.forEach((m) => {
     const ok = state.done.has(m.key);
     const tk = need(`[data-mission="${m.key}"]`);
@@ -160,12 +167,32 @@ function render() {
   need("#tracker-count").textContent = `${n} of ${MISSIONS.length}`;
   const solved = n === MISSIONS.length;
   bench.dataset.solved = String(solved);
-  need("#challenge-status").textContent = solved
+  const said = solved
     ? "All four missions done. You can read blame like a slope, and that's the heart of backpropagation."
-    : `${n} of ${MISSIONS.length} missions done so far.`;
+    : missionLine({ missions: MISSIONS, done: state.done, now, touched: state.touched, fresh: state.fresh, why, fits: (m) => m.graph === state.graph });
+  need("#challenge-status").textContent = said;
+  showLine(need("#mission-say"), said, tour.mode === "free" || step.id === "challenge" || said.startsWith("\u2713"));
   const saved = tour.load();
   if ((saved.missions || []).length !== n || (solved && !saved.solved)) tour.save({ missions: [...state.done], ...(solved ? { solved: true } : {}) });
   cardNow = { solved };
+}
+
+// What a mission still needs, first unmet condition first, with the numbers on screen now (the same
+// tests as relay.js's MISSIONS[].check). A blame that's tiny but not zero never reads as 0.
+const WHERE = { relay: "the vacuum relay", roads: "the two-roads relay" };
+function why(m) {
+  if (m.graph !== state.graph) return `it's on ${WHERE[m.graph]}: switch relays at the top`;
+  const w = work(m.graph, state[m.graph]), v = w.value, b = w.blame;
+  const pull = exactWords(b.w, fmtSigned);
+  if (m.key === "flip") return v.y !== 1 ? "\u201cshould\u201d is 0 (leave it alone); it needs a toy (1)" : `the pull's blame is ${pull}; it needs to be below 0`;
+  if (m.key === "silent") return b.w !== 0 ? `the pull's blame is ${pull}; it needs to be exactly 0, with the ouch above 0.1` : `the pull's blame is 0, but the ouch is ${fmt(v.L, 3)}; it needs to stay above 0.1`;
+  if (m.key === "numb") {
+    if (v.x < 0.5) return `the clue is ${fmt(v.x)}; it needs to be 0.5 or more`;
+    if (v.y !== 0) return "\u201cshould\u201d is 1 (a toy); it needs a thing to leave alone (0)";
+    if (v.L <= 0.8) return `the ouch is ${fmt(v.L, 3)}; it needs to be above 0.8`;
+    return `the pull's blame is ${pull}; it needs to stay between \u22120.01 and +0.01`;
+  }
+  return `the squeak's slope to the urge is ${exactWords(b.s, fmtSigned)}; it needs to be exactly 0`;
 }
 
 function card({ mode, step }) {
