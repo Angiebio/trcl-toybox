@@ -1,12 +1,15 @@
 // tests/newton.test.js · the promises behind Toy 4.7, "Newton's Shortcut".
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (reviews/newton-gemini/): the sketch's shape (a pass at the paw print, which can slice
+//   upright elsewhere); saddle-free lands on the pass from the middle line; GD from a hair off the
+//   line; damped Newton on the soft valley; the symmetric half of the table; notes in tour order.
 // Philosophical: the page says "one leap from anywhere on the bowl", "it stops on the pass", "it
 // overshoots beyond about 1.09", "a million settings means 4 TB". Each is a claim about every start
 // or every size, so each test checks every start or every size we said.
 
 import { describe, expect, it } from "vitest";
 import { solve, newtonStep, flipDown, newton } from "../src/widgets/landscape/newton.js";
-import { BOWL, HILLS, hillOf, GD_RATE, SIZES, NOTES, walkPair, runOut, stopped, notesFor, cost } from "../src/toys/newton/world.js";
+import { BOWL, HILLS, hillOf, GD_RATE, SIZES, NOTES, walkPair, runOut, stopped, notesFor, cost, sketchKind } from "../src/toys/newton/world.js";
 import { STEPS, SHOW_ALL } from "../src/toys/newton/steps.js";
 import { search, overshootLine } from "../src/toys/newton/search.js";
 import { big, bytes } from "../src/toys/newton/format.js";
@@ -140,7 +143,10 @@ describe("the tour and the notes", () => {
       for (const g of st.show) expect(SHOW_ALL).toContain(g);
     }
     expect(STEPS.length).toBeGreaterThanOrEqual(5); expect(STEPS.length).toBeLessThanOrEqual(8);
-    expect(NOTES.map((n) => n.key)).toEqual(["leap", "wrong", "over", "big"]);
+    expect(NOTES.map((n) => n.key)).toEqual(["leap", "over", "wrong", "big"]); // the tour's order (v0.2)
+    expect(HILLS.map((h) => h.key)).toEqual(["bowl", "soft", "dip"]);
+    const tourHills = STEPS.map((s) => s.set.hill).filter((k, i, a) => k !== a[i - 1] && a.indexOf(k) === i);
+    expect(tourHills).toEqual(["bowl", "soft", "dip"]);
   });
   it("each walk note can be earned from some start, and only on its own hill", () => {
     expect(f.paw.bowl.notes).toEqual({ leap: true, wrong: false, over: false });
@@ -178,5 +184,50 @@ describe("the guide for AI helpers", () => {
     expect(md).toContain("// code");
     expect(md).not.toContain("undefined");
     expect(md).not.toContain("NaN");
+  });
+});
+
+describe("Gemini's review, answered (v0.2)", () => {
+  const h = hillOf("dip");
+  const slice = (w) => { const H = curveAt(h, w), d = solve(H, h.grad(w)), n = Math.hypot(...d), u = [d[0] / n, d[1] / n]; return H[0][0] * u[0] ** 2 + 2 * H[0][1] * u[0] * u[1] + H[1][1] * u[1] ** 2; };
+  it("the sketch is a bowl only where the curve bends up every way: a pass in the band, a bowl on the kittens' hill", () => {
+    expect(sketchKind(curveAt(BOWL, BOWL.start))).toBe("bowl");
+    expect(sketchKind(curveAt(h, h.start))).toBe("pass");
+    expect(sketchKind([[-1, 0], [0, -2]])).toBe("dome");
+    expect(sketchKind([[2, 0], [0, 0]])).toBe("flat");
+    for (const w of [[0, 1.5], [1, -1]]) expect(sketchKind(curveAt(h, w))).toBe("bowl"); // outside the band
+  });
+  it("a pass can slice either way: an arch along the paw print's first leap, an upright curve from (0.4, 0.1)", () => {
+    expect(slice(h.start)).toBeLessThan(0);
+    expect(slice([0.4, 0.1])).toBeGreaterThan(0);
+    expect(sketchKind(curveAt(h, [0.4, 0.1]))).toBe("pass");
+    const p = walkPair("dip", [0.4, 0.1]); runOut(p.newton);
+    expect(stopped(p.newton)).toBe(true); close(Math.hypot(...p.newton.at), 0, 0.05); // still the pass
+    expect(STEPS.find((s) => s.id === "pass").task).toContain("arches down");
+  });
+  it("saddle-free Newton from anywhere exactly on the middle line lands on the pass in one leap, and stays", () => {
+    expect(f.lineSaddleFree).toHaveLength(5);
+    for (const r of f.lineSaddleFree) { expect(r.stopped, String(r.x)).toBe(true); close(Math.hypot(...r.first), 0, 1e-12); }
+    expect(STEPS.find((s) => s.id === "band").note).toContain("exactly on the middle line it fails too");
+  });
+  it("from a hair off the middle line GD heads for the pass, then slides into a dip", () => {
+    for (const r of f.nearLineGd) {
+      expect(r.home, String(r.y)).toBe(true);
+      expect(r.closest, String(r.y)).toBeLessThan(1.2 / 2); // from 1.2 away, it gets well under halfway to the pass
+    }
+    expect(f.nearLineGd.map((r) => r.at)).toEqual([24, 18, 18, 14]);
+  });
+  it("damped Newton (α = 1 along the diagonal) gets home on the soft valley from the paw print, where plain Newton flies off", () => {
+    expect(f.damped).toEqual({ alpha: 1, soft: { status: "arrived", arrivedAt: 3 } });
+    expect(f.paw.soft.newton.status).toBe("flew");
+  });
+  it("the table is symmetric, and even its half is 2 TB at a million settings; a million is still the first stop past 1 TB", () => {
+    expect(cost(2).halfBytes).toBe(12);
+    expect(bytes(cost(1e6).halfBytes)).toBe("2 TB");
+    expect(f.firstTooBigHalf).toBe(1e6);
+  });
+  it("the guide's field notes read once each (no doubled 'a walk')", () => {
+    const md = agentsMd(newtonGuide("// code"));
+    expect(md).not.toMatch(/a walk A walk|a walk Turn/);
   });
 });

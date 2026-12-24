@@ -1,12 +1,15 @@
 // tests/shrink.test.js · the promises behind Toy 5.4, "Shrink the Weights".
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (reviews/shrink-gemini/): the look-alikes step against its own preset; Fig. 2's biggest
+//   weight keeps its sign; the diamond's corners and edges in 11 dimensions; the flat line's height;
+//   six dots (L1 at most 5 terms, L2 all 11); 24 checks, 12 and 12.
 // Philosophical: "L2 never zeroes, L1 drops terms, the dot catches on a corner" are three sentences
 // that would be easy to say and wrong to mean. Each is checked here, on day 1 and over 200 days.
 
 import { describe, expect, it } from "vitest";
-import { DEGREE, LEASH, LEN_STEPS, NOTES, RULES, day1, lamText, notesFor, DAY } from "../src/toys/shrink/world.js";
+import { DEGREE, LEASH, LEN_STEPS, NOTES, RULES, day1, lamText, notesFor, DAY, biggestWeight } from "../src/toys/shrink/world.js";
 import { STEPS, SHOW_ALL } from "../src/toys/shrink/steps.js";
-import { search } from "../src/toys/shrink/search.js";
+import { search, sixDots } from "../src/toys/shrink/search.js";
 import { shrinkGuide, GOAL } from "../src/toys/shrink/guide.js";
 import { agentsMd } from "../src/lib/agents.js";
 import { fitter, twoTerms, byLeash } from "../src/widgets/fit/measure.js";
@@ -158,9 +161,61 @@ describe("v0.2: what GPT's review asked us to make true", () => {
   });
   it("step 1 explains the dots, the quiz, the shapes and a miss before asking for anything", () => {
     const s = STEPS[0];
-    expect(s.say).toMatch(/made up 12 checks/);
+    expect(s.say).toMatch(/made up 24 checks/); // v0.2: 12 practice and 12 quiz (it said 12 in all)
+    expect(s.note).toMatch(/squeezed to run from −1 to 1/); // the shapes' algebra lives in the note now
     expect(s.say).toMatch(/quiz/);
     expect(s.say).toMatch(/negative weight flips/);
     expect(s.note).toMatch(/Lower is better/);
+  });
+});
+
+describe("v0.2: Gemini's review, answered", () => {
+  const at = STEPS.find((x) => x.id === "lookalikes").set.at, lam = LEASH[at];
+  const l1 = (pts) => fitter({ degree: DEGREE, domain: DAY, leash: "l1", lam })(pts);
+  const kept = (m) => m.weights.map((v, k) => (v !== 0 ? k + 1 : null)).filter(Boolean);
+  const corr = (a, b) => twoTerms(d.practice, DAY, [a, b]).G[0][1];
+  it("step 1's counts: 24 checks, 12 practice and 12 quiz", () => {
+    expect(d.practice).toHaveLength(12); expect(d.hidden).toHaveLength(12);
+    expect(STEPS[0].say).toContain("24 checks"); expect(STEPS[0].say).not.toMatch(/hidden miss/);
+    expect(STEPS.find((x) => x.id === "l2").say).toContain("the quiz miss drops");
+  });
+  it("the look-alikes step says what L1 does at its own preset: keeps u to u⁶ and u¹¹, drops u⁷ to u¹⁰", () => {
+    expect(lamText(lam)).toBe("0.0032");
+    expect(kept(l1(d.practice))).toEqual([1, 2, 3, 4, 5, 6, 11]);
+    for (const [a, b] of [[7, 9], [9, 11], [7, 11], [6, 8], [8, 10], [6, 10]]) expect(corr(a, b), `u${a}~u${b}`).toBeGreaterThan(0.97);
+    expect(STEPS.find((x) => x.id === "lookalikes").say).toContain("keeps u¹¹ and u⁶ and drops u⁷ to u¹⁰");
+  });
+  it("nudging the 7:45 pm dot down half a point swaps u¹¹ for u⁷ (the page's example)", () => {
+    const i = d.practice.findIndex((p) => Math.abs(p.x - 19.75) < 1e-9);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const moved = d.practice.map((p, k) => (k === i ? { ...p, y: p.y - 0.5 } : p));
+    const after = kept(l1(moved));
+    expect(after).toContain(7); expect(after).not.toContain(11);
+    expect(LEASH[14]).toBe(lam);
+  });
+  it("Fig. 2's biggest weight keeps its sign: at the look-alikes preset it's −26.3, on u⁴", () => {
+    const b = biggestWeight(l1(d.practice).weights);
+    expect(b.k).toBe(3); expect(b.value).toBeLessThan(0); expect(b.value.toFixed(1)).toBe("-26.3");
+    expect(biggestWeight([0, 0, 0])).toEqual({ k: 0, value: 0 });
+  });
+  it("in 11 dimensions the diamond has 22 corners and 220 edges, each edge with only two weights alive", () => {
+    // corners ±eᵢ; an edge joins two corners that aren't opposite: 2n·(2n − 2) ÷ 2 = 2n(n − 1)
+    const n = DEGREE, corners = 2 * n;
+    let edges = 0;
+    for (let a = 0; a < corners; a++) for (let b = a + 1; b < corners; b++) if (a % n !== b % n) edges++;
+    expect(corners).toBe(22); expect(edges).toBe(220);
+  });
+  it("the tightest L1 leash is a flat line at the practice dots' average (the baseline)", () => {
+    const flat = fitter({ degree: DEGREE, domain: DAY, leash: "l1", lam: LEASH.at(-1) })(d.practice);
+    const mean = d.practice.reduce((t, p) => t + p.y, 0) / d.practice.length;
+    expect(flat.used).toBe(0);
+    for (const x of [0, 6, 12, 18, 24]) expect(flat.predict(x)).toBeCloseTo(mean, 9);
+  });
+  it("six dots: no leash can't draw 11 terms; L2 keeps all 11; L1 keeps at most 5 at every strength", () => {
+    const six = sixDots();
+    expect(six.sets).toBe(80);
+    expect(six.noLeashDraws).toBe(0);
+    expect(six.l2Min).toBe(DEGREE);
+    expect(six.l1Max).toBe(5);
   });
 });

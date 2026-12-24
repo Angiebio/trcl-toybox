@@ -1,5 +1,7 @@
 # tests/e2e/play_shrink.py · play Toy 5.4 end to end in Chromium, the way a learner would.
-# v0.1 · 23DEC2026 · Flame Johnson
+# v0.2 · 24DEC2026 · Flame Johnson
+#   v0.2 (reviews/shrink-gemini/): the look-alikes step's Kept list and Fig. 2's signed biggest weight
+#   (−26.3, on u⁴) are read at its preset; step 4's term count waits for the redraw too.
 # Run: pnpm build, serve dist/ (python -m http.server 4415 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_shrink.py 4415
 # It prints the tour titles, the curve calming under L2, terms dropping under L1, the Fig. 4 dot on a
@@ -39,6 +41,17 @@ def note(pg, key):
     return pg.get_attribute(sel, "data-done")
 
 
+def poll_text(pg, sel, ok, tries=20):
+    """Wait up to 2 s for a readout to satisfy ok(text): redraws land on the next frame."""
+    t = pg.inner_text(sel)
+    for _ in range(tries):
+        if ok(t):
+            return t
+        pg.wait_for_timeout(100)
+        t = pg.inner_text(sel)
+    return t
+
+
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={"width": 1280, "height": 900})
@@ -62,7 +75,7 @@ with sync_playwright() as p:
         if i == 3:
             used0 = int(pg.inner_text("#r-used").split()[0])
             slide(pg, "#strength", 18)
-            used1 = int(pg.inner_text("#r-used").split()[0])
+            used1 = int(poll_text(pg, "#r-used", lambda t: int(t.split()[0]) < used0).split()[0])
             check(used1 < used0, f"step 4: tightening L1 drops terms ({used0} -> {used1})")
             check(pg.locator("#weights .fc-zero").count() == 11 - used1, "Fig. 3 marks every exact zero with a 0")
         if i == 4:
@@ -71,6 +84,11 @@ with sync_playwright() as p:
             check("on a corner" in read and "exactly 0" in read, f"step 5: a short L1 leash puts the dot on a corner ({read})")
             kind(pg, "l2"); slide(pg, "#len", 3)
             check("corner" not in pg.inner_text("#leash-read") and "exactly 0" not in pg.inner_text("#leash-read"), "the same length with L2: no zero")
+        if i == 5:
+            kept = poll_text(pg, "#r-kept", lambda t: t.startswith("Kept"))
+            check(kept == "Kept: u, u², u³, u⁴, u⁵, u⁶, u¹¹", f"step 6: the Kept list matches what Siggy says ({kept})")
+            read = pg.inner_text("#weights-read")
+            check("\u221226.3 (on u⁴)" in read, f"step 6: Fig. 2's biggest weight keeps its sign ({read})")
         pg.click("#tour-next")
         pg.wait_for_timeout(80)
     print("tour:", " | ".join(titles))

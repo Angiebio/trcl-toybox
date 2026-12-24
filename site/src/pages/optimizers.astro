@@ -1,7 +1,16 @@
 ---
 // optimizers.astro · Toy 4.6, "The Optimizer Race": plain gradient descent, momentum, Nesterov,
 // AdaGrad, RMSProp and Adam race to the cushion on five made-up hills, and no one wins them all.
-// v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-4.3-4.6-4.7-facts.md)
+// v0.3 · 24DEC2026 · Flame Johnson (facts: research/toy-4.3-4.6-4.7-facts.md)
+//   v0.3, Gemini's technical review (reviews/optimizers-gemini/): the exact formulas all step
+//   downhill (w ← w − …), define every symbol and write Adam's start-up correction out; Fig. 1 says
+//   "two-letter token" and names the orange ring in words; the board says what a learning rate and a
+//   keep are; "keep" is no longer glossed as a "decay rate" without saying 0.9 keeps 90%; the glossary
+//   adds hill, ouch, setting and slope; Fig. 2 is "a ten-times scale"; "a starting spot", not "a
+//   start", beside the Start button; Try this says where the hill buttons are; GD "lost most races on
+//   three of the other four hills" (computed), not "elsewhere"; the limits say what long, noisy
+//   training does to AdaGrad (Goodfellow), what a shrinking learning rate does for RMSProp (computed),
+//   and where Dauphin et al. put the traps; Nesterov's 1983 guarantee needs a share that climbs to 1.
 //   v0.2, from the outside review (reviews/optimizers-v1/, GPT; Gemini and the naive readers were
 //   out of quota): the racers feel the slope where each stands, not "the same slope"; the page says
 //   what a spot and its height mean, and what "home" means; the settings were picked by hand and the
@@ -24,7 +33,7 @@ import MapThumb from "../widgets/landscape/MapThumb.astro";
 import "../styles/widgets/landscape.css";
 import { STEPS } from "../toys/optimizers/steps.js";
 import { HILLS, RACERS, RULES, TROPHIES, hillOf, racerOf } from "../toys/optimizers/world.js";
-import { search } from "../toys/optimizers/search.js";
+import { search, shrinkingRate, SHRINK } from "../toys/optimizers/search.js";
 import optSrc from "../widgets/landscape/optimizers.js?raw";
 
 const found = search();
@@ -38,10 +47,19 @@ const first = hillOf(STEPS[0].set.hill);
 const codeLines = optSrc.trimEnd().split("\n").length;
 const cell = (x: any) => (x.flew ? "flew" : x.settle !== null ? String(x.settle) : x.touch !== null ? `${x.touch}*` : "—");
 const totalStarts = HILLS.reduce((n, h) => n + found.grid[h.key].n, 0);
+// "lost most of its races on N of the other four hills": counted, not guessed (GD wins most bumpy-hill starts)
+const words = ["no", "one", "two", "three", "four"];
+const others = HILLS.filter((h) => h.key !== "round");
+const gdLosesOn = others.filter((h) => found.grid[h.key].wins.plain < found.grid[h.key].n / 2).length;
+// the limits section's one check: RMSProp with a learning rate that shrinks, on the plateau
+const shrunk = shrinkingRate();
+if (shrunk.settle === null || found.paw[SHRINK.hill].racers.rmsprop.settle !== null) {
+  throw new Error(`WIRING FAILURE: the shrinking-rate check no longer says what the page says: ${JSON.stringify({ settle: shrunk.settle })}`);
+}
 ---
 <ToyShell slug="optimizers"
-  goal="race six ways of walking downhill to Siggy's cushion, on five different hills, and show that no one way wins everywhere: win four trophies by picking a hill or a start yourself."
-  lead="The six racers are real ways people train neural networks. Each feels the slope where it stands; what makes them different is how they turn a slope into a step, and what they remember."
+  goal="race six ways of walking downhill to Siggy's cushion, on five different hills, and show that no one way wins everywhere: win four trophies by picking a hill or a starting spot yourself."
+  lead="The six racers are real ways people train neural networks. Each feels the slope near where it stands; what makes them different is how they turn a slope into a step, and what they remember."
   bookWords="optimizers · plain gradient descent · momentum · Nesterov · AdaGrad · RMSProp · Adam"
   together="Playing together? Before each race, each of you bets on a racer. Loser picks the next hill."
   description="A free toy about optimizers: race plain gradient descent, momentum, Nesterov, AdaGrad, RMSProp and Adam on five hills, and find out why no optimizer wins every race.">
@@ -63,9 +81,9 @@ const totalStarts = HILLS.reduce((n, h) => n + found.grid[h.key].n, 0);
               <span class="k">Trophies</span>
               {TROPHIES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
               <b class="count" id="notes-count">0 of {TROPHIES.length}</b>
-              <span class="notes-rule">Races count once you've picked the hill or tapped a start yourself.</span>
+              <span class="notes-rule">Races count once you've picked the hill or tapped a starting spot yourself.</span>
             </span>
-            <span class="ls-legend"><b>Fig. 1.</b> The hill seen from above. Each spot is a pair of settings (two weights); the height is the ouch, how badly those settings do (darker is higher). Purple rings join spots with the same ouch. <span class="sw ring-solid"></span>the cushion · each letter is a racer, with its own color and dash; all six start stacked on the paw print, and a letter fills in when that racer is home.</span>
+            <span class="ls-legend"><b>Fig. 1.</b> The hill seen from above. Each spot is a pair of settings (say, two weights); the height is the ouch, how badly those settings do (darker is higher). Purple rings join spots with the same ouch, and the orange ring<span class="sw ring-solid"></span>is the cushion. Each two-letter token is a racer, with its own color and dash. Before a race the six wait on a little grid beside the paw print; all six start from the paw print itself, and a token fills in when that racer is home.</span>
           </figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
@@ -101,11 +119,11 @@ const totalStarts = HILLS.reduce((n, h) => n + found.grid[h.key].n, 0);
                 </li>
               ))}
             </ul>
-            <p class="size-note">We picked each racer's settings once and kept them for every hill, so a win depends on the hill, the start and those choices. We count steps, not computer time.</p>
+            <p class="size-note"><b>Learning rate:</b> the multiplier that turns a slope into a step. <b>Keep:</b> how much of its memory (its old speed, or how steep the ground has been) a racer carries into each new step; 0.9 keeps 90%. We picked each racer's settings once and kept them for every hill, so a win depends on the hill, the start and those choices. We count steps, not computer time.</p>
           </fieldset>
           <figure class="group fig mini-fig" data-group="chart">
             <svg id="race-chart" viewBox="0 0 320 200" role="img" aria-labelledby="race-cap"></svg>
-            <figcaption id="race-cap"><b>Fig. 2.</b> Each racer's ouch above the bottom, step by step, counted in tens (each gridline is ten times the one below). The dashed line is the cushion's height: home means getting under it and staying there.</figcaption>
+            <figcaption id="race-cap"><b>Fig. 2.</b> Each racer's ouch above the bottom, step by step, on a ten-times scale (each gridline is ten times the one below). The dashed line is the cushion's height: home means getting under it and staying there.</figcaption>
           </figure>
           <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
         </div>
@@ -118,7 +136,7 @@ const totalStarts = HILLS.reduce((n, h) => n + found.grid[h.key].n, 0);
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Four trophies, <em>and no favorites.</em></h2>
-        <p class="lead">Pick a hill with the buttons beside Siggy, or tap the map to choose a start, then press Race. A race counts once you've chosen the hill or the start yourself. The trophies tick themselves, under the map and here.</p>
+        <p class="lead">Pick a hill with the Hill buttons under Siggy's card (they appear at the tour's last step, Your turn), or tap the map to choose a starting spot, then press Race. A race counts once you've chosen the hill or the starting spot yourself. The trophies tick themselves, under the map and here.</p>
         <div class="challenge" role="list">
           {TROPHIES.map((n) => (
             <div class="trow note-row" role="listitem" data-note-row={n.key} data-right="false">
@@ -136,7 +154,7 @@ const totalStarts = HILLS.reduce((n, h) => n + found.grid[h.key].n, 0);
           <div>
             <p class="k"><b>What we found</b></p>
             <h3>No racer wins everywhere. Every racer wins somewhere.</h3>
-            <p>We raced all six from {totalStarts} starts spread across the five maps. Plain gradient descent won every one of the {found.grid.round.n} round-bowl races and lost most races elsewhere. Every racer won at least once, and no racer won most of the races on every hill.</p>
+            <p>We raced all six from {totalStarts} starts spread across the five maps. Plain gradient descent won every one of the {found.grid.round.n} round-bowl races, and lost most of its races on {words[gdLosesOn]} of the other {words[others.length]} hills. Every racer won at least once, and no racer won most of the races on every hill. (AdaGrad's strong showing comes with a caveat: see the limits of this race, below.)</p>
             <details class="deep">
               <summary>Every hill, every start, counted</summary>
               <div class="table-scroll" tabindex="0" role="region" aria-label="Wins per racer on each hill">
@@ -166,16 +184,20 @@ const totalStarts = HILLS.reduce((n, h) => n + found.grid[h.key].n, 0);
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You ran a race that has no champion.</h2>
         <p style="margin-top:14px">All six racers start on the same spot, and each step each one feels the slope where it stands (Nesterov feels it a little ahead). What makes them different is how they turn a slope into a step, and what they remember. Plain gradient descent remembers nothing. Momentum and Nesterov remember their speed, so steady slopes add up and zigzags cancel; Nesterov also feels the ground just ahead before it pushes. AdaGrad, RMSProp and Adam remember how steep each setting has been and size each setting's step by it, which shines on flat ground and when a valley lines up with a setting.</p>
-        <p>Each trick is someone else's weakness. With the settings we gave them, momentum's speed overshot a simple bowl; the step-size racers' trick faded on a slanted valley; plain steps crawled on flat ground and got caught in a dip. These hills are made up, two settings each, built to show one trick at a time, and different settings would change some winners. People who compare optimizers on real networks find the same thing in bigger letters: which one does best depends on the problem.</p>
+        <p>Each trick is someone else's weakness. With the settings we gave them, momentum's speed overshot a simple bowl; the step-size racers' trick faded on a slanted valley; plain steps crawled on flat ground and got caught in a dip. These hills are made up, two settings each, built to show one trick at a time, and different settings would change some winners. Our races are short sprints on exact slopes, too; real training is a long walk on noisy ones, and that changes the standings (see the limits of this race, below). People who compare optimizers on real networks find the same thing in bigger letters: which one does best depends on the problem.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
           <tbody>
+            <tr><td>the hill</td><td>the loss surface</td></tr>
+            <tr><td>the ouch</td><td>the loss</td></tr>
+            <tr><td>a setting</td><td>a parameter (a weight or a bias)</td></tr>
+            <tr><td>the slope</td><td>the gradient</td></tr>
             <tr><td>a racer</td><td>an optimizer (an optimization algorithm)</td></tr>
-            <tr><td>GD</td><td>(batch) gradient descent</td></tr>
+            <tr><td>GD</td><td>(full-batch) gradient descent: exact slopes. With slopes from small batches of data it's stochastic gradient descent (SGD)</td></tr>
             <tr><td>Mo: keeps a running speed</td><td>momentum, the heavy-ball method</td></tr>
             <tr><td>Ne: feels the ground just ahead</td><td>Nesterov momentum (Nesterov accelerated gradient)</td></tr>
             <tr><td>AG, RP, Ad: a step size for each setting</td><td>adaptive, per-parameter learning rates</td></tr>
-            <tr><td>keep</td><td>the decay rate (β, ρ, μ)</td></tr>
+            <tr><td>keep (0.9 keeps 90%; 10% fades each step)</td><td>the momentum or averaging parameter (β, ρ, μ). Papers often call it a “decay rate”, though a bigger number means more is kept</td></tr>
             <tr><td>home: within 0.01 of the lowest ouch for the rest of the race</td><td>converged to within a tolerance (as far as we watched: 300 steps)</td></tr>
           </tbody>
         </table>
@@ -189,21 +211,21 @@ const totalStarts = HILLS.reduce((n, h) => n + found.grid[h.key].n, 0);
         <p style="margin-top:12px">You don't need any of this to play. Open a section for the formulas, the history, or what the big comparisons found.</p>
         <details class="deep">
           <summary>The six racers, exactly</summary>
-          <p>Each step every racer gets the slope g at the spot w where it stands. η is the learning rate. (10⁻⁸ is a tiny number added so nothing ever divides by zero.)</p>
+          <p>At each step t (1, 2, 3, …) every racer gets the slope g at the spot w where it stands. Both are pairs, one number per setting, and the squares, square roots and divisions below are done setting by setting. η is the learning rate, β the keep, and ε = 10⁻⁸ is a tiny number added so nothing ever divides by zero. Every racer steps downhill, against the slope: that's the minus sign.</p>
           <ul class="refs">
             <li><b>Plain gradient descent:</b> w ← w − η g.</li>
-            <li><b>Momentum:</b> v ← β v − η g, then w ← w + v. On a steady slope the steps grow toward η‖g‖ ÷ (1 − β): with β = 0.9, ten times a plain step with the same learning rate (Goodfellow et al. §8.3.2). Here momentum's learning rate is 0.06 and plain's 0.3, so its top speed is twice plain's step.</li>
-            <li><b>Nesterov momentum:</b> v ← β v − η ∇f(w + β v), then w ← w + v. The only change: the slope is felt where the coasting would land.</li>
-            <li><b>AdaGrad:</b> for each setting, add g² to a running total S; step by η g ÷ (√S + 10⁻⁸). The multiplier η ÷ √S only shrinks; a much steeper slope can still make a longer step.</li>
-            <li><b>RMSProp:</b> for each setting, S ← 0.9 · S + 0.1 · g²; step by η g ÷ (√S + 10⁻⁸).</li>
-            <li><b>Adam:</b> m ← β₁m + (1 − β₁)g and v ← β₂v + (1 − β₂)g², each corrected for starting at zero; step by α · m̂ ÷ (√v̂ + ε).</li>
+            <li><b>Momentum:</b> v ← β v − η g, then w ← w + v. On a steady slope of steepness |g| (the slope's length), the steps grow toward η |g| ÷ (1 − β): with β = 0.9, ten times a plain step with the same learning rate (Goodfellow et al. §8.3.2). Here momentum's learning rate is 0.06 and plain's 0.3, so its top speed is twice plain's step.</li>
+            <li><b>Nesterov momentum:</b> v ← β v − η g<sub>ahead</sub>, then w ← w + v, where g<sub>ahead</sub> is the slope at w + β v, the spot the coasting would land on. It uses that slope in place of g, so it still needs just one slope per step.</li>
+            <li><b>AdaGrad:</b> S ← S + g² (a running total), then w ← w − η g ÷ (√S + ε). The multiplier η ÷ (√S + ε) only shrinks; a much steeper slope can still make a longer step.</li>
+            <li><b>RMSProp:</b> S ← β S + (1 − β) g² (a fading average, with β = 0.9), then w ← w − η g ÷ (√S + ε).</li>
+            <li><b>Adam:</b> m ← β₁ m + (1 − β₁) g and v ← β₂ v + (1 − β₂) g² (here v is a fading average of squared slopes, not a speed). Both start at zero, so early on each is scaled up: m̂ = m ÷ (1 − β₁ᵗ) and v̂ = v ÷ (1 − β₂ᵗ). Then w ← w − η m̂ ÷ (√v̂ + ε). Kingma and Ba write the learning rate as α.</li>
           </ul>
           <p>The settings here: {RACERS.map((r) => `${r.token}, ${r.settings}`).join("; ")}. We chose them by hand once so that each racer finishes most races, and never changed them between hills. Kingma and Ba's suggested default for Adam is α = 0.001; we use 0.1 because these maps are small. Change the settings and some winners change: that's part of the lesson.</p>
         </details>
         <details class="deep">
           <summary>Who came up with what</summary>
           <p><b>Momentum, 1964.</b> Boris Polyak's two-step method, which he himself said “can be called the ‘heavy ball method’” (our translation of his Russian). Rumelhart, Hinton and Williams used it in their 1986 backpropagation work, calling it “an acceleration method” in their <i>Nature</i> paper and a “momentum term” in their book chapter.</p>
-          <p><b>Nesterov, 1983 and 2013.</b> Yurii Nesterov's five-page note gave a faster method for smooth convex problems, with a rate of convergence that, he wrote, “cannot be improved” on that class of problems (our translation). The look-ahead form deep learning uses is Sutskever, Martens, Dahl and Hinton's 2013 rewriting: “the NAG update may be rewritten as” momentum with the slope measured at the look-ahead point.</p>
+          <p><b>Nesterov, 1983 and 2013.</b> Yurii Nesterov's five-page note gave a faster method for smooth convex problems, with a rate of convergence that, he wrote, “cannot be improved” on that class of problems (our translation). His guarantee comes with a share of the old step that climbs toward 1 as the steps go by; our Nesterov racer keeps it fixed at 0.9, so the guarantee isn't what this race shows. The look-ahead form deep learning uses is Sutskever, Martens, Dahl and Hinton's 2013 rewriting: “the NAG update may be rewritten as” momentum with the slope measured at the look-ahead point.</p>
           <p><b>AdaGrad, 2011.</b> Duchi, Hazan and Singer, to find “needles in haystacks in the form of very predictive but rarely seen features.”</p>
           <p><b>RMSProp, 2012.</b> Not a paper: a slide in Geoffrey Hinton's Coursera course, “rmsprop: Divide the gradient by a running average of its recent magnitude,” credited to “Tijmen Tieleman, unpublished.”</p>
           <p><b>Adam, 2015.</b> Kingma and Ba: “the name Adam is derived from adaptive moment estimation.” It combines momentum's average of the slope with RMSProp's average of its square.</p>
@@ -220,7 +242,9 @@ const totalStarts = HILLS.reduce((n, h) => n + found.grid[h.key].n, 0);
         </details>
         <details class="deep">
           <summary>The limits of this race</summary>
-          <p>Our hills have two settings each, exact slopes, and were built by hand, one trick per hill. Real networks have millions of settings, slopes estimated from small batches of data (noisy), learning rates that change during training, and racers tuned for the job. The race shows the tricks honestly, not which optimizer to use on your network.</p>
+          <p>Our hills have two settings each, exact slopes, and were built by hand, one trick per hill. Real networks have millions of settings and work out each slope from a small batch of data, so the slopes are noisy (that's stochastic gradient descent, SGD). They train for thousands of steps, usually with a learning rate that shrinks along the way, and with racers tuned for the job. All of that changes the standings.</p>
+          <p>AdaGrad, for one, does well in our {RULES.maxSteps}-step sprints. Over long training it can do worse: in deep networks, Goodfellow and colleagues write, its growing total “can result in a premature and excessive decrease in the effective learning rate.” They present RMSProp as AdaGrad with a fading average in place of the total. And RMSProp's bouncing on the plateau comes from a learning rate that never shrinks: we gave it one that does ({SHRINK.rate} ÷ (1 + t ÷ {SHRINK.T}) at step t), and from the paw print it settled on the cushion at step {shrunk.settle}, where with its fixed rate it never settles.</p>
+          <p>In millions of dimensions, Dauphin and colleagues argue, the spots that slow training down are mostly saddle points (downhill one way, uphill another, like the pass in <a href="/newton/">Toy 4.7</a>), not closed dips like the bumpy hill's. The race shows the tricks honestly, not which optimizer to use on your network.</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>
@@ -232,6 +256,7 @@ const totalStarts = HILLS.reduce((n, h) => n + found.grid[h.key].n, 0);
             <li>Geoffrey Hinton, with Nitish Srivastava and Kevin Swersky, <i>Neural Networks for Machine Learning</i> (Coursera, 2012), <a href="https://www.cs.toronto.edu/~hinton/coursera/lecture6/lec6.pdf">Lecture 6 slides</a>.</li>
             <li>Diederik P. Kingma and Jimmy Ba, “Adam: A Method for Stochastic Optimization,” ICLR 2015, <a href="https://arxiv.org/abs/1412.6980">arXiv:1412.6980</a>.</li>
             <li>Sashank J. Reddi, Satyen Kale and Sanjiv Kumar, “On the Convergence of Adam and Beyond,” ICLR 2018, <a href="https://arxiv.org/abs/1904.09237">arXiv:1904.09237</a>.</li>
+            <li>Yann Dauphin, Razvan Pascanu, Caglar Gulcehre, Kyunghyun Cho, Surya Ganguli and Yoshua Bengio, “Identifying and attacking the saddle point problem in high-dimensional non-convex optimization,” NeurIPS 2014, <a href="https://proceedings.neurips.cc/paper/2014/hash/04192426585542c54b96ba14445be996-Abstract.html">proceedings</a>.</li>
             <li>Robin M. Schmidt, Frank Schneider and Philipp Hennig, “Descending through a Crowded Valley: Benchmarking Deep Learning Optimizers,” ICML 2021, <a href="https://proceedings.mlr.press/v139/schmidt21a.html">PMLR 139</a>.</li>
             <li>Ashia Wilson, Rebecca Roelofs, Mitchell Stern, Nathan Srebro and Benjamin Recht, “The Marginal Value of Adaptive Gradient Methods in Machine Learning,” NeurIPS 2017, <a href="https://proceedings.neurips.cc/paper/2017/hash/81b3833e2504647f9d794f7d7b9bf341-Abstract.html">proceedings</a>.</li>
             <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), §8.3 and §8.5, <a href="https://www.deeplearningbook.org/contents/optimization.html">free online</a>. Gabriel Goh, “Why Momentum Really Works,” <i>Distill</i> (2017), <a href="https://doi.org/10.23915/distill.00006">doi:10.23915/distill.00006</a>.</li>

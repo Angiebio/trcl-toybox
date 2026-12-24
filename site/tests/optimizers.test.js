@@ -1,5 +1,9 @@
 // tests/optimizers.test.js · the promises behind Toy 4.6, "The Optimizer Race".
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (reviews/optimizers-gemini/): GD loses most races on exactly three of the other four hills
+//   (it wins most on the bumpy hill, so "elsewhere" was wrong); an upset can be measured against a
+//   tour race; the exact formulas' claims (momentum's twice, AdaGrad's longer step, Adam's start-up
+//   correction from t = 1); the limits section's shrinking learning rate.
 // Philosophical: the page says "no racer wins everywhere", "turning the hill changes nothing for GD,
 // Mo and Ne", "GD gets caught in the dip". A race is an experiment; each sentence about it is a
 // result, and each result gets a test.
@@ -7,7 +11,8 @@
 import { describe, expect, it } from "vitest";
 import { HILLS, RACERS, RULES, TROPHIES, hillOf, race, winnerOf, trophiesFor, endWords, counts } from "../src/toys/optimizers/world.js";
 import { STEPS, SHOW_ALL } from "../src/toys/optimizers/steps.js";
-import { search } from "../src/toys/optimizers/search.js";
+import { search, shrinkingRate, SHRINK } from "../src/toys/optimizers/search.js";
+import { plain, momentum, adagrad, adam } from "../src/widgets/landscape/optimizers.js";
 import { optimizersGuide } from "../src/toys/optimizers/guide.js";
 import { agentsMd } from "../src/lib/agents.js";
 
@@ -118,10 +123,13 @@ describe("no racer always wins (the page's 'What we found')", () => {
       expect(HILLS.every((h) => found.grid[h.key].wins[r.key] > found.grid[h.key].n / 2), r.key).toBe(false);
     }
   });
-  it("plain gradient descent wins every round-bowl race we ran, and loses most races on two other hills", () => {
+  it("plain gradient descent wins every round-bowl race we ran, and loses most of its races on three of the other four hills", () => {
     const g = found.grid;
     expect(g.round.wins.plain).toBe(g.round.n);
-    expect(HILLS.filter((h) => h.key !== "round" && g[h.key].wins.plain < g[h.key].n / 2).length).toBeGreaterThanOrEqual(2);
+    const others = HILLS.filter((h) => h.key !== "round");
+    expect(others).toHaveLength(4);
+    expect(others.filter((h) => g[h.key].wins.plain < g[h.key].n / 2).map((h) => h.key)).toEqual(["valley", "lined", "plateau"]);
+    expect(g.bumpy.wins.plain).toBeGreaterThan(g.bumpy.n / 2); // why the page can't say "lost most races elsewhere"
   });
 });
 
@@ -139,6 +147,16 @@ describe("the trophies", () => {
     const log = [];
     for (const r of all) { for (const k of trophiesFor(r, log)) got.add(k); log.push(r); }
     for (const t of TROPHIES) expect(got.has(t.key), t.key).toBe(true);
+  });
+  it("an upset can be measured against a tour race she watched, though the tour race itself earns nothing (v0.2)", () => {
+    // the bumpy hill: Nesterov wins from the paw print (the tour's race); a start where GD wins is on the grid
+    const tour = { hill: "bumpy", start: hillOf("bumpy").start, winner: found.paw.bumpy.winner, mine: false };
+    expect(tour.winner).toBe("nesterov");
+    const gdStart = found.grid.bumpy.starts.find((s) => s.winner === "plain");
+    expect(gdStart).toBeTruthy();
+    expect(trophiesFor({ hill: "bumpy", start: gdStart.start, winner: "plain" }, [tour])).toEqual(["plain", "upset"]);
+    expect(counts({})).toBe(false); // the tour's preset race never asks trophiesFor at all
+    expect(TROPHIES.find((t) => t.key === "upset").says).toMatch(/already seen/);
   });
   it("an upset needs the same hill, a different start and a different winner", () => {
     const a = { hill: "valley", start: [0, 1], winner: "plain" };
@@ -158,5 +176,36 @@ describe("the guide for AI helpers", () => {
     expect(md).toContain("// code");
     expect(md).not.toContain("undefined");
     expect(md).not.toContain("NaN");
+  });
+});
+
+describe("the exact formulas and the limits (v0.2)", () => {
+  it("momentum on a steady slope: steps grow toward rate × slope ÷ (1 − keep), twice plain's step here", () => {
+    const g = [1, 0], mo = momentum({ rate: 0.06, keep: 0.9 }), pl = plain({ rate: 0.3 });
+    let s = mo.init(), w = [0, 0], move = 0;
+    for (let t = 0; t < 400; t++) { const r = mo.next(w, g, s); move = Math.abs(r.w[0] - w[0]); w = r.w; s = r.state; }
+    const plainMove = Math.abs(pl.next([0, 0], g, {}).w[0]);
+    expect(move).toBeCloseTo(0.06 / (1 - 0.9), 9);
+    expect(move / plainMove).toBeCloseTo(2, 9);
+  });
+  it("AdaGrad's multiplier only shrinks, but a much steeper slope can still make a longer step", () => {
+    const ag = adagrad({ rate: 0.25 });
+    let s = ag.init(), w = [0, 0];
+    const moves = [], mults = [];
+    for (const g of [1, 1, 10]) { const r = ag.next(w, [g, 0], s); moves.push(Math.abs(r.w[0] - w[0])); mults.push(Math.abs(r.w[0] - w[0]) / g); w = r.w; s = r.state; }
+    expect(mults[1]).toBeLessThan(mults[0]); expect(mults[2]).toBeLessThan(mults[1]);
+    expect(moves[2]).toBeGreaterThan(moves[1]);
+  });
+  it("Adam's start-up correction counts steps from t = 1: its very first step is the learning rate long, setting by setting, downhill", () => {
+    const ad = adam({ rate: 0.1 });
+    const r = ad.next([0, 0], [3, -0.5], ad.init(), 0); // the walker's first call has t = 0, i.e. step 1
+    expect(r.w[0]).toBeCloseTo(-0.1, 6); expect(r.w[1]).toBeCloseTo(0.1, 6);
+  });
+  it("with a learning rate that shrinks, RMSProp settles on the plateau; with its fixed rate it never does", () => {
+    const sh = shrinkingRate();
+    expect(SHRINK).toEqual({ rate: 0.1, T: 20, keep: 0.9, hill: "plateau" });
+    expect(sh.settle).toBe(14);
+    expect(found.paw.plateau.racers.rmsprop.settle).toBeNull();
+    expect(found.paw.plateau.racers.rmsprop.touch).not.toBeNull();
   });
 });

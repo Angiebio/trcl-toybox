@@ -1,7 +1,16 @@
 ---
 // newton.astro · Toy 4.7, "Newton's Shortcut": read the curve of the hill as well as its slope. One
 // leap on a bowl; the wrong way on a pass; an overshoot where the ground flattens; and the cost.
-// v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-4.3-4.6-4.7-facts.md)
+// v0.3 · 24DEC2026 · Flame Johnson (facts: research/toy-4.3-4.6-4.7-facts.md)
+//   v0.3, Gemini's technical review (reviews/newton-gemini/): the goal races Siggy against a
+//   slope-only walker (there is one Siggy); Newton's sketch is a bowl only where the ground curves up
+//   every way (else a pass or a dome); the saddle-free fix divides each direction's slope by the
+//   curve's size and steps downhill, and on the middle line even it lands on the pass; plain Newton
+//   has no learning rate, practical ones damp the leap (computed on the soft valley); the table
+//   names w and L and says what |H| is; Fig. 1 is one sentence about the ring; "along setting 2",
+//   not "from bottom to top"; the curve is a settings × settings table, with its symmetric half;
+//   notes and hills run in the tour's order; notes need saddle-free off, and the page says so; why a
+//   network's hill isn't a bowl; More to try's middle line says what a tap near it really does.
 //   v0.2, from the outside review (reviews/newton-v1/, GPT; Gemini and the naive readers were out
 //   of quota): the goal names all four tasks; Newton's sketch is local; the band curves down from
 //   bottom to top; the downhill direction, not the slope, points at the pass on the middle line;
@@ -28,21 +37,24 @@ import newtonSrc from "../widgets/landscape/newton.js?raw";
 
 const f = search();
 // The page's sentences depend on these; if a hill changes under them, fail the build loudly.
-if (f.bowl.leaps !== f.bowl.starts || f.soft.matches !== f.soft.starts || f.dip.innerPass !== f.dip.inner || f.dip.outsideDip !== f.dip.outside || !f.paw.dip.notes.wrong || !f.paw.soft.notes.over || f.firstTooBig !== 1e6) {
+if (f.bowl.leaps !== f.bowl.starts || f.soft.matches !== f.soft.starts || f.dip.innerPass !== f.dip.inner || f.dip.outsideDip !== f.dip.outside || !f.paw.dip.notes.wrong || !f.paw.soft.notes.over || f.firstTooBig !== 1e6 || f.firstTooBigHalf !== 1e6
+  || f.damped.soft.status !== "arrived" || !f.lineSaddleFree.every((r) => r.stopped && Math.hypot(...r.first) < 1e-9) || !f.nearLineGd.every((r) => r.home)) {
   throw new Error(`WIRING FAILURE: newton's claims no longer hold: ${JSON.stringify({ bowl: f.bowl, soft: f.soft, dip: f.dip })}`);
 }
 const codeLines = newtonSrc.trimEnd().split("\n").length;
 const million = cost(1e6), gpt = cost(1.75e11);
+const nearOff = `${Math.min(...f.nearLineGd.map((r) => Math.abs(r.y)))} to ${Math.max(...f.nearLineGd.map((r) => Math.abs(r.y)))}`;
+const nearMin = Math.min(...f.nearLineGd.map((r) => r.at)), nearMax = Math.max(...f.nearLineGd.map((r) => r.at));
 ---
 <ToyShell slug="newton"
-  goal="race two Siggies down a hill, one who feels only the slope and one who also feels how the ground curves: find where the curve-reader gets home in one leap, the two places her shortcut goes wrong, and how big the curve gets for a big network."
-  lead="The curve-reader turns the ground's bend into numbers and leaps. You'll meet a saddle-shaped spot that fools her, and see why big networks don't use her shortcut as it is."
+  goal="race Siggy, who also feels how the ground curves, against a walker who feels only the slope: find where she gets home in one leap, the two places her shortcut goes wrong, and how big the curve gets for a big network."
+  lead="Siggy turns the ground's bend into numbers and leaps. You'll meet a saddle-shaped spot that fools her, and see why big networks don't use her shortcut as it is."
   bookWords="Newton's method · the Hessian · saddle points"
-  together="Playing together? Before each walk, one of you guesses where Siggy will end up and the other guesses GD. Closest wins the next tap."
+  together="Playing together? Before each walk, one of you guesses where Siggy will end up and the other guesses the slope-only walker (GD). Closest wins the next tap."
   description="A free toy about Newton's method: watch Siggy the lab kitten use the curve of the hill to leap to the bottom in one step, then find the saddle point and the soft valley that fool her.">
   <div slot="goal" class="goal-hill goal-race label" aria-label="The goal: four field notes on three hills, from starts you choose">
     <div class="race-thumbs">{HILLS.map((h) => <MapThumb surface={h} size={64} count={9} grid={70} label={`${h.name}: a small contour map with a paw print where the walk starts.`} />)}</div>
-    <p><b>THE GOAL</b>Three hills, two walkers.<br />Find one leap home, a wrong turn, an overshoot, and a curve too big to store.</p>
+    <p><b>THE GOAL</b>Three hills, two walkers.<br />Find one leap home, an overshoot, a wrong turn, and a curve too big to store.</p>
   </div>
 
   <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
@@ -59,9 +71,9 @@ const million = cost(1e6), gpt = cost(1.75e11);
               <span class="k">Field notes</span>
               {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
               <b class="count" id="notes-count">0 of {NOTES.length}</b>
-              <span class="notes-rule">Walks count from starts you tap yourself.</span>
+              <span class="notes-rule">Walks count from starts you tap yourself, with saddle-free off.</span>
             </span>
-            <span class="ls-legend"><b>Fig. 1.</b> The hill from above: each spot is a pair of settings, and the height is the ouch (darker is higher). Home means inside the orange ring. <span class="sw ring-solid"></span>the cushion (an orange ring) · Siggy's face: Newton, reading slope and curve · <span class="sw ghost"></span>GD: plain steps, learning rate <span id="gd-rate">{GD_RATE.bowl}</span> on this hill · on the double dip, a green band marks where, going up or down the map, the ground curves down like a dome. <span id="hill-about">{BOWL.about}</span></span>
+            <span class="ls-legend"><b>Fig. 1.</b> The hill from above: each spot is a pair of settings, and the height is the ouch, how badly those settings do (darker is higher). The orange ring<span class="sw ring-solid"></span>is the cushion: home means inside it. Siggy's face is Newton, reading slope and curve; the GD token and its dashed trail<span class="sw ghost"></span>are plain steps, learning rate <span id="gd-rate">{GD_RATE.bowl}</span> on this hill. Both start on the paw print (before a walk, GD waits beside Siggy). On the double dip, a green band marks where, going up or down the map, the ground curves down like a dome. <span id="hill-about">{BOWL.about}</span></span>
           </figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
@@ -95,10 +107,10 @@ const million = cost(1e6), gpt = cost(1.75e11);
           </fieldset>
           <figure class="group fig mini-fig" data-group="guess">
             <svg id="guess" viewBox="0 0 320 200" role="img" aria-labelledby="guess-cap"></svg>
-            <figcaption id="guess-cap"><b>Fig. 2.</b> The hill sliced along Siggy's leap: the real ouch (solid purple) and the bowl she guessed from the slope and the curve under her paws (dashed green). The orange dot is Siggy; the ring is where the leap lands: <span class="v" id="guess-read"></span>.</figcaption>
+            <figcaption id="guess-cap"><b>Fig. 2.</b> The hill sliced along Siggy's leap: the real ouch (solid purple) and her sketch from the slope and the curve under her paws, sliced the same way (dashed green). The orange dot is Siggy; the ring is where the leap lands: <span class="v" id="guess-read"></span>.</figcaption>
           </figure>
           <fieldset class="group" data-group="cost">
-            <legend>How big is the curve? <span>· one number for every pair of settings</span></legend>
+            <legend>How big is the curve? <span>· a table, settings × settings</span></legend>
             <div class="row cost-row">
               <label for="size">Settings</label>
               <input id="size" type="range" min="0" max={SIZES.length - 1} step="1" value="0" aria-valuetext="2 settings" />
@@ -125,7 +137,7 @@ const million = cost(1e6), gpt = cost(1.75e11);
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Four field notes, <em>from starts you choose.</em></h2>
-        <p class="lead">Pick a hill with the buttons beside Siggy, tap the map to choose where both walkers start, and press Walk. The dial note needs your own drag. The notes tick themselves, under the map and here.</p>
+        <p class="lead">Pick a hill with the Hill buttons under Siggy's card (they appear at the tour's last step, Your turn), tap the map to choose where both walkers start, and press Walk, with saddle-free off. The dial note needs your own drag. The notes tick themselves, under the map and here.</p>
         <div class="challenge" role="list">
           {NOTES.map((n) => (
             <div class="trow note-row" role="listitem" data-note-row={n.key} data-right="false">
@@ -143,12 +155,12 @@ const million = cost(1e6), gpt = cost(1.75e11);
           <div>
             <p class="k"><b>What we found</b></p>
             <h3>A perfect shortcut on a bowl. Only on a bowl.</h3>
-            <p>On the kittens' bowl Newton landed on the best line in one step from all {f.bowl.starts} starts we tried; GD, with a good learning rate, took {f.paw.bowl.gd.arrivedAt} steps from the paw print. On the soft valley Newton headed home exactly when the start was within {f.soft.line.toFixed(2)} of the middle in both settings, and flew off from the other {f.soft.flew} of {f.soft.starts} starts, while GD got home from all of them. On the double dip, from {f.dip.inner} starts in the middle of the green band Newton stopped on the pass every time, and GD found a dip every time.</p>
+            <p>On the kittens' bowl Newton landed on the best line in one step from all {f.bowl.starts} starts we tried; GD, with a good learning rate, took {f.paw.bowl.gd.arrivedAt} steps from the paw print. On the soft valley Newton headed home exactly when the start was within {f.soft.line.toFixed(2)} of the middle in both settings, and flew off from the other {f.soft.flew} of {f.soft.starts} starts, while GD got home from all of them. On the double dip, from {f.dip.inner} starts in the middle of the green band (off the middle line) Newton stopped on the pass every time, and GD found a dip every time.</p>
           </div>
         </div>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
-          <li>On the double dip, tap a start exactly on the middle line (setting 2 = 0). Where does GD end up? Why? (Hint: which way is downhill there?)</li>
+          <li>On the double dip, tap a start as close to the middle line (setting 2 = 0) as you can. GD heads for the pass before it slides off into a dip: why? (Hint: exactly on the line, which way is downhill? With the map selected, Shift + Down from the paw print puts the start exactly there.)</li>
           <li>On the soft valley, tap a start at about 1.0 in setting 1, then 1.2. What changes between them?</li>
           <li>Turn on saddle-free and tap starts near the green band's edge. Does it always find a dip?</li>
           <li>On the kittens' bowl, tap the farthest corner of the map. Still one leap?</li>
@@ -160,17 +172,19 @@ const million = cost(1e6), gpt = cost(1.75e11);
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You used the curve, and found its limits.</h2>
-        <p style="margin-top:14px">GD knows which way is downhill but not how far to go, so it needs a learning rate and many steps. Siggy also read how the slope changes, the curve, and from slope plus curve she sketched the ground near her paws as a bowl and leapt to its flat point. The kittens' hill curves exactly the same everywhere, so her sketch was right for the whole hill: one leap. (We count leaps, not work: each of Siggy's leaps costs far more arithmetic than a GD step.)</p>
-        <p>Where the curve changes from place to place, the sketch can mislead. On the soft valley, far out, the ground barely curves, so her sketched bowl was huge and she overshot. On the double dip, near the pass, the ground curves down from bottom to top, so her sketch was a pass, and its flat point was the top of the real pass: her jumping rule heads for flat ground without checking whether it's a bottom. And for a big network, the curve is a table with one number for every pair of settings: a million settings means a million million numbers, rebuilt at every step. That's why big networks train with slope-only methods, or with clever ways to use a little of the curve at a time.</p>
+        <p style="margin-top:14px">GD knows which way is downhill but not how far to go, so it needs a learning rate and many steps. Siggy also read how the slope changes, the curve, and from slope plus curve she sketched the shape of the ground near her paws and leapt to its flat point. The kittens' hill curves exactly the same everywhere, so her sketch was right for the whole hill: one leap. That's special to a straight line scored by squared error; a network's layers and bends make a hill whose curve changes from place to place, more like the other two. (We count leaps, not work: each of Siggy's leaps costs far more arithmetic than a GD step.)</p>
+        <p>Where the curve changes from place to place, the sketch can mislead. On the soft valley, far out, the ground barely curves, so her sketched bowl was huge and she overshot. On the double dip, near the pass, the ground curves down along setting 2 (up and down the map), so her sketch was a pass, and its flat point was the top of the real pass: her jumping rule heads for flat ground without checking whether it's a bottom. And for a big network, the curve is a table with one number for every pair of settings: a million settings means a million million numbers, rebuilt at every step. That's why big networks train with slope-only methods, or with clever ways to use a little of the curve at a time.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
+            <tr><td>the settings</td><td>w</td><td>the parameters (weights and biases)</td></tr>
+            <tr><td>the ouch</td><td>L</td><td>the loss</td></tr>
             <tr><td>the slope</td><td>∇L</td><td>the gradient</td></tr>
             <tr><td>the curve: how the slope changes</td><td>H</td><td>the Hessian (second derivatives)</td></tr>
             <tr><td>Siggy's leap</td><td>w ← w − H⁻¹∇L</td><td>a Newton step</td></tr>
             <tr><td>the pass between two dips</td><td></td><td>a saddle point</td></tr>
             <tr><td>a curve that bends down</td><td></td><td>negative curvature (a negative eigenvalue of H)</td></tr>
-            <tr><td>the saddle-free switch</td><td>|H|</td><td>saddle-free Newton</td></tr>
+            <tr><td>the saddle-free switch</td><td>w ← w − |H|⁻¹∇L</td><td>saddle-free Newton (|H| is the curve with every downward bend flipped up, not a determinant)</td></tr>
           </tbody>
         </table>
       </div>
@@ -183,7 +197,8 @@ const million = cost(1e6), gpt = cost(1.75e11);
         <p style="margin-top:12px">You don't need any of this to play. Open a section for the formulas, the saddle points, or the cost.</p>
         <details class="deep">
           <summary>Newton's step, exactly</summary>
-          <p>Near any spot w, the ouch looks like a bowl: L(w + d) ≈ L(w) + ∇L·d + ½ dᵀ H d, where H is the Hessian, the table of second derivatives. Setting this guess's slope to zero gives the step d = −H⁻¹∇L. Goodfellow, Bengio and Courville: “When f is a positive definite quadratic function, Newton's method consists of applying equation 4.12 once to jump to the minimum of the function directly.” There's no learning rate; the curve sets the length.</p>
+          <p>Near any spot w (the settings), Newton sketches the ouch L as a quadratic: L(w + d) ≈ L(w) + ∇L·d + ½ dᵀ H d, where H is the Hessian, the table of second derivatives. The sketch is a bowl where H curves up every way, a dome where it curves down every way, and a pass (a saddle) where it does both. Wherever H can be inverted, setting the sketch's slope to zero gives the step d = −H⁻¹∇L; only for a bowl is that flat point a bottom. Goodfellow, Bengio and Courville: “When f is a positive definite quadratic function, Newton's method consists of applying equation 4.12 once to jump to the minimum of the function directly.” Plain Newton has no learning rate; the curve sets the length.</p>
+          <p>Practical versions often shorten the leap. Goodfellow and colleagues describe “adding a constant, α, along the diagonal of the Hessian” (the Levenberg–Marquardt idea): where the ground barely curves, the leap shrinks toward a plain slope step. With α = {f.damped.alpha}, Newton gets home on the soft valley from the paw print in {f.damped.soft.arrivedAt} leaps instead of flying off.</p>
           <p>Newton's sketch is local: it's built from the slope and curve at one spot. The kittens' hill (a straight line scored by squared error) is exactly a bowl, with the same curve everywhere, so the sketch is exact and one Newton step lands on the best line, the same answer as solving the “normal equations” statisticians use. GD needs a learning rate, and from the paw print its good one ({GD_RATE.bowl}) takes {f.paw.bowl.gd.arrivedAt} steps.</p>
         </details>
         <details class="deep">
@@ -193,13 +208,13 @@ const million = cost(1e6), gpt = cost(1.75e11);
         <details class="deep">
           <summary>Saddle points, and why they matter more in big networks</summary>
           <p>Newton's method looks for a spot where the slope is zero. “Gradient descent is designed to move ‘downhill’ and is not explicitly designed to seek a critical point. Newton's method, however, is designed to solve for a point where the gradient is zero. Without appropriate modification, it can jump to a saddle point” (Goodfellow et al.). And: “If the eigenvalues of the Hessian are not all positive, for example, near a saddle point, then Newton's method can actually cause updates to move in the wrong direction.”</p>
-          <p>Gradient descent, by contrast, “is not attracted to saddle points unless the gradient points toward them” (Goodfellow et al.). That happens on the double dip's middle line: there the downhill direction points straight at the pass, with no sideways push into either dip (try it).</p>
-          <p>Dauphin and colleagues (2014) argued, from theory about random high-dimensional surfaces and from measurements on small networks (trained on 10 × 10 shrunken images), that in big networks saddle points far outnumber bad dips, so this weakness matters. Their fix rescales each direction by the curve's size and keeps the slope's sign, “thereby turning saddle points into repellers, not attractors.” The exact version is “intractable in a high dimensional problem,” so they used a small piece of the curve at a time. On our double dip the switch finds a dip from {f.dip.innerFixed} of {f.dip.inner} band starts: its step always points downhill, but near the band's edges the ground barely curves and the leap goes much too far, landing higher than it started. Exactly on the pass there's no slope at all, so it can't start. Dauphin and colleagues added damping in their experiments for reasons like these.</p>
+          <p>Gradient descent, by contrast, “is not attracted to saddle points unless the gradient points toward them” (Goodfellow et al.). That happens on the double dip's middle line: there the downhill direction points straight at the pass, with no sideways push into either dip. A tap a hair off the line gives a tiny push: GD heads for the pass, then slides into a dip (from starts {nearOff} off the line, it got home in {nearMin} to {nearMax} steps).</p>
+          <p>Dauphin and colleagues (2014) argued, from theory about random high-dimensional surfaces and from measurements on small networks (trained on 10 × 10 shrunken images), that in big networks saddle points far outnumber bad dips, so this weakness matters. Their fix divides the slope along each of the curve's main directions by the size of the curve there, |λ|, so every direction's step goes downhill, “preserving the sign of the gradient, thereby turning saddle points into repellers, not attractors.” The exact version is “intractable in a high dimensional problem,” so they used a small piece of the curve at a time. On our double dip the switch finds a dip from {f.dip.innerFixed} of {f.dip.inner} band starts: its step always points downhill, but near the band's edges the ground barely curves and the leap goes much too far, landing higher than it started. And exactly on the middle line it fails too: the slope there has no up-or-down part to divide, so from anywhere on the line the leap lands right on the pass, where there's no slope at all to push it off. (Those band starts were all off the line; we checked five starts on it separately.) Dauphin and colleagues added damping in their experiments for reasons like these.</p>
         </details>
         <details class="deep">
           <summary>What the curve costs</summary>
           <p>A model with d settings has a curve table of d × d numbers, and solving with it takes about d³ arithmetic steps. Goodfellow and colleagues: “Newton's method would require the inversion of a k × k matrix—with computational complexity of O(k³). Also, since the parameters will change with every update, the inverse Hessian has to be computed at every training iteration. As a consequence, only networks with a very small number of parameters can be practically trained via Newton's method.”</p>
-          <p>The numbers on the dial are rough estimates for that direct way, at 4 bytes a number. Half a million settings fill exactly one terabyte, so a million, the first stop on the dial past it, means {big(million.curve)} curve numbers, {bytes(million.bytes)}, rebuilt every step. GPT-3, with 175 billion settings (Brown et al. 2020), would need {big(gpt.curve)} numbers: {bytes(gpt.bytes)}.</p>
+          <p>The numbers on the dial are rough estimates for that direct way, at 4 bytes a number. Half a million settings fill exactly one terabyte, so a million, the first stop on the dial past it, means {big(million.curve)} curve numbers, {bytes(million.bytes)}, rebuilt every step. The table is symmetric (nudging setting 1 then 2 changes the slope the same as 2 then 1), so you could store just over half of it, but even that is {bytes(million.halfBytes)} at a million settings. GPT-3, with 175 billion settings (Brown et al. 2020), would need {big(gpt.curve)} numbers: {bytes(gpt.bytes)}.</p>
           <p>That doesn't mean curvature is useless for big networks. Multiplying the curve by one direction costs about as much as one slope (Pearlmutter 1994), without ever building the table, and methods built on that (Hessian-free optimization, Martens 2010), on running estimates (BFGS and L-BFGS), or on curvature approximations by layer (K-FAC) use some of the curve's information. Aggarwal's §4.7 covers the fast approximations.</p>
         </details>
         <details class="deep">

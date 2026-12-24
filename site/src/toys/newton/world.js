@@ -1,7 +1,12 @@
 // world.js · Toy 4.7's world: three hills (the kittens' bowl from Chapter 2, a double dip, a soft
 // valley), two walkers on each (Newton, who reads the curve, and plain gradient descent, who feels
 // only the slope), the curvature dial, and Siggy's field notes.
-// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-4.3-4.6-4.7-facts.md)
+// v0.2 · 24DEC2026 · Flame Johnson (facts: research/toy-4.3-4.6-4.7-facts.md)
+//   v0.2 (reviews/newton-gemini/): the hills and the field notes run in the tour's order (bowl, soft
+//   valley, double dip; leap, overshoot, wrong way, too big); sketchKind() names the shape Newton
+//   sketches (a bowl, a pass or a dome), so Fig. 2 stops calling every sketch a bowl; cost() also
+//   gives the symmetric half of the table.
+// v0.1: first world.
 //
 // Practical: walkPair(hillKey, start, { saddleFree }) makes both walks; they step together on the
 // map. Newton has no learning rate; plain gradient descent gets one fixed rate per hill (GD_RATE),
@@ -21,7 +26,7 @@ import { newton } from "../../widgets/landscape/newton.js";
 const kittens = litterHill("centered");
 export const BOWL = { ...kittens, key: "bowl", name: "The kittens' bowl", ring: CUSHION, gap: CUSHION - kittens.floor, start: kittens.first, goal: kittens.best,
   about: "The real hill of Toy 2.3: how badly a straight line fits Siggy's litter's (synthetic) weigh-ins, a true bowl." };
-export const HILLS = [BOWL, doubleDip(), softValley()];
+export const HILLS = [BOWL, softValley(), doubleDip()]; // the tour's order
 export const hillOf = (key) => {
   const h = HILLS.find((x) => x.key === key);
   if (!h) throw new Error(`newton: no hill called "${key}"`);
@@ -56,15 +61,31 @@ export function runOut(walk) {
 export const SIZES = [2, 100, 1e4, 1e6, 1e8, 1e9, 1.75e11];
 export const BYTES = 4;   // one number stored as a 32-bit float
 export const DRIVE = 1e12; // a one-terabyte drive
-/** What the curve costs for d settings: numbers to store, bytes, and arithmetic to use it once. */
+/**
+ * What the curve costs for d settings: numbers to store, bytes, and arithmetic to use it once.
+ * The table is symmetric (nudging 1 then 2 = nudging 2 then 1), so `halfBytes` is the least you could
+ * store: d(d + 1) ÷ 2 numbers.
+ */
 export function cost(d) {
-  return { slope: d, curve: d * d, bytes: BYTES * d * d, slopeBytes: BYTES * d, work: d ** 3, drives: (BYTES * d * d) / DRIVE };
+  return { slope: d, curve: d * d, bytes: BYTES * d * d, halfBytes: (BYTES * d * (d + 1)) / 2, slopeBytes: BYTES * d, work: d ** 3, drives: (BYTES * d * d) / DRIVE };
 }
 
-export const NOTES = [
+/**
+ * The shape Newton sketches from a curve table [[a, b], [b, c]]: a "bowl" (curves up every way), a
+ * "dome" (down every way), a "pass" (up one way, down another: a saddle), or "flat" (no bend at all
+ * in some direction, so no single flat point to jump to). Only a bowl's flat point is a bottom.
+ */
+export function sketchKind([[a, b], [, c]]) {
+  const det = a * c - b * b;
+  if (Math.abs(det) < 1e-12) return "flat";
+  if (det < 0) return "pass";
+  return a > 0 ? "bowl" : "dome";
+}
+
+export const NOTES = [ // the tour's order
   { key: "leap", name: "One leap", short: "leap", says: "A walk on the kittens' bowl, from a start you tapped, where Newton reaches the cushion in one step." },
-  { key: "wrong", name: "Wrong way", short: "pass", says: "A walk on the double dip, from a start you tapped, where Newton stops on the pass between the dips while plain steps reach a dip." },
   { key: "over", name: "Overshoot", short: "over", says: "A walk on the soft valley, from a start you tapped, where Newton leaps clean off the map." },
+  { key: "wrong", name: "Wrong way", short: "pass", says: "A walk on the double dip, from a start you tapped, where Newton stops on the pass between the dips while plain steps reach a dip." },
   { key: "big", name: "Too big", short: "big", says: "Turn the dial yourself to a size whose curve wouldn't fit on a one-terabyte drive." },
 ];
 

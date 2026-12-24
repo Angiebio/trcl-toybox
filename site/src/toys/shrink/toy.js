@@ -1,6 +1,9 @@
 // toy.js · the bench for "Shrink the Weights": a leash and its strength in, a calmer curve out,
 // its weights as bars, and the two-weight picture that shows why L1 makes exact zeros.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (reviews/shrink-gemini/): Fig. 2's caption gives the biggest weight with its sign and its
+//   term ("−26.3, on u⁴"), not its size alone.
+// v0.1: first bench.
 //
 // Practical: one state object, one render(). The curve is always wiggle 11 on day 1's practice dots
 // (which the learner may drag); the leash (none, L2, L1) and its strength (a notch in LEASH) are
@@ -12,7 +15,7 @@
 // Philosophical: two leashes, one difference in arithmetic (a square or a size), and a world of
 // difference in what they leave behind. The bars make the difference visible; Fig. 4 explains it.
 
-import { DEGREE, DAY, WINDOW, LEASH, LEN_STEPS, NOTES, day1, lamText, notesFor, clock, HOUR_TICKS } from "./world.js";
+import { DEGREE, DAY, WINDOW, LEASH, LEN_STEPS, NOTES, day1, lamText, notesFor, clock, HOUR_TICKS, biggestWeight } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createFitPlot } from "../../widgets/fit/plot.js";
 import { fitter, byLeash, twoTerms } from "../../widgets/fit/measure.js";
@@ -111,8 +114,10 @@ function render() {
   // Fig. 3: the weights
   if (show.includes("weights")) {
     drawWeights(need("#weights"), { names: Array.from({ length: DEGREE }, (_, k) => (k ? `u^${k + 1}` : "u")), weights: model.ok ? model.weights : new Array(DEGREE).fill(0), max: 20 });
-    const big = model.ok ? Math.max(...model.weights.map(Math.abs)) : NaN;
-    need("#weights-read").textContent = model.ok ? `the biggest weight is ${big >= 100 ? Math.round(big).toLocaleString("en-US") : big.toFixed(1)}; ${model.used} of ${DEGREE} terms in use${model.used < DEGREE ? `; dropped: ${model.weights.map((v, k) => (v === 0 ? pretty(k ? `u^${k + 1}` : "u") : null)).filter(Boolean).join(", ")}` : ""}` : "no curve";
+    const bw = model.ok ? biggestWeight(model.weights) : null;
+    const size = bw ? Math.abs(bw.value) : NaN, sign = bw && bw.value < 0 ? "\u2212" : "";
+    const bigText = bw ? (bw.value === 0 ? "every weight is 0" : `the biggest weight in size is ${sign}${size >= 100 ? Math.round(size).toLocaleString("en-US") : size.toFixed(1)} (on ${pretty(bw.k ? `u^${bw.k + 1}` : "u")})`) : "";
+    need("#weights-read").textContent = model.ok ? `${bigText}; ${model.used} of ${DEGREE} terms in use${model.used < DEGREE ? `; dropped: ${model.weights.map((v, k) => (v === 0 ? pretty(k ? `u^${k + 1}` : "u") : null)).filter(Boolean).join(", ")}` : ""}` : "no curve";
   }
   // Fig. 4: the same kind of leash on a two-term curve, as a length (its own slider)
   let two = null;

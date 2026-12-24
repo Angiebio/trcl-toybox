@@ -1,5 +1,7 @@
 // steps.js · the guided tour of Toy 4.6, "The Optimizer Race", as data.
-// v0.2 · 23DEC2026 · Flame Johnson
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3 (reviews/optimizers-gemini/): the last step says "starting spot" (the page's Start button
+//   is something else), and an upset can be measured against a tour race she watched.
 //   v0.2, from the outside review (reviews/optimizers-v1/, GPT): Siggy asks for a prediction before
 //   each race and explains after it (`say` before, `after` once the replay ends), so the tour stops
 //   spoiling its own experiments; the racers don't feel "the same slope" once they spread out;
@@ -92,8 +94,8 @@ export const STEPS = [
     id: "challenge",
     title: "Your turn",
     face: "happy",
-    say: "Five hills, five different stories. Now you run the races. Win my four trophies: a race won by plain GD, one won by a momentum racer, one won by a step-size racer (AdaGrad, RMSProp or Adam), and an upset: the same hill, a different start, a different winner.",
-    task: "Pick a hill yourself, or tap the map to choose a new start, then press Race. A race counts once you've picked the hill or the start.",
+    say: "Five hills, five different stories. Now you run the races. Win my four trophies: a race won by plain GD, one won by a momentum racer, one won by a step-size racer (AdaGrad, RMSProp or Adam), and an upset: a new starting spot that changes the winner on a hill you've already seen raced (my tour's races count for that).",
+    task: "Pick a hill yourself, or tap the map to choose a new starting spot, then press Race. A race counts once you've picked the hill or the starting spot.",
     show: SHOW_ALL,
     set: { hill: "round" },
   },

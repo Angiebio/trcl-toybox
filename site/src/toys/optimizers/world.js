@@ -1,6 +1,10 @@
 // world.js · Toy 4.6's world: five made-up hills, six racers with their settings fixed once, the race
 // itself, and the trophies.
-// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-4.3-4.6-4.7-facts.md)
+// v0.2 · 24DEC2026 · Flame Johnson (facts: research/toy-4.3-4.6-4.7-facts.md)
+//   v0.2 (reviews/optimizers-gemini/): an upset compares her race with every race she has watched to
+//   the end on that hill, the tour's paw-print races included, so "Nesterov won from the paw print,
+//   and from here GD wins" earns it. A tour race still earns nothing itself.
+// v0.1: first world.
 //
 // Practical: a race runs every racer from the same start for up to RULES.maxSteps steps, all at once
 // (it's quick), and only then replays it on the map. A racer FINISHES when it reaches the cushion and
@@ -85,15 +89,17 @@ export const TROPHIES = [
   { key: "plain", name: "Plain wins", short: "GD", says: "won by plain gradient descent (GD)" },
   { key: "momentum", name: "Momentum wins", short: "Mo", says: "won by momentum or Nesterov (Mo, Ne)" },
   { key: "own", name: "Own step sizes win", short: "step", says: "won by AdaGrad, RMSProp or Adam (AG, RP, Ad)" },
-  { key: "upset", name: "Upset", short: "upset", says: "on the same hill as one of your other races, from a different start, with a different winner" },
+  { key: "upset", name: "Upset", short: "upset", says: "on a hill where you've already seen another starting spot give a different winner" },
 ];
 
 /** A race counts toward trophies only if the learner picked its hill or tapped its start herself. */
 export const counts = ({ pickedHill = false, tappedStart = false } = {}) => pickedHill || tappedStart;
 
 /**
- * Which trophies a learner-made race earns, given her earlier learner-made races (`log`: a list of
- * { hill, start, winner }). Returns the keys earned.
+ * Which trophies a learner-made race earns, given the races she has already watched to the end
+ * (`log`: a list of { hill, start, winner }, her own and the tour's alike). Only her own race earns
+ * anything (toy.js asks only when counts() says so); the log is just what she compares it with, so
+ * a tour race she watched can be the other half of an upset. Returns the keys earned.
  */
 export function trophiesFor({ hill, start, winner }, log = []) {
   const got = [];

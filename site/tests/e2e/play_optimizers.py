@@ -1,5 +1,7 @@
 # tests/e2e/play_optimizers.py · play Toy 4.6 end to end in Chromium, the way a learner would.
-# v0.1 · 23DEC2026 · Flame Johnson
+# v0.2 · 24DEC2026 · Flame Johnson
+#   v0.2 (reviews/optimizers-gemini/): before a race the six tokens wait on a grid beside the paw print (all
+#   six and the paw print visible); an upset can be earned against a tour race she watched.
 # Run: pnpm build, serve dist/ (python -m http.server 4412 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_optimizers.py 4412
 # It prints what a learner would see at each beat: the tour titles, each race's winner, each trophy
@@ -53,6 +55,19 @@ with sync_playwright() as p:
     pg.wait_for_timeout(400)
     check("wins everywhere" in pg.inner_text(".goal-line"), "the goal line says what to show")
 
+    def fanned(pg):
+        """Before a race: six tokens, none stacked on another, none covering the paw print."""
+        boxes = [t.bounding_box() for t in pg.query_selector_all("#map .ls__token") if t.is_visible()]
+        paw = pg.query_selector("#map .ls__paw").bounding_box()
+        c = lambda b: (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+        far = lambda a, b, d: ((c(a)[0] - c(b)[0]) ** 2 + (c(a)[1] - c(b)[1]) ** 2) ** 0.5 >= d
+        apart = all(far(boxes[i], boxes[j], 14) for i in range(len(boxes)) for j in range(i + 1, len(boxes)))
+        clear = all(far(b, paw, 24) for b in boxes)
+        return len(boxes), apart, clear
+
+    n, apart, clear = fanned(pg)
+    check(n == 6 and apart and clear, f"before the race, six tokens wait beside a visible paw print ({n}, apart {apart}, paw clear {clear})")
+
     titles = []
     for i in range(7):
         titles.append(pg.inner_text("#tour-title"))
@@ -101,6 +116,30 @@ with sync_playwright() as p:
     check(pg.inner_text("#notes-count") == "4 of 4", "4 of 4 trophies")
     check("blep" in pg.get_attribute("#tour-face", "src"), "Siggy bleps at four trophies")
     check(pg.is_visible("#found"), "What we found opens")
+
+    # an upset against a tour race (v0.2): the tour's bumpy-hill race from the paw print (Nesterov),
+    # then a start she taps where GD wins
+    u = b.new_page(viewport={"width": 1280, "height": 900})
+    u.on("pageerror", lambda e: errs.append(str(e)))
+    u.goto(U + "/optimizers/"); u.evaluate("localStorage.clear()"); u.reload(); u.wait_for_timeout(400)
+    u.click("[data-dot]:nth-child(6)"); u.wait_for_timeout(150)
+    st = race(u)
+    check("Nesterov" in st and u.inner_text("#notes-count").startswith("0"), f"tour's bumpy race: {st}, no trophy")
+    tap(u, 1.5, 1.5)
+    st = race(u)
+    up = u.eval_on_selector('.note[data-note="upset"]', "e => e.dataset.done")
+    gd = u.eval_on_selector('.note[data-note="plain"]', "e => e.dataset.done")
+    print(f"  bumpy hill from a tapped start after the tour's race: {st}; upset {up}, plain {gd}")
+    check(up == "true" and gd == "true", "a tapped start that changes the tour race's winner earns the upset")
+    u.click("#paw-btn"); u.wait_for_timeout(150)
+    n, apart, clear = fanned(u)
+    check(n == 6 and apart and clear, "back at the paw print, the tokens line up again")
+    for w in (390,):
+        u.set_viewport_size({"width": w, "height": 844}); u.wait_for_timeout(200)
+        u.click("[data-dot]:nth-child(5)"); u.wait_for_timeout(200)
+        n, apart, clear = fanned(u)
+        check(n == 6 and apart and clear, f"on a phone ({w}px), the plateau's paw print near the edge stays visible ({n}, apart {apart}, paw clear {clear})")
+    u.close()
 
     m = b.new_page(viewport={"width": 390, "height": 844})
     m.on("pageerror", lambda e: errs.append(str(e)))

@@ -1,7 +1,10 @@
 // toy.js · the bench for "Newton's Shortcut": a hill and a start in, two walks out (Newton's, which
 // reads the curve, and plain gradient descent's, which feels only the slope), plus the dial for what
 // the curve costs.
-// v0.2 · 23DEC2026 · Flame Johnson
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3 (reviews/newton-gemini/): Fig. 2's words name the sketch's real shape (world.js sketchKind):
+//   a pass can slice as an upright curve along a leap, so "upside down" is said only when it is;
+//   before a walk the GD token waits beside Siggy instead of on her face.
 //   v0.2 (reviews/newton-v1/, GPT): the soft valley and the pass explain only after the walk
 //   (`after`, for the paw-print walk the words describe); a curve with no bend in some direction
 //   stops Newton with a message instead of a division by zero.
@@ -18,7 +21,7 @@
 // Philosophical: two Siggies, one map. The only difference between them is one extra thing Newton
 // knows, the curve, and the page lets that one difference play out three ways.
 
-import { HILLS, hillOf, GD_RATE, RULES, SIZES, NOTES, DRIVE, walkPair, finished, stopped, notesFor, cost } from "./world.js";
+import { HILLS, hillOf, GD_RATE, RULES, SIZES, NOTES, DRIVE, walkPair, finished, stopped, notesFor, cost, sketchKind } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { big, bytes } from "./format.js";
 import { solve, flipDown } from "../../widgets/landscape/newton.js";
@@ -105,7 +108,33 @@ function guessAt(w) {
   const slope = g[0] * dir[0] + g[1] * dir[1];
   const curve = H[0][0] * dir[0] ** 2 + 2 * H[0][1] * dir[0] * dir[1] + H[1][1] * dir[1] ** 2;
   const L0 = h.loss(w);
-  return { dir, len, curve, guess: (t) => L0 + slope * t + 0.5 * curve * t * t };
+  return { dir, len, curve, kind: sketchKind(H), guess: (t) => L0 + slope * t + 0.5 * curve * t * t };
+}
+
+// Fig. 2's words: what her sketch is, and what the slice along her leap shows. A pass can slice as an
+// upright curve along one leap and an arch along another, so the words follow both numbers.
+function sketchWords(gq) {
+  if (state.saddleFree) return "it lands at the bottom of the saddle-free bowl (her sketch with its downward bends flipped up)";
+  if (gq.kind === "bowl") return "it lands at the bottom of the bowl she sketched";
+  if (gq.kind === "dome") return "her sketch here is a dome, and the leap lands on its top";
+  return gq.curve < 0
+    ? "her sketch here is a pass; along this leap it arches down, and the leap lands on its top"
+    : "her sketch here is a pass, though along this leap it curves up; the leap lands on the pass's flat point";
+}
+
+// Before a walk, GD's token waits beside Siggy, on the side facing the middle of the map, instead of
+// sitting on her face (Gemini's review). Display only: both walks start on the paw print, GD's trail
+// is drawn from there, and its first step moves the token to its real first stride.
+function besideSiggy() {
+  const plot = $("#map .ls__plot"), size = plot ? plot.clientWidth : 0;
+  if (!size) return state.start;
+  const { x: [x0, x1], y: [y0, y1] } = hill().window;
+  const px = ((state.start[0] - x0) / (x1 - x0)) * size, py = (1 - (state.start[1] - y0) / (y1 - y0)) * size;
+  const face = Math.min(62, Math.max(34, 0.13 * size)); // Siggy's width on the map (landscape.css)
+  const R = face / 2 + 16, edge = 14, a = Math.atan2(size / 2 - py, size / 2 - px);
+  const cx = Math.max(edge, Math.min(size - edge, px + R * Math.cos(a)));
+  const cy = Math.max(edge, Math.min(size - edge, py + R * Math.sin(a)));
+  return [x0 + (cx / size) * (x1 - x0), y1 - (cy / size) * (y1 - y0)];
 }
 
 // ---------- render ----------
@@ -120,7 +149,7 @@ function render() {
     surface: h, ring: h.ring, gap: h.gap, start: state.start,
     tint: h.key === "dip" && show.includes("band") ? DOME : null,
     walkers: [
-      { path: gd.path, token: "GD", color: PURPLE, dash: [5, 3], status: gd.status === "arrived" ? "home" : gd.status },
+      { path: gd.t === 0 ? [besideSiggy()] : gd.path, token: "GD", color: PURPLE, dash: [5, 3], status: gd.status === "arrived" ? "home" : gd.status },
       { path: nw.path, face: `/art/siggy-face-${nFace}.webp`, status: nw.status },
     ],
   });
@@ -147,7 +176,7 @@ function render() {
       drawGuess(guessFig, { loss: h.loss, w: from, dir: gq.dir, span: show2, guess: gq.guess, land: Math.min(land, show2) });
       need("#guess-read").textContent = land > show2
         ? `the guessed bowl's flat point is ${big(land)} away, off this chart`
-        : (first ? "her first leap: " : "") + (gq.curve > 0 ? "it lands at the bottom of the guessed bowl" : "the guessed bowl is upside down here, and the leap lands on its top");
+        : (first ? "her first leap: " : "") + sketchWords(gq);
     } else {
       guessFig.replaceChildren();
       need("#guess-read").textContent = "the slope is flat here: no leap to make";

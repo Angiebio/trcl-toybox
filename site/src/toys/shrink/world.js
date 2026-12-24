@@ -1,6 +1,9 @@
 // world.js · Toy 5.4's world: Toy 5.1's day 1, the wild wiggle-11 curve, the leashes, and Siggy's
 // four field notes.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (reviews/shrink-gemini/): biggestWeight() keeps the biggest weight's sign and names its term
+//   (Fig. 2's caption printed −26.3 as 26.3).
+// v0.1: first world.
 //
 // Practical: the same 12 practice checks and 12 hidden ones as Toy 5.1 (day 1), so the curve that
 // started wild there starts wild here. The wiggle stays at 11; what changes is the leash on its 11
@@ -45,6 +48,13 @@ export const NOTES = [
   { key: "corner", name: "On a corner", short: "corner", says: "an L1 leash length that puts the dot in the two-weight picture (Fig. 4) on a corner of the diamond: one weight exactly zero" },
   { key: "flat", name: "Too tight", short: "flat", says: "an L1 leash so strong it drops every term: the curve is just a flat line at the average" },
 ];
+
+/** The weight biggest in size, with its sign kept and its term's index (0 is u, 1 is u², …). */
+export function biggestWeight(weights) {
+  let k = 0;
+  for (let j = 1; j < weights.length; j++) if (Math.abs(weights[j]) > Math.abs(weights[k])) k = j;
+  return { k, value: weights[k] };
+}
 
 /**
  * Which field notes the bench earns right now. toy.js adds them up, and asks only when the learner
