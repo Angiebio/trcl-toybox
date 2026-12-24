@@ -68,16 +68,19 @@ export function blame(graph, { local }, end) {
 // Same answer, but in a big network the roads multiply fast.
 export function roads(graph, { local }, from, end) {
   const out = [];
-  const walk = (id, path, product) => {
-    if (id === end) return out.push({ path, product });
+  const walk = (id, path, slopes) => {
+    if (id === end) {
+      const product = slopes.reduce((p, s) => p * s, 1);
+      return out.push({ path, slopes, product });
+    }
     for (const n of graph) {
       n.args?.forEach((a, k) => {
         if (a !== id) return;
-        walk(n.id, [...path, n.id], product * local[n.id][k]);
+        walk(n.id, [...path, n.id], [...slopes, local[n.id][k]]);
       });
     }
   };
-  walk(from, [from], 1);
+  walk(from, [from], []);
   return out;
 }
 
