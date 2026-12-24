@@ -127,7 +127,9 @@ const mine = (t) => t.replace(/\bshe sits\b/, "I sit").replace(/\bshe stays\b/, 
   .replace(/\bshe goes\b/, "I go").replace("and she eats", "and I eat").replace("and never eats", "and never eat");
 
 // ---------- render ----------
+let lastMode = null;
 function render() {
+  if (tour.mode !== lastMode) { if (lastMode !== null) state.event = null; lastMode = tour.mode; }
   const show = tour.mode === "free" ? SHOW_ALL : tour.step.show;
   $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
   const r = route(world, state.Q, rules);
@@ -186,10 +188,10 @@ function render() {
 function card({ mode, step }) {
   if (state.event) {
     const said = {
-      other: `Found one! With the near-the-bowl hint, ${mine(habitWords(route(world, state.Q, rules)))}. A robot soccer player paid for touching the ball once did much the same.`,
-      big: "Found! A hint of 3 and I still walk to the bowl and eat. The fair hint pays for progress, not for loops.",
-      faster: `Found! My route reached the bowl after trip ${state.firstEat}; with treats only, this same kitten needed ${baseline(state.seed)}.`,
-    }[state.event];
+      other: () => `Found one! With the near-the-bowl hint, ${mine(habitWords(route(world, state.Q, rules)))}. A robot soccer player paid for touching the ball once did much the same.`,
+      big: () => "Found! A hint of 3 and I still walk to the bowl and eat. The fair hint pays for progress, not for loops.",
+      faster: () => `Found! My route reached the bowl after trip ${state.firstEat}; with treats only, this same kitten needed ${baseline(state.seed)}.`,
+    }[state.event]();
     return { face: "amazed", say: `${said} ${state.found.size === CASES.length ? "That's all three!" : `${state.found.size} of ${CASES.length}.`}` };
   }
   const mixed = state.log.length >= 30 && !state.log.every((t) => t.rule === state.rule && t.h === state.h);
