@@ -1,5 +1,7 @@
 // tests/skip.test.js · the promises behind Toy 4.5, "Skip the Queue".
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (reviews/skip-gemini/): step 6's blocks aren't "ten such" (their factors climb from 0.6068 to
+//   0.9117); the thirty-layer S stack's flat upper layers; the block's branch can only add.
 // Philosophical: the toy's central sentence is "a block passes back 1 + the layer's own road". The tests hold
 // it to the chain rule (graph.js's roads), to the deep stack, and to the ways it fails, so the page can say
 // "a road, not a promise" and mean every word.
@@ -127,9 +129,46 @@ describe("the missions", () => {
 describe("the guide", () => {
   it("says the page's goal, names the missions, and quotes the stack's numbers", () => {
     const g = skipGuide("// code");
-    expect(g.goal).toMatch(/^Give every layer of a tall stack a shortcut around it/);
+    expect(g.goal).toMatch(/^Compare a tall stack with the same stack with a shortcut around every layer/);
     for (const m of MISSIONS) expect(g.world).toContain(m.title);
     expect(g.world).toContain(SAID.plain10);
     expect(g.toy.slug).toBe("skip");
+  });
+});
+
+describe("Gemini's review, answered (24 Dec)", () => {
+  const at = (o) => work({ ...START, ...o });
+  it("step 6: the ten blocks aren't alike: factors climb from 0.6068 to 0.9117 as the inputs grow, and 0.6068¹⁰ would be far below 0.127", () => {
+    const w = at({ pull: -2 }), f = w.skip.layers.map((l) => l.factor);
+    for (let k = 1; k < f.length; k++) expect(f[k]).toBeGreaterThan(f[k - 1]);
+    for (let k = 1; k < f.length; k++) expect(w.skip.layers[k].input).toBeGreaterThan(w.skip.layers[k - 1].input);
+    expect(SAID.negFactor).toBe("0.6068");
+    expect(SAID.negTop).toBe("0.9117");
+    expect(SAID.negDepth).toBe(10);
+    expect(f[0] ** 10).toBeLessThan(0.01);
+    expect(w.skipBottom.toPrecision(3)).toBe("0.127");
+  });
+  it("the thirty-layer S stack: totals climb past 20 and more than 20 of 30 layers have their own road under 0.01", () => {
+    const w = at({ depth: 30 });
+    expect(w.skip.layers.at(-1).total).toBeGreaterThan(20);
+    expect(w.skip.layers.at(-1).total.toFixed(1)).toBe("28.6");
+    expect(w.skip.layers.filter((l) => l.road < 0.01).length).toBe(25);
+    // and mission 1 is still met there: the signal gets past them on the skips
+    expect(meets({ ...START, depth: 30 }).thirty).toBe(true);
+  });
+  it("the block's branch ends in the bend, so with the S or ReLU it only ever adds to its input (F ≥ 0)", () => {
+    for (const bend of ["S", "relu"]) for (const pull of [-4, -1, 0, 1, 4]) for (const mood of [-2, 0, 2]) {
+      const w = at({ bend, pull, mood });
+      for (const l of w.skip.layers) expect(l.out - l.input).toBeGreaterThanOrEqual(0);
+    }
+  });
+  it("step 3's four slopes on the layer's road are pull, 1, the S's slope, 1", () => {
+    const b = block(START, START.clue), layer = b.roads.find((r) => r.path.length > 2);
+    expect(layer.path).toEqual(["s", "m", "z", "a", "o"]);
+    expect(layer.slopes[0]).toBe(START.pull);
+    expect(layer.slopes[1]).toBe(1);
+    expect(layer.slopes[3]).toBe(1);
+    const sig = 1 / (1 + Math.exp(-(START.pull * START.clue + START.mood)));
+    expect(layer.slopes[2]).toBeCloseTo(sig * (1 - sig), 12);
   });
 });

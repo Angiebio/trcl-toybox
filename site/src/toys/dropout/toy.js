@@ -1,6 +1,9 @@
 // toy.js · the bench for Toy 5.5, "Practice with Missing Whiskers": two networks practice the same
 // slides from the same start, one with dropout; compare them on slides neither has seen.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (reviews/dropout-gemini/): both guesses printed at the probe (the plot's rider only marks
+//   one curve); the verdict gives each network's typical miss beside the ouch; every single-whisker
+//   try is remembered in a list under the whiskers, so finding the worst one isn't a memory test.
 //
 // Practical: one state object, one render(). "Practice" trains both networks for 8,000 rounds
 // (world.js trainRun's arithmetic, a few hundred rounds per frame so the curves move and the
@@ -19,7 +22,7 @@
 
 import { dice, fresh, guess, practice, averageThinned } from "./dropout.js";
 import { NEW, ROUNDS, RATE, KEEP, practiceSlides, testOuch, damage } from "./world.js";
-import { STEPS, SHOW_ALL } from "./steps.js";
+import { STEPS, SHOW_ALL, typicalMiss } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 import { createCurves } from "../../widgets/curves/plot.js";
 import { createNet } from "../../widgets/net/view.js";
@@ -39,7 +42,7 @@ const state = {
   seed: 17, keep: KEEP.start, world: "few", mode: "inverted",
   plain: null, drop: null, // finished runs: { net, testScale, data }
   live: null, // a run in progress: { plain, drop, t, rollP, rollD, data }
-  probe: 0.5, off: new Set(), flicker: null, avg: false, teams: false,
+  probe: 0.5, off: new Set(), flicker: null, avg: false, teams: false, tried: new Map(),
   done: new Set(), event: null, running: false,
 };
 const crediting = () => tour.mode === "free" || tour.step.id === "challenge";
@@ -76,7 +79,7 @@ function finish(live) {
 function practiceAll(animate = true) {
   if (state.running) return;
   const hit = cache.get(keyOf(state.seed, state.keep, state.world, state.mode));
-  state.off.clear();
+  state.off.clear(); state.tried.clear();
   state.event = null;
   if (hit && !animate) { state.plain = hit.plain; state.drop = hit.drop; return; }
   state.live = begin();
@@ -98,7 +101,7 @@ function afterPractice() {
   if (d > p && !state.done.has("hurts")) { state.done.add("hurts"); state.event = "hurts"; }
   need("#announce").textContent = `Practice done. New-slide ouch: ${f4(p)} without dropout, ${f4(d)} with it.`;
 }
-function unpractice() { state.plain = null; state.drop = null; state.live = null; state.off.clear(); state.event = null; }
+function unpractice() { state.plain = null; state.drop = null; state.live = null; state.off.clear(); state.tried.clear(); state.event = null; }
 
 // ---------- the plot ----------
 const curveOf = (key, run, label, tone, dash) => ({
@@ -133,6 +136,8 @@ const view = createNet(need("#net"), {
     if (!state.plain || state.running) { need("#whisker-note").textContent = "Practice first: whiskers can be switched off once both networks have practiced."; return; }
     if (state.off.has(p.j)) state.off.delete(p.j); else state.off.add(p.j);
     state.event = null;
+    // remember each single-whisker try: how much it raised the no-dropout network's new-slide ouch
+    if (state.off.size === 1) { const j = [...state.off][0]; state.tried.set(j, damage(state.plain, j)); }
     if (crediting() && state.off.size === 1) {
       const worstJ = worstWhisker(state.plain);
       if (state.off.has(worstJ) && !state.done.has("fragile")) { state.done.add("fragile"); state.event = "fragile"; }
@@ -207,7 +212,20 @@ function render() {
   need("#keep-label").textContent = state.keep >= 1 ? "keep 1: no whisker ever sits out" : `keep ${state.keep.toFixed(2)}`;
   need("#rounds").textContent = live ? `${live.t.toLocaleString("en-US")} of ${ROUNDS.toLocaleString("en-US")} rounds` : state.plain ? `${ROUNDS.toLocaleString("en-US")} rounds done` : "not practiced yet";
   const better = state.plain && state.drop && state.keep < 1 ? testOuchOn(state.drop, NEW) < testOuchOn(state.plain, NEW) : null;
-  need("#verdict").textContent = better === null ? "" : better ? "On the new slides, dropout did better this time." : "On the new slides, dropout did worse this time.";
+  // typical misses, with as many digits as it takes for "better" or "worse" to show in the numbers
+  let missD = "", missP = "";
+  if (better !== null) {
+    const md = typicalMiss(testOuchOn(state.drop, NEW)), mp = typicalMiss(testOuchOn(state.plain, NEW));
+    let k = 3;
+    while (k < 6 && md.toFixed(k) === mp.toFixed(k)) k++;
+    missD = md.toFixed(k); missP = mp.toFixed(k);
+  }
+  need("#verdict").textContent = better === null ? ""
+    : `On the new slides, dropout did ${better ? "better" : "worse"} this time: a typical miss of ${missD} against ${missP}.`;
+  // both guesses at the probe, in print (the plot's moving dot marks only one curve)
+  const at = (run) => guess(run.net, state.probe, on, run.testScale).y.toFixed(2);
+  need("#probe-words").textContent = !plainRun ? ""
+    : `At ${state.probe.toFixed(2)}: no dropout ${at(plainRun)}${dropRun && showDrop ? ` · dropout ${at(dropRun)}` : ""}`;
 
   // the whiskers: the dropout network at the probe, flickering while it practices
   const netRun = dropRun || plainRun;
@@ -227,6 +245,9 @@ function render() {
     : !dmg ? "Tap a whisker to switch it off in both networks (at test time)."
       : `With whisker${dmg.length > 1 ? "s" : ""} ${dmg.map((j) => j + 1).join(", ")} off: new-slide ouch without dropout ${f4(testOuchOn(state.plain, NEW, null))} → ${f4(testOuchOn(state.plain, NEW))}; with dropout ${f4(testOuchOn(state.drop, NEW, null))} → ${f4(testOuchOn(state.drop, NEW))}.`;
   need("#all-on").hidden = !state.off.size;
+  const tried = [...state.tried.entries()].sort((a, b) => a[0] - b[0]);
+  need("#tried-words").textContent = !tried.length ? ""
+    : `Tried one at a time (no-dropout new-slide ouch, how much it rose): ${tried.map(([j, d]) => `whisker ${j + 1} ${Math.abs(d) < 0.00005 ? "under 0.0001" : `${d < 0 ? "\u2212" : "+"}${Math.abs(d).toFixed(4)}`}`).join(" · ")}`;
 
   // controls mirror state
   need("#keep").value = state.keep; need("#keep-out").textContent = state.keep.toFixed(2);

@@ -30,9 +30,9 @@ export function dice(seed) {
 }
 
 // Start 2: random. Each pull is drawn evenly from -spread to
-// +spread (one spread for the helpers' pulls, one for
-// Siggy's). Moods start at 0: random pulls already break
-// the tie, so the moods don't need to.
+// +spread (one spread for the pulls into the helpers, one
+// for the pulls into Siggy). Moods start at 0: random pulls
+// already break the tie, so the moods don't need to.
 export function random(spreads, seed) {
   const [s1, s2] = Array.isArray(spreads) ? spreads
     : [spreads, spreads];

@@ -1,5 +1,7 @@
 # tests/e2e/play_dying-relu.py · play Toy 4.4 end to end in Chromium, the way a learner would.
-# v0.1 · 23DEC2026 · Flame Johnson
+# v0.2 · 24DEC2026 · Flame Johnson
+#   v0.2 (reviews/dying-relu-gemini/): the knock-out card's warnings at 9.2 (pull flipped) and 9.5
+#   (no band), each on a fresh page; step 2's blame reads clearly non-zero.
 # Run: pnpm build, serve dist/ (python -m http.server 4414 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_dying-relu.py 4414
 # The lines to read: the seven tour titles; 3 of 5 laps on the ramp after training; 0 of 5 after
@@ -76,6 +78,16 @@ with sync_playwright() as p:
     # a runaway: train at a giant rate on a live helper; training stops with a message, no NaN
     pg.click("#restart"); pg.wait_for_timeout(60); pg.check('input[name="shape"][value="relu"]'); rate(pg, 9.9); train(pg)
     print("runaway:", txt(pg, "#dead-line")[:70], "| numbers:", txt(pg, '[data-num="w"]'), txt(pg, '[data-num="c"]'))
+
+    # the knock-out card's warnings, each from a fresh start of the challenge
+    for giant in (9.2, 9.5):
+        q = b.new_page(viewport={"width": 1280, "height": 900})
+        q.on("pageerror", lambda e: errs.append("warn: " + str(e)))
+        q.goto(U + "/dying-relu/"); q.evaluate("localStorage.clear()"); q.reload(); q.wait_for_timeout(500)
+        q.click("[data-goto-challenge]"); q.wait_for_timeout(200)
+        rate(q, giant); q.click("#one-step"); q.wait_for_timeout(80)
+        print(f"knock at {giant}:", txt(q, "#on-ramp"), "| card:", txt(q, "#tour-say")[:150], "|", txt(q, "#wake-line")[:80])
+        q.close()
 
     r = pg.goto(U + "/dying-relu/agents.md")
     print("agents.md:", r.status, r.headers.get("content-type"), "| has code:", "export function blame" in pg.content())

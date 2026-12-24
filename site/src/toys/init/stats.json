@@ -6,37 +6,43 @@
    "spread": 0.1,
    "solved": 23,
    "median": 1634,
-   "stuckFlat": 0
+   "stuckFlat": 0,
+   "doneFlat": 0
   },
   {
    "spread": 0.5,
    "solved": 183,
    "median": 303,
-   "stuckFlat": 13
+   "stuckFlat": 13,
+   "doneFlat": 0
   },
   {
    "spread": 1,
    "solved": 162,
    "median": 124,
-   "stuckFlat": 38
+   "stuckFlat": 38,
+   "doneFlat": 0
   },
   {
    "spread": 2,
    "solved": 132,
    "median": 67,
-   "stuckFlat": 68
+   "stuckFlat": 68,
+   "doneFlat": 1
   },
   {
    "spread": 4,
    "solved": 105,
    "median": 34,
-   "stuckFlat": 95
+   "stuckFlat": 95,
+   "doneFlat": 5
   },
   {
    "spread": 8,
    "solved": 78,
    "median": 27,
-   "stuckFlat": 122
+   "stuckFlat": 122,
+   "doneFlat": 6
   }
  ],
  "glorot": {
@@ -46,6 +52,14 @@
   ],
   "solved": 158,
   "median": 98,
-  "stuckFlat": 42
+  "stuckFlat": 42,
+  "doneFlat": 0
+ },
+ "clue": {
+  "spread": 8,
+  "many": 62,
+  "manyDone": 11,
+  "few": 41,
+  "fewDone": 25
  }
 }

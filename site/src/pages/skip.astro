@@ -1,6 +1,13 @@
 ---
 // skip.astro · Toy 4.5, "Skip the Queue": a skip around every layer, and the learning signal survives depth.
-// v0.2 · 23DEC2026 · Flame Johnson (facts from research/toy-2.5-4.2-4.5-facts.md)
+// v0.3 · 24DEC2026 · Flame Johnson (facts from research/toy-2.5-4.2-4.5-facts.md)
+//   v0.3 (reviews/skip-gemini/): the block is no longer called the follow-up paper's recommended form
+//   (its layer ends in the bend, so it can only add: the "ReLU before addition" variant He and
+//   colleagues found worse, packet F6.7b); the goal says compare, since no control adds the skips;
+//   What just happened says why it's called residual, that a skip carries the signal past a layer
+//   but doesn't teach that layer, and that the thirty-layer S stack's upper layers are flat; Fig. 1
+//   says the first dot is the clue; the glossary names weight, bias, activation, input, gradient;
+//   the math drawer defines z_k, x_m and E and tells the two 2016 papers apart.
 //   v0.2 (reviews/skip-v1/, GPT; Gemini and the naive readers hit Antigravity's quota): the signal defined as
 //   a size, not a chance; negative signals drawn hollow; the bend's slope kept apart from the layer's road;
 //   "short roads carry most" said for these settings, with the case where it flips; mission 3 by size;
@@ -24,25 +31,28 @@ import chainSrc from "../widgets/graph/chain.js?raw";
 
 const at = (s: object) => work({ ...START, ...s });
 const w10 = at({}), w30 = at({ depth: 30 }), cancel = at({ pull: -4, mood: 2 }), alone = at({ pull: 0 });
+// the thirty-layer S stack's upper layers: how many have a road under 0.01, and how high the totals climb
+const flat30 = w30.skip.layers.filter((l) => l.road < 0.01).length, top30 = w30.skip.layers[w30.skip.layers.length - 1].total;
+if (!(flat30 > 20 && top30 > 20)) throw new Error("WIRING FAILURE: the page says most of the thirty-layer S stack's layers are flat");
 if (!(w30.skipBottom > 0.5 && w30.plainBottom < 1e-6 && cancel.skipBottom === 0 && alone.skipBottom === 1 && alone.plainBottom === 0)) {
   throw new Error(`WIRING FAILURE: Toy 4.5's claims no longer hold: ${JSON.stringify({ w30: w30.skipBottom, cancel: cancel.skipBottom })}`);
 }
 const codeLines = chainSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="skip"
-  goal="give every layer of a tall stack a shortcut around it, and see how much more of the learning signal reaches the bottom. Then find out exactly why, and when it still fails."
+  goal="compare a tall stack with the same stack with a shortcut around every layer, and see how much more of the learning signal reaches the bottom. Then find out exactly why, and when it still fails."
   lead="A shortcut gives the signal a road around each layer, and you'll find the +1 that makes it work. A seven-step tour with Siggy, then four missions."
   bookWords="skip connections · residual networks (ResNets)"
-  together="Playing together? One of you predicts what the skip stack will pass back; the other changes the pull to try to break it."
+  together="Playing together? One of you predicts how much of the signal the stack with shortcuts will pass back; the other changes the pull to try to break it."
   description="A free toy about skip connections: give each layer of Siggy's tall stack a shortcut and watch the learning signal survive depth, then find out why, and how it can still fail.">
-  <div slot="goal" class="goal-card label fd-goal" aria-label={`The goal: through ten plain layers, ${sizeWords(w10.plainBottom)} of the signal reaches the bottom. Add a skip around each layer: how much gets through now?`}>
+  <div slot="goal" class="goal-card label fd-goal" aria-label={`The goal: through ten plain layers, ${sizeWords(w10.plainBottom)} of the signal reaches the bottom. With a skip around each layer, how much gets through?`}>
     <div class="goal-group gr-goal-siggy"><img src="/art/siggy-wave.webp" width="480" height="629" alt="" /><b>THE SIGNAL THAT REACHES THE BOTTOM OF 10 LAYERS</b>
       <ul class="fd-goal__list">
         <li><span>plain</span> <b>{sizeWords(w10.plainBottom)}</b></li>
         <li><span>with skips</span> <b>?</b></li>
       </ul>
     </div>
-    <div class="goal-group"><b>ADD THE SHORTCUTS. WHY DOES IT WORK?</b></div>
+    <div class="goal-group"><b>COMPARE THEM. WHY DO THE SHORTCUTS WORK?</b></div>
   </div>
 
   <section class="bench wrap gr-bench sk-bench" id="play" data-bench data-mode="tour" aria-label="The toy">
@@ -58,7 +68,7 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
           <div data-view="stack">
             <div class="ld-box"><svg id="ladder" role="img" aria-label="The stack, plain and with skips, and the signal at each layer."></svg></div>
             <p class="sk-legend"><span class="p">plain stack</span><span class="g" data-group="skips">with a skip around every layer</span></p>
-            <p class="fd-key"><b>Fig. 1.</b> The stack on its side: the clue on the left, the top on the right. Each dot is the signal at that layer's output: how much the top answer moves per tiny nudge there, 1 at the top. Sizes like “1 in a million” are shares of that 1, not chances. Each gridline is a thousand times smaller than the one above. A hollow dot is negative (a nudge there moves the top the other way); × is exactly 0; ▼ too small to show; ▲ off the top.</p>
+            <p class="fd-key"><b>Fig. 1.</b> The stack on its side: the clue on the left, the top on the right. The first dot is the signal at the clue; each dot after it is the signal at one layer's output, up to 1 at the top. The signal is how much the top answer moves per tiny nudge there, and each step one dot to the left multiplies it by that layer's factor. Sizes like “1 in a million” are shares of that 1, not chances. Each gridline is a thousand times smaller than the one above. A hollow dot is negative (a nudge there moves the top the other way); × is exactly 0; ▼ too small to show; ▲ off the top.</p>
           </div>
           <div data-view="block" hidden>
             <p class="gi-head" id="sk-block-head"></p>
@@ -110,7 +120,7 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Four missions, <em>one shortcut.</em></h2>
         <p class="lead">Each one checks itself as you change the stack, and stays ticked once you've done it. Anything you set yourself counts, during the tour or after it.</p>
-        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Take me to the missions</button></p>
+        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Try them on the bench</button></p>
         <ol class="missions" role="list">
           {MISSIONS.map((m, i) => (
             <li class="mission" data-mission-row={m.key}>
@@ -142,14 +152,20 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
         <h2 class="h2" id="happened-h" style="margin-top:6px">You added skip connections.</h2>
         <p style="margin-top:14px">A plain layer passes the learning signal back times its pull × its slope, and through many layers those factors multiply away. A layer with a skip hands on its answer plus its own input, so its block has two roads back: through the layer, and straight around it with a slope of exactly 1. Roads add, so each block passes the signal back times 1 + (the layer's own road). Even a layer that passes back almost nothing can't stop the signal: it goes around.</p>
         <p>With a skip around every layer, the signal has a road around or through each one, so a stack of n layers has 2ⁿ roads. With the starting settings, most of the signal travels the short ones, and the road through every layer still fades like a plain stack; when the layers' own roads are big (ReLU with a pull of 2, say), the long roads carry the most instead. And the +1 is a road, not a promise: a layer whose own road is negative eats into it, and one whose road is big makes the signal grow.</p>
+        <p>The skip carries the signal past a layer to the layers below it. It doesn't teach that layer: a layer's own pull and mood still learn through its own slope, so a layer whose slope is 0 learns nothing (Toy 4.4's dead ReLUs), skip or no skip. In the thirty-layer S stack, every block adds something positive, so the totals climb (to {top30.toFixed(1)} at the top) and {flat30} of the 30 layers end up with their own road under 0.01: the signal gets past them on the skips, but their own pulls would barely learn. Real residual networks keep totals in range with normalization (Toy 4.8, Keep It Steady), and every layer has many neurons with its own weights; here every layer is one neuron sharing one pull and one mood, so the arithmetic stays in view.</p>
+        <p>Why “residual”? With the input passing straight through, the layer only has to learn what to add to it: the leftover, or residual. That was the original paper's reason for the design; the signal story came after (“What skip connections don't do”, below).</p>
         <table class="map gr-map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
+            <tr><td>the clue</td><td>x</td><td>the input</td></tr>
+            <tr><td>a pull / a mood</td><td>w / b</td><td>a weight / a bias</td></tr>
+            <tr><td>the bend (S curve or ReLU)</td><td>f</td><td>the activation function (sigmoid or ReLU)</td></tr>
+            <tr><td>the signal at a layer</td><td>∂(top)/∂x<sub>k</sub></td><td>the backpropagated gradient there (a sensitivity)</td></tr>
             <tr><td>a skip (shortcut) around a layer</td><td>x → x</td><td>a skip connection (identity shortcut)</td></tr>
             <tr><td>a layer with its skip</td><td>y = F(x) + x</td><td>a residual block</td></tr>
             <tr><td>the layer's own road</td><td>∂F/∂x</td><td>the residual branch's derivative</td></tr>
             <tr><td>what a block passes back</td><td>1 + ∂F/∂x</td><td>the block's local derivative</td></tr>
-            <tr><td>a stack of blocks</td><td>x<sub>L</sub> = x<sub>l</sub> + Σ F</td><td>a residual network (ResNet)</td></tr>
+            <tr><td>a stack of blocks</td><td>x<sub>L</sub> = x<sub>m</sub> + Σ<sub>k=m</sub><sup>L−1</sup> F(x<sub>k</sub>)</td><td>a residual network (ResNet)</td></tr>
             <tr><td>roads sorted by length</td><td>2ⁿ paths</td><td>the paths of an unrolled residual network</td></tr>
           </tbody>
         </table>
@@ -165,8 +181,8 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
           <summary>The +1, in symbols</summary>
           <p>A block with input x computes F(x) = f(w·x + b) and hands on y = F(x) + x. By the chain rule (Toy 2.1), its local slope is</p>
           <p class="math">dy/dx = 1 + w · f′(w·x + b)</p>
-          <p>and through a stack of blocks the signal at the clue is ∏ (1 + w · f′(z<sub>k</sub>)). Multiply that product out and you get one term for every way of choosing, at each block, the 1 or the layer's road: those are the 2ⁿ roads, and Fig. 2 adds them up by length.</p>
-          <p>He, Zhang, Ren and Sun wrote the same thing for real residual networks in 2016. Their equation splits the signal into “two additive terms: a term of ∂E/∂x<sub>L</sub> that propagates information directly without concerning any weight layers, and another term … that propagates through the weight layers.” They add that it is “unlikely for the gradient ∂E/∂x<sub>l</sub> to be canceled out for a mini-batch”: unlikely, and for a whole batch of examples at once, not for every single example. Mission 3 asks you to make it nearly vanish for one; you can even cancel it exactly.</p>
+          <p>and through a stack of blocks the signal at the clue is ∏ (1 + w · f′(z<sub>k</sub>)), where z<sub>k</sub> = w·x<sub>k−1</sub> + b is layer k's total. Multiply that product out and you get one term for every way of choosing, at each block, the 1 or the layer's road: those are the 2ⁿ roads, and Fig. 2 adds them up by length.</p>
+          <p>He, Zhang, Ren and Sun wrote the same thing for real residual networks in their 2016 follow-up paper, “Identity mappings in deep residual networks” (E there is the training loss). Their equation splits the signal into “two additive terms: a term of ∂E/∂x<sub>L</sub> that propagates information directly without concerning any weight layers, and another term … that propagates through the weight layers.” They add that it is “unlikely for the gradient ∂E/∂x<sub>l</sub> to be canceled out for a mini-batch”: unlikely, and for a whole batch of examples at once, not for every single example. Mission 3 asks you to make it nearly vanish for one; you can even cancel it exactly.</p>
         </details>
         <details class="deep">
           <summary>Only an unscaled skip works this way</summary>
@@ -174,12 +190,12 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
         </details>
         <details class="deep">
           <summary>What skip connections don't do</summary>
-          <p>The paper that introduced residual networks (He, Zhang, Ren and Sun, 2016) didn't present them as a cure for fading signals. It says vanishing and exploding gradients had “been largely addressed by normalized initialization … and intermediate normalization layers”, and that the problem it was attacking, deeper plain networks training worse, was “unlikely to be caused by vanishing gradients”. Its stated idea was that a residual is easier to learn: “We hypothesize that it is easier to optimize the residual mapping than to optimize the original, unreferenced mapping.” The gradient-flow argument above came in a follow-up paper.</p>
+          <p>The paper that introduced residual networks (He, Zhang, Ren and Sun, CVPR 2016) didn't present them as a cure for fading signals. It says vanishing and exploding gradients had “been largely addressed by normalized initialization … and intermediate normalization layers”, and that the problem it was attacking, deeper plain networks training worse, was “unlikely to be caused by vanishing gradients”. Its stated idea was that a residual is easier to learn: “We hypothesize that it is easier to optimize the residual mapping than to optimize the original, unreferenced mapping.” The gradient-flow argument above came in a follow-up paper.</p>
           <p>Veit, Wilber and Belongie (2016) looked at which roads carry the learning signal in trained residual networks (a measurement, not a rule; the toy shows settings where it flips): “residual networks do not resolve the vanishing gradient problem by preserving gradient flow throughout the entire depth of the network. Rather, they enable very deep networks by shortening the effective paths.” In a 110-layer network, “most of the gradient … comes from paths that are only 10-34 layers deep.”</p>
         </details>
         <details class="deep">
           <summary>How this toy simplifies</summary>
-          <p>Each layer here is one neuron, and every layer shares one pull and one mood. With the S, every block adds something positive, so the sums grow as you go up the stack and the S's settle onto their flat ends; that's part of why the skip stack's signal levels off. Real residual networks have many neurons per layer, use normalization layers (Toy 4.8, Keep It Steady) and careful starting pulls to keep sizes in check, and the original design put a ReLU after each sum. The block here hands on answer + input with nothing after the sum, the form He and colleagues recommended in their follow-up, which keeps the road around each layer exactly 1.</p>
+          <p>Each layer here is one neuron, and every layer shares one pull and one mood. With the S, every block adds something positive, so the sums grow as you go up the stack and the S's settle onto their flat ends; that's part of why the skip stack's signal levels off. Real residual networks have many neurons per layer, use normalization layers (Toy 4.8, Keep It Steady) and careful starting pulls to keep sizes in check, and the original design put a ReLU after each sum. The block here hands on answer + input with nothing after the sum, which keeps the road around each layer exactly 1, as He and colleagues' follow-up paper recommends for the shortcut. But its layer ends in the bend, so with the S or ReLU it can only add to its input, never subtract. That follow-up tried exactly that arrangement (a ReLU at the end of the layer, just before the sum) and found it worse: it “leads to a non-negative output from the transform F, while intuitively a ‘residual’ function should take values in (−∞, +∞). As a result, the forward propagated signal is monotonically increasing.” Their recommended block puts the bend before the pull instead (“pre-activation”). This toy keeps the simpler block because its arithmetic is easier to follow, and the growing sums you see here are the very effect they describe.</p>
         </details>
         <details class="deep">
           <summary>Before ResNet</summary>

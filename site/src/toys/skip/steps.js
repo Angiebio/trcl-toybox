@@ -1,5 +1,9 @@
 // steps.js · the guided tour of Toy 4.5, "Skip the Queue", as data.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (reviews/skip-gemini/): step 6 no longer says "ten such blocks" (block 1 passes back 0.6068,
+//   but each skip adds a positive answer, so the blocks above get bigger inputs, flatter slopes and
+//   factors nearer 1: block 10 passes back 0.9117); step 3 says what each × 1 is; step 1 puts the
+//   textbook words beside pull, mood and S.
 //
 // Practical: { id, title, face, say, task, note?, show, set }. `set` holds the stack's settings (depth, bend,
 // pull, mood, clue), which view is showing ("stack" or "block") and the layer to look at. `show` reveals the
@@ -18,7 +22,7 @@ const at = (s) => work({ ...START, ...s });
 const p3 = (v) => Number(v.toPrecision(3)).toString();
 const p4 = (v) => Number(v.toPrecision(4)).toString(); // the bench's own precision, for numbers shown there too
 const w10 = at({}), b1 = block(START, START.clue), neg = at({ pull: -2 });
-const n1 = neg.skip.layers[0], bendSlope = n1.road / -2;
+const n1 = neg.skip.layers[0], bendSlope = n1.road / -2, nTop = neg.skip.layers[neg.skip.layers.length - 1];
 const layerRoad = b1.roads.find((r) => r.path.length > 2), skipRoad = b1.roads.find((r) => r.path.length === 2);
 export const SAID = {
   plain10: sizeWords(w10.plainBottom), skip10: p3(w10.skipBottom),
@@ -26,6 +30,7 @@ export const SAID = {
   share0: p3(w10.share[0]), share1: p3(w10.share[1]), shareAll: sizeWords(w10.share[10]),
   neg: sizeWords(neg.skipBottom),
   negSlope: p4(bendSlope), negRoad: p4(-n1.road).replace(/^/, "\u2212"), negFactor: p4(n1.factor),
+  negTop: p4(nTop.factor), negDepth: neg.skip.layers.length,
 };
 
 export const SHOW_ALL = ["skips", "switch", "layer", "roads", "mood", "clue", "pull", "bend"];
@@ -35,7 +40,7 @@ export const STEPS = [
     id: "again",
     title: "The fading stack, again",
     face: "puzzled",
-    say: `Here's a tall stack of my neuron. Each layer multiplies the answer from below by my pull, adds my mood, and turns that total into its answer with my S. The signal is how much my top answer moves when a layer's answer is nudged a tiny bit: 1 at the top. With a pull of 1, each layer passes down at most a quarter of it, so through ten layers just ${SAID.plain10} reaches the clue (a size, not a chance: that small a share of the 1 at the top).`,
+    say: `Here's a tall stack of my neuron. Each layer multiplies the answer from below by my pull (a weight), adds my mood (a bias), and turns that total into its answer with my S (a sigmoid). The signal is how much my top answer moves when a layer's answer is nudged a tiny bit: 1 at the top. With a pull of 1, each layer passes down at most a quarter of it, so through ten layers just ${SAID.plain10} reaches the clue (a size, not a chance: that small a share of the 1 at the top).`,
     task: "Drag the layers up to 20 and watch the purple line sink.",
     show: [],
     set: { ...START, view: "stack", layer: 1 },
@@ -53,7 +58,7 @@ export const STEPS = [
     id: "block",
     title: "One block, two roads",
     face: "happy",
-    say: `Let's zoom in on layer 1 with its skip. From the block's input to its output, there are two roads. Through the layer: × pull, × 1, × the S's slope, × 1, which is ${SAID.layerRoad} here. Around it, on the skip: × 1. Roads add (Pass the Blame showed why), so the block passes back ${SAID.skipRoad} + ${SAID.layerRoad} = ${SAID.blockSum}.`,
+    say: `Let's zoom in on layer 1 with its skip. Between the block's input and its output there are two roads. Through the layer, each step multiplies by its slope: × pull for the multiplying, × 1 for adding the mood, × the S's slope for the bend, × 1 for joining the sum. That's ${SAID.layerRoad} here. Around it, on the skip: × 1. Roads add (Toy 2.1, Pass the Blame, showed why), so the block passes back ${SAID.skipRoad} + ${SAID.layerRoad} = ${SAID.blockSum}.`,
     task: "Tap any step to dim or light both roads. Then drag the pull and watch only one road change.",
     show: ["skips", "switch"],
     set: { ...START, view: "block", layer: 1 },
@@ -80,7 +85,7 @@ export const STEPS = [
     id: "nopromise",
     title: "The +1 is no promise",
     face: "puzzled",
-    say: `Let me try to break it. The layer's own road (pull × the bend's slope) is added to that 1. My S's slope is never negative, but my pull can be. With a pull of −2, layer 1's slope is ${SAID.negSlope}, so its road is ${SAID.negRoad} and the block passes back 1 ${SAID.negRoad.replace("\u2212", "\u2212 ")} = ${SAID.negFactor}. Through ten such blocks, ${SAID.neg} reaches the clue. A road of exactly −1 would cancel the skip. And a big positive road makes the signal grow instead.`,
+    say: `Let me try to break it. The layer's own road (pull × the bend's slope) is added to that 1. My S's slope is never negative, but my pull can be. With a pull of −2, layer 1's slope is ${SAID.negSlope}, so its road is ${SAID.negRoad} and block 1 passes back 1 ${SAID.negRoad.replace("\u2212", "\u2212 ")} = ${SAID.negFactor}. Higher up, each skip has added a positive answer, so the blocks get bigger inputs, flatter slopes and factors nearer 1 (block ${SAID.negDepth} passes back ${SAID.negTop}). Through all ${SAID.negDepth}, ${SAID.neg} reaches the clue. A road of exactly −1 would cancel the skip. And a big positive road makes the signal grow instead.`,
     task: "Find a pull and mood where a layer's own road is exactly −1. What does that block pass back?",
     show: ["skips", "switch", "layer", "roads", "mood", "clue", "pull", "bend"],
     set: { ...START, pull: -2, view: "stack", layer: 1 },

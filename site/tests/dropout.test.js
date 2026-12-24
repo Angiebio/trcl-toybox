@@ -1,5 +1,7 @@
 // tests/dropout.test.js · Toy 5.5, "Practice with Missing Whiskers": every promise the page makes.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (reviews/dropout-gemini/): typical misses, the 64,000 turns, the 0.4 → 0.5 example, the
+//   cancel ratio as Σ|vh| / |Σvh|, and the parameter counts behind "small is relative".
 // Philosophical: dropout is a claim about averages (over masks) and about many runs (over seeds).
 // So the masks get enumerated, all 256 of them, and the runs get rerun, all 320 of them, rather
 // than trusted.
@@ -8,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { dice, fresh, guess, ouch, practice, averageThinned, centered } from "../src/toys/dropout/dropout.js";
 import { NEW, ROUNDS, RATE, KEEP, WORLDS, TOUR_SEED, CHALLENGE_SEED, MODES, practiceSlides, trainRun, testOuch, damage, truth } from "../src/toys/dropout/world.js";
 import { fastRun, computeStats, cancelRatio } from "../src/toys/dropout/stats.js";
-import { STEPS, SAID } from "../src/toys/dropout/steps.js";
+import { STEPS, SAID, typicalMiss } from "../src/toys/dropout/steps.js";
 import STATS from "../src/toys/dropout/stats.json";
 
 const masks = (n) => Array.from({ length: 2 ** n }, (_, m) => Array.from({ length: n }, (_, j) => ((m >> j) & 1) === 1));
@@ -171,5 +173,46 @@ describe("the counts the page prints", () => {
     const fight = { net: { w: [1, 1.01], b: [0, 0], v: [5, -5], c: 0 }, testScale: 1 };
     expect(cancelRatio(fight)).toBeGreaterThan(50);
     expect(RATE).toBe(0.2);
+  });
+});
+
+describe("Gemini's review, answered (24 Dec)", () => {
+  it("a typical miss is √(2 × ouch): the tour's 0.0199 is about 0.20, and the caption's 0.02 is 0.2", () => {
+    const run = trainRun(TOUR_SEED, { keep: 1 });
+    const rms = Math.sqrt(NEW.reduce((s, [x, y]) => s + (guess(run.net, x).y - y) ** 2, 0) / NEW.length);
+    expect(typicalMiss(testOuch(run))).toBeCloseTo(rms, 12);
+    expect(SAID.miss0).toBe(rms.toFixed(2));
+    expect(SAID.miss0).toBe("0.20");
+    expect(typicalMiss(0.02)).toBeCloseTo(0.2, 12);
+  });
+  it("step 6: 8,000 rounds of 8 slides is 64,000 turns, each with its own team", () => {
+    expect(SAID.turns).toBe("64,000");
+    expect(ROUNDS * WORLDS.few).toBe(64000);
+  });
+  it("the science example: a whisker adding 0.4 adds 0.5 at keep 0.8 when in, 0 when out, 0.4 on average", () => {
+    expect(0.4 / 0.8).toBeCloseTo(0.5, 12);
+    expect(0.8 * 0.5 + 0.2 * 0).toBeCloseTo(0.4, 12);
+  });
+  it("the cancel ratio is Σ|vⱼhⱼ| over |Σvⱼhⱼ| (what the page now says it is), summed over 21 strengths", () => {
+    const run = trainRun(TOUR_SEED, { keep: 1 });
+    let parts = 0, sum = 0;
+    for (let k = 0; k <= 20; k++) {
+      const g = guess(run.net, k / 20), pushes = g.h.map((h, j) => run.net.v[j] * h);
+      parts += pushes.reduce((s, p) => s + Math.abs(p), 0); sum += Math.abs(pushes.reduce((s, p) => s + p, 0));
+    }
+    expect(cancelRatio(run)).toBeCloseTo(parts / sum, 12);
+  });
+  it("small is relative: the 2014 data-size network learns about 4 million numbers, Siggy's 25", () => {
+    const L = [784, 1024, 1024, 2048, 10];
+    const n = L.slice(1).reduce((s, k, i) => s + k * L[i] + k, 0);
+    expect((n / 1e6).toFixed(0)).toBe("4");
+    const net = fresh(1);
+    expect(net.w.length + net.b.length + net.v.length + 1).toBe(25);
+  });
+  it("whiskers are tanh: what one sends stays between −1 and 1 (so the old '4 and 5' example couldn't be a signal)", () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const net = trainRun(seed, { keep: 0.8 }).net;
+      for (let k = 0; k <= 20; k++) expect(guess(net, k / 20).h.every((h) => Math.abs(h) < 1)).toBe(true);
+    }
   });
 });
