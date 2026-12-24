@@ -1,7 +1,7 @@
 /* styles/widgets/bars-batchnorm.css · Toy 4.8 "Keep It Steady" on the bars widget
-   v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+   v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder; v0.2: y-axis grid, answer chips)
 
-   Practical: the stage is the next neuron's S-curve (an SVG drawn at build time, the things placed
+   Practical: the stage is Siggy's own S-curve (an SVG drawn at build time, the things placed
    by toy.js), its read-outs, and the challenge tracker. A file of its own, so batch 3's other
    builders and this toy never edit the same lines. The bars rows themselves are bars.css.
 
@@ -15,16 +15,24 @@
 .bn-s .bn-k { font-weight: 700; fill: var(--purple); }
 .bn-s .bn-note { font: italic 650 12px var(--sans); fill: var(--green-ink); }
 .bn-axis { stroke: var(--purple); stroke-width: 1.5; }
+.bn-grid { stroke: rgba(155, 125, 173, 0.45); stroke-width: 1; stroke-dasharray: 3 4; }
 .bn-band { fill: rgba(91, 181, 69, 0.13); }
 .bn-curve { fill: none; stroke: var(--purple); stroke-width: 3; stroke-linecap: round; }
 #bn-things image { transition: x 0.3s, y 0.3s; }
 .bn-read { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--hair); font-size: 15px; }
 .bn-read b { font: 800 19px var(--sans); color: var(--purple); letter-spacing: -0.01em; }
 .bn-read b[data-good="false"] { color: var(--orange-lg); }
+.bn-read #bn-apart-k { font-size: 14px; }
 .bn-read b[data-good="true"] { color: var(--green-ink); }
-.bn-read .bn-range b { font: 700 15px var(--mono); }
 .bn-moment { margin-left: auto; font: 400 13px var(--mono); color: var(--ink-soft); }
 .bn-tracker { margin-top: 8px; }
+/* her answers as printed, grouped: equal readings share a chip with a count */
+.bn-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 6px; min-height: 28px; }
+.bn-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 7px 2px 3px; background: #fff; border: 1.5px solid var(--hair); }
+.bn-chip img { width: 20px; height: 20px; }
+.bn-chip b { font: 700 13px var(--mono); color: var(--purple); margin-left: 3px; }
+.bn-chip small { font: 700 11.5px var(--mono); color: var(--orange-lg); margin-left: 3px; }
+.bn-chip.many { border-color: var(--orange-lg); }
 
 /* the controls */
 .bn-stats { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 8px; font-size: 14.5px; color: var(--ink); }
@@ -55,6 +63,10 @@
   .bn-read { font-size: 13.5px; margin-top: 2px; padding-top: 4px; gap: 0 12px; }
   .bn-read b { font-size: 16px; }
   .bn-tracker { margin-top: 4px; }
+  .bn-chips { margin-top: 3px; gap: 3px 4px; min-height: 24px; }
+  .bn-chip { padding: 1px 5px 1px 2px; }
+  .bn-chip img { width: 16px; height: 16px; }
+  .bn-chip b { font-size: 11.5px; }
 }
 @media (max-width: 560px) {
   .bn-moment { margin-left: 0; }

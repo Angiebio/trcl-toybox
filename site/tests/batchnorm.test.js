@@ -1,21 +1,24 @@
 // tests/batchnorm.test.js · the batch-norm maths (widgets/bars/batchnorm.js) and every promise Toy 4.8 makes.
-// v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+// v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder; v0.2: the reviews' corrections, checked over every possible batch)
 // Philosophical: the page says "average 0 and spread 1 whatever the layers before do", "the next
-// neuron can tell apart 3 of 6, then 2, then 1", "your dials become the average and spread", "a
+// gives 4 different answers of 6, then 2, then 1", "your dials become the spread and average", "a
 // batch of one always comes out as the shift". Each sentence is a claim about code; each gets a test.
 
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { batchStats, normalize, batchNorm, updateRunning, freshRunning, sigmoid, EPS } from "../src/widgets/bars/batchnorm.js";
-import { POOL, NEWCOMER, FIRST_BATCH, START, MOMENTS, RANGES, UNDO_TOL, ONE_MOVE, STORM, BATCH_SIZE, totalOf, baseOf, drawBatch, passOn, nextNeuron, distinct, undone, sd, trainedRunning, TRAINED_BATCHES } from "../src/toys/batchnorm/world.js";
+import { POOL, NEWCOMER, FIRST_BATCH, START, MOMENTS, RANGES, UNDO_TOL, ONE_MOVE, STORM, BATCH_SIZE, NUDGE, totalOf, totalsOf, baseOf, drawBatch, passOn, nextNeuron, distinct, undone, sd, trainedRunning, TRAINED_BATCHES } from "../src/toys/batchnorm/world.js";
 import { STEPS } from "../src/toys/batchnorm/steps.js";
 import { GOAL, batchnormGuide } from "../src/toys/batchnorm/guide.js";
 
 const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
 const variance = (a) => { const m = mean(a); return a.reduce((s, x) => s + (x - m) ** 2, 0) / a.length; };
 const first = FIRST_BATCH.map((i) => POOL[i].base);
-const at = (L, bases = first) => bases.map((b) => totalOf(b, L));
+const at = (L, idx = FIRST_BATCH) => totalsOf(idx, L);
 const apartAt = (L, opts) => nextNeuron(passOn(at(L), opts)).apart;
+// every batch of six the pool can make (924 of them): the claims below hold for all of them
+const ALL_BATCHES = [];
+(function pick(a, s) { if (a.length === 6) { ALL_BATCHES.push(a); return; } for (let i = s; i < POOL.length; i++) pick([...a, i], i + 1); })([], 0);
 const onGrid = (v, r) => Math.abs((v - r.min) / r.step - Math.round((v - r.min) / r.step)) < 1e-9 && v >= r.min && v <= r.max;
 
 describe("batchnorm.js", () => {
@@ -90,42 +93,68 @@ describe("the world and what the page says about it", () => {
   it("at the start, the next neuron tells all six apart, before any training", () => {
     expect(apartAt(START, { steady: false })).toBe(6);
   });
-  it("as the layers before her learn, the next neuron loses track: 3, 2, 1, 6, 1, 4 of 6 (the guide and page print these)", () => {
-    expect(MOMENTS.map((m) => apartAt(m, { steady: false }))).toEqual([3, 2, 1, 6, 1, 4]);
+  it("as the layers before her learn, her answers pile up: 4, 2, 1, 6, 1, 5 different of 6 (the guide and page print these)", () => {
+    expect(MOMENTS.map((m) => apartAt(m, { steady: false }))).toEqual([4, 2, 1, 6, 1, 5]);
     expect(apartAt(MOMENTS[0], { steady: false })).toBeLessThan(6); // step 1: "pile up on a flat end"
   });
-  it("steadied (stretch 1, shift 0), it tells all six apart at every moment, with the very same answers", () => {
-    const ref = nextNeuron(passOn(at(START), { steady: true })).printed;
+  it("steadied (stretch 1, shift 0), six different answers at every moment; the steadied totals barely move", () => {
+    const ref = passOn(at(START), { steady: true });
     for (const m of MOMENTS) {
       expect(apartAt(m, { steady: true })).toBe(6);
-      expect(nextNeuron(passOn(at(m), { steady: true })).printed).toEqual(ref);
+      // the shift and stretch cancel; only the small reshuffle comes through ("barely moved")
+      passOn(at(m), { steady: true }).forEach((v, i) => expect(Math.abs(v - ref[i])).toBeLessThan(0.2));
     }
+    expect(MOMENTS.some((m) => passOn(at(m), { steady: true }).some((v, i) => Math.abs(v - ref[i]) > 0.02))).toBe(true); // …but it does come through
   });
-  it("storm: without steadying no run of three presses works, from any moment, for any of many batches", () => {
-    for (let s = 0; s <= 40; s++) {
-      const bases = (s === 0 ? FIRST_BATCH : drawBatch(s)).map((i) => POOL[i].base);
-      const ok = MOMENTS.map((m) => { const t = at(m, bases); return nextNeuron(t).apart === distinct(t); });
+  it("the training moments shift and stretch everything (positively) and reshuffle each thing a little", () => {
+    for (const m of MOMENTS) {
+      expect(m.stretch).toBeGreaterThan(0);
+      expect(m.nudges).toHaveLength(POOL.length + 1);
+      for (const n of m.nudges) expect(Math.abs(n)).toBeLessThanOrEqual(NUDGE);
+    }
+    expect(START.nudges.every((n) => n === 0)).toBe(true);
+    // the pool's bases sit 0.2 apart, so a reshuffle of at most NUDGE each can't close a gap
+    const b = POOL.map((p) => p.base).sort((x, y) => x - y);
+    for (let i = 1; i < b.length; i++) expect(b[i] - b[i - 1]).toBeGreaterThan(2 * NUDGE + 0.1);
+  });
+  it("storm, checked over all 924 batches: steadied, every moment gives six different answers; unsteadied, no run of three presses does", () => {
+    expect(ALL_BATCHES).toHaveLength(924);
+    for (const idx of ALL_BATCHES) {
+      const ok = MOMENTS.map((m) => { const t = at(m, idx); return nextNeuron(t).apart === distinct(t); });
       for (let k = 0; k < MOMENTS.length; k++) {
-        const run = [0, 1, 2].map((j) => ok[(k + j) % MOMENTS.length]);
-        expect(run.every(Boolean), `batch ${s}, from moment ${k}`).toBe(false);
+        expect([0, 1, 2].every((j) => ok[(k + j) % MOMENTS.length]), `batch ${idx}, from moment ${k}`).toBe(false);
       }
-      // …and steadied it always works
-      for (const m of MOMENTS) { const t = at(m, bases); expect(nextNeuron(passOn(t, { steady: true })).apart).toBe(distinct(t)); }
+      for (const L of [START, ...MOMENTS]) expect(nextNeuron(passOn(at(L, idx), { steady: true })).apart).toBe(6);
     }
     expect(STORM).toBe(3);
   });
   it("undo: reachable on the sliders' grid for every batch at every moment, within the tolerance", () => {
-    for (let s = 0; s <= 40; s++) {
-      const bases = (s === 0 ? FIRST_BATCH : drawBatch(s)).map((i) => POOL[i].base);
+    for (const idx of ALL_BATCHES) {
       for (const L of [START, ...MOMENTS]) {
-        const t = at(L, bases), st = batchStats(t);
+        const t = at(L, idx), st = batchStats(t);
         const g = Math.round(Math.sqrt(st.variance) / RANGES.gamma.step) * RANGES.gamma.step;
         const b = Math.round(st.mean / RANGES.beta.step) * RANGES.beta.step;
         expect(g).toBeLessThanOrEqual(RANGES.gamma.max);
         expect(Math.abs(b)).toBeLessThanOrEqual(RANGES.beta.max);
-        expect(undone(t, passOn(t, { steady: true, gamma: g, beta: b })), `batch ${s}`).toBe(true);
+        expect(undone(t, passOn(t, { steady: true, gamma: g, beta: b })), `batch ${idx}`).toBe(true);
       }
     }
+    // even the widest batch the ruler allows (three at -10, three at +10: spread 10)
+    const wide = [-10, -10, -10, 10, 10, 10];
+    expect(undone(wide, passOn(wide, { steady: true, gamma: RANGES.gamma.max, beta: 0 }))).toBe(true);
+  });
+  it("undo can't be won by swapping the dials at the start: the first batch's spread and average differ", () => {
+    const t = at(START), st = batchStats(t);
+    const g = Math.round(st.mean * 10) / 10, b = Math.round(sd(st) * 10) / 10;
+    expect(Math.abs(sd(st) - st.mean)).toBeGreaterThan(0.15);
+    expect(undone(t, passOn(t, { steady: true, gamma: g, beta: b }))).toBe(false);
+  });
+  it("one pair of dials undoes one batch, not every batch", () => {
+    const a = at(START), sa = batchStats(a);
+    const g = Math.sqrt(sa.variance + 1e-5), b = sa.mean;
+    expect(undone(a, passOn(a, { steady: true, gamma: g, beta: b }))).toBe(true);
+    const other = at(START, drawBatch(3));
+    expect(undone(other, passOn(other, { steady: true, gamma: g, beta: b }))).toBe(false);
   });
   it("one at a time: impossible with 'this one alone', easy with the running averages", () => {
     const run = trainedRunning();
@@ -136,8 +165,8 @@ describe("the world and what the page says about it", () => {
     expect(withRun[1] - withRun[0]).toBeGreaterThan(ONE_MOVE);
   });
   it("turns a dragged total back into a base, and keeps totals on the bar", () => {
-    for (const L of MOMENTS) expect(totalOf(baseOf(2.5, L), L)).toBeCloseTo(2.5, 12);
-    expect(totalOf(100, START)).toBe(RANGES.total.max);
+    for (const L of MOMENTS) for (const i of [0, 5, 12]) expect(totalOf(baseOf(2.5, L, i), L, i)).toBeCloseTo(2.5, 12);
+    expect(totalOf(100, START, 0)).toBe(RANGES.total.max);
   });
 });
 
@@ -151,7 +180,10 @@ describe("the tour and the challenge", () => {
     }
     expect(STEPS.at(-1).set.steady).toBeUndefined(); // the challenge starts with steadying off
   });
-  it("step 2 says average 0 and spread 1; step 4 asks for stretch 2 and shift 1, which sit on the sliders", () => {
+  it("step 2 says average 0 and spread 1 (true to two decimals); step 4 asks for stretch 2 and shift 1, on the sliders", () => {
+    const y = passOn(at(MOMENTS[2]), { steady: true });
+    expect(mean(y).toFixed(2).replace("-", "")).toBe("0.00");
+    expect(Math.sqrt(variance(y)).toFixed(2)).toBe("1.00");
     expect(STEPS.find((s) => s.id === "steady").say).toMatch(/average of 0 and a spread of 1/);
     const dials = STEPS.find((s) => s.id === "dials");
     expect(dials.task).toMatch(/stretch to 2 and the shift to 1/);
@@ -169,7 +201,8 @@ describe("the tour and the challenge", () => {
     expect(g.goal).toContain(GOAL);
     expect(g.steps).toBe(STEPS);
     expect(g.world).toContain(NEWCOMER.label);
-    expect(g.world).toContain("3, 2, 1, 6, 1, 4");
+    expect(g.world).toContain("4, 2, 1, 6, 1, 5");
+    expect(g.goal).not.toMatch(/next neuron/);
     expect(g.toy.slug).toBe("batchnorm");
   });
   it("the tour has 5 to 8 steps, each with words to say and something to try", () => {

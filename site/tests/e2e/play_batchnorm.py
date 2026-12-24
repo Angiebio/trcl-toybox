@@ -1,10 +1,10 @@
 # tests/e2e/play_batchnorm.py · play Toy 4.8 end to end in Chromium, the way a learner would.
-# v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+# v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder; v0.2: her own S, "different answers", the newcomer after training)
 # Run: pnpm build, serve dist/ (python -m http.server 4427 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_batchnorm.py 4427
-# Lines to read: the tour titles; "tells apart" falling as the layers before her learn and staying
+# Lines to read: the tour titles; different answers falling as the layers before her learn and staying
 # 6 of 6 once steady; a new batch changing a kept thing's steady number; the dials setting the
-# passed-on average and spread; the lone bumblebee stuck at beta, then moving with running
+# steadied average and spread; the lone bumblebee stuck at beta, then moving with running
 # averages; "3 of 3"; a finger drag on a total on a phone; overflow 0; and "errors: []".
 import sys
 from playwright.sync_api import sync_playwright
@@ -37,7 +37,7 @@ with sync_playwright() as p:
 
     titles = [pg.inner_text("#tour-title")]
     # step 1: the ground moves
-    print("step 1 start: tells apart", apart(pg), "| right column visible:", pg.is_visible(".bars__right"))
+    print("step 1 start: different answers", apart(pg), "| right column visible:", pg.is_visible(".bars__right"))
     seen = []
     for _ in range(3):
         pg.click("#learn"); pg.wait_for_timeout(60); seen.append(apart(pg))
@@ -50,7 +50,7 @@ with sync_playwright() as p:
     for _ in range(3):
         pg.click("#learn"); pg.wait_for_timeout(60); seen.append(apart(pg))
     after = pg.inner_text('.bars__row[data-key="mouse"] .bars__out--right')
-    print("step 2 steady: mouse passed on", before, "->", after, "| tells apart", seen, "| out stats", pg.inner_text("#out-mean"), pg.inner_text("#out-sd"))
+    print("step 2 steady: mouse steadied", before, "->", after, "| different answers", seen, "| out stats", pg.inner_text("#out-mean"), pg.inner_text("#out-sd"))
     print("  say:", pg.inner_text("#tour-say")[:100])
     nxt(pg); titles.append(pg.inner_text("#tour-title"))
     # step 3: batch-mates
@@ -58,13 +58,13 @@ with sync_playwright() as p:
     b4 = [pg.inner_text(f'.bars__row[data-key="{k}"] .bars__out--right') for k in rows]
     setv(pg, "#bn-laser", 6)
     af = [pg.inner_text(f'.bars__row[data-key="{k}"] .bars__out--right') for k in rows]
-    print("step 3 drag laser to 6: passed on", b4, "->", af)
+    print("step 3 drag laser to 6: steadied", b4, "->", af)
     pg.click("#new-batch"); pg.wait_for_timeout(60)
     print("  new batch say:", pg.inner_text("#tour-say")[:140])
     nxt(pg); titles.append(pg.inner_text("#tour-title"))
     # step 4: dials
     setv(pg, "#gamma", 2); setv(pg, "#beta", 1)
-    print("step 4 gamma 2 beta 1: passed-on average", pg.inner_text("#out-mean"), "spread", pg.inner_text("#out-sd"), "| say:", pg.inner_text("#tour-say")[:80])
+    print("step 4 gamma 2 beta 1: steadied average", pg.inner_text("#out-mean"), "spread", pg.inner_text("#out-sd"), "| say:", pg.inner_text("#tour-say")[:80])
     nxt(pg); titles.append(pg.inner_text("#tour-title"))
     # step 5: in use
     pg.check('input[name="mode"][value="use"]', force=True); pg.wait_for_timeout(60)
@@ -77,7 +77,7 @@ with sync_playwright() as p:
     print("tour:", " | ".join(titles))
 
     # the challenge
-    print("challenge start:", pg.inner_text("#tracker-count"), "| tells apart", apart(pg))
+    print("challenge start:", pg.inner_text("#tracker-count"), "| different answers", apart(pg))
     pg.click("#steady"); pg.wait_for_timeout(40)
     for _ in range(3):
         pg.click("#learn"); pg.wait_for_timeout(50)
