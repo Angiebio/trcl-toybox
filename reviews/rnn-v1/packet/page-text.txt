@@ -1,0 +1,361 @@
+All toys › Chapter 8: Networks with a memory
+
+Toy 8.1 · Aggarwal §8.2
+
+Remember the Last Squeak
+
+Your goal: help Siggy remember the last noise she heard, a squeak or a woof, even after a long quiet.
+
+She hears one sound at a time and keeps a single number as her memory. On the way you'll meet a recurrent neural network: one small unit, used again at every step, carrying its memory forward. A seven-step tour with Siggy, then five tapes to get right.
+
+Start
+Playing together? One of you reads the tape aloud, one sound at a time; the other guesses Siggy's memory before pressing the button.
+
+SHE HEARS, ONE AT A TIME
+?
+THE LAST NOISE: SQUEAK OR WOOF?
+heard
+in order
+memory
+h
+u↓ w→
+1
+2
+quiet
+3
+quiet
+4
+quiet
+5
+quiet
+6
+quiet
+7
+quiet
+8
+quiet
+0
+0.76
+0.64
+0.57
+0.51
+0.47
+0.44
+0.41
+0.39
+u 1.00
+u 1.00
+u 1.00
+u 1.00
+u 1.00
+u 1.00
+u 1.00
+u 1.00
+w 1.00
+w 1.00
+w 1.00
+w 1.00
+w 1.00
+w 1.00
+w 1.00
+
+Hmm. I can't remember. memory 0.39
+
+Hear the next sound
+Hear them all
+Start again
+Tapes
+1
+2
+3
+4
+5
+0 of 5
+
+Fig. 1. The tape runs left to right, one sound per step. Under each sound, her memory after hearing it: up and orange toward “squeak”, down and lilac toward “woof”. Every arrow carries the same two knobs: u, the ear pull, down from each sound; w, the memory pull, from each step to the next.
+
+Step 6 of 7 · Siggy says
+
+Your turn: five tapes
+
+A memory has to hold through the quiet, and let go when a new noise comes. Here are five tapes. One setting has to get all five right: no fiddling between tapes, because a real network uses the same knobs on everything it hears.
+
+Find one memory pull and one ear pull that get all five tapes right. The tracker under the tape counts them.
+
+Back
+Skip to free play
+Next
+KNOBS · the same at every step
+Memory pull (w)
+1.00
+Ear pull (u)
+1.00
+
+Each step: total = w × old memory + u × the sound (+1 squeak, −1 woof, 0 quiet). Her new memory is tanh(total), squashed to between −1 and 1.
+
+One step, up close
+
+Look at step
+1 of 8
+
+Step 1 (a squeak): total = memory pull × old memory + ear pull × sound = 1.00 × 0.00 + 1.00 × 1 = 1.00. Memory = tanh(1.00) = 0.76. (Before this step: her starting memory 0.) The slope of tanh there is 0.420.
+
+Start the tour again
+
+Try this
+
+Five tapes, one memory.
+
+Find one memory pull and one ear pull that get all five tapes right, by hand. Each row checks itself as you move the knobs, and so does the tracker under the tape. (Settings found by learning don't count: this one's for your hands.)
+
+Take me to the challenge
+
+1
+
+A squeak, then a long quiet
+
+Put it in the player
+
+Siggy says can't remember
+memory 0.39 · should say squeak
+
+·
+
+2
+
+A woof, then a squeak
+
+Put it in the player
+
+Siggy says can't remember
+memory 0.34 · should say squeak
+
+·
+
+3
+
+A squeak, then a woof
+
+Put it in the player
+
+Siggy says can't remember
+memory −0.38 · should say woof
+
+·
+
+4
+
+Three squeaks, then a woof
+
+Put it in the player
+
+Siggy says can't remember
+memory −0.04 · should say woof
+
+·
+
+5
+
+A woof, then an even longer quiet
+
+Put it in the player
+
+Siggy says can't remember
+memory −0.36 · should say woof
+
+·
+
+0 of 5 tapes right with these knobs.
+
+More to try
+What's the smallest memory pull that can get all five? (Hint: try it with the ear pull all the way up.)
+Set the ear pull to 1. Can any memory pull get more than 2 tapes right? Why not?
+Put tape 4 in the player (three squeaks, then a woof) and hear it one sound at a time with a big memory pull. Does each squeak make her more sure?
+In the last tour step, learning starts from a memory pull of 0.5 and an ear pull of 0.5, and found all five in 15 lessons. Watch the first few lessons: why do the knobs barely move at first?
+Playing together? One of you sets the knobs; the other has to invent a sixth tape that fools them.
+
+What just happened
+
+You set the knobs of a recurrent neural network.
+
+Siggy's memory was one number, carried from each step to the next. At every step she did the same thing: took her old memory times the memory pull, added the new sound times the ear pull, and squashed the total. With a memory pull under 1, each quiet step shrank the memory until she wasn't sure of anything. Past about 1.1, it held. But a memory that holds too hard can't let go, so the ear pull had to be strong enough for a new noise to win.
+
+The tape drew one unit once per step, but there was only ever one unit, with one memory pull and one ear pull. That's what makes it recurrent: the same weights, reused at every step, which is also why it can read a tape of any length. And when it learned, each step's copy of the unit added its own share of the blame to the same knob. That's backpropagation through time.
+
+ON THE BENCH	SYMBOL	IN THE TEXTBOOKS
+a sound (+1, −1 or 0)	xt	the input at time t
+her memory	ht	the hidden state
+memory pull	w	the hidden-to-hidden (recurrent) weight, Whh
+ear pull	u	the input-to-hidden weight, Wxh
+each step's sum, squashed	ht = tanh(w·ht−1 + u·xt)	the recurrence
+the same knobs every step		parameter (weight) sharing
+the tape drawn step by step		the network unrolled (unfolded) in time
+each copy's share of blame, added up	∂L/∂w = Σt ∂L/∂w(t)	backpropagation through time (BPTT)
+
+The science below · optional
+
+For the curious: the math and the sources.
+
+You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.
+
+The recurrence
+
+With sounds x1, x2, … and a starting memory h0 = 0, each step computes
+
+ht = tanh(w·ht−1 + u·xt)
+
+so ht depends on every sound so far, through ht−1. Aggarwal's teaching slides write the same thing with lists of numbers and matrices, ht = tanh(Wxhxt + Whhht−1), and note that “the weight matrices Wxh, Whh, and Why are shared across layers”. A real network usually adds a bias, and reads its answer out through another weight (yt = Whyht); here Siggy reads her memory directly, and she's sure past ±0.5.
+
+tanh squashes any total to between −1 and 1. On a quiet step the sum is just w·ht−1, and tanh of a number is always a little closer to 0 than the number itself. So with w ≤ 1 her memory shrinks every quiet step; with w = 0.8 it shrinks by at least a fifth. Past w = 1 there's a settled memory it can hold, and past about 1.1 that memory is above 0.5. With w = 1.5 it settles at 0.86.
+
+Why the same weights every step?
+
+Sequences come in different lengths. A network with a separate weight for every position couldn't read a tape longer than the ones it was built for. Goodfellow, Bengio and Courville's Deep Learning puts it this way: recurrent networks rely on “sharing parameters across different parts of a model. Parameter sharing makes it possible to extend and apply the model to examples of different forms (different lengths, here) and generalize across them.”
+
+The same book calls the hidden state “a kind of lossy summary of the task-relevant aspects of the past sequence of inputs”: a fixed-size number (or list of numbers) standing in for a past of any length. Siggy's memory can't replay the tape. It only knows which way it leans, and how hard.
+
+Unrolling, and learning through time
+
+In 1986 Rumelhart, Hinton and Williams pointed out that a recurrent network run for a while behaves exactly like a layered network with one layer per step, “as long as we constrain the weights at each level of the feedforward network to be the same”. To learn, they wrote, “keep track of the changes dictated for each weight at each level and then change each of the weights according to the sum of these individually prescribed changes.” That's the green bars in the last tour step: one share per copy, added up.
+
+The method is called backpropagation through time; Paul Werbos's 1990 paper “Backpropagation through time: what it does and how to do it” is the classic tutorial, and lists others who had used it. Aggarwal's slides give the recipe in three lines: pretend the weights aren't shared, work out the blame on each copy, then “add up the gradients over the various copies of each weight.”
+
+Each lesson here hears all five tapes, scores the ouch as (last memory − target)² / 2 with a target of +1 for a squeak and −1 for a woof, and moves each knob 0.1 times its blame, downhill. From a memory pull of 0.5 it starts slowly: a small memory pull passes only a little of the learning signal back through the quiet steps. Toy 8.3 is about exactly that.
+
+How this toy simplifies
+
+One unit and one number of memory; a real recurrent network carries a list of numbers at each step and has a weight for every pair of them. No mood (bias): squeak and woof are mirror images, so it isn't needed. Siggy reads her answer straight off her memory instead of through an output weight. And the “sure past ±0.5” rule is ours, a stand-in for how a real network's answer would be judged.
+
+Holding a memory with a big memory pull works because the unit then has two settled states, one leaning squeak and one leaning woof, and quiet steps pull it toward whichever it's nearer. Bengio, Simard and Frasconi (1994) call storing information like this “information latching”, and showed that a memory this robust is hard to learn by gradient descent across long gaps. That's Toy 8.3, The Forgetting Problem.
+
+Read more
+Charu C. Aggarwal, Neural Networks and Deep Learning: A Textbook, 2nd ed. (Springer, 2023), doi:10.1007/978-3-031-29642-0: §8.2 “The Architecture of Recurrent Neural Networks” and §8.2.2 “Backpropagation Through Time”. His first-edition teaching slides: charuaggarwal.net.
+Jeffrey L. Elman, “Finding structure in time,” Cognitive Science 14 (1990): 179–211, doi:10.1207/s15516709cog1402_1.
+Michael I. Jordan, Serial Order: A Parallel Distributed Processing Approach, ICS Report 8604 (Institute for Cognitive Science, UC San Diego, 1986).
+David E. Rumelhart, Geoffrey E. Hinton and Ronald J. Williams, “Learning internal representations by error propagation,” in Parallel Distributed Processing, vol. 1 (MIT Press, 1986), ch. 8, pp. 354–355.
+Paul J. Werbos, “Backpropagation through time: what it does and how to do it,” Proceedings of the IEEE 78, no. 10 (1990): 1550–1560, doi:10.1109/5.58337.
+Ian Goodfellow, Yoshua Bengio and Aaron Courville, Deep Learning (MIT Press, 2016), ch. 10, deeplearningbook.org.
+Yoshua Bengio, Patrice Simard and Paolo Frasconi, “Learning long-term dependencies with gradient descent is difficult,” IEEE Transactions on Neural Networks 5, no. 2 (1994): 157–166, doi:10.1109/72.279181.
+
+Peek at the code
+
+The whole unit, in 71 lines.
+
+This is the exact code the toy runs, with no machine-learning library. run reads the tape forward, blame works backward through it for learning, and back is for Toy 8.3. You don't need it to play.
+
+Show the code
+// rnn.js: one recurrent unit, reading a sequence one step at a
+// time. The real code Toys 8.1 and 8.3 run. No libraries.
+//
+// The unit has one memory, h, a number between -1 and 1. At
+// every step it uses the SAME three numbers:
+//   w  memory pull: how hard the old memory pulls on the new one
+//   u  ear pull:    how hard this step's sound pulls on it
+//   b  mood:        a nudge it gives itself every step
+
+const tanh = Math.tanh;
+
+// tanh's slope: how much its answer moves per tiny nudge of its
+// total. It's 1 at a total of 0 and flattens out on both sides.
+export const slope = (z) => 1 - tanh(z) ** 2;
+
+// Forward through time. Each step:
+//   total  = w × (the memory so far) + u × (this sound) + b
+//   memory = tanh(total)
+// The new memory is all it carries to the next step.
+export function run({ w, u, b = 0, h0 = 0 }, sounds) {
+  const steps = [];
+  let h = h0;
+  for (const x of sounds) {
+    const z = w * h + u * x + b;
+    steps.push({ x, before: h, z, h: tanh(z) });
+    h = tanh(z);
+  }
+  return steps;
+}
+
+// Backward through time: how far the LAST memory would move per
+// tiny nudge at each step (a sensitivity, not a fault).
+//   byMemory[t]  per nudge to the memory made at step t
+//   bySound[t]   per nudge to the sound heard at step t
+// Walking back from the end, each step multiplies by its own
+// slope × w: the same w every time, so the factors compound.
+export function back({ w, u }, steps) {
+  const n = steps.length;
+  const byMemory = new Array(n);
+  const bySound = new Array(n);
+  let g = 1; // the last memory moves exactly as much as itself
+  for (let t = n - 1; t >= 0; t--) {
+    byMemory[t] = g;
+    const s = slope(steps[t].z);
+    bySound[t] = g * s * u;
+    g = g * s * w; // hand it to the step before
+  }
+  return { byMemory, bySound };
+}
+
+// Learning the three numbers (backpropagation through time).
+// The ouch for one sequence: (last memory - target)² / 2.
+// Each step is a copy of the same unit, so each copy gets its
+// own share of blame for w, u and b, and the shares ADD UP.
+export function blame({ w, u, b = 0, h0 = 0 }, sounds, target) {
+  const steps = run({ w, u, b, h0 }, sounds);
+  const n = steps.length;
+  const perCopy = new Array(n); // each copy's blame on w
+  let gw = 0, gu = 0, gb = 0;
+  let g = steps[n - 1].h - target; // d(ouch)/d(last memory)
+  for (let t = n - 1; t >= 0; t--) {
+    const dz = g * slope(steps[t].z); // d(ouch)/d(total)
+    perCopy[t] = dz * steps[t].before;
+    gw += perCopy[t];
+    gu += dz * steps[t].x;
+    gb += dz;
+    g = dz * w;
+  }
+  const ouch = (steps[n - 1].h - target) ** 2 / 2;
+  return { ouch, w: gw, u: gu, b: gb, perCopy, steps };
+}
+
+Fig. 2. rnn.js, imported into this page from the same file the bench uses.
+
+From Rummage's history drawer · 1986 to 1990
+
+The bit that could be guessed.
+
+In 1990 Jeffrey Elman, a cognitive scientist at UC San Diego, gave a small network a way to remember. At each step it copied its hidden units into what he called “context units”, and read them back in with the next input. “These context units thus provide the network with memory.” He built on a 1986 design by Michael Jordan, whose network fed back its own outputs instead.
+
+One of his tests was a stream of 3,000 bits, fed in one at a time, in which every third bit was the XOR of the two before it (1 if they differed, 0 if they matched). The network's job was to guess the next bit, with just two hidden units. There was no way to guess the first two bits of each triple: they were random. But its error dropped at exactly the steps where a guess was possible. “The error drops at those points in the sequence where a correct prediction is possible; at other points, the error is high.”
+
+Elman trained his network with ordinary backpropagation at each step; the copy into the context units was fixed. Learning through the whole unrolled tape, the way Siggy did in the last tour step, is backpropagation through time.
+
+Using an AI helper?
+
+Give it this toy's guide.
+
+Lots of people learn with an AI assistant beside them. This guide tells it what you're trying to do, the exact code and the science, and asks it to help you find the answer rather than hand it over.
+
+Paste this link into your assistant
+https://toybox.therealcat.ai/rnn/agents.md
+
+Copy the link
+Read the guide
+·
+Source on GitHub
+
+That's the newest toy
+Back to all toys
+
+Chapter 8 · Recurrent Neural Networks
+
+8.1
+Remember the Last Squeak
+you're here
+8.2
+Guess the Next Letter
+coming
+8.3
+The Forgetting Problem
+coming
+8.4
+Gates for Remembering
+coming
