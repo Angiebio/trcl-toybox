@@ -1,6 +1,6 @@
 # Toys 2.5, 4.2 and 4.5 facts packet: "Check Your Homework", "The Fading Signal", "Skip the Queue"
 
-*v1.0 · 23 Dec 2026 · fact desk (Flame).*
+*v1.1 · 24 Dec 2026 · fact desk (Flame). v1.1: F6.7b, where the Identity Mappings paper put the activation, and its "ReLU before addition" result (for Toy 4.5's "How this toy simplifies").*
 
 This file holds sources, not copy. Every fact below was checked against the source named, on 23 Dec 2026,
 unless its confidence line says otherwise. Quotes are exact as read. Where I read a scan, a page image or an OCR
@@ -816,6 +816,26 @@ projection" is safe.
   example the layer's slope can be −1 and the sum's slope 0 (F7.3); (b) it needs the shortcut to be a pure
   identity (λ = 1). "Does not vanish even when the weights are arbitrarily small" is about small weights, where
   F′ → 0 and the factor → 1.
+
+**F6.7b Where the activation goes: "ReLU before addition" was tried and did worse (added 24 Dec 2026, answering
+Gemini's review of Toy 4.5).** Same paper (arXiv v3, ECCV camera-ready), §4.1 "On the Usage of Activation
+Functions" and Table 2, text extracted from the arXiv PDF on 24 Dec 2026.
+- "ReLU before addition. A naïve choice of making f into an identity mapping is to move the ReLU before addition
+  (Fig. 4(c)). However, this leads to a non-negative output from the transform F, while intuitively a “residual”
+  function should take values in (−∞, +∞). As a result, the forward propagated signal is monotonically
+  increasing. This may impact the representational ability, and the result is worse (7.84%, Table 2) than the
+  baseline."
+- Table 2, CIFAR-10 test error (%), ResNet-110 / ResNet-164: original unit, Fig. 4(a), 6.61 / 5.93; BN after
+  addition, 4(b), 8.17 / 6.50; ReLU before addition, 4(c), 7.84 / 6.14; ReLU-only pre-activation, 4(d), 6.71 /
+  5.91; full pre-activation, 4(e), 6.37 / 5.46.
+- The recommended unit: "we view the activation functions (ReLU and BN) as “pre-activation” of the weight layers,
+  in contrast to conventional wisdom of “post-activation”."
+- Per-toy note (4.5): the toy's block is y = f(w·x + b) + x, a layer that ends in its bend with nothing after the
+  sum, so for the S and ReLU it can only add (F ≥ 0): structurally the 4(c) arrangement, not the recommended
+  pre-activation unit. The shortcut itself is clean (slope exactly 1), which is the part of the paper's advice it
+  does follow. Unsafe wording: "the form He and colleagues recommended" (the page said this until v0.3).
+- Confidence: high (text extracted from the PDF; the 4(c) ResNet-164 figure, 6.14, is worse than the original's
+  5.93 too).
 
 **F6.8 What the +1 does and doesn't guarantee (computed, F7.3).** Over 10 layers with per-layer factor 1 + F′:
 F′ = +0.05 gives 1.63; F′ = +0.125 gives 3.25; F′ = −0.1 gives 0.35; F′ = −0.5 gives 0.00098; F′ = −1 gives 0;
