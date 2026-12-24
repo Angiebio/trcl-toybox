@@ -1,0 +1,249 @@
+// toy.js · the bench for Toy 4.4, "Dying ReLUs": train a helper, knock it out, wake it up.
+// v0.1 · 23DEC2026 · Flame Johnson
+//
+// Practical: one state object, one render(). Two curves widgets: the ramp (the helper's shape,
+// with every lap riding it at its total: filled on the ramp, hollow on the flat side) and the purr
+// graph (Siggy's guess against warmth, the laps as dots, the wake zone as an orange band, and a
+// marker you drag to try a new lap). Steps and training run purr.js, the code the page shows.
+// The challenge counts only the learner's own moves, in the challenge step or free play:
+//   knock  one step that takes a plain-ReLU helper from some laps on the ramp to none
+//   lap    while it's dead, a new lap added on the ramp, then training brings a practice lap back
+//   leak   while it's dead, a leak switched on, then training brings a practice lap back
+//
+// Philosophical: the blame readout prints "0 exactly" when it is exactly zero and "under 0.0001"
+// when it's only small, because the difference between those two is the difference between a
+// helper that's dead and one that's merely slow.
+
+import { shape } from "./purr.js";
+import { LAPS, SHAPES, RATE, TRAIN, WARMTH, TOTAL, MAX_NEW, leakOf, lap, run, blame, step, onRamp, wakeZone } from "./world.js";
+import { STEPS, SHOW_ALL, PRESETS } from "./steps.js";
+import { createTour } from "../../lib/tour.js";
+import { createCurves } from "../../widgets/curves/plot.js";
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const need = (sel) => {
+  const el = $(sel);
+  if (!el) throw new Error(`dying-relu/toy.js: the page is missing ${sel}`);
+  return el;
+};
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const fmt = (v, d = 2) => (v < 0 && Math.abs(v) >= 0.5 * 10 ** -d ? "\u2212" : "") + Math.abs(v).toFixed(d);
+const fmtBlame = (g) => (g === 0 ? "0 exactly" : Math.abs(g) < 0.00005 ? `${g < 0 ? "\u2212" : "+"}under 0.0001` : (g > 0 ? "+" : "\u2212") + Math.abs(g).toFixed(4));
+const fmtOuch = (v) => (v !== 0 && v < 0.00005 ? "under 0.0001" : v.toFixed(4));
+
+const state = {
+  p: { ...PRESETS.start }, origin: { ...PRESETS.start }, shape: "relu", rate: RATE.start,
+  laps: [...LAPS], steps: 0, probe: 0.6, running: false,
+  done: new Set(), event: null, deadLap: false, deadLeak: false, wasDead: false,
+};
+const leak = () => leakOf(state.shape);
+const added = () => state.laps.slice(LAPS.length);
+const practiceOnRamp = () => onRamp(state.p, LAPS);
+const crediting = () => tour.mode === "free" || tour.step.id === "challenge";
+const showNow = () => (tour.mode === "free" ? SHOW_ALL : tour.step.show);
+
+// ---------- the two plots ----------
+const rampCurve = () => {
+  const L = leak();
+  return { key: "shape", label: SHAPES.find((s) => s.key === state.shape).name, f: shape(L), slope: (z) => (z === 0 ? null : z > 0 ? 1 : L), tone: "purple" };
+};
+const ramp = createCurves(need("#ramp"), {
+  x: { min: TOTAL.min, max: TOTAL.max, step: 0.01, ticks: [-1, 0, 1, 2], label: "the helper's total →" },
+  y: { min: -0.3, max: 2.1, ticks: [0, 1, 2], label: "its answer" },
+  fns: [rampCurve()], active: "shape", show: ["shape"], draggable: false, riders: "none", tangent: false,
+  height: 220, pad: { l: 34, r: 12, t: 18, b: 36 },
+  name: "The helper's ramp, with each lap's total marked on it",
+});
+const guessCurve = () => ({ key: "guess", label: "her guess", f: (x) => run(state.p, [{ warmth: x }], leak())[0].purr, slope: () => null, tone: "orange", labelAt: 1.5, labelDy: -10 });
+const purr = createCurves(need("#purr"), {
+  x: { ...WARMTH, ticks: [0, 0.4, 0.8, 1.2, 1.6], label: "warmth of the lap →" },
+  y: { min: -0.3, max: 2.6, ticks: [0, 1, 2], label: "purr" },
+  fns: [guessCurve()], active: "guess", show: ["guess"], value: state.probe, tangent: false,
+  height: 230,
+  name: "A new lap's warmth: drag along the purr graph",
+  valueText: (x) => probeWords(x),
+  onInput: (x) => { state.probe = x; tour.draw(); },
+});
+function probeWords(x) {
+  const t = state.p.w * x + state.p.b;
+  return `a new lap at warmth ${x.toFixed(2)}: the helper's total would be ${fmt(t)}, ${t > 0 ? "on the ramp" : "on the flat side"}`;
+}
+
+// ---------- learning ----------
+function oneStep() {
+  const before = practiceOnRamp();
+  state.p = step(state.p, state.laps, leak(), state.rate);
+  state.steps++;
+  const after = practiceOnRamp();
+  if (!crediting()) return;
+  if (state.shape === "relu" && before > 0 && after === 0 && !state.done.has("knock")) { state.done.add("knock"); state.event = "knock"; }
+  if (after === 0) { state.wasDead = true; if (state.shape !== "relu") state.deadLeak = true; }
+  if (after > 0 && state.wasDead) {
+    if (state.deadLap && state.shape === "relu" && !state.done.has("lap")) { state.done.add("lap"); state.event = "lap"; }
+    if (state.deadLeak && state.shape !== "relu" && !added().some((l) => state.p.w * l.warmth + state.p.b > 0) && !state.done.has("leak")) { state.done.add("leak"); state.event = "leak"; }
+    if (state.event === "lap" || state.event === "leak") { state.wasDead = false; state.deadLap = false; state.deadLeak = false; }
+  }
+}
+function train(n) {
+  if (state.running) return;
+  state.running = true;
+  state.event = null;
+  const chunk = reduced() ? n : 5;
+  let left = n;
+  const tick = () => {
+    const k = Math.min(chunk, left);
+    for (let i = 0; i < k; i++) oneStep();
+    left -= k;
+    tour.draw();
+    if (left > 0) requestAnimationFrame(tick);
+    else { state.running = false; tour.draw(); need("#announce").textContent = `${state.steps} steps. ${practiceOnRamp()} of 5 practice laps on the ramp.`; }
+  };
+  tick();
+}
+function restart(p = state.origin) {
+  state.p = { ...p };
+  state.origin = { ...p };
+  state.laps = [...LAPS];
+  state.steps = 0;
+  state.event = null; state.deadLap = false; state.deadLeak = false;
+  state.wasDead = practiceOnRamp() === 0;
+}
+
+// ---------- render ----------
+let cardNow = {};
+function render() {
+  const show = showNow();
+  $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
+  const L = leak();
+  const rows = run(state.p, state.laps, L);
+  const { ouch, g } = blame(state.p, state.laps, L);
+  const pr = practiceOnRamp(), nAdded = added().length;
+
+  // the ramp: every lap at its total
+  const probeTotal = state.p.w * state.probe + state.p.b;
+  ramp.set({
+    fns: [rampCurve()], showFlat: state.shape === "relu",
+    crowd: [
+      ...rows.map((r, k) => ({ x: r.total, kind: k < LAPS.length ? "lap" : "new", label: `lap ${k + 1}` })),
+      ...(show.includes("newlap") ? [{ x: probeTotal, kind: "ghost", label: "the new lap" }] : []),
+    ],
+    name: `The helper's ${SHAPES.find((s) => s.key === state.shape).name} shape, with each lap's total on it: ${pr} of 5 practice laps on the ramp`,
+  });
+  // the purr graph: her guess, the laps, the wake zone, the marker
+  const wz = wakeZone(state.p);
+  purr.set({
+    fns: [guessCurve()], value: state.probe,
+    points: [...LAPS.map((l) => ({ x: l.warmth, y: l.purr, kind: "practice" })), ...added().map((l) => ({ x: l.warmth, y: l.purr, kind: "new" }))],
+    bands: wz.empty ? [] : [{ from: wz.from, to: wz.to, kind: "wake" }],
+  });
+
+  // the readouts
+  need("#on-ramp").textContent = `${pr} of 5`;
+  need("#on-ramp").dataset.dead = String(pr === 0);
+  need("#new-on-ramp").textContent = nAdded ? ` · new laps on the ramp: ${added().filter((l) => state.p.w * l.warmth + state.p.b > 0).length} of ${nAdded}` : "";
+  need("#ouch").textContent = fmtOuch(ouch);
+  need("#steps").textContent = state.steps.toLocaleString("en-US");
+  need("#dead-line").textContent = pr === 0 && nAdded === 0
+    ? (state.shape === "relu" ? "Every lap is on the flat side: no blame reaches the helper." : "Every lap is below zero, but the leak still lets a little blame through.")
+    : "";
+  const nums = { w: state.p.w, b: state.p.b, v: state.p.v, c: state.p.c };
+  for (const k of ["w", "b", "v", "c"]) {
+    need(`[data-num="${k}"]`).textContent = fmt(nums[k], 3);
+    const cell = need(`[data-blame="${k}"]`);
+    cell.textContent = fmtBlame(g[k]);
+    cell.dataset.zero = String(g[k] === 0);
+  }
+  need("#probe-words").textContent = `${probeWords(state.probe)[0].toUpperCase()}${probeWords(state.probe).slice(1)}.`;
+  need("#probe-words").dataset.ramp = String(probeTotal > 0);
+  need("#add-lap").disabled = state.running || nAdded >= MAX_NEW;
+  need("#wake-line").textContent = wz.empty
+    ? (state.p.w <= 0 ? "No orange band: with a pull of zero or less, a warmer lap only makes the helper's total lower." : `No orange band: only a lap warmer than ${fmt(-state.p.b / state.p.w)} would land on the ramp, past the end of this graph.`)
+    : `Orange band: a lap warmer than ${fmt(wz.from)} would land on the ramp.`;
+
+  // the controls mirror state
+  $$('input[name="shape"]').forEach((i) => { i.checked = i.value === state.shape; });
+  need("#rate").value = state.rate;
+  need("#rate-out").textContent = state.rate.toFixed(1);
+  ["#one-step", "#train"].forEach((s) => { need(s).disabled = state.running; });
+
+  // the tracker
+  const parts = ["knock", "lap", "leak"];
+  parts.forEach((k) => {
+    const t = need(`[data-part="${k}"]`);
+    t.dataset.right = String(state.done.has(k));
+    t.setAttribute("aria-label", `${t.dataset.name}: ${state.done.has(k) ? "done" : "not yet"}`);
+  });
+  const n = parts.filter((k) => state.done.has(k)).length;
+  need("#tracker-count").textContent = `${n} of 3`;
+  const solved = n === 3;
+  need("[data-bench]").dataset.solved = String(solved);
+  need("#challenge-status").textContent = solved
+    ? "All three: you knocked a helper out with one giant step, and woke it twice, once with a new lap and once through a leak."
+    : `${n} of 3 parts done so far.`;
+  const saved = tour.load();
+  if ((saved.done || []).length !== state.done.size || (solved && !saved.solved)) tour.save({ done: [...state.done], ...(solved ? { solved: true } : {}) });
+  cardNow = { solved, pr, wz, nAdded };
+}
+
+function card({ mode, step: st }) {
+  if (mode !== "free" && st.id !== "challenge") return {};
+  const { solved, pr, wz, nAdded } = cardNow;
+  const lines = {
+    knock: { face: "amazed", say: "Knocked out! Every practice lap is on the flat side, and the blame on my helper's pull and mood is exactly 0. Now wake it up: a new lap in the orange band, or a leak." },
+    lap: { face: "blep", say: "Awake! That warm lap landed on the ramp, so it sent blame back, my helper's numbers moved, and practice laps came back onto the ramp. Now try the leak: start over, knock it out again, and switch shapes." },
+    leak: { face: "blep", say: "Awake, through the leak! Even on the flat side every lap sent back a trickle of blame, and my helper learned its way back to the ramp." },
+  };
+  if (state.event && lines[state.event]) return lines[state.event];
+  if (pr === 0 && state.shape === "relu" && nAdded === 0 && wz.empty) {
+    return { face: "puzzled", say: state.p.w <= 0 ? "That step flipped my helper's pull to zero or below, so no warmer lap can wake it now. A leak still can, or start over and use a smaller giant step." : "That step knocked my helper so far that no lap on this graph would wake it. A leak still can, or start over and use a smaller giant step." };
+  }
+  if (pr === 0 && state.shape === "relu" && nAdded > 0 && !added().some((l) => state.p.w * l.warmth + state.p.b > 0)) {
+    return { face: "puzzled", say: "That new lap's total is below zero too, so it can't send blame back. Try a warmer one, inside the orange band." };
+  }
+  if (pr === 0 && state.shape === "relu" && state.steps >= TRAIN && nAdded === 0) {
+    return { face: "puzzled", say: "Still quiet. More training won't wake it: its blame is exactly 0, every step. Add a lap in the orange band, or switch on a leak." };
+  }
+  if (solved) return { face: "blep", say: "All three done. In free play, try the gentlest rate that still knocks it out, or see how long Leaky 0.01 takes." };
+  if (mode === "free") return { face: "happy", say: "Everything's on the bench: the learning rate, the shapes, new laps. Knock my helper out, wake it up, and watch the blame." };
+  return {};
+}
+
+function apply(st) {
+  const set = st.set || {};
+  state.shape = set.shape || "relu";
+  state.rate = set.rate ?? RATE.start;
+  if (set.probe !== undefined) state.probe = set.probe;
+  restart(PRESETS[set.from || "start"]);
+}
+
+// ---------- wiring ----------
+need("#one-step").addEventListener("click", () => { if (state.running) return; state.event = null; oneStep(); tour.draw(); });
+need("#train").addEventListener("click", () => train(TRAIN));
+need("#restart").addEventListener("click", () => { restart(); tour.draw(); });
+need("#rate").addEventListener("input", (e) => { state.rate = +e.target.value; need("#rate-out").textContent = state.rate.toFixed(1); });
+$$('input[name="shape"]').forEach((i) => i.addEventListener("change", () => {
+  state.shape = i.value;
+  state.event = null;
+  if (crediting() && state.shape !== "relu" && practiceOnRamp() === 0) state.deadLeak = true;
+  tour.draw();
+}));
+need("#add-lap").addEventListener("click", () => {
+  if (added().length >= MAX_NEW || state.running) return;
+  const x = Math.round(state.probe * 100) / 100;
+  if (state.laps.some((l) => Math.abs(l.warmth - x) < 1e-9)) return;
+  state.laps = [...state.laps, lap(x)];
+  state.event = null;
+  if (crediting() && state.shape === "relu" && practiceOnRamp() === 0 && state.p.w * x + state.p.b > 0) state.deadLap = true;
+  need("#announce").textContent = `Added a lap at warmth ${x.toFixed(2)}; its total is ${fmt(state.p.w * x + state.p.b)}.`;
+  tour.draw();
+});
+need("#clear-laps").addEventListener("click", () => { state.laps = [...LAPS]; state.deadLap = false; tour.draw(); });
+$("[data-goto-challenge]")?.addEventListener("click", () => {
+  tour.goto(STEPS.length - 1, { user: true });
+  need("[data-bench]").scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
+});
+
+const tour = createTour({ steps: STEPS, storageKey: "trcl-toys:dying-relu", apply, render, card });
+for (const k of tour.load().done || []) state.done.add(k);
+tour.start();

@@ -1,0 +1,233 @@
+---
+// dying-relu.astro · Toy 4.4, "Dying ReLUs": a helper that goes quiet, and two ways to wake it.
+// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md C1–C7; Toy 1.4's
+//   leaky ReLU facts in toy-1.4-1.5-1.6-facts.md F8.1–F8.4)
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the curves widget. One ReLU helper
+// learns Siggy's purr from five practice laps; the ramp plot shows every lap's total riding the
+// helper's shape, so "every lap on the flat side" is something you see. One giant step kills it;
+// training can't wake it while the laps stay the same; a lap in the wake zone, or a leak, can.
+// The challenge: knock out a fresh helper yourself, then wake it both ways.
+//
+// Philosophical: the dying ReLU is usually told as a horror story ("permanently dead"). The true
+// story is better: the helper is exactly as dead as its examples make it, and no more.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/curves.css";
+import { STEPS, SAID } from "../toys/dying-relu/steps.js";
+import { LAPS, SHAPES, RATE, TRAIN, MAX_NEW, DEAD, blame } from "../toys/dying-relu/world.js";
+import purrSrc from "../toys/dying-relu/purr.js?raw";
+
+const deadBlame = blame(DEAD, LAPS, 0).g;
+if (deadBlame.w !== 0 || deadBlame.b !== 0 || deadBlame.v !== 0) throw new Error("WIRING FAILURE: the page says a dead helper's blame is exactly 0, and it isn't");
+const codeLines = purrSrc.trimEnd().split("\n").length;
+---
+<ToyShell slug="dying-relu"
+  goal="keep Siggy's purr helper learning, and when one giant step knocks it quiet, find two ways to wake it up."
+  lead="Her helper is a ReLU, a neuron that answers 0 for any total below zero and passes no learning signal back from there. If every example lands below zero, the helper stops learning: a “dying ReLU”. You'll see how that happens, why more training doesn't fix it, and what does."
+  together="Playing together? One of you picks the giant learning rate; the other predicts how many laps it will knock off the ramp."
+  description="A free toy about dying ReLUs: knock a ReLU neuron off its ramp with one giant step, see why its learning stops, and wake it with a new example or a leaky ReLU. With Siggy the lab kitten.">
+  <div slot="goal" class="goal-card label relu-goal" aria-label="The goal: keep the helper's examples on its ramp so it keeps learning; if they all fall onto the flat side, wake it two ways.">
+    <div class="goal-group"><b>KEEP IT ON THE RAMP</b>
+      <svg class="relu-goal__pic" viewBox="0 0 132 64" width="132" height="64" aria-hidden="true">
+        <path class="ramp" d="M6 52 H66 L126 8" /><circle class="on" cx="84" cy="38.8" r="5" /><circle class="on" cx="102" cy="25.6" r="5" /><circle class="on" cx="118" cy="13.9" r="5" /><circle class="off" cx="26" cy="52" r="5" /><circle class="off" cx="48" cy="52" r="5" />
+      </svg>
+      <p class="relu-goal__words">Laps on the ramp teach it. Laps on the flat side don't.</p>
+    </div>
+    <div class="goal-group"><b>IF ALL FALL OFF</b>
+      <p class="relu-goal__words">Wake it two ways.</p>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig cv-stage relu-stage">
+          <p class="cv-head"><span class="k">On the bench</span> <b>The helper's ramp</b></p>
+          <svg id="ramp" class="cv-plot" aria-describedby="ramp-cap"></svg>
+          <p class="cv-readout relu-readout" aria-live="off">
+            <span>practice laps on the ramp <b id="on-ramp" data-dead="false">…</b><span id="new-on-ramp"></span></span>
+            <span class="sep" aria-hidden="true">·</span><span>ouch <b id="ouch">…</b></span>
+            <span class="sep" aria-hidden="true">·</span><span>steps <b id="steps">0</b></span>
+            <span class="relu-dead" id="dead-line"></span>
+          </p>
+          <div class="cv-tracker relu-tracker" data-group="shape newlap" role="group" aria-label="The challenge, part by part">
+            <span class="k">Challenge</span>
+            <span class="tk" data-part="knock" data-name="Knock it out" aria-label="Knock it out: not yet"><span>knock out</span><i aria-hidden="true"></i></span>
+            <span class="tk" data-part="lap" data-name="Wake it with a new lap" aria-label="Wake it with a new lap: not yet"><span>new lap</span><i aria-hidden="true"></i></span>
+            <span class="tk" data-part="leak" data-name="Wake it with a leak" aria-label="Wake it with a leak: not yet"><span>leak</span><i aria-hidden="true"></i></span>
+            <b id="tracker-count">0 of 3</b>
+          </div>
+          <figcaption id="ramp-cap"><b>Fig. 1.</b> The helper's shape. Across: its total for a lap (pull × warmth + mood). Up: its answer. Each dot is one lap at its total: filled orange on the ramp, where blame gets through; hollow on the flat side, where the slope is 0 and nothing gets back. The green shading marks the flat side.</figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+        <div class="controls">
+          <fieldset class="group" data-group="learn">
+            <legend>Learn <span>· every number steps against its blame</span></legend>
+            <div class="row">
+              <label for="rate">Learning rate</label>
+              <input id="rate" type="range" min={RATE.min} max={RATE.max} step={RATE.step} value={RATE.start} />
+              <output id="rate-out" for="rate">{RATE.start.toFixed(1)}</output>
+            </div>
+            <p class="relu-btns">
+              <button class="btn" id="one-step" type="button">Take one step</button>
+              <button class="btn orange" id="train" type="button">Train {TRAIN} steps</button>
+              <button class="link-btn" id="restart" type="button">Start over</button>
+            </p>
+          </fieldset>
+
+          <figure class="group fig relu-fig" data-group="fit">
+            <svg id="purr" class="cv-plot" aria-describedby="purr-cap"></svg>
+            <figcaption id="purr-cap"><b>Fig. 2.</b> Siggy's purr. Across: how warm the lap is. Up: how loudly she purrs. Purple dots are the five practice laps; orange dots are laps you've added. The orange line is her guess. The orange band is where a new lap would land on the helper's ramp. Drag along the graph to move the marker: it's a lap you could add.</figcaption>
+          </figure>
+
+          <fieldset class="group" data-group="newlap">
+            <legend>A new lap <span>· Siggy's real purr for that warmth</span></legend>
+            <p class="relu-probe" id="probe-words" data-ramp="false">…</p>
+            <p class="relu-btns"><button class="btn" id="add-lap" type="button">Add this lap</button> <button class="link-btn" id="clear-laps" type="button">Remove new laps</button> <span class="k">up to {MAX_NEW}</span></p>
+            <p class="relu-note" id="wake-line"></p>
+          </fieldset>
+
+          <fieldset class="group" data-group="shape">
+            <legend>The helper's shape <span>· below zero</span></legend>
+            <div class="acts">
+              {SHAPES.map((s) => <label><input type="radio" name="shape" value={s.key} /><span>{s.name}</span></label>)}
+            </div>
+            <p class="relu-note">ReLU answers 0 below zero. Leaky lets a little through: its total times 0.1, or times 0.01.</p>
+          </fieldset>
+
+          <fieldset class="group" data-group="numbers">
+            <legend>The numbers <span>· and their blame right now, averaged over the laps</span></legend>
+            <table class="relu-nums">
+              <thead><tr><th scope="col">number</th><th scope="col">now</th><th scope="col">blame</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">helper's pull (w)</th><td data-num="w">…</td><td data-blame="w">…</td></tr>
+                <tr><th scope="row">helper's mood (b)</th><td data-num="b">…</td><td data-blame="b">…</td></tr>
+                <tr><th scope="row">Siggy's pull from it (v)</th><td data-num="v">…</td><td data-blame="v">…</td></tr>
+                <tr><th scope="row">Siggy's own mood (c)</th><td data-num="c">…</td><td data-blame="c">…</td></tr>
+              </tbody>
+            </table>
+          </fieldset>
+
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Knock it out, <em>then wake it twice.</em></h2>
+        <p class="lead">The tour's last step gives you a fresh helper with different numbers. Find a learning rate big enough to push every practice lap off the ramp in a single step. Then wake it up two ways: with the plain ramp, by adding a lap whose total lands on the ramp and training; and with a leak, by switching the shape and training. The tracker under the ramp ticks each part.</p>
+        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Take me to the challenge</button></p>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:28px;font-size:21px;font-weight:850">More to try</h3>
+        <ul class="more">
+          <li>What's the smallest learning rate that knocks the fresh helper out in one step? Is there a rate that knocks it out with no orange band left on the graph?</li>
+          <li>Knock it out, then add a lap that's warm but just outside the orange band. What does the helper do?</li>
+          <li>Train a live helper at a learning rate of 2, then 3. Does it ever knock itself out over many steps, not just one?</li>
+          <li>With Leaky 0.1, push the learning rate up and take a giant step. Is the helper “dead”? What does its blame say?</li>
+          <li>Playing together? One of you adds a lap; the other has to say, before training, whether it will wake the helper.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">A helper went quiet, and woke up.</h2>
+        <p style="margin-top:14px">A ReLU helper passes its total on when it's above zero and answers 0 below. Learning works backward through its slope, which is 1 on the ramp and 0 on the flat side, so only the laps whose totals land on the ramp can teach it. Some laps on the flat side is normal: that's how this helper says “no purr” for the cold laps.</p>
+        <p>One giant step pushed every practice lap onto the flat side. Then the blame on the helper's pull, its mood and Siggy's pull from it was exactly 0, every step, so more training changed nothing but Siggy's own mood. That's a dead ReLU. It came back when something moved its totals onto the ramp (a warmer lap), or when the flat side stopped being flat (a leak). Gentle learning rates avoid the problem in the first place.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>the helper's shape</td><td>max(0, z)</td><td>ReLU, the rectified linear unit</td></tr>
+            <tr><td>the ramp / the flat side</td><td>z &gt; 0 / z ≤ 0</td><td>the active / inactive region</td></tr>
+            <tr><td>blame through the helper</td><td>δ · f′(z)</td><td>the gradient through the activation</td></tr>
+            <tr><td>every lap on the flat side</td><td>z ≤ 0 for all examples</td><td>a dead (dying) ReLU</td></tr>
+            <tr><td>a leak</td><td>f(z) = αz for z &lt; 0</td><td>leaky ReLU (slope α)</td></tr>
+            <tr><td>the giant step</td><td>a large η</td><td>too high a learning rate</td></tr>
+            <tr><td>the orange band</td><td>wx + b &gt; 0</td><td>(where a new input would make the unit active)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.</p>
+        <details class="deep">
+          <summary>Why the blame is exactly zero</summary>
+          <p>For each lap, the helper's total is z = w·warmth + b and its answer is a = max(0, z); Siggy's purr is v·a + c. With the ouch averaged over the laps, the blames are averages of each lap's share:</p>
+          <p class="math">∂L/∂w = avg( miss · v · f′(z) · warmth )<br />∂L/∂b = avg( miss · v · f′(z) )<br />∂L/∂v = avg( miss · a ) &nbsp;&nbsp; ∂L/∂c = avg( miss )</p>
+          <p>On ReLU's flat side f′(z) = 0 and a = 0. When every lap is there, every term in the first three averages is 0: not small, zero. Only Siggy's own mood, c, still learns, which is why the guess slides to the average purr, {SAID.mean}, and stops. Ian Goodfellow, Yoshua Bengio and Aaron Courville put the general point this way: rectified linear units “cannot learn via gradient-based methods on examples for which their activation is zero.” (Exactly at zero the slope isn't defined; this toy calls it 0 there, as most code does.)</p>
+          <p>“Dead” means zero for every training example. Zero for some is normal and useful: Xavier Glorot, Antoine Bordes and Yoshua Bengio reported that right after a uniform random start, “around 50% of hidden units continuous output values are real zeros.”</p>
+        </details>
+        <details class="deep">
+          <summary>Can a dead ReLU come back?</summary>
+          <p>It depends on whether anything can move its totals. Here, plain gradient descent on the same five laps leaves it dead for good: its own numbers get no blame, and its input, the warmth, never changes. Course notes often say a dead unit dies “irreversibly” or “permanently”, and that's the case they mean.</p>
+          <p>But a unit's totals depend on its inputs too. One preprint puts the condition plainly: “Once dead, gradients are zero making recovery possible only if inputs change distribution” (Arnekvist and colleagues, 2020). A new kind of example can do that, as the warm lap did. In a deeper network a unit's inputs are other units' answers, which keep changing while those units learn through other paths; our tests include a two-layer example where a dead unit comes back that way. We didn't find a published measurement of how often that happens in practice, and in one study of reinforcement-learning agents, units that went quiet mostly stayed quiet.</p>
+          <p>When a whole layer is dead, nothing can come back: no blame gets past it to the layers below, and the network's answer is stuck as a constant. Lu Lu and colleagues proved that a deep enough, narrow ReLU network started at random is likely to be born that way.</p>
+        </details>
+        <details class="deep">
+          <summary>Causes, and the usual fixes</summary>
+          <p>The usual cause named in course notes is a learning rate that's too high, or one large update knocking a unit's numbers into a place where it never turns on; unlucky starts and great depth can do it too. Gentler steps are the first fix.</p>
+          <p>Leaky ReLU keeps a small slope below zero, so a unit on the flat side still gets a trickle of blame. Andrew Maas, Awni Hannun and Andrew Ng named it in 2013 with a slope of 0.01; libraries differ on the default; and in their speech recognizer it performed about the same as plain ReLU, though it trained slightly faster. In 2015 Kaiming He and colleagues let the network learn the slope itself (PReLU). Some people start ReLU units with a small positive mood so they begin on the ramp; the evidence that this helps is mixed.</p>
+          <p>Our leak of 0.1 is bigger than most, so you can see it. With 0.01 the trickle is ten times smaller, and getting a lap back onto the ramp took {SAID.leak01} steps here instead of {SAID.leak1}.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Activation choice for deep networks is §4.4.1; “Dying Neurons and ‘Brain Damage’” is §4.4.2, with leaky ReLU at §4.4.2.1. (The 1st edition numbers these differently.)</li>
+            <li>Andrew L. Maas, Awni Y. Hannun and Andrew Y. Ng, “Rectifier nonlinearities improve neural network acoustic models” (2013), <a href="https://ai.stanford.edu/~amaas/papers/relu_hybrid_icml2013_final.pdf">PDF</a>.</li>
+            <li>Xavier Glorot, Antoine Bordes and Yoshua Bengio, “Deep sparse rectifier neural networks,” AISTATS 2011, <a href="https://proceedings.mlr.press/v15/glorot11a.html">PMLR 15:315–323</a>.</li>
+            <li>Lu Lu, Yeonjong Shin, Yanhui Su and George Em Karniadakis, “Dying ReLU and initialization: theory and numerical examples,” <i>Communications in Computational Physics</i> 28 (2020): 1671–1706, <a href="https://doi.org/10.4208/cicp.OA-2020-0165">doi:10.4208/cicp.OA-2020-0165</a>.</li>
+            <li>Oskar Arnekvist, Fernando Carvalho, Danica Kragic and Johannes A. Stork, “The effect of target normalization and momentum on dying ReLU” (2020), <a href="https://arxiv.org/abs/2005.06195">arXiv:2005.06195</a>, a preprint.</li>
+            <li>Ghada Sokar, Rishabh Agarwal, Pablo Samuel Castro and Utku Evci, “The dormant neuron phenomenon in deep reinforcement learning,” ICML 2023, <a href="https://arxiv.org/abs/2302.12902">arXiv:2302.12902</a>.</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), <a href="https://www.deeplearningbook.org/contents/mlp.html">§6.3.1, rectified linear units</a>.</li>
+            <li>Stanford CS231n course notes, <a href="https://cs231n.github.io/neural-networks-1/">“Commonly used activation functions”</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The helper, its blame and its steps, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: <code>shape</code> and <code>slope</code> are ReLU and its leaky cousins, <code>blame</code> walks each lap's miss back through the helper's slope, and <code>step</code> moves every number downhill. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="purr.js, the code the toy runs"><code>{purrSrc}</code></pre>
+            <figcaption><b>Fig. 3.</b> <code>purr.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 2011</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The worry that mostly didn't come true.</h2>
+          <p style="margin-top:8px">When Xavier Glorot, Antoine Bordes and Yoshua Bengio tested rectifiers in deep networks in 2011, they had exactly this toy's worry: “One may hypothesize that the hard saturation at 0 may hurt optimization by blocking gradient back-propagation.” So they also tried a smooth version with no flat side, called softplus, expecting it might train more easily.</p>
+          <p>It didn't. Their results, they wrote, “tend to contradict that hypothesis, suggesting that hard zeros can actually help supervised training.” And they added the condition that this whole toy is about: the hard zeros don't hurt “so long as the gradient can propagate along some paths, i.e., that some of the hidden units in each layer are non-zero.” Some laps on the flat side, fine. All of them, and you've met a dying ReLU.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/dying-relu/toy.js";
+</script>

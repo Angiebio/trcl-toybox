@@ -205,3 +205,43 @@ html.instructor .ouch-meter figcaption b { font-size: 24px; }
 html.instructor .cv-readout { font-size: 19px; }
 html.instructor .cv-flat { font-size: 18px; }
 html.instructor .cv-spec { font-size: 17px; }
+
+/* ---------- Toy 4.4: Dying ReLUs ---------- */
+.relu-goal { max-width: 330px; }
+.relu-goal__pic { display: block; margin-top: 6px; }
+.relu-goal__pic .ramp { fill: none; stroke: var(--purple); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.relu-goal__pic .on { fill: var(--orange); stroke: var(--night); stroke-width: 1.5; }
+.relu-goal__pic .off { fill: var(--paper); stroke: var(--purple); stroke-width: 2; }
+.relu-goal__words { font: 650 14.5px/1.4 var(--sans); color: var(--purple); margin-top: 4px; max-width: 17rem; }
+.relu-readout #on-ramp[data-dead="true"] { color: var(--orange-lg); box-shadow: inset 0 -3px 0 var(--warm); }
+.relu-dead { flex-basis: 100%; font: 650 14px/1.4 var(--sans); color: var(--orange-lg); }
+.relu-dead:empty { display: none; }
+.relu-tracker .tk { display: inline-flex; align-items: center; gap: 5px; font: 700 12.5px var(--mono); color: var(--purple); }
+.relu-tracker .tk i { position: relative; width: 17px; height: 17px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink-soft); font: 900 11px/14px var(--sans); text-align: center; font-style: normal; }
+.relu-tracker .tk[data-right="true"] i { border-color: var(--green-lg); color: var(--green-ink); }
+.relu-tracker .tk[data-right="true"] i::after { content: "\2713"; }
+.relu-tracker #tracker-count { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
+.relu-btns { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 6px; }
+.relu-btns .btn { padding: 9px 15px; }
+.relu-fig svg { max-width: 560px; }
+.relu-probe { font-size: 15px; line-height: 1.5; color: var(--ink); }
+.relu-probe[data-ramp="true"] { color: var(--green-ink); font-weight: 650; }
+.relu-note { font-size: 14px; color: var(--ink-soft); margin-top: 6px; }
+.relu-nums { border-collapse: collapse; margin-top: 6px; width: 100%; max-width: 460px; font: 400 14px var(--mono); }
+.relu-nums th, .relu-nums td { padding: 5px 8px; border-bottom: 1px solid var(--hair); text-align: right; }
+.relu-nums thead th { font: 700 12px var(--mono); color: var(--purple); letter-spacing: .02em; }
+.relu-nums tbody th { text-align: left; font: 650 14px var(--sans); color: var(--purple); }
+.relu-nums td { color: var(--purple); font-weight: 700; }
+.relu-nums td[data-blame] { color: var(--green-ink); }
+.relu-nums td[data-zero="true"] { color: var(--orange-lg); }
+@media (max-width: 960px) {
+  .relu-stage .cv-tracker .k { display: none; }
+  .relu-tracker .tk { font-size: 11.5px; }
+}
+@media (max-width: 560px) {
+  .relu-nums { font-size: 12.5px; }
+  .relu-nums th, .relu-nums td { padding: 4px 4px; }
+  .relu-nums tbody th { font-size: 12.5px; }
+}
+html.instructor .relu-probe, html.instructor .relu-note { font-size: 18px; }
+html.instructor .relu-nums { font-size: 18px; max-width: 620px; }
