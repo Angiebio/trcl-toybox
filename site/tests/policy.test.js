@@ -1,6 +1,7 @@
 // tests/policy.test.js · the promises behind toy 11.3, "Learn the Habit", and the rl widget's new files
 // (gradient.js, odds.js, squares.js).
-// v0.1 · 24DEC2026 · Flame Johnson (policy builder)
+// v0.2 · 24DEC2026 · Flame Johnson (policy builder) (v0.2: unpicked bars usually, not always, move the other way;
+//   ">99%"; from the reviews, reviews/policy-v1/)
 // Philosophical: the page says "the average nudge is the same either way", "her usual makes the 4
 // points harmless", "big nudges commit early", "no setting against 0 clears the lines". The first
 // two are mathematics, so they're checked exactly, from a thousand random spots and on every one of
