@@ -47,7 +47,8 @@ export function placeLabels(items, { width = SIZE, height = SIZE } = {}) {
   const placed = [], out = new Array(items.length);
   const hits = (a) => placed.some((p) => Math.min(a.x + a.w, p.x + p.w) - Math.max(a.x, p.x) > 0.5
     && Math.min(a.y + a.h / 2, p.y + p.h / 2) - Math.max(a.y - a.h / 2, p.y - p.h / 2) > 0.5);
-  const order = items.map((_, k) => k).sort((a, b) => items[a].ay - items[b].ay || items[a].ax - items[b].ax);
+  // items marked `first` get their favourite spot before anyone else; then top to bottom
+  const order = items.map((_, k) => k).sort((a, b) => (items[b].first ? 1 : 0) - (items[a].first ? 1 : 0) || items[a].ay - items[b].ay || items[a].ax - items[b].ax);
   for (const k of order) {
     const it = items[k], w = it.text.length * CH + 4, h = LH;
     const at = (side, dy) => ({
