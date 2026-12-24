@@ -11,8 +11,11 @@ import Base from "../layouts/Base.astro";
 import { CHAPTERS, TOYS, chapterOf, neighbors } from "../toys/registry.js";
 import { SITE, sourceUrl } from "../lib/agents.js";
 
-interface Props { slug: string; goal: string; lead: string; description: string }
-const { slug, goal, lead, description } = Astro.props;
+// `together` is the line for people playing in pairs; each toy can say it its own way (a drawing
+// toy has no slider). The pixels builder spotted that, 23 Dec.
+interface Props { slug: string; goal: string; lead: string; description: string; together?: string }
+const { slug, goal, lead, description,
+  together = "Playing together? One of you predicts what Siggy will do; the other moves the slider." } = Astro.props;
 const toy = TOYS.find((t) => t.slug === slug);
 if (!toy) throw new Error(`WIRING FAILURE: no toy "${slug}" in registry.js`);
 const ch = chapterOf(toy);
@@ -30,7 +33,7 @@ const [before, after] = toy.em && toy.title.includes(toy.em) ? toy.title.split(t
         <p class="goal-line"><b>Your goal:</b> {goal}</p>
         <p class="lead">{lead}</p>
         <p style="margin-top:16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap"><a class="btn orange" href="#play">Start</a>
-          <span class="together">Playing together? One of you predicts what Siggy will do; the other moves the slider.</span></p>
+          <span class="together">{together}</span></p>
       </div>
       <slot name="goal" />
     </div>

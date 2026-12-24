@@ -21,11 +21,20 @@ being reviewed, so search engines are asked to wait.
 
 ## The toys
 
+<!-- toys:start -->
 | No. | Toy | Book | Play | Source | AI-helper guide |
 |---|---|---|---|---|---|
-| 1 | To Pounce or Not to Pounce: one neuron, weights, bias, step and sigmoid, saturation | ch. 1, §1.2–1.3 | [play](https://toybox.therealcat.ai/pounce/) | [code](site/src/toys/pounce/) | [agents.md](https://toybox.therealcat.ai/pounce/agents.md) |
+| 1.1 | To Pounce or Not to Pounce: Teach Siggy when to pounce: set how hard each clue pulls her, watch her whiskers, tail and toe beans light up, and meet the sigmoid. | §1.2–1.3 | [play](https://toybox.therealcat.ai/pounce/) | [code](site/src/toys/pounce/) | [agents.md](https://toybox.therealcat.ai/pounce/agents.md) |
+| 1.2 | Siggy's Perceptron: Drop toys and not-toys on a map and watch a line learn to split them, one mistake at a time. | §1.2, 1.2.2 | [play](https://toybox.therealcat.ai/perceptron/) | [code](site/src/toys/perceptron/) | [agents.md](https://toybox.therealcat.ai/perceptron/agents.md) |
+| 1.3 | Why Bias?: A line pinned to the corner can't always do the job. Set it free, and see what a bias is for. | §1.2.1 | [play](https://toybox.therealcat.ai/bias/) | [code](site/src/toys/bias/) | [agents.md](https://toybox.therealcat.ai/bias/agents.md) |
+| 1.4 | Pick Your Activation: Step, sigmoid, tanh, ReLU and friends, side by side: their shapes, their slopes, their flat spots. | §1.3.1 | [play](https://toybox.therealcat.ai/activations/) | [code](site/src/toys/activations/) | [agents.md](https://toybox.therealcat.ai/activations/agents.md) |
+| 1.5 | Sharing Out the Certainty: Four toys, one kitten: turn scores into shares with softmax, and turn the temperature up and down. | §1.3.2 | [play](https://toybox.therealcat.ai/softmax/) | [code](site/src/toys/softmax/) | [agents.md](https://toybox.therealcat.ai/softmax/agents.md) |
+| 1.6 | The Ouch Meter: How wrong was she? Squared, hinge and log loss each say 'ouch' differently. | §1.3.3 | [play](https://toybox.therealcat.ai/loss/) | [code](site/src/toys/loss/) | [agents.md](https://toybox.therealcat.ai/loss/agents.md) |
+| 1.8 | The XOR Heartbreak: The puzzle no single line can solve, and why a hidden layer with a bend in it can. | §1.5 | [play](https://toybox.therealcat.ai/xor/) | [code](site/src/toys/xor/) | [agents.md](https://toybox.therealcat.ai/xor/agents.md) |
+| 1.9 | Draw a Digit: Draw a number and watch a tiny network read it: see the 64 numbers it looks at, and why strangers' handwriting is the honest test. | §1.7.1 | [play](https://toybox.therealcat.ai/digits/) | [code](site/src/toys/digits/) | [agents.md](https://toybox.therealcat.ai/digits/agents.md) |
+<!-- toys:end -->
 
-More are on the way, chapter by chapter; the plan is in [PLAN.md](PLAN.md).
+More are on the way, chapter by chapter (the full map is on the home page and in `site/src/toys/registry.js`). Run `python tools/readme-toys.py` after a toy goes live.
 
 ## For learners
 

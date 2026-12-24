@@ -323,7 +323,8 @@ html.instructor .ends { margin: -6px 82px 0 162px; }
 .stage__foot { flex-wrap: wrap; }
 .goal-mini { flex-basis: 100%; display: flex; align-items: center; gap: 6px; border-top: 1px dashed var(--hair); padding-top: 8px; margin-top: 2px; }
 .goal-mini .k { font-weight: 700; color: var(--purple); margin-right: 4px; }
-.gm { position: relative; width: 38px; height: 38px; display: inline-block; }
+.gm { position: relative; width: 38px; height: 38px; display: inline-block; padding: 0; border: 0; background: none; cursor: pointer; }
+.gm:hover img { transform: translateY(-2px); }
 .gm img { width: 38px; height: 38px; }
 .gm i { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink-soft); font: 900 12px/15px var(--sans); text-align: center; font-style: normal; }
 .gm[data-right="true"] i { border-color: var(--green-lg); color: var(--green-ink); }

@@ -1,0 +1,247 @@
+---
+// softmax.astro · Toy 1.5, "Sharing Out the Certainty": four toys, one kitten, softmax and a temperature.
+// v0.2 · 23DEC2026 · Flame Johnson (fact desk: research/toy-1.4-1.5-1.6-facts.md)
+//   v0.2 (reviews/softmax-v1/, Flame's verdicts): a jargon-free goal; printed shares add up to 1.00;
+//   the two-option formula carries T; cooling splits a tie instead of breaking it; shares are a
+//   probability distribution in form, and trusting them as chances takes training and checking;
+//   Gibbs's minus sign; Torn's band 0.45 to 0.50; mood rules beside the sliders.
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the bars widget. toy.js wires the
+// bench; this file lays it out. The numbers the copy states (the 64% Siggy warns about, doubling
+// versus halving the temperature) are computed here at build time from softmax.js, and the page
+// refuses to build if they stop being true.
+//
+// Philosophical: "shares", never "chances". Toy 1.1 said a sigmoid's 0.91 is a score, not a 91%
+// promise; this toy says the same of softmax, and shows it with two knobs a learner can turn.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/bars.css";
+import { STEPS } from "../toys/softmax/steps.js";
+import { ALL, BOX, MOODS, RANGES, START, THINGS } from "../toys/softmax/world.js";
+import { softmax } from "../widgets/bars/softmax.js";
+import code from "../widgets/bars/softmax.js?raw";
+
+const s0 = START.scores.slice(0, THINGS.length);
+const base = softmax(s0, 1);
+const laser = THINGS.findIndex((t) => t.key === "laser");
+const doubled = softmax(s0.map((s) => 2 * s), 1)[laser];
+const halved = softmax(s0, 0.5)[laser];
+if (Math.round(base[laser] * 100) !== 64 || Math.abs(doubled - halved) > 1e-12) {
+  throw new Error(`WIRING FAILURE: the page's softmax claims no longer hold (${base[laser]}, ${doubled}, ${halved})`);
+}
+const codeLines = code.trimEnd().split("\n").length;
+const pct = (v: number) => Math.round(v * 100);
+---
+<ToyShell slug="softmax"
+  together="Playing together? One of you predicts how the shares will move; the other moves a slider."
+  goal="make Siggy feel four ways about her toys (decisive, dithery, a feather fan, torn) by changing how much she wants each one and how picky she is."
+  lead="Underneath is softmax, the formula at the end of many networks that choose between several answers. You'll see how scores become shares of her attention that add up to 1, what the temperature knob does, and why a share that looks like a chance still needs checking before you trust it."
+  description="A free toy about softmax: turn a kitten's scores for four toys into shares of her attention that add up to 1, turn the temperature up and down, and find out why a share isn't automatically a chance.">
+  <div slot="goal" class="goal-card label" aria-label="The goal: four toys (a toy mouse, a feather wand, a laser dot and a ball of yarn) and four moods to find: decisive, dithery, feather fan and torn.">
+    <div class="goal-group"><b>FOUR TOYS</b>
+      <div class="goal-pics">{THINGS.map((t) => <figure><img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt="" /><figcaption>{t.label}</figcaption></figure>)}</div>
+    </div>
+    <div class="goal-group"><b>FOUR MOODS</b>
+      <ul class="sm-goal-moods">{MOODS.map((m) => <li><span class="sm-mini" aria-hidden="true">{m.picture.map((v, i) => <span class={`sm-seg--${THINGS[i].key}`} style={`width:${v * 100}%`}></span>)}</span>{m.name}</li>)}</ul>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig sm-stage">
+          <div class="sm-scene">
+            <img class="sm-siggy" src="/art/siggy-sit.webp" width="760" height="817" alt="Siggy, a small black kitten with lab goggles pushed up, sitting and looking at her toys." />
+            <ol class="sm-toys">
+              {ALL.map((t) => (
+                <li data-toy-key={t.key} hidden={t.key === BOX.key}>
+                  <span class="sm-pic"><span class="sm-glow" aria-hidden="true"></span><img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt="" /></span>
+                  <span class="sm-name">{t.label}</span>
+                  <b class="sm-share" data-share></b>
+                  <small class="sm-score" data-score></small>
+                  <span class="sm-pick" hidden>her pick</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div class="sm-split-wrap" data-group="shares">
+            <span class="k">Her attention, shared out</span>
+            <div class="sm-split" id="split" role="img" aria-label="Her attention, shared out.">
+              {ALL.map((t) => <span class={`sm-seg sm-seg--${t.key}`} data-seg={t.key} hidden={t.key === BOX.key}><img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt="" /></span>)}
+            </div>
+          </div>
+          <p class="sm-foot">
+            <span>Her pick: <b id="pick-name">the laser dot</b></span>
+            <span data-group="temp">temperature <b id="t-out">1.0</b></span>
+            <span data-group="shares">shares add up to <b id="sum-out">1.00</b> <small id="sum-note">(rounded)</small></span>
+          </p>
+          <div class="sm-tracker" data-group="moods">
+            <span class="k">Moods</span>
+            {MOODS.map((m) => <span class="sm-badge" data-mood-key={m.key} data-found="false" role="img" aria-label={`${m.name}: not yet`}>{m.name} <small>{m.short}</small><i aria-hidden="true"></i></span>)}
+            <b id="mood-count">0 of 4</b>
+          </div>
+          <figcaption><b>Fig. 1.</b> Siggy's toys and her pick. Once her scores become shares (step 2), each toy glows with its share of her attention, and the bar below splits one whole between them.</figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="scores">
+            <legend>Siggy's toys <span>· scores in, shares out</span></legend>
+            <div id="bars"></div>
+          </fieldset>
+          <fieldset class="group" data-group="shift">
+            <legend>Every score at once</legend>
+            <p class="sm-shift"><button class="btn" id="minus1" type="button">−1 to every score</button><button class="btn" id="plus1" type="button">+1 to every score</button></p>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Find all four <em>of Siggy's moods.</em></h2>
+        <p class="lead">Change her scores and the temperature until she shows each mood below. The tour is practice; moods count from its last step on, or in free play, and stay ticked once found. Shares are judged as the page prints them, to two decimals.</p>
+        <div class="challenge" role="list">
+          {MOODS.map((m) => (
+            <div class="trow sm-row" role="listitem" data-mood-row={m.key}>
+              <span class="sm-mini" aria-hidden="true">{m.picture.map((v, i) => <span class={`sm-seg--${THINGS[i].key}`} style={`width:${v * 100}%`}></span>)}</span>
+              <div>
+                <p class="name">{m.name}</p>
+                <p class="clues">{m.want[0].toUpperCase() + m.want.slice(1)}.</p>
+              </div>
+              <p class="verdict"><small data-now></small></p>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="mood-status" aria-live="polite"></p>
+        <div class="surprise label" data-after-solve hidden>
+          <img src="/art/thing-box.webp" width="220" height="220" alt="An empty open cardboard box with its flaps up." />
+          <div>
+            <p class="k"><b>Something new lands</b></p>
+            <h3>A cardboard box.</h3>
+            <p>Not a toy, but try telling a cat that. Put it down and watch the other four: every one of them loses some share. But look at the laser's share divided by the mouse's: <b id="ratio-without">2.72</b> without the box, <b id="ratio-with">2.72</b> with it.</p>
+            <p><button class="btn" id="put-box" type="button">Put the box down</button></p>
+            <details class="deep">
+              <summary>What we found</summary>
+              <p>Each share is e raised to the score (over the temperature), divided by the total of all of them. A new option only changes the total, so it takes from every old option in proportion, and the ratio between any two of them stays exactly the same. Economists call this the independence of irrelevant alternatives. Psychologists and economists use the same formula for how people choose among options: R. Duncan Luce derived it in 1959 from exactly this property.</p>
+            </details>
+          </div>
+        </div>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Make every score the same. What are the shares? Does the temperature matter now?</li>
+          <li>Set the feather's score to −8. Its share prints as 0.00, but is it really zero? Now turn the temperature up to 5 and watch it come back. Softmax never made it truly zero.</li>
+          <li>Find two different ways to make her decisive: one with the scores, one with only the temperature.</li>
+          <li>From the starting scores, can you make her dithery with the temperature alone? What else has to change?</li>
+          <li>At the hottest temperature, can you still tell which toy is her favorite? Does softmax still know?</li>
+          <li>Playing together: one of you sets the scores, the other guesses the shares before looking.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You shared out <em>one whole.</em></h2>
+        <p style="margin-top:14px">Siggy had a score for each toy, any number at all. Softmax turned those scores into shares: it raised e (about 2.718) to the power of each score, then divided each by the total, so the shares add up to exactly 1. That turns adding into multiplying: each +1 on a score multiplies that toy's weight by about 2.72, and each −1 divides it, so every share stays positive and an equal shift for everyone cancels out. The biggest score always gets the biggest share, but nobody gets zero.</p>
+        <p>Softmax always shares out all of her attention among the toys on the bench; it can't say “none of these”, even if every score is low. In a network that picks one answer from several, the shares divide one vote among answers where only one can be right.</p>
+        <p>Only the gaps between scores matter, which is why +1 to every score changed nothing. The temperature divides every score before sharing: low makes the gaps bigger and the shares sharper, high makes them smaller and the shares more even, and her favorite never changes (two tied favorites stay tied). Shares have the form of chances, positive and adding up to 1, but doubling every score does exactly what halving the temperature does: the same favorite suddenly looks surer. Whether shares deserve trust as chances depends on how a model was trained and checked, not on the formula.</p>
+        <table class="map sm-map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a toy's score</td><td>z<sub>i</sub></td><td>a raw score, or logit</td></tr>
+            <tr><td>its share</td><td>p = softmax(z / T)</td><td>the softmax output, a probability distribution in form</td></tr>
+            <tr><td>her pick</td><td>argmax</td><td>the predicted class</td></tr>
+            <tr><td>temperature</td><td>T</td><td>temperature (T = 1 is plain softmax)</td></tr>
+            <tr><td>only the gaps matter</td><td>softmax(z + c) = softmax(z)</td><td>shift invariance</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the formula and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the formula or the history.</p>
+        <details class="deep">
+          <summary>The formula</summary>
+          <p>For scores z₁ … z<sub>K</sub> and temperature T:</p>
+          <p class="math">p<sub>i</sub> = e<sup>z<sub>i</sub>/T</sup> / (e<sup>z<sub>1</sub>/T</sup> + … + e<sup>z<sub>K</sub>/T</sup>)</p>
+          <p>Every p<sub>i</sub> is above 0 and they add up to 1. Adding the same number c to every score multiplies every top and the bottom by e<sup>c/T</sup>, which cancels: only differences matter. The code subtracts the biggest score first for exactly that reason, so e never has to be raised to a huge number.</p>
+          <p>With Siggy's starting scores ({s0.join(", ")} for {THINGS.map((t) => t.label).join(", ")}), the shares at T = 1 are {base.map((v) => v.toFixed(3)).join(", ")}. Doubled scores, or T = 0.5, give the laser dot {doubled.toFixed(3)}. As T grows the shares head toward 1/K, a quarter each here. As T shrinks toward 0, the top score takes nearly everything, and if several toys tie for the top, they head toward an even split between them: cooling can't break a tie.</p>
+          <p>With two options, softmax is the sigmoid from Toy 1.1 in disguise: the share of the first is σ((z₁ − z₂)/T), which at temperature 1 is the sigmoid of the score difference. Bridle called it “a multi-input generalisation of the logistic”.</p>
+        </details>
+        <details class="deep">
+          <summary>Soft max, or soft arg max?</summary>
+          <p>Softmax doesn't give you the biggest score. It tells you <i>which</i> one is biggest, softly, as shares. The textbook <i>Deep Learning</i> (Goodfellow, Bengio and Courville) notes the name is a little misleading: “The function is more closely related to the arg max function than the max function.” Bridle, who named it, described it as a smooth version of “the ‘winner-take-all’ operation of picking the maximum value”.</p>
+        </details>
+        <details class="deep">
+          <summary>Shares aren't automatically chances</summary>
+          <p>Softmax always gives a proper probability distribution in form: every share positive, all of them adding up to 1. If you drew a toy at random using Siggy's starting shares, the laser would come up about 64 times in 100. (This bench doesn't draw at random; it marks her pick as the biggest share.) Whether those numbers deserve trust as chances about the real world is a different question, called calibration. A forecaster is <i>calibrated</i> if, of all the days she says 30% chance of rain, it rains on about 30% of them, and likewise at every other level she uses (A. P. Dawid's definition, 1982).</p>
+          <p>Nothing in the formula makes shares calibrated; that depends on how a model was trained and checked. A network's raw scores have no built-in units: making its last layer's weights twice as big doubles every score, just like halving the temperature, and the top share jumps (0.64 to 0.86 for Siggy) without one more answer coming out right. In 2017, Chuan Guo and colleagues found that modern deep networks are often overconfident: their top share runs higher, on average, than how often they're right. Their fix used the knob you've been playing with. After training, they chose one temperature using examples set aside for checking, which often brought the network's confidence much closer to how often it was right. They called it temperature scaling, and because temperature never changes which answer is on top, it “does not affect the model's accuracy”. Toy 1.1 said the same of the sigmoid: a score, not a promise.</p>
+        </details>
+        <details class="deep">
+          <summary>Why “temperature”?</summary>
+          <p>The same kind of exponentiate-and-share rule appears in physics, with one twist: lower energy plays the part of a higher score. In 1902 Josiah Willard Gibbs wrote down how a system in equilibrium spreads over its possible states: each state is weighted by e raised to minus its energy divided by a number he called the modulus, which he said had “properties analogous to temperature”, and the weights are shared out to add up to 1. Raise the temperature and high-energy states get a bigger share; lower it and the lowest-energy state takes nearly everything. (The constant k in today's kT was introduced by Max Planck, not Boltzmann.)</p>
+          <p>The word came into neural networks through physics-inspired models. In 1985, David Ackley, Geoffrey Hinton and Terrence Sejnowski's Boltzmann machine used “a parameter that acts like temperature”, and their first figure draws a sigmoid at temperatures 0.25, 1 and 4. In 2015, Hinton, Oriol Vinyals and Jeff Dean put a temperature on softmax to teach a small network from a big one's softened shares: “Using a higher value for T produces a softer probability distribution over classes.”</p>
+          <p>If temperature never changes the top pick, why do chatbots have a temperature setting? Because a classifier, like this bench, takes the top share, so its answer never changes; a chatbot with a temperature setting instead draws its next word at random, weighted by the shares. Warming the shares up lets runners-up win the draw more often (Toy 12.3).</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Softmax activation function is §1.3.2; multinomial logistic regression (the softmax classifier) §3.3.3.</li>
+            <li>John S. Bridle, “Training stochastic model recognition algorithms as networks can lead to maximum mutual information estimation of parameters,” <i>Advances in Neural Information Processing Systems 2</i> (1990): 211–217, <a href="https://proceedings.neurips.cc/paper/1989/hash/0336dcbab05b9d5ad24f4333c7658a0e-Abstract.html">NeurIPS proceedings</a>. Where “soft max” is named.</li>
+            <li>J. Willard Gibbs, <i>Elementary Principles in Statistical Mechanics</i> (Scribner's, 1902), <a href="https://www.gutenberg.org/ebooks/50992">free at Project Gutenberg</a>.</li>
+            <li>David H. Ackley, Geoffrey E. Hinton and Terrence J. Sejnowski, “A learning algorithm for Boltzmann machines,” <i>Cognitive Science</i> 9 (1985): 147–169, <a href="https://doi.org/10.1207/s15516709cog0901_7">doi:10.1207/s15516709cog0901_7</a>.</li>
+            <li>Geoffrey Hinton, Oriol Vinyals and Jeff Dean, “Distilling the knowledge in a neural network” (2015), <a href="https://arxiv.org/abs/1503.02531">arXiv:1503.02531</a>.</li>
+            <li>Chuan Guo, Geoff Pleiss, Yu Sun and Kilian Q. Weinberger, “On calibration of modern neural networks,” ICML 2017, <a href="https://proceedings.mlr.press/v70/guo17a.html">PMLR 70:1321–1330</a>.</li>
+            <li>A. P. Dawid, “The well-calibrated Bayesian,” <i>Journal of the American Statistical Association</i> 77 (1982): 605–610, <a href="https://doi.org/10.1080/01621459.1982.10477856">doi:10.1080/01621459.1982.10477856</a>.</li>
+            <li>Kenneth E. Train, <i>Discrete Choice Methods with Simulation</i>, 2nd ed. (Cambridge, 2009), <a href="https://eml.berkeley.edu/books/choice2nd/Ch03_p34-75.pdf">ch. 3, free from the author</a>. Luce's choice rule and the logit.</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), <a href="https://www.deeplearningbook.org/contents/mlp.html">§6.2.2.3, free online</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Softmax, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: plain JavaScript you can read top to bottom. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="softmax.js, the code the toy runs"><code>{code}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>softmax.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1989</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A radar lab gave softmax its name.</h2>
+          <p style="margin-top:8px">In a paper for a 1989 conference, John Bridle of Britain's Royal Signals and Radar Establishment, in Great Malvern, wanted a network whose outputs were all positive and added up to 1, like probabilities. He used a formula much older than neural networks, exponentiate each score and divide by the total, and noticed that it keeps the scores in order and works like a smooth version of “winner-take-all”. “For this reason,” he wrote, “we like to refer to it as soft max.”</p>
+          <p>He was cheerful about what he was building, too: “The resulting ‘network’ may be rather odd, and not very ‘neural’, but this is engineering, not biology.” Thirty-odd years later, his soft max sits at the end of many networks that pick between several answers, including the ones that pick a chatbot's next word.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/softmax/toy.js";
+</script>
