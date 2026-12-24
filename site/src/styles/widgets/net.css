@@ -273,7 +273,7 @@ html.instructor .net-editor .row { grid-template-columns: 170px minmax(0, 1fr) 7
 .init-gap { font-size: 14.5px; margin-top: 8px; color: var(--ink); }
 .init-gap b { font: 700 15px var(--mono); color: var(--purple); }
 .init-gap .sep { color: var(--ink-soft); }
-#twin-gap[data-twins="true"] { color: var(--orange-lg); box-shadow: inset 0 -3px 0 var(--warm); }
+#twin-gap[data-twins="true"] { color: var(--purple); box-shadow: inset 0 -4px 0 var(--warm); }  /* purple type: orange on cream is 3.5:1 */
 .init-what { font-size: 14.5px; line-height: 1.5; }
 .init-what b { color: var(--purple); }
 #edit-box .net-editor { margin-top: 6px; }

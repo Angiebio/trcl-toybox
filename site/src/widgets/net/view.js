@@ -2,7 +2,8 @@
 // v0.2 · 23DEC2026 · Flame Johnson
 //   v0.2 (batch 2: Toys 2.7 and 5.5): `hideValues` (layers whose circles stay unnumbered, for a crowded
 //   column like Toy 5.5's eight helpers; screen readers still hear every value); a switched-off neuron
-//   says so to screen readers, and draws no number, only its dashed rim and sand fill.
+//   says so to screen readers, and draws no number, only its dashed rim and sand fill; lines and
+//   neurons that aren't buttons are labelled images (role img), so their labels are allowed.
 //
 // Practical: createNet(svg, opts) draws nodes in columns and the edges between them, then
 // draw(state) paints numbers onto them. It knows nothing about any one toy:
@@ -158,7 +159,10 @@ export function createNet(svg, opts) {
           if (pickable(pick)) {
             wireUp(g, pick);
             knobHit.addEventListener("click", () => onPick(pick, "pointer"));
-          } else { g.classList.add("fixed"); lg.classList.add("fixed"); }
+          } else {
+            // not a button, but still labelled: an image role makes its label allowed (axe: aria-prohibited-attr)
+            g.classList.add("fixed"); lg.classList.add("fixed"); g.setAttribute("role", "img");
+          }
           edges.push(e);
         }
       }
@@ -198,7 +202,7 @@ export function createNet(svg, opts) {
       const blame = el("text", { class: "blame", x, y: under + (moodT ? 32 : 16) + (kind === "output" && face && !moodT ? 1 : 0), "text-anchor": "middle" }, g);
       const n = { pick, g, halo, body, img, val, name, moodT, blame, kind, nm };
       if (pickable(pick)) wireUp(g, pick);
-      else g.classList.add("fixed");
+      else { g.classList.add("fixed"); g.setAttribute("role", "img"); }
       return n;
     }));
   }
