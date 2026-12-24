@@ -1,0 +1,340 @@
+---
+// feature-maps.astro · Toy 9.5, "What the Filters Saw": a small trained network, opened up, and a
+// test that can fool you.
+// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+//   v0.2 (GPT's review, reviews/feature-maps-v1/): accuracies rounded; the untrained network shows
+//   maps aren't the test; covers make unfamiliar patterns; the sweep is cover positions; brightness
+//   isn't influence; the 8 "might look like" a 6; the robust count is for paper covers. Gemini's review:
+//   zero on blank paper is the weighted sum plus the bias; the scoring layer named; signs in the filter's
+//   squares; the two-player line doesn't spoil the guess; per-picture brightness said.
+//
+// Practical: the nine-part page from BUILDING-A-TOY.md around the pixel widget: the goal pictured
+// (a digit, one filter's map, a covered digit), Siggy's tour, the digit and six maps and the answer,
+// the picker (strangers' digits, misreads, your drawing), one filter up close with its favorite
+// spots, the cover and the sweep, the same network before its lessons, the shares, the three-part
+// challenge, what just happened, the science below, inside.js and cnn.js, and Rummage's 2013
+// story. The network was trained offline (tools/train-feature-maps.py); every claim below is
+// checked as the page builds, from the same files the bench uses, and the build fails if one
+// stops holding.
+//
+// Philosophical: the most interesting thing inside a network is how easily we read our own
+// stories into it. This page shows the pictures, and the checks that keep the stories honest.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import { STEPS, STAR } from "../toys/feature-maps/steps.js";
+import { NET, BLANK, FACTS, SCORE, FILTERS, EXAMPLES, MISREADS, FAVORITES, examplesOf, coverTests, svgSquares } from "../toys/feature-maps/world.js";
+import { GOAL } from "../toys/feature-maps/guide.js";
+import { PARTS } from "../toys/feature-maps/rules.js";
+import { COVER, cover, mapOf } from "../toys/feature-maps/inside.js";
+import { look } from "../widgets/pixels/cnn.js";
+import insideSrc from "../toys/feature-maps/inside.js?raw";
+import cnnSrc from "../widgets/pixels/cnn.js?raw";
+import "../styles/widgets/pixels.css";
+import "../styles/widgets/conv.css";
+import "../styles/widgets/feature-maps.css";
+
+// ---------- the claims the page makes, checked as it builds ----------
+const fail = (what: string) => { throw new Error(`WIRING FAILURE: feature-maps.astro says ${what}, and the network disagrees`); };
+if (FACTS.model.parameters !== FILTERS * 9 + FILTERS + 10 * FILTERS * 81 + 10 || FILTERS !== 6) fail("six filters and 4,930 numbers");
+const w = Array.from(NET.F.subarray(STAR * 9, STAR * 9 + 9));
+if (!(w[0] + w[1] + w[2] > 1 && w[6] + w[7] + w[8] < -1)) fail(`filter ${STAR + 1} is ink above, paper below`);
+const kinds = [...new Set(FAVORITES[STAR].map((f) => f.digit))];
+if (kinds.length < 4) fail(`filter ${STAR + 1}'s favorite spots are in many different digits`);
+if (!Array.from(BLANK.fb).every((b) => b === 0)) fail("the untrained filters add up to exactly 0 on blank paper");
+if (!(SCORE.blank.right / SCORE.blank.n < 0.2 && SCORE.test.right / SCORE.test.n > 0.95)) fail("trained it reads over 95% right, untrained under 20%");
+const tests = (e: { img: Float64Array; digit: number }) => coverTests(e.img, e.digit);
+const flipsOf = (e: any) => tests(e).filter((t) => t.paper !== e.digit).length;
+const step = (id: string) => STEPS.find((s) => s.id === id)!;
+const at = (d: number[]) => examplesOf(d[0])[d[1]];
+if (flipsOf(at(step("cover").set.digit as number[])) < 10) fail("the cover step's digit has plenty of spots that change its answer");
+if (tests(at(step("fill").set.digit as number[])).filter((t) => t.paper !== t.ink).length < 10) fail("the paper-or-ink step's 8 has plenty of spots where the fills disagree");
+const fixable = MISREADS.filter((m) => tests(m).some((t) => t.paper === m.digit || t.ink === m.digit)).length;
+if (fixable !== MISREADS.length) fail("every misread on the bench has a cover that fixes it");
+const robust = EXAMPLES.filter((e) => flipsOf(e) === 0).length;
+if (robust < 1 || robust > EXAMPLES.length - 10) fail("some digits can't be flipped by any one paper cover, and most can");
+const codeLines = insideSrc.trimEnd().split("\n").length, cnnLines = cnnSrc.trimEnd().split("\n").length;
+
+// ---------- the goal card: a 9, one filter map of it, and the same 9 under a cover that changes the answer ----------
+const g = at(step("cover").set.digit as number[]);
+const gseen = look(NET, g.img);
+const gflip = tests(g).find((t) => t.paper !== g.digit)!;
+const gcov = cover(g.img, gflip.r, gflip.c, 0);
+const gmap = mapOf(NET, gseen, STAR).flat();
+const gtop = Math.max(...gmap);
+// (the squares are drawn by world.js svgSquares: kept out of here, where Astro's scanner misreads a division as a regex)
+const squares = svgSquares;
+---
+<ToyShell slug="feature-maps"
+  goal={GOAL}
+  lead="In a network that sees, each filter makes a map of where its little pattern shows up (Toy 9.1). This one learned to read handwritten digits, and here it is opened up: its six maps for any digit, what each filter lights up for most, and a test people use to ask what an answer depends on: cover part of the picture and watch. Press Start."
+  together="Playing together? One of you points to a spot on the digit; the other predicts whether covering it will change the answer. Then tap it to check, and swap."
+  description="A free toy about looking inside a trained convolutional network: see six filters' feature maps for real handwritten digits, run an occlusion test, and compare with the same network before training.">
+  <div slot="goal" class="goal-card label fm-goal" aria-label={`The goal, pictured: a stranger's ${g.digit}, filter ${STAR + 1}'s map of it, and the same ${g.digit} with a 4-by-4 paper cover, which it then reads as ${gflip.paper}.`}>
+    <div class="goal-group"><b>THE GOAL: LOOK INSIDE, THEN TEST IT</b>
+      <div class="fm-goal-pics">
+        <figure><svg viewBox="0 0 20 20" aria-hidden="true" shape-rendering="crispEdges">{squares(g.img, 20).map((p) => p.d && <path d={p.d} fill-opacity={p.o} />)}</svg><figcaption>a {g.digit}</figcaption></figure>
+        <figure><svg viewBox="0 0 18 18" aria-hidden="true" shape-rendering="crispEdges">{squares(gmap, 18, gtop).map((p) => p.d && <path d={p.d} fill-opacity={p.o} />)}</svg><figcaption>filter {STAR + 1}'s map</figcaption></figure>
+        <figure><svg viewBox="0 0 20 20" aria-hidden="true" shape-rendering="crispEdges">{squares(gcov, 20).map((p) => p.d && <path d={p.d} fill-opacity={p.o} />)}<rect x={gflip.c} y={gflip.r} width={COVER} height={COVER} class="fm-goal-cover" /></svg><figcaption>covered: reads {gflip.paper}</figcaption></figure>
+      </div>
+    </div>
+    <p class="fm-goal-note">The map lights up where filter {STAR + 1}'s pattern matches. One small cover, and the {g.digit} reads as a {gflip.paper}. Did that spot matter, or does the covered picture just look strange?</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig fm-stage">
+          <div class="fm-row">
+            <div class="fm-cell">
+              <span class="k"><b>The digit</b> · <span id="digit-cap">a stranger's 3</span></span>
+              <canvas id="digit" class="px-view fm-digit" width="240" height="240" tabindex="0" role="img" aria-label="The digit. Tap to put a 4-by-4 cover on it, or use the arrow keys and Enter." aria-describedby="digit-help"></canvas>
+            </div>
+            <span class="cv-arrow fm-arrow" aria-hidden="true">→</span>
+            <div class="fm-cell">
+              <span class="k"><b>Six maps</b> · <span id="maps-cap">trained</span></span>
+              <div class="fm-maps" role="group" aria-label="The six filters' maps; pick one to see its filter">
+                {[...Array(FILTERS).keys()].map((k) => (
+                  <button type="button" class="fm-map" aria-pressed="false" aria-label={`Filter ${k + 1}'s map`}><canvas data-map width="72" height="72"></canvas><span>{k + 1}</span></button>
+                ))}
+              </div>
+            </div>
+            <div class="fm-answer">
+              <span class="k">It reads</span>
+              <strong id="answer">3</strong>
+              <span class="fm-answer-note" id="answer-note"></span>
+            </div>
+          </div>
+          <figcaption class="cv-foot">
+            <a class="k" href="#try">Found<span class="sr"> (the challenge's rules are under Try this)</span>:</a>
+            {PARTS.map((p) => <span class="cv-chip" data-part={p.key} data-name={p.name} role="img">{p.name}<i aria-hidden="true"></i></span>)}
+            <b id="goal-count">0 of {PARTS.length}</b>
+            <p class="cv-legend">Maps: deeper purple, a bigger response, on one scale for this picture (which responses matter most to the answer is another question). Outlined map: the filter shown up close. Orange square on the digit: the cover.</p>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+        <p class="sr" id="digit-help">With the digit focused: arrow keys move the cover's spot, Enter or Space puts the cover down or lifts it, Escape lifts it.</p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="bars">
+            <legend>Its vote <span>· a share for each digit, adding to 100%: a score, not a promise</span></legend>
+            <div id="bars" class="fm-bars"></div>
+          </fieldset>
+
+          <fieldset class="group" data-group="pick">
+            <legend>The digit <span>· strangers' handwriting, or yours</span></legend>
+            <div class="fm-picker" role="group" aria-label="Pick a stranger's digit">
+              {[...Array(10).keys()].map((d) => <button type="button" data-digit={d} aria-pressed="false" aria-label={`A stranger's ${d}`}>{d}</button>)}
+            </div>
+            <p class="fm-pickrow">
+              <button class="btn cv-btn" type="button" id="another">Another one</button>
+              <button class="btn cv-btn" type="button" id="pick-misread" aria-pressed="false">One it gets wrong</button>
+              <button class="btn cv-btn" type="button" id="pick-draw" aria-pressed="false">Draw my own</button>
+            </p>
+            <div id="drawbox" class="fm-drawbox" hidden>
+              <div class="fm-padwrap"><canvas id="pad" class="px-pad" width="320" height="320" role="application" aria-roledescription="drawing pad" aria-label="Drawing pad, 32 by 32 squares. Draw one digit, big." aria-describedby="pad-help"></canvas></div>
+              <div class="cv-tools" role="group" aria-label="Drawing tools">
+                <span class="acts">
+                  <label><input type="radio" name="tool" value="pen" data-tool checked /><span>Pen</span></label>
+                  <label><input type="radio" name="tool" value="eraser" data-tool /><span>Eraser</span></label>
+                </span>
+                <button class="btn cv-btn" type="button" id="clear">Clear</button>
+              </div>
+              <p class="cv-note">Your drawing is sized the way the training digits were (Toy 1.9's steps), then shrunk to 16 by 16 and framed. The network doesn't know which digit you meant, so a drawing can't earn the first two parts of the challenge.</p>
+              <p class="sr" id="pad-help">To draw with the keyboard: arrow keys move the pen, Shift with an arrow moves four squares, Space or Enter puts the pen down or lifts it, Escape lifts it.</p>
+            </div>
+          </fieldset>
+
+          <fieldset class="group" data-group="filter">
+            <legend>Filter <span id="filter-num">5</span> up close <span>· its nine numbers, and its favorite spots</span></legend>
+            <div class="fm-filters" role="group" aria-label="Pick a filter">
+              {[...Array(FILTERS).keys()].map((k) => <button type="button" data-filter={k} aria-pressed="false">{k + 1}</button>)}
+            </div>
+            <div class="fm-filterrow">
+              <canvas id="weights" width="132" height="132" role="img" aria-label="The filter's nine numbers"></canvas>
+              <p class="cv-note">Orange squares are plus: ink there raises the map. Purple squares are minus: ink there lowers it. The map is the sum, plus a small bias, with negatives set to 0.</p>
+            </div>
+            <p class="k" style="margin-top:10px">Favorite spots in the lessons</p>
+            <div class="fm-favs" id="favorites"></div>
+            <p class="cv-note" id="fav-note"></p>
+          </fieldset>
+
+          <fieldset class="group" data-group="cover">
+            <legend>The cover <span>· {COVER} by {COVER} squares; tap the digit</span></legend>
+            <div class="fm-coverrow">
+              <span class="acts" role="radiogroup" aria-label="Cover with">
+                <label><input type="radio" name="fill" value="paper" checked /><span>Paper</span></label>
+                <label><input type="radio" name="fill" value="ink" /><span>Ink</span></label>
+              </span>
+              <button class="btn cv-btn" type="button" id="uncover">Remove the cover</button>
+              <label class="fm-switch"><input type="checkbox" id="sweep-on" /> Sweep every spot</label>
+            </div>
+            <p class="fm-read" id="cover-read" aria-live="polite"></p>
+            <div id="sweepbox" class="fm-sweepbox" hidden>
+              <canvas id="sweep" width="140" height="140" role="img" aria-label="The sweep: how much the right answer's share fell with the cover at each spot"></canvas>
+              <p class="cv-note" id="sweep-note"></p>
+            </div>
+          </fieldset>
+
+          <fieldset class="group" data-group="before">
+            <legend>Which network <span>· the same one, before or after its lessons</span></legend>
+            <span class="acts" role="radiogroup" aria-label="Which network">
+              <label><input type="radio" name="net" value="trained" checked /><span>Trained</span></label>
+              <label><input type="radio" name="net" value="blank" /><span>Before its lessons</span></label>
+            </span>
+            <p class="cv-note" id="net-note"></p>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Three covers, <em>three surprises.</em></h2>
+        <p class="lead">Put covers on the digit yourself, on the trained network. Each part is checked the moment you place a cover. Of the {EXAMPLES.length} strangers' digits it reads right, {robust} keep their answer wherever you put a paper cover, so if one won't budge, try ink or another digit; “One it gets wrong” gives you the misreads.</p>
+        <div class="cv-rows" role="list">
+          {PARTS.map((p) => (
+            <div class="cv-row" role="listitem" data-part-row={p.key}>
+              <div>
+                <p class="name">{p.name}</p>
+                <p class="needs">{p.needs[0].toUpperCase() + p.needs.slice(1)}.</p>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Find a filter that's bright on the inside edges of a 0's loop, and check its favorite spots. Is it a "loop finder"?</li>
+          <li>Run the sweep on a 1 and on an 8. Which one depends on more of its picture?</li>
+          <li>Pick one it gets wrong and turn on the sweep. Which cover positions raise the right digit's share most (the cool ones)? Does putting the cover there fix the answer, and would you still call the covered picture that digit?</li>
+          <li>Switch to Before its lessons and run the sweep. Does that sweep mean anything?</li>
+          <li>Before reading your drawing, the bench centers it and stretches it to the training digits' size (Toy 1.9's steps). Draw a digit small and off to one side: what might go wrong without that step, for a network like this one (Toy 9.4)?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You opened a network, and tested what you saw.</h2>
+        <p style="margin-top:14px">Each of the six filters is nine numbers. Slid over the digit, each made a map that's bright where its little pattern matches: filter {STAR + 1}, ink above and paper below, lights up along the bottoms of strokes. The maps are real and easy to read into. But filter {STAR + 1}'s favorite spots turned up in {kinds.length} different digits, so it finds a small stroke pattern, not a digit; and even “bottom-edge finder” is our shorthand for its strongest matches, not every place it fires. After the maps, a scoring layer of {(10 * 486 + 10).toLocaleString("en-US")} learned numbers, most of the network, weighs all six maps to vote.</p>
+        <p>Covering part of the digit is a test of what the answer depends on, and it's a useful one. It's also easy to over-read. A cover can hurt or help, and paper and ink can give different answers. A square of solid ink or a sudden gap makes patterns unlike the handwriting the network practiced on, and sometimes a cover honestly turns one digit into another. So a big drop says “something changed here”, not “here is the reason”.</p>
+        <p>And the network before its lessons made maps that follow the ink just as well, because blank paper is all zeros and its biases started at zero, so every spot away from the ink works out to zero. It read only {SCORE.blank.pct}% of the strangers' digits right. Even a network that learned nothing makes convincing maps; to see whether training helped, you count how often each reads new handwriting right. Pictures from inside a network can't do that job alone.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a filter's nine numbers</td><td>W (3 × 3)</td><td>a convolutional filter (kernel)</td></tr>
+            <tr><td>a map</td><td>ReLU(x ⋆ W + b)</td><td>a feature map (activation map)</td></tr>
+            <tr><td>favorite spots</td><td></td><td>top-activating dataset examples</td></tr>
+            <tr><td>the cover, and the sweep</td><td></td><td>occlusion sensitivity</td></tr>
+            <tr><td>paper or ink</td><td></td><td>the baseline (replacement value)</td></tr>
+            <tr><td>its vote</td><td>softmax</td><td>softmax outputs: probabilities in form; how far to trust them (calibration) is checked separately</td></tr>
+            <tr><td>the network before its lessons</td><td></td><td>a model-parameter randomization test</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the numbers and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the details behind it.</p>
+        <details class="deep">
+          <summary>The network, exactly</summary>
+          <p>The same kind of network Toy 9.4 trains in your browser, with six filters instead of four: a 20-by-20 picture (16 by 16 gray squares, each the share of ink in a 2-by-2 patch of UCI's 32-by-32 scans, framed by 2 squares of paper); six 3-by-3 filters making six 18-by-18 maps; ReLU; 2-by-2 max pooling down to 9 by 9; a fully connected scoring layer giving each digit a score from all 486 pooled numbers; softmax. {FACTS.model.parameters.toLocaleString("en-US")} numbers in all.</p>
+          <p>It was trained offline, in numpy, on all {SCORE.train.n.toLocaleString("en-US")} training digits by 30 writers (Adam, the step size shrinking from 0.01 to 0.0005, {FACTS.model.steps.toLocaleString("en-US")} steps of {FACTS.model.batch} digits). The number of steps was chosen on a validation slice of those same writers (2,000, 4,000 or 8,000; the fewest within 0.3 points of the best), then it was trained again on everything. The {SCORE.test.n.toLocaleString("en-US")} digits by 13 other writers were scored once, at the end: {SCORE.test.right.toLocaleString("en-US")} right, {SCORE.test.pct}%. The weights are rounded to five decimals, and the page's JavaScript gives the same answers as Python's on 120 of those strangers' digits (a test checks every share to six decimals).</p>
+        </details>
+        <details class="deep">
+          <summary>What a map is, and what it isn't</summary>
+          <p>A map is arithmetic: at each spot, nine squares times nine numbers, added up, plus a bias, with negatives set to 0. It shows where a filter's pattern matched strongly. It doesn't show what the filter is “for”. Patrice Simard and colleagues, describing the first-layer filters of a digit-reading network in 2003, chose their words carefully: after training they “look like edge, ink, or intersection detectors”. Look like.</p>
+          <p>In big networks the picture gets harder. Chris Olah, Alexander Mordvintsev and Ludwig Schubert found units that respond to “strange mixtures of ideas” (one to two kinds of animal faces and to car bodies) and concluded that “neurons are not necessarily the right semantic units for understanding neural nets.” A later Distill essay calls such units “polysemantic neurons” that “respond to multiple unrelated inputs.” Six 3-by-3 filters on digits are far simpler, and the lesson still carries: a filter's job doesn't have to match one word of ours.</p>
+        </details>
+        <details class="deep">
+          <summary>Favorite spots</summary>
+          <p>A filter's favorite spots here are its eight highest map squares across all {SCORE.train.n.toLocaleString("en-US")} training digits, one per picture. Olah and colleagues call this kind of evidence dataset examples, and note its strength and its weakness: real examples show the variety a feature responds to, but “it's entirely possible for genuine examples to still mislead us by only showing us one “facet” of what a feature represents.” Eight spots are a small window. Several filters here max out on many different pictures at once (any patch with full ink under every plus number and none under the minus ones gives the highest possible value), so which eight you see is partly a matter of ties.</p>
+        </details>
+        <details class="deep">
+          <summary>Covering parts of a picture</summary>
+          <p>Matthew Zeiler and Rob Fergus ran this test on a big photo network, sliding a gray square over each picture and “monitoring the output of the classifier.” They called it a sensitivity analysis. In one of their examples, covering a Pomeranian's face, but not the ball beside it, changed the answer to “tennis ball”. In another, the strongest single feature map fired on text on a car, while the answer depended most on the wheel: a bright map and an important part aren't the same thing.</p>
+          <p>Later work found the catch. Sara Hooker and colleagues pointed out that pictures with parts removed “come from a different distribution” than the training pictures, so “it is unclear whether degradation in performance is due to the introduction of artifacts outside of the original training distribution or because we actually removed information.” Ruth Fong and Andrea Vedaldi showed that “the meaning of an explanation depends on the meaning of the changes applied to the input”: paper and ink are different changes. And Connor Shorten and Taghi Khoshgoftaar note that if the top part of an 8 is cropped out, “it is not any different from a '6'.” A cover can make the right answer change for good reason. On this bench, {EXAMPLES.length - robust} of the {EXAMPLES.length} strangers' digits it reads right change their answer under some single paper cover; {robust} keep it wherever the paper cover goes.</p>
+          <p>Cynthia Rudin's warning fits every map on this page: knowing where a network “is looking within the image does not tell the user what it is doing with that part of the image.”</p>
+        </details>
+        <details class="deep">
+          <summary>The same network, before its lessons</summary>
+          <p>Julius Adebayo and colleagues proposed a simple sanity check for pictures that claim to explain a network: make the same picture for “a randomly initialized untrained network of the same architecture”, and see whether it looks different. Some popular methods made nearly the same pictures either way, and the authors warned that “visual inspection is a poor guide in judging whether an explanation is sensitive to the underlying model and data.” They tested saliency maps, not feature maps or occlusion, but the check works the same way here.</p>
+          <p>This toy's untrained network is the trained one's real starting point: the same random numbers its lessons began from, before any training. Blank paper is all zeros and its filter biases start at exactly 0, so every spot away from the ink works out to 0 (nine zeros times anything, plus 0): its maps can only light up near ink, and so they follow the digit's shape whatever its nine numbers are. (The maps are also drawn on a scale set by each picture's own brightest square, which hides how weak or strong the raw responses are.) It reads {SCORE.blank.right} of the {SCORE.blank.n.toLocaleString("en-US")} strangers' digits right ({SCORE.blank.pct}%; guessing would average 10%). The answers tell the networks apart; the maps alone barely do.</p>
+        </details>
+        <details class="deep">
+          <summary>What this toy doesn't show</summary>
+          <p>It's one small network with one layer of filters, trained on tidy, centered digits. Big networks stack many layers, and what a deep layer's units respond to is much harder to see and to name. Occlusion here uses one cover size and two fills; other sizes and other fills (gray, blur, noise) can give different maps, and none is the “true” one. The favorite spots come from the training digits; another dataset would give other favorites. And the challenge's surprises (a cover that helps, two fills that disagree) are facts about this network on these digits, not laws.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Visualizing the features of a trained network is §9.5.1; ZFNet, the network Zeiler and Fergus built this way, is §9.4.2. (The 1st edition numbers these differently.)</li>
+            <li>Matthew D. Zeiler and Rob Fergus, “Visualizing and understanding convolutional networks,” ECCV 2014, <a href="https://doi.org/10.1007/978-3-319-10590-1_53">doi:10.1007/978-3-319-10590-1_53</a> (<a href="https://arxiv.org/abs/1311.2901">arXiv:1311.2901</a>).</li>
+            <li>Chris Olah, Alexander Mordvintsev and Ludwig Schubert, “Feature Visualization,” <i>Distill</i> (2017), <a href="https://doi.org/10.23915/distill.00007">doi:10.23915/distill.00007</a>.</li>
+            <li>Chris Olah, Nick Cammarata, Ludwig Schubert, Gabriel Goh, Michael Petrov and Shan Carter, “Zoom In: An introduction to circuits,” <i>Distill</i> (2020), <a href="https://doi.org/10.23915/distill.00024.001">doi:10.23915/distill.00024.001</a>.</li>
+            <li>Julius Adebayo, Justin Gilmer, Michael Muelly, Ian Goodfellow, Moritz Hardt and Been Kim, “Sanity checks for saliency maps,” NeurIPS 2018, <a href="https://arxiv.org/abs/1810.03292">arXiv:1810.03292</a>.</li>
+            <li>Sara Hooker, Dumitru Erhan, Pieter-Jan Kindermans and Been Kim, “A benchmark for interpretability methods in deep neural networks,” NeurIPS 2019, <a href="https://arxiv.org/abs/1806.10758">arXiv:1806.10758</a>.</li>
+            <li>Ruth C. Fong and Andrea Vedaldi, “Interpretable explanations of black boxes by meaningful perturbation,” ICCV 2017, <a href="https://doi.org/10.1109/ICCV.2017.371">doi:10.1109/ICCV.2017.371</a>.</li>
+            <li>Cynthia Rudin, “Stop explaining black box machine learning models for high stakes decisions and use interpretable models instead,” <i>Nature Machine Intelligence</i> 1 (2019): 206–215, <a href="https://doi.org/10.1038/s42256-019-0048-x">doi:10.1038/s42256-019-0048-x</a>.</li>
+            <li>Patrice Y. Simard, Dave Steinkraus and John C. Platt, “Best practices for convolutional neural networks applied to visual document analysis,” ICDAR 2003, <a href="https://doi.org/10.1109/ICDAR.2003.1227801">doi:10.1109/ICDAR.2003.1227801</a>.</li>
+            <li>Connor Shorten and Taghi M. Khoshgoftaar, “A survey on Image Data Augmentation for Deep Learning,” <i>Journal of Big Data</i> 6 (2019): 60, <a href="https://doi.org/10.1186/s40537-019-0197-0">doi:10.1186/s40537-019-0197-0</a>.</li>
+            <li>E. Alpaydin and C. Kaynak, Optical Recognition of Handwritten Digits (UCI Machine Learning Repository, 1998), <a href="https://doi.org/10.24432/C50P49">doi:10.24432/C50P49</a>, CC BY 4.0.</li>
+            <li>The fact packet behind this page: <a href="https://github.com/Angiebio/trcl-toybox/blob/main/research/toy-9.4-9.5-facts.md">research/toy-9.4-9.5-facts.md</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Opening it up, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs to load the network, read one map, cover part of a digit and sweep the cover, then the network itself ({cnnLines} lines, shared with Toy 9.4). Plain JavaScript, no library. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the cover and the sweep (inside.js)</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="inside.js, the code the toy runs"><code>{insideSrc}</code></pre>
+            <figcaption><b>Fig. 1.</b> <code>inside.js</code>, imported into this page from the same file the bench uses. The trained numbers are in <code>net-weights.json</code>, made by <code>tools/train-feature-maps.py</code>.</figcaption>
+          </figure>
+        </details>
+        <details class="deep">
+          <summary>Show the network (cnn.js)</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="cnn.js, the network"><code>{cnnSrc}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>widgets/pixels/cnn.js</code>: filters, ReLU, pooling, the scoring layer. This page uses its <code>look</code> only; Toy 9.4 also uses its learning.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 2013</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">They looked inside, and fixed it.</h2>
+          <p style="margin-top:8px">In 2012 a network called AlexNet won the ImageNet challenge, a big contest in naming what's in photos. The next year, Matthew Zeiler and Rob Fergus looked inside it, layer by layer. What they saw in its first layers bothered them: “The first layer filters are a mix of extremely high and low frequency information, with little coverage of the mid frequencies,” and the second layer showed “aliasing artifacts caused by the large stride 4.”</p>
+          <p>So they changed it: smaller first filters (7 by 7 instead of 11 by 11) and smaller steps (2 instead of 4). The new network kept more detail in its early layers and named photos better. In the 2013 challenge, the winning classification entry, Clarifai, entered by Matthew Zeiler, had its architecture chosen, in the organizers' words, “using the visualization technique of (Zeiler and Fergus, 2013).”</p>
+          <p>Rummage likes this story because it's how he fixes engines: you don't trust the sound of it, you open it up and look. Then you test what you think you saw.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/feature-maps/toy.js";
+</script>
