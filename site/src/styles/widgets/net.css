@@ -1,5 +1,5 @@
 /* toybox.therealcat.ai · src/styles/widgets/net.css
-   v0.1 · 23DEC2026 · Flame Johnson
+   v0.2 · 23DEC2026 · Flame Johnson (v0.2: Toys 2.7 init and 5.5 dropout, at the end)
 
    Practical: the net widget (src/widgets/net/view.js) and the pages built on it: Toy 1.7 (layers)
    and Toy 2.2 (backprop). Import it from any page that uses the widget. It leans on global.css's
@@ -246,3 +246,60 @@ html.instructor .net-editor .row { grid-template-columns: 170px minmax(0, 1fr) 7
   .net .edge .wire, .net .node .halo, .net .node .body { transition: none !important; }
   .net .edge.flowing .flow { animation: none; opacity: 0; }
 }
+
+/* ---------- Toy 2.7: Don't Start as Twins ---------- */
+.init-goal__catch { margin-top: 6px; font: 650 15px/1.4 var(--sans); color: var(--purple); max-width: 16rem; }
+.init-on { margin-top: 2px; text-align: center; }
+.init-on b { font-family: var(--sans); }
+.init-foot { gap: 6px 12px; }
+.init-things { display: flex; gap: 6px; flex-wrap: wrap; }
+.init-thing { position: relative; display: grid; justify-items: center; gap: 0; width: 58px; padding: 3px 2px 2px; border: 1.5px solid transparent; background: none; cursor: pointer; }
+.init-thing img { width: 40px; height: 40px; }
+.init-foot .init-thing b { font: 700 13.5px var(--mono); color: var(--purple); margin: 0; }
+.init-thing[aria-pressed="true"] { border-color: var(--purple); background: #fff; }
+.init-thing i { position: absolute; right: 1px; top: 1px; width: 17px; height: 17px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink-soft); font: 900 11px/14px var(--sans); text-align: center; font-style: normal; }
+.init-thing[data-right="true"] i { border-color: var(--green-lg); color: var(--green-ink); }
+.init-thing[data-right="true"] i::after { content: "\2713"; }
+.init-thing[data-right="false"] i { border-color: var(--orange-lg); color: var(--orange-lg); }
+.init-thing[data-right="false"] i::after { content: "\2717"; }
+.init-count { margin-left: auto; display: grid; justify-items: end; gap: 0; }
+.init-foot .init-count > b { font: 850 19px/1.2 var(--sans); color: var(--purple); margin: 0; }
+.init-count .k { font-size: 12.5px; }
+.init-btns { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 4px; }
+.init-btns .btn { padding: 9px 15px; }
+.init-btns .chip { font: 700 14px var(--mono); color: var(--purple); background: #fff; border: 1.5px solid var(--purple); padding: 6px 10px; min-height: 36px; cursor: pointer; }
+.init-btns .chip:hover { background: var(--purple); color: #fff; }
+.init-hist { margin-top: 10px; }
+.init-gap { font-size: 14.5px; margin-top: 8px; color: var(--ink); }
+.init-gap b { font: 700 15px var(--mono); color: var(--purple); }
+.init-gap .sep { color: var(--ink-soft); }
+#twin-gap[data-twins="true"] { color: var(--orange-lg); box-shadow: inset 0 -3px 0 var(--warm); }
+.init-what { font-size: 14.5px; line-height: 1.5; }
+.init-what b { color: var(--purple); }
+#edit-box .net-editor { margin-top: 6px; }
+.prints, .blames { border-collapse: collapse; margin-top: 6px; width: 100%; max-width: 440px; font: 400 14px var(--mono); }
+.prints th, .prints td, .blames th, .blames td { padding: 4px 6px; text-align: center; border-bottom: 1px solid var(--hair); }
+.prints thead th img { width: 34px; height: 34px; margin: 0 auto; }
+.prints tbody th, .blames tbody th { text-align: left; font: 700 13px var(--sans); color: var(--purple); white-space: nowrap; }
+.prints td { font-weight: 700; color: var(--purple); background: color-mix(in srgb, var(--warm) calc(var(--k, 0) * 70%), #fff); }
+.blames thead th { font: 700 12px var(--mono); color: var(--purple); letter-spacing: .02em; }
+.blames td { color: var(--green-ink); font-weight: 700; font-size: 13px; }
+@media (max-width: 960px) {
+  .init-on { display: none; }
+  .init-thing { width: 48px; }
+  .init-thing img { width: 32px; height: 32px; }
+  .init-foot .init-thing b { font-size: 12.5px; }
+  .init-foot .init-count > b { font-size: 16px; }
+}
+@media (max-width: 560px) {
+  .init-things { gap: 2px; }
+  .init-thing { width: 44px; padding: 2px 1px; }
+  .init-thing img { width: 28px; height: 28px; }
+  .init-thing i { width: 14px; height: 14px; font-size: 9.5px; line-height: 11px; }
+  .prints, .blames { font-size: 12.5px; }
+  .prints th, .prints td, .blames th, .blames td { padding: 3px 3px; }
+  .prints thead th img { width: 28px; height: 28px; }
+  .blames td { font-size: 12px; }
+}
+html.instructor .init-gap, html.instructor .init-what { font-size: 18px; }
+html.instructor .prints, html.instructor .blames { font-size: 17px; max-width: 560px; }

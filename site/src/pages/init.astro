@@ -1,0 +1,278 @@
+---
+// init.astro · Toy 2.7, "Don't Start as Twins": how a network starts decides what training can do.
+// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md)
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the net widget. Toy 1.8's puzzle
+// (fun is wiggling or noise, but not both) on a 2-2-1 network that learns from all four things at
+// once. The tour starts it as twins (every pull the same), shows why twins stay twins, then tries
+// random starts that are just right, too small and too big, and Glorot's recipe. The challenge:
+// one nudge from twins, a whisper of a nudge, and twins made again by copying. Every count the
+// page prints comes from stats.json, which tests/init.test.js recomputes from the shown code.
+//
+// Philosophical: a network's starting numbers feel like a detail, the way a seed feels like a
+// detail. This page is for the moment a learner sees two helpers stuck as exact copies of each
+// other and understands that training only ever moves a network from where it began.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/net.css";
+import { STEPS, SAID } from "../toys/init/steps.js";
+import { THINGS, RATE, BATCH, SPREAD, TWIN_VALUE, PATIENCE, GLOROT, twins, judge } from "../toys/init/world.js";
+import { trainStep } from "../toys/init/init.js";
+import STATS from "../toys/init/stats.json";
+import initSrc from "../toys/init/init.js?raw";
+
+// All zeros: every helper says 0.5 to everything, so does Siggy, and the four misses cancel.
+const zero = trainStep(twins(0), THINGS, RATE);
+const zeroStill = [...zero.blame.blamePull.flat(2), ...zero.blame.blameMood.flat()].every((g) => g === 0);
+if (!zeroStill) throw new Error("WIRING FAILURE: the page says an all-zero start doesn't move at all here, and it does");
+const codeLines = initSrc.trimEnd().split("\n").length;
+const fun = THINGS.filter((t) => t.want === 1), dull = THINGS.filter((t) => t.want === 0);
+const n = (v: number) => v.toLocaleString("en-US");
+const row = (s: number) => STATS.spreads.find((r: { spread: number }) => r.spread === s)!;
+---
+<ToyShell slug="init"
+  goal="choose how Siggy's little network starts, so that training can teach her two helpers different jobs and she gets all four things right."
+  lead="Start every number the same and the helpers stay identical twins, however long they train. Start them at random and they can grow apart. Start them too big, and they often get stuck. Choosing those first numbers is called weight initialization, and the puzzle is Toy 1.8's: a thing is fun if it wiggles or makes noise, but not both."
+  together="Playing together? One of you picks a start and predicts how many of the four it will get; the other presses Train."
+  description="A free toy about weight initialization: start a small network's numbers as twins and its helpers never learn different jobs; start them at random and they can. With Siggy the lab kitten and Toy 1.8's puzzle.">
+  <div slot="goal" class="goal-card label init-goal" aria-label="The goal: Siggy should call the feather wand and the paper bag fun, and the sock and the robot vacuum not fun. The catch: every pull starts at the same number.">
+    <div class="goal-group"><b>FUN: ONE OR THE OTHER</b>
+      <div class="goal-pics">{fun.map((t) => <figure><img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt="" /><figcaption>{t.key}</figcaption></figure>)}</div>
+    </div>
+    <div class="goal-group"><b>NOT FUN: NEITHER, OR BOTH</b>
+      <div class="goal-pics">{dull.map((t) => <figure><img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt="" /><figcaption>{t.key}</figcaption></figure>)}</div>
+    </div>
+    <div class="goal-group"><b>THE CATCH</b>
+      <p class="init-goal__catch">Her two helpers start as twins.</p>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig net-stage init-stage">
+          <svg id="net" role="group" aria-label="The network: two clues, wiggle and noise, feed two helpers, which feed Siggy. Each line and circle is a button."></svg>
+          <p class="init-on k" aria-live="off">On the network: <b id="thing-now">the feather wand</b></p>
+          <figcaption class="net-foot init-foot">
+            <span class="init-things" role="group" aria-label="Siggy's answers for the four things">
+              {THINGS.map((t) => (
+                <button type="button" class="init-thing" data-thing={t.key} aria-pressed="false">
+                  <img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt="" />
+                  <b data-score>…</b><i aria-hidden="true"></i>
+                </button>
+              ))}
+            </span>
+            <span class="init-count"><b id="right-count">0 of 4 right</b><span class="k">steps <b id="step-count">0</b></span></span>
+            <span class="tracker" data-group="edit" role="group" aria-label="The challenge, part by part">
+              <span class="tk" data-part="one" data-name="One number" aria-label="One number: not yet"><span>1 number</span><i aria-hidden="true"></i></span>
+              <span class="tk" data-part="whisper" data-name="A whisper of a nudge" aria-label="A whisper of a nudge: not yet"><span>≤ 0.05</span><i aria-hidden="true"></i></span>
+              <span class="tk" data-part="again" data-name="Twins again" aria-label="Twins again: not yet"><span>twins again</span><i aria-hidden="true"></i></span>
+              <b id="tracker-count">0 of 3</b>
+            </span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+        <div class="controls">
+          <fieldset class="group" data-group="start">
+            <legend>Start <span>· how the pulls begin; every mood starts at 0</span></legend>
+            <div class="acts" role="radiogroup" aria-label="Kind of start">
+              <label data-group="value"><input type="radio" name="start" value="twins" /><span>Twins</span></label>
+              <label data-group="random"><input type="radio" name="start" value="random" /><span>Random</span></label>
+              <label data-group="glorot"><input type="radio" name="start" value="glorot" /><span>Glorot's spreads</span></label>
+            </div>
+            <div class="row" id="value-row">
+              <label for="value">Every pull</label>
+              <input id="value" type="range" min={TWIN_VALUE.min} max={TWIN_VALUE.max} step={TWIN_VALUE.step} value="0.5" />
+              <output id="value-out" for="value">0.5</output>
+            </div>
+            <div class="row" id="spread-row">
+              <label for="spread">Spread</label>
+              <input id="spread" type="range" min={SPREAD.min} max={SPREAD.max} step={SPREAD.step} value="1" />
+              <output id="spread-out" for="spread">1.0</output>
+            </div>
+            <p class="init-gap" id="glorot-line">Glorot's spreads: {GLOROT[0].toFixed(2)} for the helpers' pulls, {GLOROT[1].toFixed(2)} for Siggy's.</p>
+            <p class="init-btns" id="roll-row"><button class="btn" id="roll" type="button">Roll new random numbers</button> <span class="k" id="dice-no"></span></p>
+          </fieldset>
+          <fieldset class="group" data-group="train">
+            <legend>Train <span>· from all four things at once, learning rate {RATE}</span></legend>
+            <p class="init-btns">
+              <button class="btn orange" id="train" type="button">Train {n(BATCH)} steps</button>
+              <button class="btn" id="one-step" type="button">One step</button>
+              <button class="link-btn" id="restart" type="button">Start over from this start</button>
+            </p>
+          </fieldset>
+
+          <fieldset class="group" data-group="prints">
+            <legend>Fingerprints <span>· each helper's answer for each thing</span></legend>
+            <table class="prints">
+              <thead><tr><th scope="col"><span class="sr">Helper</span></th>{THINGS.map((t) => <th scope="col"><img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt={t.name} /></th>)}</tr></thead>
+              <tbody>
+                {["A", "B"].map((h, j) => (
+                  <tr><th scope="row">helper {h}</th>{THINGS.map((t) => <td data-print={`${j}:${t.key}`}>…</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+            <p class="init-gap">Twin gap <b id="twin-gap" data-twins="false">…</b> <span class="sep" aria-hidden="true">·</span> Helper answers on a flat end of the S (slope under 0.01): <b id="flat-count">…</b> of 8</p>
+          </fieldset>
+
+          <fieldset class="group" data-group="blame">
+            <legend>Blame <span>· on each helper's numbers, added over the four things, right now</span></legend>
+            <table class="blames">
+              <thead><tr><th scope="col"><span class="sr">Helper</span></th><th scope="col">wiggle →</th><th scope="col">noise →</th><th scope="col">mood</th><th scope="col">→ Siggy</th></tr></thead>
+              <tbody>
+                {["A", "B"].map((h, j) => <tr><th scope="row">helper {h}</th>{[0, 1, 2, 3].map((i) => <td data-blame={`${j}:${i}`}>…</td>)}</tr>)}
+              </tbody>
+            </table>
+            <p class="init-gap">Siggy's own mood: <b id="blame-siggy">…</b> (it belongs to neither helper)</p>
+          </fieldset>
+
+
+          <fieldset class="group" data-group="edit" id="edit-box">
+            <legend>Change one number <span>· tap a line or a helper on the network</span></legend>
+            <p class="init-what" id="edit-what"></p>
+            <div id="editor" hidden></div>
+            <p class="init-btns" id="nudges"><button class="chip" type="button" data-nudge="-0.05">Nudge −0.05</button> <button class="chip" type="button" data-nudge="0.05">Nudge +0.05</button></p>
+            <p class="init-gap" id="changed-line"></p>
+          </fieldset>
+
+          <fieldset class="group" data-group="copy">
+            <legend>Make twins <span>· after it's solved</span></legend>
+            <p class="init-btns"><button class="btn" id="copy-ab" type="button">Copy helper A into helper B</button></p>
+          </fieldset>
+
+          <fieldset class="group" data-group="train">
+            <legend>Progress <span>· the ouch, step by step</span></legend>
+            <figure class="fig bp-hist init-hist">
+              <svg id="hist" viewBox="0 0 320 110" role="img" aria-labelledby="hist-cap"></svg>
+              <figcaption id="hist-cap"><b>Fig. 1.</b> Siggy's ouch (half each squared miss, added up over the four things) as she trains: <span id="hist-text">no steps yet</span>.</figcaption>
+            </figure>
+          </fieldset>
+
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">One nudge <em>breaks the tie.</em></h2>
+        <p class="lead">The tour's last step puts Siggy back at the twin start, every pull {SAID.twinValue}. Change just one of her helpers' numbers before you train, and see whether training can pull the helpers apart and get all four right. Then do it with a nudge of 0.05 or less. Then, once it's solved, copy helper A into helper B and train again. The tracker under the network ticks each part.</p>
+        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Take me to the challenge</button></p>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:28px;font-size:21px;font-weight:850">More to try</h3>
+        <ul class="more">
+          <li>Change Siggy's own mood (tap her) instead of a helper's number. Do the helpers come apart? Why not?</li>
+          <li>From twins, try a nudge of 0.01 on a pull. How many steps does it take? Now try 0.01 on a helper's mood.</li>
+          <li>Train twins until they're stuck at three of four, then nudge one number. Does training get out of that? (Look at how many helper answers are on a flat end.)</li>
+          <li>Roll ten big starts (spread 8) and ten with spread 0.5. Count how many of each get all four within {n(PATIENCE)} steps. Does your count look like ours?</li>
+          <li>Playing together? One of you rolls a random start; the other guesses from the fingerprints alone whether it will get all four.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">The start decided what training could do.</h2>
+        <p style="margin-top:14px">When every pull started at the same number, Siggy's two helpers saw the same clues, gave the same answers, got the same blame and took the same steps, so they stayed exact copies of each other however long they trained. Two copies of one helper do the work of one, and one helper can only split the map with one straight line. That's why the twins got stuck at three of four.</p>
+        <p>Random starts make the helpers different from the first step, so training can pull them into different jobs. Even one small nudge was enough. But the size of the randomness matters: tiny starts are nearly twins and slow to separate, and big ones put helpers out on the flat ends of their S, where almost no blame gets through, so they get stuck more often. Recipes like Glorot's pick a spread from the size of each layer. None of it is a guarantee; it changes the odds.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>how the numbers start</td><td>w⁽⁰⁾</td><td>weight initialization</td></tr>
+            <tr><td>twins</td><td>w_A = w_B</td><td>a symmetric start (identical hidden units)</td></tr>
+            <tr><td>a random start</td><td>w ~ U(−s, s)</td><td>random initialization, which breaks symmetry</td></tr>
+            <tr><td>the spread</td><td>s</td><td>the scale of the initialization</td></tr>
+            <tr><td>Glorot's spreads</td><td>√(6 / (n<sub>in</sub> + n<sub>out</sub>))</td><td>Glorot (Xavier) normalized initialization</td></tr>
+            <tr><td>a flat end of the S</td><td>σ′(z) &lt; 0.01</td><td>a saturated unit</td></tr>
+            <tr><td>the twin gap</td><td>max |w_A − w_B|</td><td>(our measure of how far from symmetric)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.</p>
+        <details class="deep">
+          <summary>Why twins stay twins</summary>
+          <p>Backprop gives helper j the blame δⱼ = δ<sub>out</sub> · vⱼ · hⱼ(1 − hⱼ) for each thing, where vⱼ is its pull into Siggy and hⱼ its answer. If helper A's numbers equal helper B's, then h<sub>A</sub> = h<sub>B</sub> and v<sub>A</sub> = v<sub>B</sub> for every thing, so δ<sub>A</sub> = δ<sub>B</sub>, and every pull's blame (δ times what came in) matches too. One step changes both helpers by the same amounts, so they're still equal after it, and after the next, forever. The toy checks this in floating point: the twin gap stays exactly 0.</p>
+          <p>Ian Goodfellow, Yoshua Bengio and Aaron Courville put it this way: “If two hidden units with the same activation function are connected to the same inputs, then these units must have different initial parameters. If they have the same initial parameters, then a deterministic learning algorithm applied to a deterministic cost and model will constantly update both of these units in the same way.” Learning from a few examples at a time (mini-batches) doesn't break the tie, because both twins see the same examples; randomness that differs from helper to helper does, and dropout (Toy 5.5) is their example of that. Our tests check both.</p>
+          <p>A twin start doesn't stop all learning. Siggy's own pulls and mood still move (with sigmoid helpers, her two pulls move in lockstep), so here the twins reach three of four. What can't happen is the helpers becoming different from each other. All zeros is the extreme: every helper says 0.5 to everything, so does Siggy, and for these four things the misses cancel, so nothing moves at all. (The toy's slider stops at 0.1.)</p>
+        </details>
+        <details class="deep">
+          <summary>Why one helper can't do this puzzle</summary>
+          <p>With twin helpers, Siggy's total is c + (v<sub>A</sub> + v<sub>B</sub>) · σ(w₁·wiggle + w₂·noise + b), so her answer only ever rises or falls with one number, w₁·wiggle + w₂·noise + b. Every “fun” region she can draw is one side of a straight line on Toy 1.8's map. No straight line puts the feather and the bag on one side and the sock and the vacuum on the other, so twins can get at most three of the four.</p>
+        </details>
+        <details class="deep">
+          <summary>What we measured, and its limits</summary>
+          <p>Each count on this page is out of {STATS.seeds} random starts (dice rolls 1 to {STATS.seeds}), trained with a learning rate of {RATE} on all four things at once, and “solved” means all four on the right side of 0.5 within {n(PATIENCE)} steps.</p>
+          <ul class="refs">
+            {STATS.spreads.map((r: { spread: number; solved: number; median: number | null }) => <li>Spread {r.spread}: {r.solved} of {STATS.seeds} solved{r.median ? `; half of those within ${n(r.median)} steps` : ""}.</li>)}
+            <li>Glorot's spreads ({GLOROT[0].toFixed(2)} and {GLOROT[1].toFixed(2)}): {STATS.glorot.solved} of {STATS.seeds}{STATS.glorot.median ? `; half of those within ${n(STATS.glorot.median)} steps` : ""}.</li>
+          </ul>
+          <p>Too small and too big both hurt, in different ways. Tiny starts are nearly twins, and they separate slowly. Big starts break the tie hard (Goodfellow and colleagues: “Larger initial weights will yield a stronger symmetry-breaking effect”), and the big starts that got there were fast, but more of them got stuck with helpers saturated: “Large weights may also result in extreme values that cause the activation function to saturate, causing complete loss of gradient through saturated units.”</p>
+          <p>This is one tiny network, four examples, sigmoid helpers and one learning rate. The best spread for it isn't the best spread for anything else, and a run that isn't solved within {n(PATIENCE)} steps might be solved later.</p>
+        </details>
+        <details class="deep">
+          <summary>The recipes: Glorot, He, LeCun</summary>
+          <p>Yann LeCun, Léon Bottou, Genevieve Orr and Klaus-Robert Müller (1998) put the goal plainly: “If weights are all very large then the sigmoid will saturate resulting in small gradients that make learning slow. If weights are very small then gradients will also be very small.” They suggested drawing each weight with a standard deviation of 1/√m, where m is the number of inputs to the neuron.</p>
+          <p>Xavier Glorot and Yoshua Bengio (2010) balanced the signal going forward against the blame coming back, and suggested a variance of 2 / (n<sub>in</sub> + n<sub>out</sub>) for each layer: their “normalized initialization”, drawn evenly from −√6/√(n<sub>in</sub> + n<sub>out</sub>) to +√6/√(n<sub>in</sub> + n<sub>out</sub>). That's the toy's “Glorot's spreads”. It's often called Xavier initialization, after his first name. They derived it assuming neurons work in their straight middle stretch, studying sigmoid, tanh and softsign, so for sigmoid helpers like Siggy's it's a starting point, not an exact fit.</p>
+          <p>Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun (2015) redid the calculation for ReLU neurons, which pass nothing below zero, and got a standard deviation of √(2/n) with biases at 0. On a 30-layer network their start trained while the “Xavier” start they compared against stalled; the 30-layer network still did worse than their 14-layer one.</p>
+          <p>And the honest caveat, again from Goodfellow and colleagues: “these optimal criteria for initial weights often do not lead to optimal performance,” so in practice the scale is treated as something to tune.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Initialization is §2.7.3; preprocessing and initialization for deep networks, §4.5.1. (The 1st edition numbers these differently.)</li>
+            <li>David E. Rumelhart, Geoffrey E. Hinton and Ronald J. Williams, “Learning internal representations by error propagation,” in <i>Parallel Distributed Processing</i>, vol. 1 (MIT Press, 1986), 318–362. Symmetry breaking is on p. 330.</li>
+            <li>Yann LeCun, Léon Bottou, Genevieve B. Orr and Klaus-Robert Müller, “Efficient BackProp,” in <i>Neural Networks: Tricks of the Trade</i> (Springer, 1998), 9–50, <a href="https://doi.org/10.1007/3-540-49430-8_2">doi:10.1007/3-540-49430-8_2</a>.</li>
+            <li>Xavier Glorot and Yoshua Bengio, “Understanding the difficulty of training deep feedforward neural networks,” AISTATS 2010, <a href="https://proceedings.mlr.press/v9/glorot10a.html">PMLR 9:249–256</a>.</li>
+            <li>Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun, “Delving deep into rectifiers,” ICCV 2015, 1026–1034, <a href="https://doi.org/10.1109/ICCV.2015.123">doi:10.1109/ICCV.2015.123</a>.</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), <a href="https://www.deeplearningbook.org/contents/optimization.html">§8.4, parameter initialization strategies</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Every start, and learning from all four, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: <code>twins</code>, <code>random</code> and <code>glorot</code> make the starts, <code>twinGap</code> measures how alike the helpers are, and <code>trainStep</code> adds up each thing's blame from Toy 2.2's backprop and takes one step. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="init.js, the code the toy runs"><code>{initSrc}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>init.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1986</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">One more problem, readily overcome.</h2>
+          <p style="margin-top:8px">The long version of the 1986 backpropagation work is a chapter by David Rumelhart, Geoffrey Hinton and Ronald Williams in a two-volume book called <i>Parallel Distributed Processing</i>. On page 330 there's a short paragraph with an italic heading, <i>Symmetry breaking</i>. It begins: “Our learning procedure has one more problem that can be readily overcome and this is the problem of symmetry breaking. If all weights start out with equal values and if the solution requires that unequal weights be developed, the system can never learn.”</p>
+          <p>They explained it the way you just saw it: the helpers get identical blame, so they change identically. They described the equal start as “a kind of local maximum,” a place the system can leave and never come back to. And their fix was one sentence long: “We counteract this problem by starting the system with small random weights.” Forty years later, how small and how random are still research questions.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/init/toy.js";
+</script>

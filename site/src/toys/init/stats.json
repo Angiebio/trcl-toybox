@@ -1,0 +1,44 @@
+{
+ "seeds": 200,
+ "patience": 2000,
+ "spreads": [
+  {
+   "spread": 0.1,
+   "solved": 23,
+   "median": 1634
+  },
+  {
+   "spread": 0.5,
+   "solved": 183,
+   "median": 303
+  },
+  {
+   "spread": 1,
+   "solved": 162,
+   "median": 124
+  },
+  {
+   "spread": 2,
+   "solved": 132,
+   "median": 67
+  },
+  {
+   "spread": 4,
+   "solved": 105,
+   "median": 34
+  },
+  {
+   "spread": 8,
+   "solved": 78,
+   "median": 27
+  }
+ ],
+ "glorot": {
+  "spreads": [
+   1.224744871391589,
+   1.4142135623730951
+  ],
+  "solved": 158,
+  "median": 98
+ }
+}
