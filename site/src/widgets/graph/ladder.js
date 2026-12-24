@@ -10,6 +10,7 @@
 //          narrowAt          below this width (px) the drawing switches to its phone shape
 //   state  series  [{ key, label, signal: number[depth + 1], cls }]  one or two lines (plain, with skips)
 //          picked  a bead index or null
+// Beads glow green by the first series' size (gone below a trillionth), orange once it passes 10.
 // Sizes are plotted by their magnitude; a negative signal is drawn where its size is, and the toy's words
 // give its sign. Exactly zero sits on the floor as a cross ("exactly 0" in the words); a size too small for
 // the chart (but not zero) sits on the floor as a down-triangle; bigger than the top sits on the ceiling as an
@@ -115,13 +116,13 @@ export function createLadder(svg, opts = {}) {
       const y0 = v0 === 0 ? S.y1 : yOf(v0);
       // beside the first point, on the side away from the line: below it if the line climbs, above if it falls
       const climbs = s.signal.length > 1 && Math.abs(s.signal[1]) > Math.abs(v0);
-      const t = el("text", { x: xOf(0) + 8, y: y0 + (climbs ? 17 : -9), class: "ld-note" }, gNotes);
+      const t = el("text", { x: xOf(0) + 8, y: y0 + (climbs ? 17 : -9) + (si === 1 ? (climbs ? 14 : -14) : 0), class: `ld-note ${s.cls || ""}` }, gNotes);
       t.textContent = Math.abs(v0) > top ? "off the chart" : sizeWords(v0);
       // the picked bead's own value, beside its dot (the first series only, to keep it readable)
       if (si === 0 && picked !== null && picked > 0 && picked <= n) {
         const vp = s.signal[picked], yp = vp === 0 ? S.y1 : yOf(vp);
-        const right = picked < n * 0.6;
-        const tp = el("text", { x: xOf(picked) + (right ? 7 : -7), y: yp - 8, "text-anchor": right ? "start" : "end", class: "ld-pv" }, gNotes);
+        const right = picked < n * 0.6, low = picked <= Math.max(1, n * 0.2); // near the clue: below the dot, clear of its note
+        const tp = el("text", { x: xOf(picked) + (right ? 7 : -7), y: yp + (low ? 18 : -8), "text-anchor": right ? "start" : "end", class: "ld-pv" }, gNotes);
         tp.textContent = sizeWords(vp);
       }
     });
@@ -130,7 +131,7 @@ export function createLadder(svg, opts = {}) {
     const main = series[0]?.signal || [];
     for (let i = 0; i <= n; i++) {
       const x = xOf(i), v = Math.abs(main[i] ?? 0);
-      const g = el("g", { class: `ld-bead${i === 0 ? " clue" : ""}${i === picked ? " picked" : ""}${v > 1 ? " hot" : ""}`, "data-i": i }, gBeads);
+      const g = el("g", { class: `ld-bead${i === 0 ? " clue" : ""}${i === picked ? " picked" : ""}${v > 10 ? " hot" : ""}`, "data-i": i }, gBeads);
       el("circle", { cx: x, cy: S.beadY, r: r + 4, class: "hit" }, g);
       el("circle", { cx: x, cy: S.beadY, r, class: "bead" }, g);
       // glow: full at 1 or more, gone below a trillionth, by equal steps of the scale between
@@ -187,6 +188,40 @@ export function createBendSketch(svg) {
       const v = el("text", { x: xOf(0), y: H - 4, "text-anchor": "middle", class: "bs-lab" }, svg); v.textContent = "0";
       if (Math.abs(z) > hi) { const w = el("text", { x: z > 0 ? x1 : x0, y: y0 + 4, "text-anchor": z > 0 ? "end" : "start", class: "bs-lab" }, svg); w.textContent = "off this sketch \u2192"; if (z < 0) w.textContent = "\u2190 off this sketch"; }
       svg.setAttribute("aria-label", `${bend === "S" ? "The S curve" : "ReLU"}, with this layer's total marked at ${z.toFixed(2)}, where the slope is ${d(z).toPrecision(3)}.`);
+    },
+  };
+}
+
+// The roads, sorted by length (Toy 4.5): one bar for every count of layers a road passes through, 0 (the skips
+// alone) to the stack's depth (every layer), its height the signal all those roads carry together (chain.js
+// roadsByLength). Heights are to scale, so roads that carry a millionth are as flat as they should look; the
+// first bars and the last get their sizes in words.
+export function createRoadBars(svg) {
+  const W = 340, H = 150, x0 = 10, x1 = 330, base = 104, top = 22;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.classList.add("rb");
+  return {
+    draw({ share }) {
+      svg.replaceChildren();
+      const n = share.length - 1, big = Math.max(...share.map(Math.abs)) || 1;
+      const neg = share.some((v) => v < 0);
+      const zero = neg ? (top + base) / 2 + 10 : base, scale = (neg ? zero - top : base - top) / big;
+      const gap = (x1 - x0) / (n + 1), bw = Math.max(2, gap * 0.7);
+      el("line", { x1: x0, x2: x1, y1: zero, y2: zero, class: "rb-axis" }, svg);
+      share.forEach((v, j) => {
+        const x = x0 + j * gap + (gap - bw) / 2, h = Math.abs(v) * scale;
+        el("rect", { x: x.toFixed(1), y: (v >= 0 ? zero - h : zero).toFixed(1), width: bw.toFixed(1), height: Math.max(0.6, h).toFixed(1), class: `rb-bar${j === 0 ? " skips" : ""}${v < 0 ? " neg" : ""}` }, svg);
+        if (j <= 1 || j === n) {
+          const t = el("text", { x: (x + bw / 2).toFixed(1), y: (v >= 0 ? zero - h - 5 : zero + h + 12).toFixed(1), "text-anchor": j === n && n > 1 ? "end" : "middle", class: "rb-v" }, svg);
+          t.textContent = sizeWords(v);
+        }
+      });
+      const lab = (x, txt, anchor) => { const t = el("text", { x, y: H - 22, "text-anchor": anchor, class: "rb-l" }, svg); t.textContent = txt; };
+      lab(x0, "skips only", "start");
+      lab(x1, n === 1 ? "through the layer" : `through all ${n}`, "end");
+      const c = el("text", { x: (x0 + x1) / 2, y: H - 6, "text-anchor": "middle", class: "rb-c" }, svg);
+      c.textContent = "roads that pass through more layers \u2192";
+      svg.setAttribute("aria-label", `The signal at the clue, split by road length: the skips alone carry ${sizeWords(share[0])}; the road through all ${n} layers carries ${sizeWords(share[n])}.`);
     },
   };
 }

@@ -1,0 +1,227 @@
+---
+// skip.astro · Toy 4.5, "Skip the Queue": a skip around every layer, and the learning signal survives depth.
+// v0.1 · 23DEC2026 · Flame Johnson (facts from research/toy-2.5-4.2-4.5-facts.md)
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the graph widget: chain.js runs the same stack
+// plain and with skips, ladder.js draws both signals and the road-length bars, and view.js draws one block as
+// a relay with its two roads. Every number in the prose is computed here at build time from the same code the
+// bench runs; the build fails loudly if a claim stops holding.
+//
+// Philosophical: the honest sentence about skip connections is small: the sum's slope is 1 plus the layer's,
+// so there's always one road with slope exactly 1. Everything else, the 1,024 roads, the short ones carrying
+// the signal, the ways it can still fail, follows from taking that sentence seriously.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/graph.css";
+import { STEPS, SAID } from "../toys/skip/steps.js";
+import { START, MISSIONS, work } from "../toys/skip/world.js";
+import { sizeWords } from "../widgets/graph/words.js";
+import chainSrc from "../widgets/graph/chain.js?raw";
+
+const at = (s: object) => work({ ...START, ...s });
+const w10 = at({}), w30 = at({ depth: 30 }), cancel = at({ pull: -4, mood: 2 }), alone = at({ pull: 0 });
+if (!(w30.skipBottom > 0.5 && w30.plainBottom < 1e-6 && cancel.skipBottom === 0 && alone.skipBottom === 1 && alone.plainBottom === 0)) {
+  throw new Error(`WIRING FAILURE: Toy 4.5's claims no longer hold: ${JSON.stringify({ w30: w30.skipBottom, cancel: cancel.skipBottom })}`);
+}
+const codeLines = chainSrc.trimEnd().split("\n").length;
+---
+<ToyShell slug="skip"
+  goal="give every layer of a tall stack a shortcut around it, and see how much more of the learning signal reaches the bottom. Then find out exactly why, and when it still fails."
+  lead="On the way you'll meet skip connections, the idea behind residual networks (ResNets), and the +1 that makes them work. A seven-step tour with Siggy, then four missions."
+  together="Playing together? One of you predicts what the skip stack will pass back; the other changes the pull to try to break it."
+  description="A free toy about skip connections: give each layer of Siggy's tall stack a shortcut and watch the learning signal survive depth, then find out why, and how it can still fail.">
+  <div slot="goal" class="goal-card label fd-goal" aria-label={`The goal: through ten plain layers, ${sizeWords(w10.plainBottom)} of the signal reaches the bottom. Add a skip around each layer: how much gets through now?`}>
+    <div class="goal-group"><b>THE SIGNAL THAT REACHES THE BOTTOM OF 10 LAYERS</b>
+      <ul class="fd-goal__list">
+        <li><span>plain</span> <b>{sizeWords(w10.plainBottom)}</b></li>
+        <li><span>with skips</span> <b>?</b></li>
+      </ul>
+    </div>
+    <div class="goal-group"><b>ADD THE SHORTCUTS. WHY DOES IT WORK?</b></div>
+  </div>
+
+  <section class="bench wrap gr-bench sk-bench" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="gr-bench__in">
+      <div class="gr-card"><TourCard steps={STEPS} /></div>
+
+      <div class="gr-stage-col">
+        <figure class="stage paper fig gr-stage">
+          <div class="acts gr-switch" data-group="switch" role="radiogroup" aria-label="Which view">
+            <label><input type="radio" name="sk-view" value="stack" /><span>The whole stack</span></label>
+            <label><input type="radio" name="sk-view" value="block" /><span>One block</span></label>
+          </div>
+          <div data-view="stack">
+            <div class="ld-box"><svg id="ladder" role="img" aria-label="The stack, plain and with skips, and the signal at each layer."></svg></div>
+            <p class="sk-legend"><span class="p">plain stack</span><span class="g" data-group="skips">with a skip around every layer</span></p>
+            <p class="fd-key"><b>Fig. 1.</b> The stack on its side: the clue on the left, the top on the right. Each dot is the signal at that layer's answer, starting at 1 at the top; each gridline is a thousand times smaller than the one above. × is exactly 0; ▼ too small to show; ▲ off the top.</p>
+          </div>
+          <div data-view="block" hidden>
+            <p class="gi-head" id="sk-block-head"></p>
+            <div class="gr-svg"><svg id="sk-block" role="group" aria-label="One block: its input times the pull, plus the mood, through the bend, plus the input again. Two roads run from its input to its output. The input is a button that lights them."></svg></div>
+            <p class="gi-line sk-roads" id="sk-block-line"></p>
+          </div>
+          <div class="gr-inspect fd-panel">
+            <p class="fd-bottom sk-bottoms" id="sk-bottoms" aria-live="polite"></p>
+            <p class="fd-say">Each layer: pull × the answer from below, plus mood, makes its total; the bend turns the total into its answer. With a skip, the layer hands on its answer plus its own input.</p>
+            <div class="row"><label for="sk-depth">Layers</label><input id="sk-depth" type="range" /><output id="sk-depth-out" for="sk-depth"></output></div>
+            <div class="row fd-bendrow" data-group="bend"><span class="fd-l" id="sk-bend-l">Bend</span>
+              <span class="acts" role="radiogroup" aria-labelledby="sk-bend-l">
+                <label><input type="radio" name="sk-bend" value="S" /><span>S curve</span></label>
+                <label><input type="radio" name="sk-bend" value="relu" /><span>ReLU</span></label>
+              </span></div>
+            <div class="row" data-group="pull"><label for="sk-pull">Pull (w)</label><input id="sk-pull" type="range" /><output id="sk-pull-out" for="sk-pull"></output></div>
+            <div class="row" data-group="mood"><label for="sk-mood">Mood (b)</label><input id="sk-mood" type="range" /><output id="sk-mood-out" for="sk-mood"></output></div>
+            <div class="row" data-group="clue"><label for="sk-clue">Clue (x)</label><input id="sk-clue" type="range" /><output id="sk-clue-out" for="sk-clue"></output></div>
+          </div>
+          <figcaption class="gr-foot">
+            <span class="tracker" id="tracker" role="group" aria-label="Missions">
+              <span class="k">Missions</span>
+              {MISSIONS.map((m, i) => <span class="tk" data-mission={m.key} aria-label={`${m.title}: not yet`}><span>{i + 1}</span><i aria-hidden="true"></i></span>)}
+              <b id="tracker-count">0 of 4</b>
+            </span>
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="controls gr-controls">
+        <div class="gr-inspect fd-layer" data-group="layer">
+          <p class="k"><b>One block, up close</b></p>
+          <div class="row"><label for="sk-layer-k">Look at layer</label><input id="sk-layer-k" type="range" min="1" step="1" /><output id="sk-layer-out" for="sk-layer-k"></output></div>
+          <p class="fd-layer-say" id="sk-layer-say"></p>
+          <svg id="sk-sketch" role="img" aria-label="This layer's bend, with its total marked."></svg>
+        </div>
+        <figure class="fig" data-group="roads">
+          <svg id="sk-bars" role="img" aria-label="The signal at the clue, split by road length."></svg>
+          <figcaption><b>Fig. 2.</b> <span id="sk-roads-cap"></span></figcaption>
+        </figure>
+        <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Four missions, <em>one shortcut.</em></h2>
+        <p class="lead">Each one checks itself as you change the stack, and stays ticked once you've done it. Anything you set yourself counts, during the tour or after it.</p>
+        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Take me to the missions</button></p>
+        <ol class="missions" role="list">
+          {MISSIONS.map((m, i) => (
+            <li class="mission" data-mission-row={m.key}>
+              <span class="n">{i + 1}</span>
+              <div>
+                <p class="name">{m.title}</p>
+                <p>{m.task}</p>
+                <details class="hint-d"><summary>A hint</summary><p>{m.hint}</p></details>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </li>
+          ))}
+        </ol>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:850">More to try</h3>
+        <ul class="more">
+          <li>With the S and a pull of 1, the plain stack passes {sizeWords(w10.plainBottom)} through ten layers and the skip stack {SAID.skip10}. Where on the road bars would you find the plain stack's kind of road?</li>
+          <li>Set the pull to −4 and the mood to 2. Look at layer 1: its own road is exactly −1, and the block passes back exactly 0. What's special about that one layer?</li>
+          <li>With ReLU and a pull of 1, every block doubles the signal. Count the roads: through a stack of 10 layers, how many roads are there, and what does each one carry?</li>
+          <li>Playing together? One of you sets a pull; the other has to guess, before looking, whether the skip stack will pass back more or less than 1.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You added skip connections.</h2>
+        <p style="margin-top:14px">A plain layer passes the learning signal back times its pull × its slope, and through many layers those factors multiply away. A layer with a skip hands on its answer plus its own input, so its block has two roads back: through the layer, and straight around it with a slope of exactly 1. Roads add, so each block passes the signal back times 1 + (the layer's own road). Even a layer that passes back almost nothing can't stop the signal: it goes around.</p>
+        <p>With a skip around every layer, the signal has a road around or through each one, so a stack of n layers has 2ⁿ roads, and most of the signal travels the short ones. The road through every layer still fades like a plain stack. And the +1 is a road, not a promise: a layer whose own road is negative eats into it, and one whose road is big makes the signal grow.</p>
+        <table class="map gr-map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a skip (shortcut) around a layer</td><td>x → x</td><td>a skip connection (identity shortcut)</td></tr>
+            <tr><td>a layer with its skip</td><td>y = F(x) + x</td><td>a residual block</td></tr>
+            <tr><td>the layer's own road</td><td>∂F/∂x</td><td>the residual branch's derivative</td></tr>
+            <tr><td>what a block passes back</td><td>1 + ∂F/∂x</td><td>the block's local derivative</td></tr>
+            <tr><td>a stack of blocks</td><td>x<sub>L</sub> = x<sub>l</sub> + Σ F</td><td>a residual network (ResNet)</td></tr>
+            <tr><td>roads sorted by length</td><td>2ⁿ paths</td><td>the paths of an unrolled residual network</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.</p>
+        <details class="deep">
+          <summary>The +1, in symbols</summary>
+          <p>A block with input x computes F(x) = f(w·x + b) and hands on y = F(x) + x. By the chain rule (Toy 2.1), its local slope is</p>
+          <p class="math">dy/dx = 1 + w · f′(w·x + b)</p>
+          <p>and through a stack of blocks the signal at the clue is ∏ (1 + w · f′(z<sub>k</sub>)). Multiply that product out and you get one term for every way of choosing, at each block, the 1 or the layer's road: those are the 2ⁿ roads, and Fig. 2 adds them up by length.</p>
+          <p>He, Zhang, Ren and Sun wrote the same thing for real residual networks in 2016. Their equation splits the signal into “two additive terms: a term of ∂E/∂x<sub>L</sub> that propagates information directly without concerning any weight layers, and another term … that propagates through the weight layers.” They add that it is “unlikely for the gradient ∂E/∂x<sub>l</sub> to be canceled out for a mini-batch”: unlikely, and for a whole batch of examples at once, not for every single example. Mission 3 finds one example where it is cancelled.</p>
+        </details>
+        <details class="deep">
+          <summary>Only an exact skip works this way</summary>
+          <p>The road around the layer has slope exactly 1 only if the skip hands on the input unchanged. In the same paper, He and colleagues tried scaling the shortcut by a number λ: “if λ<sub>i</sub> &gt; 1 for all i, this factor can be exponentially large; if λ<sub>i</sub> &lt; 1 for all i, this factor can be exponentially small and vanish, which blocks the backpropagated signal from the shortcut and forces it to flow through the weight layers.” That's Toy 4.2's multiplication, back again on the shortcut.</p>
+        </details>
+        <details class="deep">
+          <summary>What skip connections don't do</summary>
+          <p>The paper that introduced residual networks (He, Zhang, Ren and Sun, 2016) didn't present them as a cure for fading signals. It says vanishing and exploding gradients had “been largely addressed by normalized initialization … and intermediate normalization layers”, and that the problem it was attacking, deeper plain networks training worse, was “unlikely to be caused by vanishing gradients”. Its stated idea was that a residual is easier to learn: “We hypothesize that it is easier to optimize the residual mapping than to optimize the original, unreferenced mapping.” The gradient-flow argument above came in a follow-up paper.</p>
+          <p>Veit, Wilber and Belongie (2016) looked at which roads carry the learning signal in trained residual networks: “residual networks do not resolve the vanishing gradient problem by preserving gradient flow throughout the entire depth of the network. Rather, they enable very deep networks by shortening the effective paths.” In a 110-layer network, “most of the gradient … comes from paths that are only 10-34 layers deep.”</p>
+        </details>
+        <details class="deep">
+          <summary>How this toy simplifies</summary>
+          <p>Each layer here is one neuron, and every layer shares one pull and one mood. With the S, every block adds something positive, so the sums grow as you go up the stack and the S's settle onto their flat ends; that's part of why the skip stack's signal levels off. Real residual networks have many neurons per layer, use normalization layers (Toy 4.8, Keep It Steady) and careful starting pulls to keep sizes in check, and the original design put a ReLU after each sum. The block here hands on answer + input with nothing after the sum, the form He and colleagues recommended in their follow-up, which keeps the road around each layer exactly 1.</p>
+        </details>
+        <details class="deep">
+          <summary>Before ResNet</summary>
+          <p>Shortcuts weren't new in 2015; the ResNet paper itself says “practices and theories that lead to shortcut connections … have been studied for a long time.” Highway networks (Srivastava, Greff and Schmidhuber, posted in May 2015) used shortcuts with learned gates. ResNet's shortcuts, posted that December, had no gates: always open, always exactly the input. And the LSTM's “constant error carousel” from 1997 (Toy 4.2's history drawer) is the same idea through time: a road whose slope is held at exactly 1.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>: §4.4.3 “Using Skip Connections” and, in the chapter on convolutional networks, §9.4.5 “ResNet”.</li>
+            <li>Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun, “Deep residual learning for image recognition,” CVPR 2016, 770–778, <a href="https://doi.org/10.1109/CVPR.2016.90">doi:10.1109/CVPR.2016.90</a>.</li>
+            <li>Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun, “Identity mappings in deep residual networks,” ECCV 2016, <a href="https://doi.org/10.1007/978-3-319-46493-0_38">doi:10.1007/978-3-319-46493-0_38</a>.</li>
+            <li>Andreas Veit, Michael Wilber and Serge Belongie, “Residual networks behave like ensembles of relatively shallow networks,” NeurIPS 2016, <a href="https://arxiv.org/abs/1605.06431">arxiv.org/abs/1605.06431</a>.</li>
+            <li>Rupesh Kumar Srivastava, Klaus Greff and Jürgen Schmidhuber, “Highway networks,” 2015, <a href="https://arxiv.org/abs/1505.00387">arxiv.org/abs/1505.00387</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The stack and its skips, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library. <code>stack</code> works the stack forward and hands the signal back; with <code>skip</code> on, each layer's factor is 1 + its own road. <code>roadsByLength</code> adds up the 2ⁿ roads by how many layers they pass through, one layer at a time, without listing them. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="chain.js, the code the toy runs"><code>{chainSrc}</code></pre>
+            <figcaption><b>Fig. 3.</b> <code>chain.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 2015</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">152 layers, and then 1,202.</h2>
+          <p style="margin-top:8px">In 2015 a team at Microsoft Research, Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun, had a puzzle. Stacking more ordinary layers onto a good image-recognition network made it worse, even on the pictures it was trained on. It wasn't overfitting: the deeper network simply trained worse.</p>
+          <p>Their fix was to let each block add its own small change to its input: output = F(x) + x. Their residual networks went up to 152 layers, “8× deeper than VGG nets”, and an ensemble of them won first place in the 2015 ImageNet classification contest, with 3.57% top-5 error on the test set.</p>
+          <p>They also trained one 1,202 layers deep. It learned its training pictures almost perfectly, but did worse on new ones than their 110-layer network. They put that down to overfitting: for a small dataset, it was simply too big.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/skip/toy.js";
+</script>

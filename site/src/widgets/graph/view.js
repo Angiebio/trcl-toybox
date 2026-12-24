@@ -12,6 +12,7 @@
 //                   phones; the widget switches by its own width, at narrowAt)
 //          end      the step whose blame starts at 1 (the ouch)
 //          blameFmt   how to print it (default fmtSigned, 3 decimals; Toy 2.5 prints 4 significant digits)
+//          localFmt   how to print an arrow's slope (default 2 decimals; Toy 4.5 matches its 4-figure road lines)
 //          blameWord  what to call it on screen ("blame" for an ouch; a graph that ends somewhere
 //                   else, like Toy 2.1's urge, can say "slope")
 //          onPick(id, how)  a step was tapped or chosen with Enter/Space
@@ -47,7 +48,7 @@ export const fmtSigned = (v, d = 3) => {
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function createGraph(svg, opts) {
-  const { graph, look = {}, end, onPick = () => {}, narrowAt = 520, blameWord = "blame", blameFmt = fmtSigned } = opts;
+  const { graph, look = {}, end, onPick = () => {}, narrowAt = 520, blameWord = "blame", blameFmt = fmtSigned, localFmt = null } = opts;
   const WIDE = { w: 560, h: 280, col: 112, row: 120, x0: 52, y0: 92, r: 24, lh: 16 };
   const shapes = { wide: { ...WIDE, ...opts.wide }, narrow: opts.narrow ? { ...WIDE, ...opts.narrow } : null };
   svg.classList.add("gr");
@@ -184,7 +185,7 @@ export function createGraph(svg, opts) {
       e.tg.style.display = shown ? "" : "none";
       e.g.classList.toggle("on-path", onEdge(e.from, e.to));
       if (shown) {
-        const t = `\u00d7${fmt(lv, Math.abs(lv) >= 10 ? 1 : 2)}`;
+        const t = `\u00d7${localFmt ? localFmt(lv) : fmt(lv, Math.abs(lv) >= 10 ? 1 : 2)}`;
         e.text.textContent = t;
         const w = 7.2 * t.length + 10;
         e.rect.setAttribute("x", (-w / 2).toFixed(1));
