@@ -1,6 +1,11 @@
 // toy.js · the bench for "Shrink the Weights": a leash and its strength in, a calmer curve out,
 // its weights as bars, and the two-weight picture that shows why L1 makes exact zeros.
-// v0.2 · 24DEC2026 · Flame Johnson
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3 (verdict fixer vC): the word under the paper is green only when it's right: "Tamed" for
+//   L2 at its best for the quiz (it said a green "Leashed" for any strength, right or wrong), and
+//   "n terms kept" green only at the few-terms note. Every move gets an answer in words: the note
+//   just earned and what's next, why the tour's setting doesn't count, or what's wrong (this L2's
+//   quiz miss against L2's best, the terms L1 still keeps, the dot off its corner).
 //   v0.2 (reviews/shrink-gemini/): Fig. 2's caption gives the biggest weight with its sign and its
 //   term ("−26.3, on u⁴"), not its size alone.
 // v0.1: first bench.
@@ -15,12 +20,13 @@
 // Philosophical: two leashes, one difference in arithmetic (a square or a size), and a world of
 // difference in what they leave behind. The bars make the difference visible; Fig. 4 explains it.
 
-import { DEGREE, DAY, WINDOW, LEASH, LEN_STEPS, NOTES, day1, lamText, notesFor, clock, HOUR_TICKS, biggestWeight } from "./world.js";
+import { DEGREE, DAY, WINDOW, LEASH, LEN_STEPS, NOTES, RULES, day1, lamText, notesFor, clock, HOUR_TICKS, biggestWeight } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createFitPlot } from "../../widgets/fit/plot.js";
 import { fitter, byLeash, twoTerms } from "../../widgets/fit/measure.js";
 import { miss } from "../../widgets/fit/fit.js";
 import { drawErrors, drawWeights, drawLeash, pretty } from "../../widgets/fit/charts.js";
+import { createNews, noteNews } from "../../widgets/fit/news.js";
 import { createTour } from "../../lib/tour.js";
 
 const KEY = "trcl-toys:shrink";
@@ -38,13 +44,17 @@ const state = {
   practice: day1().practice, hidden: day1().hidden.map((d) => ({ ...d, role: "hidden" })),
   version: 0, touched: false,
   notes: { tamed: false, few: false, corner: false, flat: false },
+  moves: 0,       // every learner action counts one: the "just earned" words last until the next
+  last: "",       // the learner's last kind of move: "kind", "strength", "len" or "dots"
 };
+const news = createNews();
+const moved = (kind) => { state.moves += 1; state.last = kind; };
 
 const plot = createFitPlot(need("#plot"), {
   x: DAY, y: WINDOW, xTicks: HOUR_TICKS, yTicks: [0, 5, 10], editable: true, maxDots: 24,
   describe: (d) => `${clock(d.x)}, liveliness ${d.y.toFixed(1)}`,
   // moving dots explores; credit waits for a leash the learner sets
-  onEdit: (dots) => { state.practice = dots.filter((d) => d.role === "practice"); state.version++; schedule(); },
+  onEdit: (dots) => { state.practice = dots.filter((d) => d.role === "practice"); state.version++; moved("dots"); schedule(); },
 });
 
 let raf = 0;
@@ -90,10 +100,15 @@ function render() {
   slider.disabled = state.kind === "none";
   slider.setAttribute("aria-valuetext", state.kind === "none" ? "no leash" : `leash strength ${lamText(LEASH[state.at])}`);
   need("#strength-out").textContent = state.kind === "none" ? "off" : lamText(LEASH[state.at]);
+  // L2's best quiz miss on the slider, for these dots (the tamed note and the word both need it)
+  const bestL2 = state.practice.length ? Math.min(...table("l2").slice(1).map((r) => r.hidden).filter(Number.isFinite)) : NaN;
+  const tamedNow = state.kind === "l2" && lam > 0 && model.ok && Number.isFinite(qMiss) && qMiss <= bestL2 * RULES.sweet;
+  // green only when it's right (24 Dec audit: a green "Leashed" at any strength read as a win)
   const word = need("#fit-word");
-  const w = !model.ok ? "Can't draw" : !lam ? (pMiss < 0.005 ? "Wild" : "") : model.used === 0 ? "Flat" : state.kind === "l1" && model.used < DEGREE ? `${model.used} term${model.used === 1 ? "" : "s"} kept` : "Leashed";
+  const kept = state.kind === "l1" && model.ok && model.used > 0 && model.used < DEGREE;
+  const w = !model.ok ? "Can't draw" : !lam ? (pMiss < 0.005 ? "Wild" : "") : model.used === 0 ? "Flat" : kept ? `${model.used} term${model.used === 1 ? "" : "s"} kept` : tamedNow ? "Tamed" : "Leashed";
   word.textContent = w;
-  word.dataset.tone = w === "Wild" || w === "Can't draw" || w === "Flat" ? "bad" : "good";
+  word.dataset.tone = w === "Wild" || w === "Can't draw" || w === "Flat" ? "bad" : tamedNow || (kept && model.used <= RULES.few) ? "good" : "";
   const warn = need("#fit-warn");
   warn.textContent = !model.ok
     ? (model.status === "empty" ? "No practice dots. Tap the paper to add some, or go back to day 1."
@@ -145,15 +160,14 @@ function render() {
   if (say !== lastSay) { need("#announce").textContent = say; lastSay = say; }
 
   // field notes
+  const fresh = [];
   if (state.touched && model.ok && model.status !== "slow") {
-    const l2 = state.practice.length ? table("l2") : [];
-    const bestL2 = Math.min(...l2.slice(1).map((r) => r.hidden).filter(Number.isFinite));
     const earned = notesFor({ touched: true, kind: state.kind, lam, quiz: qMiss, bestL2, used: model.used, two });
-    let changed = false;
-    for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; changed = true; }
+    for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; fresh.push(n.key); }
     const all = NOTES.every((n) => state.notes[n.key]);
-    if (changed) tour.save({ notes: state.notes, ...(all ? { solved: true } : {}) });
+    if (fresh.length) tour.save({ notes: state.notes, ...(all ? { solved: true } : {}) });
   }
+  news.earned(fresh, state.moves);
   const got = NOTES.filter((n) => state.notes[n.key]).length;
   for (const n of NOTES) {
     for (const chip of $$(`[data-note="${n.key}"]`)) {
@@ -170,9 +184,41 @@ function render() {
   }
   need("#notes-count").textContent = `${got} of ${NOTES.length}`;
   const solved = got === NOTES.length;
-  need("#challenge-status").textContent = solved ? `All ${NOTES.length} field notes. Now read what we found below.` : `${got} of ${NOTES.length} field notes so far.`;
+  // the answer to this move, in words (tour.js shows it in the pinned stage too)
+  need("#challenge-status").textContent = noteNews({
+    NOTES, notes: state.notes, fresh: news.fresh(state.moves), counts: state.touched,
+    why: "The tour set this leash, so it doesn't count: set one yourself.",
+    ...advice({ model, lam, qMiss, bestL2, two }),
+    win: "All four field notes! L2 shrank every weight; L1 threw terms out. Read what we found below.",
+  });
   need("[data-bench]").dataset.solved = String(solved);
   need("#found").hidden = !solved;
+}
+
+// What to say when a move earns nothing new, and what to look for next: the note nearest what the
+// learner just moved, in the numbers the readouts show. The conditions are notesFor()'s.
+function advice({ model, lam, qMiss, bestL2, two }) {
+  const n = state.notes;
+  const how = {
+    tamed: "L2 at the strength with the lowest quiz miss",
+    few: `L1 down to ${RULES.few} terms or fewer`,
+    corner: "L1, then shorten the leash under Fig. 4 to a corner",
+    flat: "L1 so strong it drops every term",
+  };
+  const first = ["tamed", "few", "corner", "flat"].find((k) => !n[k]);
+  const next = first ? how[first] : "";
+  const terms = (k) => `${k} term${k === 1 ? "" : "s"}`;
+  const onCorner = Boolean(two) && (two[0] === 0) !== (two[1] === 0);
+  let miss;
+  if (!model.ok) miss = "there's no curve to judge here";
+  else if (model.status === "slow") miss = "the L1 fit couldn't settle here: nudge the strength";
+  else if (state.kind === "none") miss = "no leash on. Pick L2 or L1";
+  else if (!n.corner && state.last === "len") miss = state.kind === "l2" ? "L2's circle has no corners: pick L1 for that" : onCorner ? "" : "Fig. 4's dot isn't on a corner yet: shorten the leash more";
+  else if (state.kind === "l2" && !n.tamed) miss = `quiz miss ${fmt(qMiss)} with L2 at ${lamText(lam)}; L2's best here is ${fmt(bestL2)}`;
+  else if (state.kind === "l1" && !n.few && model.used > RULES.few) miss = `L1 keeps ${terms(model.used)}; A few terms needs ${RULES.few} or fewer`;
+  else if (state.kind === "l1" && !n.flat && model.used > 0) miss = `L1 keeps ${terms(model.used)}; Too tight needs none: a stronger leash`;
+  if (!miss) miss = `nothing new here. Next: ${next}`;
+  return { miss, next };
 }
 
 function card({ mode, step }) {
@@ -198,6 +244,7 @@ function apply(step) {
   state.practice = d.practice; state.hidden = d.hidden.map((x) => ({ ...x, role: "hidden" }));
   state.version++;
   state.touched = false;
+  state.moves += 1; state.last = ""; // a preset is a fresh start: no "just earned" carried over
 }
 
 // ---------- wiring ----------
@@ -205,12 +252,13 @@ $$('input[name="kind"]').forEach((r) => r.addEventListener("change", () => {
   state.kind = r.value;
   if (state.kind !== "none" && state.at === 0) state.at = 1;
   state.touched = true;
+  moved("kind");
   tour.draw();
 }));
-need("#strength").addEventListener("input", (e) => { state.at = +e.target.value; state.touched = true; schedule(); });
-need("#len").addEventListener("input", (e) => { state.len = +e.target.value; state.touched = true; schedule(); });
-need("#reset-dots").addEventListener("click", () => { const d = day1(); state.practice = d.practice; state.version++; tour.draw(); });
-need("#clear-dots").addEventListener("click", () => { state.practice = []; state.version++; tour.draw(); });
+need("#strength").addEventListener("input", (e) => { state.at = +e.target.value; state.touched = true; moved("strength"); schedule(); });
+need("#len").addEventListener("input", (e) => { state.len = +e.target.value; state.touched = true; moved("len"); schedule(); });
+need("#reset-dots").addEventListener("click", () => { const d = day1(); state.practice = d.practice; state.version++; moved("dots"); tour.draw(); });
+need("#clear-dots").addEventListener("click", () => { state.practice = []; state.version++; moved("dots"); tour.draw(); });
 
 const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
 const saved = tour.load();

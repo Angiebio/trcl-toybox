@@ -1,5 +1,7 @@
 # tests/e2e/play_shrink.py · play Toy 5.4 end to end in Chromium, the way a learner would.
-# v0.2 · 24DEC2026 · Flame Johnson
+# v0.3 · 24DEC2026 · Flame Johnson
+#   v0.3 (verdict fixer vC): the verdict line on arrival, after a wrong strength and after a note;
+#   the word under the paper green only when right; full note names on a phone.
 #   v0.2 (reviews/shrink-gemini/): the look-alikes step's Kept list and Fig. 2's signed biggest weight
 #   (−26.3, on u⁴) are read at its preset; step 4's term count waits for the redraw too.
 # Run: pnpm build, serve dist/ (python -m http.server 4415 --directory dist), then
@@ -39,6 +41,17 @@ def note(pg, key):
             return "true"
         pg.wait_for_timeout(100)
     return pg.get_attribute(sel, "data-done")
+
+
+def status_is(pg, pred, what, tries=40):
+    # poll, don't sleep: the line is written on the next animation frame after a slider moves
+    for _ in range(tries):
+        t = pg.inner_text("#challenge-status")
+        if pred(t):
+            break
+        pg.wait_for_timeout(50)
+    check(pred(t), f"{what}: {t!r}")
+    return t
 
 
 def poll_text(pg, sel, ok, tries=20):
@@ -99,8 +112,15 @@ with sync_playwright() as p:
     for _ in range(6):
         pg.click("#tour-next"); pg.wait_for_timeout(60)
     print("challenge:", pg.inner_text("#tour-title"), "|", pg.inner_text("#challenge-status"))
-    kind(pg, "l2"); slide(pg, "#strength", 5)
+    status_is(pg, lambda t: "doesn't count" in t and t.endswith("0 of 4 notes."), "on arrival the line says the tour's leash doesn't count")
+    # a wrong strength first: L2 at notch 15 is leashed but not at its best, and nothing on screen is green
+    kind(pg, "l2"); slide(pg, "#strength", 15)
+    status_is(pg, lambda t: t.startswith("Not yet: quiz miss") and "with L2 at" in t and "L2's best here is" in t and t.endswith("0 of 4 notes."), "a wrong strength gets a not-yet with its quiz miss and L2's best")
+    check(pg.inner_text("#fit-word") == "Leashed" and pg.get_attribute("#fit-word", "data-tone") == "", "the word says Leashed, not in green")
+    slide(pg, "#strength", 5)
     check(note(pg, "tamed") == "true", f"L2 at 10⁻⁷: tamed (quiz {pg.inner_text('#r-quiz')})")
+    status_is(pg, lambda t: t.startswith("\u2713 Tamed by L2! 1 of 4 notes. Next: L1"), "a partial: the note named, the count, and what's next")
+    check(pg.inner_text("#fit-word") == "Tamed" and pg.get_attribute("#fit-word", "data-tone") == "good", "the word turns a green Tamed only when it's right")
     kind(pg, "l1"); slide(pg, "#strength", 18)
     check(note(pg, "few") == "true", f"L1 at 0.32: a few terms ({pg.inner_text('#r-used')})")
     slide(pg, "#len", 2)
@@ -108,6 +128,7 @@ with sync_playwright() as p:
     slide(pg, "#strength", 21)
     check(note(pg, "flat") == "true" and pg.inner_text("#fit-word") == "Flat", "L1 at 10: every term dropped, a flat line")
     check(pg.inner_text("#notes-count") == "4 of 4", "all four field notes")
+    check(pg.inner_text("#challenge-status").startswith("All four field notes!"), "the win line")
     check(pg.is_visible("#found"), "'What we found' opens")
     stored = pg.evaluate("localStorage.getItem('trcl-toys:shrink')")
     check('"solved":true' in stored, "progress saved as solved")
@@ -130,6 +151,7 @@ with sync_playwright() as p:
     ph.evaluate("document.querySelector('#strength').scrollIntoView({block:'center'})"); ph.wait_for_timeout(200)
     top = ph.evaluate("document.querySelector('#plot').getBoundingClientRect().top")
     check(-5 <= top < 120, f"phone: the paper stays pinned (top {top:.0f}px)")
+    check(ph.is_visible('.fit-foot [data-note="corner"] .nl') and ph.is_hidden('.fit-foot [data-note="corner"] .ns'), "phone: the field notes show their full names")
 
     print("errors:", errs)
     check(not errs, "no page errors")

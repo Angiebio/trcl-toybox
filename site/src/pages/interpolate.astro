@@ -1,6 +1,7 @@
 ---
 // interpolate.astro · Toy 6.2, "Connect the Bumps": a curve through every dot built from bumps
 // (exact interpolation with radial basis functions), wide versus narrow, shaky sums, and smoothing.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vC: the field notes by their full names on phones (.notes--named))
 // v0.2 · 24DEC2026 · Flame Johnson (bumps builder; facts: research/toy-5.7-6.1-6.2-facts.md)
 //   v0.2 (GPT's and Gemini's reviews, reviews/interpolate-v1/): bumps and weights told apart; the
 //   condition number described as a worst-case, proportional warning; the wobbly day measured against
@@ -84,7 +85,7 @@ if (!good.ok || !fence.ok) throw new Error("WIRING FAILURE: interpolate's goal p
             <span class="read"><span class="k"><span class="kl">Shakiness</span><span class="ks">Shaky</span></span><b id="r-shaky">–</b></span>
             <strong class="fit-word" id="fit-word"></strong>
             <span class="fit-warn" id="fit-warn" role="status"></span>
-            <span class="notes" aria-label="Siggy's field notes">
+            <span class="notes notes--named" aria-label="Siggy's field notes">
               <span class="k">Field notes</span>
               {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
               <b class="count" id="notes-count">0 of {NOTES.length}</b>

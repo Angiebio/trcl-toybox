@@ -1,6 +1,7 @@
 ---
 // holdout.astro · Toy 5.2, "Hide Some Answers": hold-out testing, k-fold cross-validation, and the
 // trap of peeking at the test set.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vC: the field notes by their full names on phones (.notes--named))
 // v0.2 · 24DEC2026 · Flame Johnson (facts: research/toy-5.1-5.2-5.4-facts.md)
 //   v0.2 (Gemini's review): Fig. 2 sits before Fig. 3 (by the wiggle, where it's needed); field notes
 //   read as whole instructions; "All turns", not "Turns' average"; the turns steady the luck rather
@@ -66,7 +67,7 @@ const codeLines = cvSrc.split("\n").length;
             <span class="read hid"><span class="k" id="r-quiz-k">Quiz miss</span><b id="r-quiz">–</b></span>
             <span class="read"><span class="k"><span class="kl">Envelope</span><span class="ks">Envelope</span></span><b id="r-env">sealed</b></span>
             <strong class="fit-word" id="fit-word"></strong>
-            <span class="notes" aria-label="Siggy's field notes">
+            <span class="notes notes--named" aria-label="Siggy's field notes">
               <span class="k">Field notes</span>
               {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
               <b class="count" id="notes-count">0 of {NOTES.length}</b>

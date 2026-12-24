@@ -1,4 +1,7 @@
 # tests/e2e/play_temperature.py · play Toy 12.3 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2, verdict fixer vC: the verdict line on arrival, after a
+#   sentence that isn't a new kind (why not, by count), after each kind, and the win; exits non-zero
+#   if one of those breaks)
 # v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4427 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_temperature.py 4427
@@ -11,6 +14,19 @@ from playwright.sync_api import sync_playwright
 PORT = sys.argv[1] if len(sys.argv) > 1 else "4427"
 U = f"http://127.0.0.1:{PORT}"
 TEMPS = [0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5]  # world.js TEMPS
+
+
+fails = []
+
+
+def check(ok, what):
+    print(("  ok  " if ok else "  FAIL ") + what)
+    if not ok:
+        fails.append(what)
+
+
+def status(pg):
+    return pg.inner_text("#challenge-status")
 
 
 def setv(pg, sel, v):
@@ -75,21 +91,35 @@ with sync_playwright() as p:
 
     # the challenge: three sentences
     print("challenge start:", pg.inner_text("#tracker-count"), "| seed", pg.inner_text("#seed"), "| T", pg.inner_text(".bars__temp output"))
+    t0 = status(pg)
+    check(t0.startswith("Now it counts: try") and t0.endswith("0 of 3 written."), f"on arrival the line says your sentences count from here: {t0!r}")
+    check(pg.is_visible(".stage-say"), "and it shows in the stage")
+    first = None
     for _ in range(12):  # fresh: dice at T=1
         pg.click("#finish"); pg.wait_for_timeout(30)
+        if first is None:
+            first = status(pg)
+            check(first.startswith("Not ") or first.startswith("\u2713 "), f"the first finished sentence gets a verdict in words: {first!r}")
         if pg.get_attribute('[data-tick="fresh"]', "data-done") == "true": break
         pg.click("#new-dice")
     print("  fresh:", sentence(pg), "|", pg.inner_text("#tracker-count"))
+    t1 = status(pg)
+    check(t1.startswith("\u2713 Out of the loop! ") and "Next:" in t1, f"a partial: the kind named, the count, and what's next: {t1!r}")
     settemp(pg, 5)
     for _ in range(12):
         pg.click("#new-dice"); pg.click("#finish"); pg.wait_for_timeout(30)
         if pg.get_attribute('[data-tick="runaway"]', "data-done") == "true": break
     print("  runaway:", sentence(pg), "|", pg.inner_text("#tracker-count"))
     settemp(pg, 2.5); pg.check('input[name="cut"][value="k"]', force=True); setv(pg, "#k", 2)
+    missed = None
     for _ in range(20):
         pg.click("#new-dice"); pg.click("#finish"); pg.wait_for_timeout(30)
         if pg.get_attribute('[data-tick="tidy"]', "data-done") == "true": break
+        missed = missed or status(pg)
     print("  tidy:", sentence(pg), "|", pg.inner_text("#tracker-count"), "|", pg.inner_text("#challenge-status"))
+    if missed:
+        check(missed.startswith("Not hot but tidy yet: ") and missed.endswith("of 3 written."), f"a hot sentence that isn't tidy says why, by count: {missed!r}")
+    check(status(pg).startswith("All three."), "the win line")
     print("  say:", pg.inner_text("#tour-say")[:90])
     print("stored:", pg.evaluate("localStorage.getItem('trcl-toys:temperature')"))
     pg.click("#tour-next"); pg.wait_for_timeout(60)
@@ -108,3 +138,7 @@ with sync_playwright() as p:
     print("phone overflow:", ph.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"))
     b.close()
     print("errors:", errs)
+    check(not errs, "no page errors")
+
+print("FAILED:" if fails else "all good", fails if fails else "")
+sys.exit(1 if fails else 0)

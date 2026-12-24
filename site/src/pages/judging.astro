@@ -1,5 +1,6 @@
 ---
 // judging.astro · Toy 5.3, "Judging a Model": a synthetic screening test, 1,000 cats, two places.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vC: the cases' status is #challenge-status, so tour.js shows its verdict under the dots)
 // v0.2 · 23DEC2026 · Flame Johnson (fact desk: research/toy-5.3-facts.md)
 //   v0.2 (reviews/judging-v1/, judging-v2/): the cutoff printed between score groups; wins and ties
 //   apart; 'cats called fine'; Gilbert before Peirce (Murphy 1996); the mirror case; names as sourced.
@@ -157,7 +158,7 @@ const codeLines = code.trimEnd().split("\n").length;
             </div>
           ))}
         </div>
-        <p class="status" id="case-status" aria-live="polite"></p>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>At Siggy's clinic, find the cutoff that makes the fewest mistakes (missed plus false alarms). Now find it at the cat show. Why is the answer there “flag no cat”?</li>

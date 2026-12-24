@@ -1,4 +1,5 @@
 // tests/early-stop.test.js · the promises behind Toy 5.7, "Know When to Stop".
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2, verdict fixer vC: a stop by hand counts for the honest score)
 // v0.1 · 24DEC2026 · Flame Johnson (bumps builder)
 // Philosophical: this toy's claims are about a run (practice keeps falling, the quiz turns around,
 // patience 1 quits too soon) and about many runs (stopping usually beats the end, the kept quiz
@@ -164,6 +165,11 @@ describe("the tour and the field notes", () => {
     expect(notesFor({ ...base, stops: [{ patience: 10 }] }).patient).toBe(false);
     expect(notesFor({ ...base, opened: true }).honest).toBe(false); // no stop yet
     expect(notesFor({ ...base, opened: true, stops: [{ patience: 10 }] }).honest).toBe(true);
+    // a stop by hand (Stop here) has no patience: not impatient, not patient, but honest once opened
+    // (24 Dec: the bench used to drop hand stops, so Stop here then Open earned nothing, silently)
+    expect(notesFor({ ...base, stops: [{ patience: null, beatenAfter: true }] }).impatient).toBe(false);
+    expect(notesFor({ ...base, stops: [{ patience: null }] }).patient).toBe(false);
+    expect(notesFor({ ...base, opened: true, stops: [{ patience: null }] }).honest).toBe(true);
     expect(NOTES.map((n) => n.key)).toEqual(["over", "impatient", "patient", "honest"]);
   });
   it("the page's world can earn every note: training past 20,000 overtrains it, patience 1 is beaten after, 30 is patient", () => {

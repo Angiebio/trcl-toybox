@@ -1,5 +1,6 @@
 ---
 // shrink.astro · Toy 5.4, "Shrink the Weights": L2 and L1 penalties, and why L1 makes exact zeros.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vC: the field notes by their full names on phones (.notes--named))
 // v0.2 · 24DEC2026 · Flame Johnson (facts: research/toy-5.1-5.2-5.4-facts.md)
 //   v0.2, Gemini's technical review (reviews/shrink-gemini/): the goal box stands alone (no "wiggle
 //   (11)" from Toy 5.1) and names a target, a low quiz miss; the together line doesn't say "L1";
@@ -59,7 +60,7 @@ const noLeash = F.l2[0].hidden;
             <strong class="fit-word" id="fit-word"></strong>
             <span class="fit-warn" id="fit-warn" role="status"></span>
             <span class="fit-kept" id="r-kept" aria-live="off"></span>
-            <span class="notes" aria-label="Siggy's field notes">
+            <span class="notes notes--named" aria-label="Siggy's field notes">
               <span class="k">Field notes</span>
               {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
               <b class="count" id="notes-count">0 of {NOTES.length}</b>

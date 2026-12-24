@@ -1,5 +1,9 @@
 // toy.js · the bench for Toy 4.8, "Keep It Steady": her totals in, steadied totals out, and her own
 // S-curve showing whether her six answers are still clearly different.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3, verdict fixer vC: every move gets an answer in words in
+//   #challenge-status, which tour.js shows under her S: the streak and whether it held ("only 4 of 6
+//   answers differ, so the streak starts over: switch on Keep it steady"), the undo gap against its
+//   0.2, why a newcomer's drag didn't count, the part just done and what's next.)
 // v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
 //   v0.2 (GPT's and Gemini's reviews): the S is hers (batch norm sits just before her own
 //   nonlinearity); "different answers" are counted to two decimals; answer chips under the S show
@@ -42,6 +46,13 @@ const need = (sel) => {
 const f2 = (v) => (v < 0 && Math.abs(v) >= 0.005 ? "\u2212" : "") + Math.abs(v).toFixed(2);
 const f1 = (v) => (v < 0 && Math.abs(v) >= 0.05 ? "\u2212" : "") + Math.abs(v).toFixed(1);
 const DONE_NAMES = { storm: "steady through the storm", undo: "undo it", one: "a newcomer that counts" };
+// the parts as the verdict line names them, and each in a few words for "Next: ..."
+const PART_NAMES = { storm: "Steady through the storm", undo: "Undo it", one: "A newcomer that counts" };
+const PART_HOW = {
+  storm: `${STORM} training moves, all answers different`,
+  undo: "undo it with her dials",
+  one: "the bumblebee, in use, on running averages",
+};
 
 const state = {
   bases: ITEMS.map((t) => t.base),
@@ -56,6 +67,7 @@ const state = {
   one: null,             // { lo, hi }: the newcomer's answers while the learner dragged it, in use
   dials: false,          // the learner moved her stretch or shift since the last preset
   event: null,           // what just happened, for Siggy's card: { kind, … }
+  acted: false,          // the learner has done something since the last preset
   done: { storm: false, undo: false, one: false },
 };
 const layers = () => (state.moment < 0 ? START : MOMENTS[state.moment]);
@@ -81,6 +93,7 @@ const bars = createBars(need("#bars"), {
   hidden: [], pickLabel: null, idPrefix: "bn",
   onScore: (i, v) => {
     state.bases[i] = baseOf(v, layers(), i);
+    state.acted = true;
     if (i === NEW_I && oneCounts()) {
       const a = sigmoid(received([v])[0]);
       state.one = state.one ? { lo: Math.min(state.one.lo, a), hi: Math.max(state.one.hi, a) } : { lo: a, hi: a };
@@ -100,6 +113,7 @@ function passBatch() {
 }
 function learn() {
   if (state.mode !== "train") return;
+  state.acted = true;
   state.moment = (state.moment + 1) % MOMENTS.length;
   state.steps++;
   passBatch();
@@ -116,6 +130,7 @@ function learn() {
 }
 function newBatch() {
   if (state.mode !== "train") return;
+  state.acted = true;
   const before = { batch: [...state.batch], out: received(state.batch.map((i) => totals()[i])) };
   state.batchSeed++;
   state.batch = drawBatch(state.batchSeed);
@@ -217,11 +232,38 @@ function render() {
     }
   }
   need("#tracker-count").textContent = `${n} of 3`;
-  need("#challenge-status").textContent = n === 3
-    ? "All three. Steady through the storm, undone by her own dials for one batch, and fair to a newcomer: that's batch norm."
-    : `${n} of 3 done.`;
+  need("#challenge-status").textContent = verdict({ n, gap });
   need("[data-bench]").dataset.solved = String(n === 3);
   cardNow = { nn, tv, rv, so };
+}
+
+// ---------- the answer to each move, in words ----------
+// tour.js shows #challenge-status under her S on the challenge step and in free play. Every
+// condition here is the one learn(), finish() and render() use to count a part.
+function verdict({ n, gap }) {
+  const d = state.done, e = state.event, tally = `${n} of 3 done.`;
+  if (n === 3) return "All three. Steady through the storm, undone by her own dials for one batch, and fair to a newcomer: that's batch norm.";
+  if (!hunting()) return tally;
+  const first = ["storm", "undo", "one"].find((k) => !d[k]);
+  if (e?.kind === "done") return `\u2713 ${PART_NAMES[e.k]}! ${tally} Next: ${PART_HOW[first]}.`;
+  if (!state.acted) return `Now it counts: try ${PART_HOW[first]}. ${tally}`;
+  if (e?.kind === "learn" && !d.storm) {
+    return state.storm > 0
+      ? `Streak ${state.storm} of ${STORM}: ${e.apart} different answers. Press it again. ${tally}`
+      : `Not yet: only ${e.apart} of ${e.of} answers differ. ${state.steady ? "The streak starts over" : "Switch on Keep it steady"}. ${tally}`;
+  }
+  if (state.mode === "use" && !d.one) {
+    const why = !state.steady ? "a newcomer counts only with Keep it steady on"
+      : state.how !== "running" ? "with its own numbers, its answer can't move: pick the running averages"
+      : state.running.batches < 1 ? "the running averages haven't trained yet: make a training move first"
+      : state.one ? `her answer moved ${(state.one.hi - state.one.lo).toFixed(2)}; it needs ${ONE_MOVE.toFixed(2)}: drag farther`
+      : "drag the bumblebee's total and watch her answer";
+    return `Not yet: ${why}. ${tally}`;
+  }
+  if (state.mode === "train" && state.steady && !d.undo) {
+    return `Not yet: ${state.dials ? `the biggest gap is ${f2(gap)}; Undo it needs ${UNDO_TOL} or less` : "Undo it needs her stretch and shift, moved by you"}. ${tally}`;
+  }
+  return `Not yet: nothing new. Next: ${PART_HOW[first]}. ${tally}`;
 }
 
 // ---------- Siggy's card, where it depends on what just happened ----------
@@ -280,17 +322,17 @@ function apply(step) {
   }
   if (set.steady) state.steady = true;
   if (set.trained) state.running = trainedRunning();
-  state.storm = 0; state.dials = false; state.event = null; resetOne();
+  state.storm = 0; state.dials = false; state.event = null; state.acted = false; resetOne();
 }
 
 // ---------- wiring ----------
 need("#learn").addEventListener("click", learn);
 need("#new-batch").addEventListener("click", newBatch);
-need("#steady").addEventListener("change", (e) => { state.steady = e.target.checked; state.event = null; resetOne(); tour.draw(); });
-need("#gamma").addEventListener("input", (e) => { state.gamma = Number(e.target.value); state.dials = true; state.event = null; resetOne(); tour.draw(); });
-need("#beta").addEventListener("input", (e) => { state.beta = Number(e.target.value); state.dials = true; state.event = null; resetOne(); tour.draw(); });
-$$('input[name="mode"]').forEach((r) => r.addEventListener("change", () => { state.mode = r.value; state.event = null; resetOne(); tour.draw(); }));
-$$('input[name="how"]').forEach((r) => r.addEventListener("change", () => { state.how = r.value; state.event = null; resetOne(); tour.draw(); }));
+need("#steady").addEventListener("change", (e) => { state.steady = e.target.checked; state.event = null; state.acted = true; resetOne(); tour.draw(); });
+need("#gamma").addEventListener("input", (e) => { state.gamma = Number(e.target.value); state.dials = true; state.event = null; state.acted = true; resetOne(); tour.draw(); });
+need("#beta").addEventListener("input", (e) => { state.beta = Number(e.target.value); state.dials = true; state.event = null; state.acted = true; resetOne(); tour.draw(); });
+$$('input[name="mode"]').forEach((r) => r.addEventListener("change", () => { state.mode = r.value; state.event = null; state.acted = true; resetOne(); tour.draw(); }));
+$$('input[name="how"]').forEach((r) => r.addEventListener("change", () => { state.how = r.value; state.event = null; state.acted = true; resetOne(); tour.draw(); }));
 
 const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
 for (const [k, v] of Object.entries(tour.load().done || {})) if (k in state.done) state.done[k] = Boolean(v);

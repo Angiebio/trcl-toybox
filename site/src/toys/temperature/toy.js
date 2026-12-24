@@ -1,4 +1,8 @@
 // toy.js · the bench for Toy 12.3, "Next Word, Please": a word table, a ruler of shares, seeded dice.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3, verdict fixer vC: every sentence gets an answer in words in
+//   #challenge-status, which tour.js shows under the sentence: the kind just written and what's next,
+//   or why this one isn't one yet ("Not hot but tidy yet: only 1 word and 1 long shot. Try a cut."),
+//   from the same counts judge() uses.)
 // v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
 //   v0.2 (GPT's and Gemini's reviews): shares printed one by one (two words with the same score
 //   print the same share; under 0.01 prints as <0.01), not forced to add up to 1.00; the ruler says
@@ -22,7 +26,7 @@
 import { createBars } from "../../widgets/bars/bars.js";
 import { softmax, cut } from "../../widgets/bars/sampler.js";
 import { seeded } from "../../widgets/plane/mlp.js";
-import { WORDS, FIRST, END, MAX_WORDS, TEMPS, SETTINGS0, scoresAfter, pickAfter, longShot, sentenceText, judge, finished, longCount, repeats } from "./world.js";
+import { WORDS, FIRST, END, MAX_WORDS, TEMPS, SETTINGS0, HOT, TIDY_WORDS, scoresAfter, pickAfter, longShot, sentenceText, judge, finished, longCount, repeats, wordCount, greedySentence } from "./world.js";
 import { STEPS, SHOW_ALL, START_SEED } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 
@@ -37,6 +41,14 @@ const need = (sel) => {
 const f2 = (v) => v.toFixed(2);
 const q = (w) => `\u201c${w}\u201d`;
 const NAMES = { fresh: "out of the loop", runaway: "runaway", tidy: "hot but tidy" };
+// the three as the verdict line names them, and each in a few words for "Next: ..."
+const PART_NAMES = { fresh: "Out of the loop", runaway: "Runaway", tidy: "Hot but tidy" };
+const PART_HOW = {
+  fresh: "a sentence always-the-top can't write",
+  runaway: "two or more long shots in one sentence",
+  tidy: `${HOT} or hotter, ${TIDY_WORDS}+ words, no long shots`,
+};
+const GREEDY = sentenceText(greedySentence().picks);
 /** A word as Siggy says it out loud: the full stop by name. */
 const spoken = (i) => (i === END ? "the full stop" : WORDS[i].label);
 
@@ -48,6 +60,7 @@ const state = {
   prev: null,           // the last sentence finished, with its seed and settings (for the replay step)
   done: { fresh: false, runaway: false, tidy: false },
   event: null,
+  acted: false,         // the learner has done something since the last preset
 };
 const cutOf = (s) => ({ k: s.cut === "k" ? s.k : null, p: s.cut === "p" ? s.p : null });
 const lastKey = () => (state.picks.length ? WORDS[state.picks.at(-1).index].key : FIRST);
@@ -194,8 +207,44 @@ function render() {
     }
   }
   need("#tracker-count").textContent = `${n} of 3`;
-  need("#challenge-status").textContent = n === 3 ? "All three. You can steer a language model's dice: that's what the temperature and the cuts are for." : `${n} of 3 written.`;
+  need("#challenge-status").textContent = verdict(n);
   need("[data-bench]").dataset.solved = String(n === 3);
+}
+
+// ---------- the answer to each sentence, in words ----------
+// tour.js shows #challenge-status under the sentence on the challenge step and in free play. The
+// reasons are judge()'s own conditions (world.js), counted on the sentence on the bench.
+const listOf = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, xs.length - 1).join(", ")} and ${xs[xs.length - 1]}`);
+function verdict(n) {
+  const d = state.done, e = state.event, picks = state.picks, tally = `${n} of 3 written.`;
+  if (n === 3) return "All three. You can steer a language model's dice: that's what the temperature and the cuts are for.";
+  if (!hunting()) return tally;
+  const first = ["fresh", "runaway", "tidy"].find((k) => !d[k]);
+  if (e?.kind === "done") return `\u2713 ${PART_NAMES[e.k]}! ${tally} Next: ${PART_HOW[first]}.`;
+  if (!picks.length) return state.acted ? `Ready for a new sentence: press Finish, or Next word. ${tally}` : `Now it counts: try ${PART_HOW[first]}. ${tally}`;
+  const nLong = longCount(picks), wc = wordCount(picks), done = finished(picks);
+  const shots = (k) => `${k} long shot${k === 1 ? "" : "s"}`;
+  // (the same count as the status under the sentence: words picked after "Siggy")
+  if (!over()) return `${picks.length} word${picks.length === 1 ? "" : "s"} so far${nLong ? `, ${shots(nLong)}` : ""}. Finish it to see. ${tally}`;
+  // a finished (or stopped) sentence that isn't a new kind: say why, for the kind nearest it
+  const tidyWhy = () => {
+    const r = [];
+    if (wc < TIDY_WORDS) r.push(`only ${wc} word${wc === 1 ? "" : "s"}`);
+    if (nLong) r.push(shots(nLong));
+    if (picks.some((q) => q.temperature < HOT)) r.push(`a pick below ${HOT}`);
+    if (!done) r.push("no full stop");
+    return `Not hot but tidy yet: ${listOf(r)}.${nLong && state.s.cut === "none" ? " Try a cut." : ""}`;
+  };
+  const freshWhy = () => `Not out of the loop yet: ${nLong ? shots(nLong) : !done ? "it never reached a full stop" : sentenceText(picks) === GREEDY ? "that's always-the-top's own sentence" : "it's not new"}.`;
+  let why;
+  // nothing cut and one long shot: the learner is likely after a runaway; with a cut on, hot but tidy
+  if (!d.runaway && nLong === 1 && state.s.cut === "none") why = `Not a runaway yet: ${shots(1)}, and it needs 2 or more.`;
+  else if (!d.tidy && picks.some((q) => q.temperature >= HOT)) why = tidyWhy();
+  else if (!d.runaway && nLong === 1) why = `Not a runaway yet: ${shots(1)}, and it needs 2 or more.`;
+  else if (!d.fresh) why = freshWhy();
+  else if (!d.runaway) why = `Not a runaway yet: ${nLong ? shots(nLong) : "no long shots"}, and it needs 2 or more.`;
+  else why = tidyWhy();
+  return `${why} ${tally}`;
 }
 
 // ---------- Siggy's card, where it depends on what just happened ----------
@@ -239,17 +288,18 @@ function apply(step) {
   state.prev = null;
   startOver();
   state.event = null;
+  state.acted = false;
 }
 
 // ---------- wiring ----------
-need("#next").addEventListener("click", () => { state.event = null; pickOne(); tour.draw(); });
-need("#finish").addEventListener("click", () => { state.event = null; while (!over()) pickOne(); tour.draw(); });
-need("#again").addEventListener("click", () => { state.event = null; startOver(); tour.draw(); });
-need("#new-dice").addEventListener("click", () => { state.event = null; state.seed++; startOver(); tour.draw(); });
-$$('input[name="by"]').forEach((r) => r.addEventListener("change", () => { state.s.by = r.value; state.event = null; tour.draw(); }));
-$$('input[name="cut"]').forEach((r) => r.addEventListener("change", () => { state.s.cut = r.value; state.event = null; tour.draw(); }));
-need("#k").addEventListener("input", (e) => { state.s.k = Number(e.target.value); state.event = null; tour.draw(); });
-need("#p").addEventListener("input", (e) => { state.s.p = Number(e.target.value); state.event = null; tour.draw(); });
+need("#next").addEventListener("click", () => { state.event = null; state.acted = true; pickOne(); tour.draw(); });
+need("#finish").addEventListener("click", () => { state.event = null; state.acted = true; while (!over()) pickOne(); tour.draw(); });
+need("#again").addEventListener("click", () => { state.event = null; state.acted = true; startOver(); tour.draw(); });
+need("#new-dice").addEventListener("click", () => { state.event = null; state.acted = true; state.seed++; startOver(); tour.draw(); });
+$$('input[name="by"]').forEach((r) => r.addEventListener("change", () => { state.s.by = r.value; state.event = null; state.acted = true; tour.draw(); }));
+$$('input[name="cut"]').forEach((r) => r.addEventListener("change", () => { state.s.cut = r.value; state.event = null; state.acted = true; tour.draw(); }));
+need("#k").addEventListener("input", (e) => { state.s.k = Number(e.target.value); state.event = null; state.acted = true; tour.draw(); });
+need("#p").addEventListener("input", (e) => { state.s.p = Number(e.target.value); state.event = null; state.acted = true; tour.draw(); });
 
 const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
 for (const [k, v] of Object.entries(tour.load().done || {})) if (k in state.done) state.done[k] = Boolean(v);

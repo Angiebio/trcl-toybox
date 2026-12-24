@@ -1,5 +1,9 @@
 // toy.js · the bench for "Connect the Bumps": a bump on every dot, wide or narrow, exact or wobbly
 // dots, a leash or a few bumps, the weights, the shakiness, and a nudge that tests them.
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3 (verdict fixer vC): every move gets an answer in words: the note just earned and what's
+//   next, why the tour's setting doesn't count, or what's wrong (off her rhythm by this much against
+//   the hug's 0.1, the wobbly day's best to beat, the exact-reading notes needing a bump on every dot).
 // v0.2 · 24DEC2026 · Flame Johnson (bumps builder)
 //   v0.2 (GPT's and Gemini's reviews): misses to three decimals, a tiny miss never shown as 0; the
 //   wobbly day's own benchmark on screen, and the smoothing note measured against it; weights on a
@@ -21,6 +25,7 @@ import { HOURS, WIDTHS, LEASHES, FEW, NUDGE, NUDGE_DOT, PAGE_DAY, RULES, NOTES, 
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createFitPlot } from "../../widgets/fit/plot.js";
 import { drawWeights, drawGauge } from "../../widgets/fit/charts.js";
+import { createNews, noteNews } from "../../widgets/fit/news.js";
 import { createTour } from "../../lib/tour.js";
 
 const KEY = "trcl-toys:interpolate";
@@ -38,7 +43,9 @@ const state = {
   data: "exact", day: PAGE_DAY, mode: "every", count: FEW.start, wi: 0, li: 0,
   parts: false, truth: false, nudged: false, touched: false,
   notes: { picket: false, hug: false, shaky: false, smooth: false },
+  moves: 0,       // every learner action counts one: the "just earned" words last until the next
 };
+const news = createNews();
 
 const plot = createFitPlot(need("#plot"), { x: DAY, y: WINDOW, xTicks: HOUR_TICKS, yTicks: [0, 5, 10], editable: false });
 
@@ -140,12 +147,13 @@ function render() {
   if (say !== lastSay) { need("#announce").textContent = say; lastSay = say; }
 
   // ---- field notes ----
+  const fresh = [];
   if (state.touched) {
     const earned = notesFor({ touched: true, data: state.data, mode: state.mode, leash, fit, bench });
-    let changed = false;
-    for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; changed = true; }
-    if (changed) tour.save({ notes: state.notes, ...(NOTES.every((n) => state.notes[n.key]) ? { solved: true } : {}) });
+    for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; fresh.push(n.key); }
+    if (fresh.length) tour.save({ notes: state.notes, ...(NOTES.every((n) => state.notes[n.key]) ? { solved: true } : {}) });
   }
+  news.earned(fresh, state.moves);
   const got = NOTES.filter((n) => state.notes[n.key]).length;
   for (const n of NOTES) {
     for (const chip of $$(`[data-note="${n.key}"]`)) {
@@ -162,12 +170,43 @@ function render() {
   }
   need("#notes-count").textContent = `${got} of ${NOTES.length}`;
   const solved = got === NOTES.length;
-  need("#challenge-status").textContent = solved ? `All ${NOTES.length} field notes. Now read what we found below.` : `${got} of ${NOTES.length} field notes so far.`;
+  // the answer to this move, in words (tour.js shows it in the pinned stage too)
+  need("#challenge-status").textContent = noteNews({
+    NOTES, notes: state.notes, fresh: news.fresh(state.moves), counts: state.touched,
+    why: "The tour set this width, so it doesn't count: move it yourself.",
+    ...advice({ fit, sigma, exactEvery, bench, smoothing: Boolean(leash) || state.mode === "few" }),
+    win: "All four field notes! Through exact dots, loose for wobbly ones, and wary of shaky weights.",
+  });
   need("[data-bench]").dataset.solved = String(solved);
   need("#found").hidden = !solved;
   cardNow = { fit, sigma, leash, exactEvery, bench, smoothing: Boolean(leash) || state.mode === "few", touched: state.touched };
 }
 const gridAll = Array.from({ length: 480 }, (_, i) => DAY[0] + ((i + 0.5) / 480) * (DAY[1] - DAY[0]));
+
+// What to say when a move earns nothing new, and what to look for next: the note nearest the setting
+// on the bench, in the numbers the readouts show. The conditions are notesFor()'s.
+function advice({ fit, sigma, exactEvery, bench, smoothing }) {
+  const n = state.notes;
+  const how = {
+    picket: "Picket fence, a width so narrow it sags",
+    hug: `Hug the rhythm, off by under ${RULES.hug}, not shaky`,
+    shaky: `Shaky, a width so wide it passes ${words(SHAKY)}`,
+    smooth: "Smooth the wobbles: a wobbly day, then a leash",
+  };
+  const first = ["picket", "hug", "shaky", "smooth"].find((k) => !n[k]);
+  const next = first ? how[first] : "";
+  const exactLeft = !n.picket || !n.hug || !n.shaky;
+  let miss = "";
+  if (!fit.ok) miss = "there's no curve I trust at this width";
+  else if (state.data === "exact" && !exactEvery && exactLeft) miss = "those notes need a bump on every dot and no leash";
+  else if (state.data === "exact" && exactEvery && fit.status === "ok" && sag(fit.predict) >= RULES.picket && !n.hug) miss = `off her rhythm by ${fmt(offBy(fit.predict))}; Hug the rhythm needs under ${RULES.hug}`;
+  else if (state.data === "day" && !n.smooth) {
+    miss = !smoothing ? "a curve through every dot. Smoothing needs a leash or a few bumps"
+      : bench ? `off by ${fmt(offBy(fit.predict))}; beat ${fmt(bench.off)}, the best through every dot today` : "";
+  } else if (state.data === "day" && exactLeft) miss = "the other notes need exact readings";
+  if (!miss) miss = `nothing new at ${sigma} h. Next: ${next}`;
+  return { miss, next };
+}
 
 let cardNow = {};
 function card({ mode, step }) {
@@ -207,10 +246,11 @@ function apply(step) {
   state.count = FEW.start;
   state.nudged = false;
   state.touched = false;
+  state.moves += 1; // a preset is a fresh start: no "just earned" carried over
 }
 
 // ---------- wiring ----------
-const touch = () => { state.touched = true; tour.draw(); };
+const touch = () => { state.touched = true; state.moves += 1; tour.draw(); };
 $$('input[name="data"]').forEach((r) => r.addEventListener("change", () => { if (r.checked) { state.data = r.value; state.nudged = false; touch(); } }));
 need("#new-day").addEventListener("click", () => { state.day += 1; touch(); });
 need("#width").addEventListener("input", (e) => { state.wi = +e.target.value; touch(); });
@@ -219,7 +259,7 @@ need("#count").addEventListener("input", (e) => { state.count = +e.target.value;
 need("#leash").addEventListener("input", (e) => { state.li = +e.target.value; touch(); });
 need("#parts").addEventListener("change", (e) => { state.parts = e.target.checked; tour.draw(); });
 need("#truth").addEventListener("change", (e) => { state.truth = e.target.checked; tour.draw(); });
-need("#nudge").addEventListener("click", () => { state.nudged = !state.nudged; tour.draw(); });
+need("#nudge").addEventListener("click", () => { state.nudged = !state.nudged; state.moves += 1; tour.draw(); });
 
 const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
 const saved = tour.load();

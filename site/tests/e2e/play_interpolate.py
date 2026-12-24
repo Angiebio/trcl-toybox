@@ -1,4 +1,6 @@
 # tests/e2e/play_interpolate.py · play Toy 6.2 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2, verdict fixer vC: the verdict line on arrival, after a
+#   width that misses the hug and after a note; full note names on a phone)
 # v0.1 · 24DEC2026 · Flame Johnson (bumps builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4426 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_interpolate.py 4426
@@ -28,6 +30,17 @@ def slide(pg, sel, i):
 
 def width(pg, sigma):
     slide(pg, "#width", WIDTHS.index(sigma))
+
+
+def status_is(pg, pred, what, tries=40):
+    # poll, don't sleep: the line is written on the next render after a move
+    for _ in range(tries):
+        t = pg.inner_text("#challenge-status")
+        if pred(t):
+            break
+        pg.wait_for_timeout(50)
+    check(pred(t), f"{what}: {t!r}")
+    return t
 
 
 def note(pg, key):
@@ -100,6 +113,13 @@ with sync_playwright() as p:
         pg.click("#tour-next"); pg.wait_for_timeout(60)
     print("challenge:", pg.inner_text("#tour-title"), "|", pg.inner_text("#challenge-status"))
     check(pg.inner_text("#notes-count") == "0 of 4", "the challenge starts at 0 of 4")
+    status_is(pg, lambda t: "doesn't count" in t and t.endswith("0 of 4 notes."), "on arrival the line says the tour's width doesn't count")
+    # a near miss first: at 1.25 h the curve is off her rhythm by 0.126, and the hug needs under 0.1
+    width(pg, 1.25)
+    status_is(pg, lambda t: t.startswith("Not yet: off her rhythm by 0.126; Hug the rhythm needs under 0.1") and t.endswith("0 of 4 notes."), "a near miss gets a not-yet with the number and the target")
+    width(pg, 1.5)
+    check(note(pg, "hug") == "true", "1.5 hours: hug the rhythm")
+    status_is(pg, lambda t: t.startswith("\u2713 Hug the rhythm! 1 of 4 notes. Next: Picket fence"), "a partial: the note named, the count, and what's next")
     width(pg, 0.35)
     check(note(pg, "picket") == "true", "a narrow width: picket fence")
     width(pg, 2.5)
@@ -119,6 +139,7 @@ with sync_playwright() as p:
             break
     check(note(pg, "smooth") == "true", f"a few bumps smooth the wobbly day (best seen {best})")
     check(pg.inner_text("#notes-count") == "4 of 4", "all four field notes")
+    check(pg.inner_text("#challenge-status").startswith("All four field notes!"), "the win line")
     check(pg.is_visible("#found"), "'What we found' opens")
     stored = pg.evaluate("localStorage.getItem('trcl-toys:interpolate')")
     check('"solved":true' in stored, "progress saved as solved")
@@ -132,6 +153,7 @@ with sync_playwright() as p:
     check(-5 <= top < 120, f"phone: the paper stays pinned (top {top:.0f}px)")
     sw = ph.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     check(sw <= 0, f"phone: no sideways scroll ({sw}px)")
+    check(ph.is_visible('.fit-foot [data-note="smooth"] .nl') and ph.is_hidden('.fit-foot [data-note="smooth"] .ns'), "phone: the field notes show their full names")
 
     print("errors:", errs)
     check(not errs, "no page errors")

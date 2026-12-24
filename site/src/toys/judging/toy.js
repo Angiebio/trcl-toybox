@@ -1,4 +1,8 @@
 // toy.js · the bench for "Judging a Model": 1,000 synthetic cats, one quick test, two places.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3, verdict fixer vC: every attempt gets an answer in words in
+//   #challenge-status, which tour.js mirrors under the dots: the case just cracked and what's next, or
+//   "Not yet: 94% caught, but one notch higher catches 9 in 10 and flags fewer" from nearMiss(). It was
+//   #case-status, which nothing mirrored, so cases 2 and 3, played below the card, got no words.)
 // v0.2 · 23DEC2026 · Flame Johnson (v0.2: scores under the columns, wins and ties, the mirror case)
 //
 // Practical: one state object (how common whisker wilt is, the cutoff, the update), one render().
@@ -16,7 +20,7 @@ import { drawCalibration, drawRoc } from "../../widgets/judge/charts.js";
 import { fillMatrix, fillMeasures } from "../../widgets/judge/tables.js";
 import { count, pct, score } from "../../widgets/judge/display.js";
 import { CATS, COMMON, SHOW, clinic } from "./world.js";
-import { CASES, LEVELS, START, casesOf, cutoffText, judge, placeName } from "./cases.js";
+import { CASES, LEVELS, NEXT, START, casesOf, cutoffText, judge, nearMiss, placeName } from "./cases.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 
@@ -33,6 +37,7 @@ const state = {
   found: new Set(),  // cases the learner has cracked
   event: null,       // the case just cracked, for Siggy's face
   moved: { cut: false, common: false, update: false }, // what the learner touched this step
+  last: "cut",       // what the learner moved last, so a near miss speaks about the case they're on
 };
 const settings = () => ({ common: state.common, cut: state.cut, update: state.update });
 
@@ -58,16 +63,18 @@ const rowsFor = (per) => {
 // ---------- the widget ----------
 const dots = createDots(need("#dots"), need("#cut"), {
   levels: LEVELS, rows: rowsFor, perRow, labeled: true,
-  onCut: (c) => { state.cut = c; state.moved.cut = true; learnerMoved(); },
+  onCut: (c) => { state.cut = c; state.moved.cut = true; state.last = "cut"; learnerMoved(); },
 });
 need("#common").addEventListener("input", (e) => {
   state.common = Number(e.target.value);
   state.moved.common = true;
+  state.last = "common";
   learnerMoved();
 });
 $$('input[name="update"]').forEach((r) => r.addEventListener("change", () => {
   state.update = r.value === "on" && r.checked;
   state.moved.update = true;
+  state.last = "update";
   learnerMoved();
 }));
 
@@ -75,7 +82,9 @@ $$('input[name="update"]').forEach((r) => r.addEventListener("change", () => {
 const hunting = () => tour.mode === "free" || tour.step.id === "cases";
 function learnerMoved() {
   const now = casesOf(settings());
-  if (!now.includes(state.event)) state.event = null;
+  // each move is a new attempt: the "cracked!" words last until the next one, which gets its own
+  // answer (a case still held from before shouldn't hide the near miss of the case being tried now)
+  state.event = null;
   if (hunting()) {
     for (const k of now) {
       if (state.found.has(k)) continue;
@@ -152,11 +161,26 @@ function render() {
   }
   const solved = state.found.size === CASES.length;
   need("#case-count").textContent = `${state.found.size} of ${CASES.length}`;
-  need("#case-status").textContent = solved
-    ? "All three cases. Same test, same cats: what a result means depends on the question, and on where you ask it."
-    : `${state.found.size} of ${CASES.length} cases cracked so far.`;
+  need("#challenge-status").textContent = verdict(s, solved);
   need("[data-bench]").dataset.solved = String(solved);
   if (solved && !tour.load().solved) tour.save({ solved: true, found: [...state.found] });
+}
+
+// The answer to the attempt on the bench, in words (tour.js shows it under the dots on the challenge
+// step and in free play, and the win banner quotes the last one). Shapes: the case just cracked and
+// what's next; your settings count from here; or "Not yet:" and what these settings miss, by number.
+function verdict(s, solved) {
+  const n = state.found.size, tally = `${n} of ${CASES.length} cases.`;
+  if (solved) return "All three cases. Same test, same cats: what a result means depends on the question, and on where you ask it.";
+  if (!hunting()) return `${n} of ${CASES.length} cases cracked so far.`;
+  if (state.event) {
+    const c = CASES.find((x) => x.key === state.event);
+    const next = CASES.find((x) => !state.found.has(x.key));
+    return `\u2713 ${c.name}! ${tally}${next ? ` Next: ${NEXT[next.key]}.` : ""}`;
+  }
+  if (!Object.values(state.moved).some(Boolean)) return `Move the cutoff or the place: from here on, your settings count. ${tally}`;
+  const miss = nearMiss(s, state.found, state.last);
+  return miss ? `Not yet: ${miss.text}. ${tally}` : tally;
 }
 
 // What Siggy says beyond the step's words.

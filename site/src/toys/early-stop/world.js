@@ -1,5 +1,9 @@
 // world.js · Toy 5.7's world: Siggy's notebook of 30 checks (20 practice, 10 quiz), a sealed
 // envelope of 20 more, a network of 24 helpers, and the rules for stopping it.
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2, verdict fixer vC: a stop by hand counts for the honest
+//   score, as its words say: "after a stop, open the envelope". The bench used to hand notesFor only
+//   stops by patience, so Stop here then Open earned nothing and said nothing. The chip's short word
+//   is "impatient", the card's word; it said "hasty".)
 // v0.1 · 24DEC2026 · Flame Johnson (bumps builder)
 //
 // Practical: the same made-up rhythm as Chapter 5 (zoomies.js). Each world has its own notebook,
@@ -90,7 +94,7 @@ export const RULES = {
 
 export const NOTES = [
   { key: "over", name: "Overtrained", short: "over", says: `Turn off stopping by patience and press Play. Train past ${RULES.overSteps.toLocaleString("en-US")} steps, until the quiz miss is at least ${RULES.overBy} above its best.` },
-  { key: "impatient", name: "Too impatient", short: "hasty", says: `Turn on stopping by patience with ${RULES.impatient} checks or fewer and let it stop. Then press Keep training until the quiz beats the curve it kept.` },
+  { key: "impatient", name: "Too impatient", short: "impatient", says: `Turn on stopping by patience with ${RULES.impatient} checks or fewer and let it stop. Then press Keep training until the quiz beats the curve it kept.` },
   { key: "patient", name: "Patient", short: "patient", says: `Let stopping by patience stop on its own with a patience of ${RULES.patient} checks or more, keeping the best curve it saw.` },
   { key: "honest", name: "Honest score", short: "honest", says: "After a stop, open the sealed envelope to score the curve that was kept." },
 ];
@@ -98,15 +102,17 @@ export const NOTES = [
 /**
  * Which field notes the bench earns now. b: { touched, steps, quizNow, quizBest, stops: [{ patience,
  * stop, best, beatenAfter }], opened }. A stop is "beaten after" when training went on and the quiz
- * reached a new low below the curve that stop kept.
+ * reached a new low below the curve that stop kept. A stop by hand has patience null: it can't be
+ * impatient or patient (those are about stopping by patience), but opening the envelope after it is
+ * an honest score all the same.
  */
 export function notesFor({ touched, steps, quizNow, quizBest, stops, opened }) {
   const none = { over: false, impatient: false, patient: false, honest: false };
   if (!touched) return none;
   return {
     over: steps >= RULES.overSteps && quizNow - quizBest >= RULES.overBy,
-    impatient: stops.some((s) => s.patience <= RULES.impatient && s.beatenAfter),
-    patient: stops.some((s) => s.patience >= RULES.patient),
+    impatient: stops.some((s) => s.patience != null && s.patience <= RULES.impatient && s.beatenAfter),
+    patient: stops.some((s) => s.patience != null && s.patience >= RULES.patient),
     honest: Boolean(opened) && stops.length > 0,
   };
 }

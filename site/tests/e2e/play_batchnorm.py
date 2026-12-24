@@ -1,4 +1,7 @@
 # tests/e2e/play_batchnorm.py · play Toy 4.8 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson (v0.3, verdict fixer vC: the verdict line on arrival, after a
+#   training move without steadying, through the streak, at the undo gap and the win; exits non-zero
+#   if one of those breaks)
 # v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder; v0.2: her own S, "different answers", the newcomer after training)
 # Run: pnpm build, serve dist/ (python -m http.server 4427 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_batchnorm.py 4427
@@ -16,6 +19,26 @@ U = f"http://127.0.0.1:{PORT}"
 def setv(pg, sel, v):
     pg.eval_on_selector(sel, f"(el)=>{{el.value='{v}';el.dispatchEvent(new Event('input',{{bubbles:true}}))}}")
     pg.wait_for_timeout(40)
+
+
+fails = []
+
+
+def check(ok, what):
+    print(("  ok  " if ok else "  FAIL ") + what)
+    if not ok:
+        fails.append(what)
+
+
+def status_is(pg, pred, what, tries=40):
+    # poll, don't sleep
+    for _ in range(tries):
+        t = pg.inner_text("#challenge-status")
+        if pred(t):
+            break
+        pg.wait_for_timeout(50)
+    check(pred(t), f"{what}: {t!r}")
+    return t
 
 
 def apart(pg):
@@ -78,12 +101,25 @@ with sync_playwright() as p:
 
     # the challenge
     print("challenge start:", pg.inner_text("#tracker-count"), "| different answers", apart(pg))
+    status_is(pg, lambda t: t.startswith("Now it counts: try") and t.endswith("0 of 3 done."), "on arrival the line says your moves count from here")
+    check(pg.is_visible(".stage-say"), "and it shows in the stage")
+    # a wrong move first: train without steadying (a teen's first press)
+    pg.click("#learn"); pg.wait_for_timeout(50)
+    status_is(pg, lambda t: (t.startswith("Not yet: only") and "Switch on Keep it steady" in t) or t.startswith("Streak 1 of 3"), "a training move without steadying says the streak broke and what to switch on")
     pg.click("#steady"); pg.wait_for_timeout(40)
-    for _ in range(3):
+    pg.click("#learn"); pg.wait_for_timeout(50)
+    status_is(pg, lambda t: (t.startswith("Streak ") and "different answers. Press it again." in t) or t.startswith("\u2713 Steady"), "steadied, the streak counts out loud")
+    for _ in range(4):  # until the streak completes (a lucky unsteadied press may have started it)
+        if pg.inner_text("#tracker-count") != "0 of 3":
+            break
         pg.click("#learn"); pg.wait_for_timeout(50)
     print("  storm:", pg.inner_text("#tracker-count"), "| say:", pg.inner_text("#tour-say")[:60])
+    status_is(pg, lambda t: t.startswith("\u2713 Steady through the storm! 1 of 3 done. Next:"), "a partial: the part named, the count, and what's next")
     m, s = float(pg.inner_text("#st-mean").replace("\u2212", "-")), float(pg.inner_text("#st-sd"))
-    setv(pg, "#gamma", round(s, 1)); setv(pg, "#beta", round(m, 1))
+    setv(pg, "#gamma", round(s, 1))
+    if pg.inner_text("#tracker-count") == "1 of 3":
+        status_is(pg, lambda t: t.startswith("Not yet: the biggest gap is") and "Undo it needs 0.2 or less" in t, "half an undo: the gap against its 0.2")
+    setv(pg, "#beta", round(m, 1))
     print(f"  undo with gamma {round(s, 1)} beta {round(m, 1)}:", pg.inner_text("#tracker-count"))
     pg.check('input[name="mode"][value="use"]', force=True)
     pg.check('input[name="how"][value="running"]', force=True); pg.wait_for_timeout(40)
@@ -92,6 +128,7 @@ with sync_playwright() as p:
     setv(pg, "#gamma", 1); setv(pg, "#beta", 0)
     setv(pg, "#bn-bee", -2); setv(pg, "#bn-bee", 2)
     print("  one at a time:", pg.inner_text("#tracker-count"), "|", pg.inner_text("#challenge-status"))
+    check(pg.inner_text("#challenge-status").startswith("All three."), "the win line")
     print("stored:", pg.evaluate("localStorage.getItem('trcl-toys:batchnorm')"))
     pg.click("#tour-next"); pg.wait_for_timeout(60)
     print("free play:", pg.inner_text("#tour-title"), "| groups hidden:", pg.evaluate("[...document.querySelectorAll('[data-group]')].filter(g=>g.hidden).map(g=>g.dataset.group)"))
@@ -121,3 +158,7 @@ with sync_playwright() as p:
     print("phone overflow:", ph.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"))
     b.close()
     print("errors:", errs)
+    check(not errs, "no page errors")
+
+print("FAILED:" if fails else "all good", fails if fails else "")
+sys.exit(1 if fails else 0)

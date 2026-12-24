@@ -1,6 +1,7 @@
 ---
 // early-stop.astro · Toy 5.7, "Know When to Stop": early stopping, patience, keeping the best
 // curve, and why the quiz that chose the moment can't also grade it.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vC: the field notes by their full names on phones (.notes--named))
 // v0.2 · 24DEC2026 · Flame Johnson (bumps builder; facts: research/toy-5.7-6.1-6.2-facts.md)
 //   v0.2 (GPT's and Gemini's reviews, reviews/early-stop-v1/): the goal no longer promises hindsight;
 //   misses, not scores; the starting curve is nearly flat, not flat; half the mean squared miss; the
@@ -78,7 +79,7 @@ const line = (key: "practice" | "quiz") => F.curve.map((h, i) => `${i ? "L" : "M
             <span class="read hid"><span class="k"><span class="kl">Quiz miss</span><span class="ks">Quiz</span></span><b id="r-quiz">–</b></span>
             <strong class="fit-word" id="fit-word"></strong>
             <span class="fit-kept" id="r-which"></span>
-            <span class="notes" aria-label="Siggy's field notes">
+            <span class="notes notes--named" aria-label="Siggy's field notes">
               <span class="k">Field notes</span>
               {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
               <b class="count" id="notes-count">0 of {NOTES.length}</b>
