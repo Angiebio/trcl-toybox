@@ -1,0 +1,133 @@
+/* toybox.therealcat.ai · src/styles/widgets/lettertape.css
+   v0.2 · 24DEC2026 · Flame Johnson (batch 4: Toy 8.2; v0.2: the learner's own guess row, after the reviews)
+
+   Practical: the letter strip (src/widgets/tape/lettertape.js) and Toy 8.2's bench. Load it after tape.css, whose
+   frame (.tp-strip, .tp-labels, .tp-scroll, the bench grid, the pinned stage on phones) it reuses unchanged.
+   Prefixes: nl- for the strip's marks and for Toy 8.2. Colors keep the toy box's grammar: what was read in purple
+   ink; a memory number above zero warm, below zero cool, paler near zero; a right guess green, a wrong one orange;
+   surprise (bits) green like every other learning signal in the box.
+
+   Philosophical: the guessing game is a race between two readers, and the strip is their shared page: the letters
+   both of them saw, the memory only one of them keeps on paper, and who got each letter. */
+
+/* ---------- the strip ---------- */
+.nl-glyph { font: 800 20px var(--mono); fill: var(--purple); }
+.nl-glyph.start { font: 700 10px var(--sans); fill: var(--ink-soft); }
+.nl-glyph.q { fill: var(--orange-lg); }
+.nl-grid { fill: #fff; stroke: var(--hair); stroke-width: 1; }
+.nl-cell.pos { fill: var(--orange); }
+.nl-cell.neg { fill: #7d4fd6; }
+.nl-carry { opacity: .45; }
+.nl-gbox { fill: #fff; stroke: var(--purple); stroke-width: 1.2; stroke-dasharray: 3 2; }
+.nl-gbox.right { stroke: var(--green-lg); stroke-width: 1.8; stroke-dasharray: none; }
+.nl-gbox.wrong { stroke: var(--orange-lg); stroke-width: 1.4; stroke-dasharray: none; }
+.nl-gbox.hid { fill: var(--lilac-pale); }
+.nl-gglyph { font: 700 15px var(--mono); fill: var(--purple); }
+.nl-ybox { fill: var(--paper); stroke: var(--ink-soft); stroke-width: 1.1; }
+.nl-ybox.right { stroke: var(--green-lg); stroke-width: 1.8; }
+.nl-ybox.wrong { stroke: var(--orange-lg); stroke-width: 1.4; }
+.nl-yglyph { font: 700 14px var(--mono); fill: var(--green-ink); }
+.nl-mark { font-weight: 900; paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+.nl-mark.right { fill: var(--green-ink); }
+.nl-mark.wrong { fill: var(--orange-lg); }
+.nl-sur { fill: var(--green-lg); }
+
+/* ---------- under the strip: what just happened, and the shares for the next symbol ---------- */
+.nl-stage .tp-answer p { font-size: 15.5px; }
+.nl-stage .tp-answer b { font: 750 15.5px var(--sans); color: var(--purple); }
+.nl-shares { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-top: 8px; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.nl-shares[hidden] { display: none; }
+.nl-sh-head { font-size: 14px; color: var(--ink); line-height: 1.4; }
+.nl-sh-head b { font-family: var(--mono); color: var(--purple); }
+.nl-bars { display: flex; gap: 6px; align-items: flex-end; min-height: 74px; }
+.nl-bar { display: grid; grid-template-rows: 14px 44px 18px; justify-items: center; width: 46px; flex: none; }
+.nl-bar .v { font: 400 11.5px var(--mono); color: var(--ink-soft); align-self: end; }
+.nl-bar .col { width: 26px; align-self: end; background: var(--purple); opacity: .78; min-height: 1px; }
+.nl-bar.real .col { background: var(--green-lg); opacity: 1; }
+.nl-bar.others .col { background: var(--lilac); }
+.nl-bar .c { font: 800 15px var(--mono); color: var(--purple); }
+.nl-bar.others .c { font: 400 11px var(--sans); color: var(--ink-soft); }
+.nl-sh-foot { font-size: 13.5px; color: var(--ink-soft); line-height: 1.45; }
+.nl-sh-foot b { font-family: var(--mono); color: var(--green-ink); }
+.nl-written { font: 400 15px/1.6 var(--mono); color: var(--ink); margin-top: 8px; border-top: 1px dashed var(--hair); padding-top: 8px; overflow-wrap: anywhere; }
+.nl-written[hidden] { display: none; }
+.nl-written .start { color: var(--ink-soft); }
+.nl-written .copied { box-shadow: inset 0 -3px 0 var(--green); }
+.nl-written .fresh { text-decoration: underline dotted var(--orange-lg) 2px; text-underline-offset: 3px; }
+.nl-written-key { font: 400 12px var(--sans); color: var(--ink-soft); display: block; margin-top: 2px; }
+.nl-written-key i { font-style: normal; }
+.nl-written-key .copied { box-shadow: inset 0 -3px 0 var(--green); }
+.nl-written-key .fresh { text-decoration: underline dotted var(--orange-lg) 2px; text-underline-offset: 3px; }
+
+/* ---------- the controls ---------- */
+.nl-keys:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+.nl-keys { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
+.nl-key { font: 800 17px var(--mono); color: var(--purple); background: #fff; border: 1.5px solid var(--purple); min-height: 40px; padding: 0; cursor: pointer; }
+.nl-key:hover { background: var(--lilac-pale); }
+.nl-key:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.nl-key.wide { grid-column: span 2; font: 700 14px var(--sans); }
+.nl-key:disabled { opacity: .4; cursor: default; }
+.nl-score { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-top: 8px; font: 700 16px var(--mono); color: var(--purple); }
+.nl-score .you { color: var(--green-ink); }
+.nl-score small { font: 400 13px var(--sans); color: var(--ink-soft); }
+.nl-pass { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
+.nl-pass .k { font-size: 12.5px; }
+.nl-pass button { font: 700 14px var(--mono); color: var(--purple); background: #fff; border: 1.5px solid var(--purple); min-width: 34px; min-height: 34px; padding: 2px 8px; cursor: pointer; }
+.nl-pass button[aria-pressed="true"] { background: var(--purple); color: #fff; }
+.nl-pass button.seen { border-style: dashed; }
+.nl-text { width: 100%; font: 400 16px/1.45 var(--mono); color: var(--purple); border: 1.5px solid var(--purple); background: #fff; padding: 8px 10px; resize: vertical; }
+.nl-text:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.nl-field { display: grid; gap: 4px; margin-top: 6px; }
+.nl-field > label { font-weight: 650; font-size: 15px; color: var(--purple); }
+.nl-select { font: 600 15px var(--sans); color: var(--purple); border: 1.5px solid var(--purple); background: #fff; padding: 6px 8px; max-width: 100%; }
+.nl-out { font-size: 14.5px; line-height: 1.5; color: var(--ink); margin-top: 6px; }
+.nl-out b { font-family: var(--mono); color: var(--purple); }
+.nl-out b.g { color: var(--green-ink); }
+.nl-seed { font: 400 14px var(--mono); color: var(--ink-soft); }
+.nl-seed b { color: var(--purple); }
+.nl-acts { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 8px; }
+
+/* the goal card's tiny game */
+.nl-goal-line { font: 700 22px var(--mono); color: var(--purple); letter-spacing: .02em; margin-top: 6px; overflow-wrap: anywhere; }
+.nl-goal-line .ask { color: var(--orange-lg); }
+.nl-goal-vs { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 6px; font: 400 14px var(--mono); color: var(--ink); }
+.nl-goal-vs b { color: var(--purple); }
+
+/* the stories, below */
+.nl-stories { columns: 2 22rem; column-gap: 32px; margin-top: 14px; }
+.nl-stories article { break-inside: avoid; margin: 0 0 14px; }
+.nl-stories h3 { font: 700 13px var(--mono); color: var(--purple); text-transform: uppercase; letter-spacing: .06em; }
+.nl-stories h3 small { font: 400 12px var(--sans); text-transform: none; letter-spacing: 0; color: var(--ink-soft); }
+.nl-stories p { font-size: 15px; line-height: 1.55; color: var(--ink); }
+.nl-curve { display: block; width: 100%; max-width: 560px; height: auto; background: var(--paper); border: 1px solid var(--hair); margin-top: 8px; }
+.nl-curve text { font: 400 11px var(--mono); fill: var(--ink-soft); }
+.nl-curve .ax { stroke: var(--lilac); stroke-width: 1; }
+.nl-curve .pr { fill: none; stroke: var(--purple); stroke-width: 2; opacity: .55; }
+.nl-curve .va { fill: none; stroke: var(--green-lg); stroke-width: 2.5; }
+.nl-curve .best { fill: var(--orange); stroke: #fff; stroke-width: 1.5; }
+
+@media (max-width: 960px) {
+  .nl-shares { margin-top: 4px; padding-top: 4px; gap: 2px; }
+  .nl-sh-head { font-size: 13px; }
+  .nl-bars { min-height: 60px; gap: 4px; }
+  .nl-bar { grid-template-rows: 13px 32px 16px; width: 40px; }
+  .nl-sh-foot { font-size: 12.5px; }
+  .nl-written { font-size: 13px; line-height: 1.45; margin-top: 4px; padding-top: 4px; max-height: 6.2em; overflow-y: auto; }
+  .nl-written-key { display: none; }
+  .nl-stage .tp-answer p { font-size: 14px; }
+  .nl-stage .tp-answer b { font-size: 14px; }
+  /* writing on a phone: the writing and the copy meter matter more than the shares (the controls still describe the
+     picked column), and the pinned stage must leave room for the temperature slider */
+  .nl-stage[data-mode="write"] .nl-shares { display: none; }
+}
+@media (max-width: 560px) {
+  .nl-keys { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .nl-key { min-height: 42px; font-size: 16px; }
+  .nl-key.wide { grid-column: span 2; }
+  .nl-bars { gap: 3px; }
+  .nl-bar { width: 44px; }
+  .nl-bar .col { width: 22px; }
+  .nl-bar .v { font-size: 10px; letter-spacing: -0.02em; }
+}
+html.instructor .nl-sh-head, html.instructor .nl-out { font-size: 19px; }
+html.instructor .nl-written { font-size: 19px; }

@@ -1,0 +1,627 @@
+{
+ "version": "0.1 \u00b7 24DEC2026",
+ "alphabet": "abcdefghijklmnopqrstuvwxyz .",
+ "model": {
+  "hidden": 64,
+  "symbols": 28,
+  "parameters": 7772,
+  "decimals": 3,
+  "seed": 24122026,
+  "window": 48,
+  "batch": 32,
+  "learningRate": 0.002,
+  "clip": 5.0,
+  "smudge": 0.1,
+  "optimizer": "Adam",
+  "evalEvery": 250,
+  "patience": 12,
+  "bestStep": 14500,
+  "stoppedAt": 17500,
+  "hiddenTried": [
+   {
+    "hidden": 32,
+    "validationBits": 2.0775,
+    "bestStep": 16250
+   },
+   {
+    "hidden": 48,
+    "validationBits": 1.9372,
+    "bestStep": 22250
+   },
+   {
+    "hidden": 64,
+    "validationBits": 1.8891,
+    "bestStep": 14500
+   }
+  ]
+ },
+ "split": {
+  "learn": [
+   "the red ball",
+   "the dog next door",
+   "rain",
+   "the notebook",
+   "rummage visits",
+   "the vacuum",
+   "three treat jars",
+   "the moon",
+   "the yarn",
+   "the bird",
+   "the bath",
+   "the first snow",
+   "the sunny spot",
+   "goggles",
+   "the owl",
+   "the cheese",
+   "the tea party",
+   "the dream",
+   "the lamp",
+   "the paper airplane",
+   "the kitten in the mirror",
+   "the leaf",
+   "sharing the bowl",
+   "the treasure map",
+   "counting stars",
+   "the shy fish",
+   "the lost pencil",
+   "thunder",
+   "sprout",
+   "bedtime",
+   "the cardboard tube",
+   "the gray sock",
+   "the wind",
+   "the counting game",
+   "the umbrella",
+   "the bell",
+   "the milk",
+   "the photograph",
+   "the hiccups",
+   "the puddle",
+   "the long nap",
+   "the wobbly chair",
+   "the lost button",
+   "the cookie",
+   "the shadow",
+   "the toy mouse",
+   "the slide",
+   "the knot",
+   "the cricket",
+   "the warm laundry",
+   "the ball over the wall",
+   "the noise in the wall",
+   "the fog",
+   "the music box",
+   "the mouse has a cold",
+   "the gold star",
+   "the stairs",
+   "the kite",
+   "thank you"
+  ],
+  "validation": [
+   "the mouse hole",
+   "the box",
+   "a song for the dog",
+   "the big book",
+   "the bubble"
+  ],
+  "test": [
+   "the clock",
+   "the snail",
+   "the cold nose",
+   "the first day",
+   "the scale",
+   "the pumpkin"
+  ]
+ },
+ "symbols": {
+  "all": 23786,
+  "learn": 20080,
+  "validation": 1708,
+  "test": 1998
+ },
+ "measured": {
+  "learn": {
+   "letters": 20080,
+   "bits": 1.5836,
+   "right": 13356,
+   "wordStarts": {
+    "letters": 4047,
+    "right": 1272
+   },
+   "insideWords": {
+    "letters": 11555,
+    "right": 8187
+   }
+  },
+  "validation": {
+   "letters": 1708,
+   "bits": 1.8892,
+   "right": 1037,
+   "wordStarts": {
+    "letters": 347,
+    "right": 89
+   },
+   "insideWords": {
+    "letters": 976,
+    "right": 631
+   }
+  },
+  "test": {
+   "letters": 1998,
+   "bits": 2.0816,
+   "right": 1151,
+   "wordStarts": {
+    "letters": 399,
+    "right": 101
+   },
+   "insideWords": {
+    "letters": 1155,
+    "right": 686
+   }
+  }
+ },
+ "counters": {
+  "0": {
+   "alpha": 1.0,
+   "validation": {
+    "letters": 1708,
+    "bits": 4.1099,
+    "right": 342
+   },
+   "test": {
+    "letters": 1998,
+    "bits": 4.1125,
+    "right": 393
+   },
+   "learn": {
+    "letters": 20080,
+    "bits": 4.1128,
+    "right": 3988
+   }
+  },
+  "1": {
+   "alpha": 0.003,
+   "validation": {
+    "letters": 1708,
+    "bits": 3.0694,
+    "right": 559
+   },
+   "test": {
+    "letters": 1998,
+    "bits": 3.1128,
+    "right": 647
+   },
+   "learn": {
+    "letters": 20080,
+    "bits": 3.068,
+    "right": 6542
+   }
+  },
+  "2": {
+   "alpha": 0.03,
+   "validation": {
+    "letters": 1708,
+    "bits": 2.2867,
+    "right": 842
+   },
+   "test": {
+    "letters": 1998,
+    "bits": 2.4175,
+    "right": 983
+   },
+   "learn": {
+    "letters": 20080,
+    "bits": 2.1405,
+    "right": 10114
+   }
+  },
+  "3": {
+   "alpha": 0.03,
+   "validation": {
+    "letters": 1708,
+    "bits": 1.9982,
+    "right": 1003
+   },
+   "test": {
+    "letters": 1998,
+    "bits": 2.2484,
+    "right": 1120
+   },
+   "learn": {
+    "letters": 20080,
+    "bits": 1.5091,
+    "right": 12776
+   }
+  },
+  "4": {
+   "alpha": 0.03,
+   "validation": {
+    "letters": 1708,
+    "bits": 2.1658,
+    "right": 1044
+   },
+   "test": {
+    "letters": 1998,
+    "bits": 2.394,
+    "right": 1120
+   },
+   "learn": {
+    "letters": 20080,
+    "bits": 1.1812,
+    "right": 14594
+   }
+  },
+  "5": {
+   "alpha": 0.03,
+   "validation": {
+    "letters": 1708,
+    "bits": 2.4684,
+    "right": 947
+   },
+   "test": {
+    "letters": 1998,
+    "bits": 2.6864,
+    "right": 1036
+   },
+   "learn": {
+    "letters": 20080,
+    "bits": 1.04,
+    "right": 15836
+   }
+  }
+ },
+ "bestCounter": 3,
+ "uniformBits": 4.8074,
+ "curve": [
+  {
+   "step": 250,
+   "practice": 2.9028,
+   "validation": 2.619
+  },
+  {
+   "step": 500,
+   "practice": 2.6999,
+   "validation": 2.4013
+  },
+  {
+   "step": 750,
+   "practice": 2.5843,
+   "validation": 2.2858
+  },
+  {
+   "step": 1000,
+   "practice": 2.4616,
+   "validation": 2.2219
+  },
+  {
+   "step": 1250,
+   "practice": 2.4867,
+   "validation": 2.1585
+  },
+  {
+   "step": 1500,
+   "practice": 2.4753,
+   "validation": 2.1224
+  },
+  {
+   "step": 1750,
+   "practice": 2.3183,
+   "validation": 2.0859
+  },
+  {
+   "step": 2000,
+   "practice": 2.3624,
+   "validation": 2.0625
+  },
+  {
+   "step": 2250,
+   "practice": 2.3685,
+   "validation": 2.0434
+  },
+  {
+   "step": 2500,
+   "practice": 2.4098,
+   "validation": 2.048
+  },
+  {
+   "step": 2750,
+   "practice": 2.2787,
+   "validation": 2.0087
+  },
+  {
+   "step": 3000,
+   "practice": 2.2858,
+   "validation": 1.9993
+  },
+  {
+   "step": 3250,
+   "practice": 2.2661,
+   "validation": 1.9957
+  },
+  {
+   "step": 3500,
+   "practice": 2.2707,
+   "validation": 1.9882
+  },
+  {
+   "step": 3750,
+   "practice": 2.4045,
+   "validation": 1.9696
+  },
+  {
+   "step": 4000,
+   "practice": 2.3117,
+   "validation": 1.9677
+  },
+  {
+   "step": 4250,
+   "practice": 2.2218,
+   "validation": 1.9568
+  },
+  {
+   "step": 4500,
+   "practice": 2.194,
+   "validation": 1.9579
+  },
+  {
+   "step": 4750,
+   "practice": 2.2354,
+   "validation": 1.9381
+  },
+  {
+   "step": 5000,
+   "practice": 2.2861,
+   "validation": 1.9435
+  },
+  {
+   "step": 5250,
+   "practice": 2.2587,
+   "validation": 1.9349
+  },
+  {
+   "step": 5500,
+   "practice": 2.2368,
+   "validation": 1.9304
+  },
+  {
+   "step": 5750,
+   "practice": 2.2178,
+   "validation": 1.9314
+  },
+  {
+   "step": 6000,
+   "practice": 2.2308,
+   "validation": 1.9335
+  },
+  {
+   "step": 6250,
+   "practice": 2.1737,
+   "validation": 1.9279
+  },
+  {
+   "step": 6500,
+   "practice": 2.2266,
+   "validation": 1.9246
+  },
+  {
+   "step": 6750,
+   "practice": 2.3647,
+   "validation": 1.9279
+  },
+  {
+   "step": 7000,
+   "practice": 2.2947,
+   "validation": 1.9114
+  },
+  {
+   "step": 7250,
+   "practice": 2.2414,
+   "validation": 1.9034
+  },
+  {
+   "step": 7500,
+   "practice": 2.2555,
+   "validation": 1.912
+  },
+  {
+   "step": 7750,
+   "practice": 2.1832,
+   "validation": 1.9151
+  },
+  {
+   "step": 8000,
+   "practice": 2.1878,
+   "validation": 1.9174
+  },
+  {
+   "step": 8250,
+   "practice": 2.1695,
+   "validation": 1.9121
+  },
+  {
+   "step": 8500,
+   "practice": 2.1567,
+   "validation": 1.9138
+  },
+  {
+   "step": 8750,
+   "practice": 2.2392,
+   "validation": 1.9031
+  },
+  {
+   "step": 9000,
+   "practice": 2.2644,
+   "validation": 1.9311
+  },
+  {
+   "step": 9250,
+   "practice": 2.1757,
+   "validation": 1.9161
+  },
+  {
+   "step": 9500,
+   "practice": 2.2105,
+   "validation": 1.9006
+  },
+  {
+   "step": 9750,
+   "practice": 2.0802,
+   "validation": 1.9203
+  },
+  {
+   "step": 10000,
+   "practice": 2.2858,
+   "validation": 1.8961
+  },
+  {
+   "step": 10250,
+   "practice": 2.1765,
+   "validation": 1.9175
+  },
+  {
+   "step": 10500,
+   "practice": 2.1677,
+   "validation": 1.9065
+  },
+  {
+   "step": 10750,
+   "practice": 2.1727,
+   "validation": 1.9006
+  },
+  {
+   "step": 11000,
+   "practice": 2.1785,
+   "validation": 1.9102
+  },
+  {
+   "step": 11250,
+   "practice": 2.1851,
+   "validation": 1.9075
+  },
+  {
+   "step": 11500,
+   "practice": 2.1785,
+   "validation": 1.8954
+  },
+  {
+   "step": 11750,
+   "practice": 2.1674,
+   "validation": 1.9182
+  },
+  {
+   "step": 12000,
+   "practice": 2.2159,
+   "validation": 1.9026
+  },
+  {
+   "step": 12250,
+   "practice": 2.293,
+   "validation": 1.9069
+  },
+  {
+   "step": 12500,
+   "practice": 2.1359,
+   "validation": 1.9015
+  },
+  {
+   "step": 12750,
+   "practice": 2.241,
+   "validation": 1.8982
+  },
+  {
+   "step": 13000,
+   "practice": 2.1577,
+   "validation": 1.8922
+  },
+  {
+   "step": 13250,
+   "practice": 2.2635,
+   "validation": 1.9053
+  },
+  {
+   "step": 13500,
+   "practice": 2.2153,
+   "validation": 1.8952
+  },
+  {
+   "step": 13750,
+   "practice": 2.1473,
+   "validation": 1.8994
+  },
+  {
+   "step": 14000,
+   "practice": 2.0985,
+   "validation": 1.9116
+  },
+  {
+   "step": 14250,
+   "practice": 2.0787,
+   "validation": 1.8962
+  },
+  {
+   "step": 14500,
+   "practice": 2.094,
+   "validation": 1.8891
+  },
+  {
+   "step": 14750,
+   "practice": 2.3232,
+   "validation": 1.9126
+  },
+  {
+   "step": 15000,
+   "practice": 2.1729,
+   "validation": 1.8899
+  },
+  {
+   "step": 15250,
+   "practice": 2.1313,
+   "validation": 1.9106
+  },
+  {
+   "step": 15500,
+   "practice": 2.0983,
+   "validation": 1.9076
+  },
+  {
+   "step": 15750,
+   "practice": 2.1266,
+   "validation": 1.9026
+  },
+  {
+   "step": 16000,
+   "practice": 2.0295,
+   "validation": 1.8938
+  },
+  {
+   "step": 16250,
+   "practice": 2.304,
+   "validation": 1.8974
+  },
+  {
+   "step": 16500,
+   "practice": 2.1947,
+   "validation": 1.8928
+  },
+  {
+   "step": 16750,
+   "practice": 2.2051,
+   "validation": 1.8986
+  },
+  {
+   "step": 17000,
+   "practice": 2.0877,
+   "validation": 1.8971
+  },
+  {
+   "step": 17250,
+   "practice": 2.1431,
+   "validation": 1.9011
+  },
+  {
+   "step": 17500,
+   "practice": 2.1516,
+   "validation": 1.8909
+  }
+ ]
+}
