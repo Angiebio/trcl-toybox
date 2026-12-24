@@ -2,6 +2,7 @@
 // message-passing.astro · Toy 10.1, "Who Knows Whom": message passing on twelve cats, one round at a
 // time. Rounds are hops, a number is a mix of everyone within reach, and talking too long washes
 // every number into one (over-smoothing).
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: #challenge-status, the verdict the stage's challenge line and the win banner show)
 // v0.2 · 24DEC2026 · Flame Johnson (graph builder; fact desk: research/toy-10.1-10.2-facts.md)
 //   v0.2 (reviews/message-passing-v1/, GPT and Gemini, Flame's verdicts): weights, not shares (and
 //   Siggy's guess about her own number turns out half right); "at most k friendships", scoped to
@@ -195,7 +196,7 @@ const chain = [10, 30, 50, 70];
             </div>
           ))}
         </div>
-        <p class="status" id="mp-job-status" aria-live="polite"></p>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Get Siggy's news to every cat in 3 rounds with one new friendship. We tried all {f.strangers} friendships that aren't there yet: exactly {f.threeWays.length} does it.</li>

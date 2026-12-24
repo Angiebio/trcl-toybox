@@ -1,4 +1,10 @@
 // toy.js · the bench for "Learn the Habit": four jars, Siggy's odds, one kitten at a time and 200 at once.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: right or not, in words. An audit found a kitten's "Habit moon"
+//   (the best jar, so not find 1) with nothing saying so, and a litter's result left as a sentence
+//   to compare with "at least 199" by hand. #challenge-status now says after every run which find
+//   it's about, whether it counts, how far off it is, and which way to move the nudge size: the
+//   bands come from the page's build-time sweep, in #policy-data. A finished run's headline is her
+//   habit, not the last dip's "A treat!".)
 // v0.2 · 24DEC2026 · Flame Johnson (policy builder)
 //   v0.2 (reviews/policy-v1/): Siggy's dip notes say what the bars really did (an unpicked bar can move
 //   with the picked one); the exact line is an average over every way the next dip could go; the 4
@@ -163,6 +169,9 @@ function render() {
 function headline(p) {
   const kit = state.kit, e = state.last;
   if (!e) return `Kitten no. ${state.seed}, ready: equal odds, 25% each. Press Step or Play.`;
+  // a finished run's headline is how it ended (her habit), not the last dip: a big "A treat!" over a
+  // run that found nothing read like a win (the audit's catch on Toy 11.1, the same here)
+  if (kit.dips >= DIPS) return finalLine(p);
   const what = `Dip ${n(e.n)}: ${jarName(e.j)}. ${e.treat ? "A treat!" : "Empty."}`;
   if (e.n === 1 && state.compare) return `${what} Her first dip is her usual (${two(e.pay)}): nothing to compare with yet, so no nudge.`;
   const pay = state.bonus ? `Pay ${e.pay} (${e.treat ? "a treat" : "no treat"} + 4 for dipping)` : `Pay ${e.pay}`;
@@ -175,10 +184,14 @@ function subline(p) {
   const kit = state.kit, o = opts();
   const how = `Nudge size ${two(o.step)} · comparing with ${o.compare ? "her usual" : "0"}${o.bonus ? " · 4 points for every dip" : ""}`;
   if (kit.dips < DIPS) return how;
+  const e = state.last;
+  return `Last dip: ${jarName(e.j)}, ${e.treat ? "a treat" : "empty"}. Replay, or try the next kitten.`;
+}
+function finalLine(p) {
   const h = habitOf(p);
   const top = p.indexOf(Math.max(...p));
   return h >= 0
-    ? `All ${n(DIPS)} dips done. A habit for ${jarName(h)} (${pctText(percents(p, HABIT)[h], p[h])}). Replay, or try the next kitten.`
+    ? `All ${n(DIPS)} dips done. A habit for ${jarName(h)} (${pctText(percents(p, HABIT)[h], p[h])}).`
     : `All ${n(DIPS)} dips done. No habit yet: her best odds are ${pctText(percents(p, HABIT)[top], p[top])}, for ${jarName(top)}.`;
 }
 
@@ -238,10 +251,49 @@ function drawCases() {
   }
   const all = state.found.size === CASES.length;
   need("#case-count").textContent = `${state.found.size} of ${CASES.length}`;
-  need("#case-status").textContent = all
+  need("#challenge-status").textContent = all
     ? "All three. The safest nudge and the thriftiest nudge aren't the same one, and comparing with her usual helps both."
-    : `${state.found.size} of ${CASES.length} found so far.`;
+    : verdict();
   need("[data-bench]").dataset.solved = String(all);
+}
+
+// ---------- the challenge's verdict, after every move ----------
+// The stage's challenge line shows this sentence too. It follows whatever the player did last (one
+// kitten's dips or a 200-kitten run) and makes the same checks checkCases() does. Which way to move
+// the nudge comes from the page's build-time sweep: each line is cleared by one unbroken band of
+// nudge sizes, and only when comparing with her usual (the page checks both).
+const NEXT = { wrong: "a kitten with a worse-jar habit", good: `${DATA.goals.good}+ moon habits`, missed: `under ${one(DATA.target)} missed` };
+function verdict() {
+  const k = state.found.size, done = `${k} of ${CASES.length} done.`;
+  if (!hunting()) return `${done} Finds count from the tour's last step on, or in free play.`;
+  const todo = CASES.filter((c) => !state.found.has(c.key)).map((c) => c.key);
+  const next = todo.length ? ` Next: ${NEXT[todo[0]]}.` : "";
+  const r = state.runs[0]?.result, step = STOPS[state.stop];
+  if (state.event === "wrong") return `\u2713 Kitten no. ${state.seed}: a habit for ${jarName(state.firstWrong.j)}, a worse jar. ${done}${next}`;
+  if (state.event === "good") return `\u2713 ${r.good} of ${KITTENS} moon habits at ${two(step)}! ${done}${next}`;
+  if (state.event === "missed") return `\u2713 ${one(r.missed)} missed at ${two(step)}, under ${one(DATA.target)}! ${done}${next}`;
+  if (state.lastAct === "litter" || state.busy) {
+    if (state.busy) return `Running ${n(KITTENS)} kittens\u2026`;
+    if (r.opts.step !== step || r.opts.compare !== state.compare || !!r.opts.bonus !== state.bonus) return `The settings moved since that run: press Run ${n(KITTENS)} kittens again.`;
+    if (!r.opts.compare) return `Not yet: against 0 no nudge size gets there. Switch on comparing with her usual.`;
+    const want = [];
+    if (todo.includes("good") && r.good < DATA.goals.good) want.push({ say: `${r.good} moon habits (2 needs ${DATA.goals.good})`, tip: step > DATA.bands.good[1] ? "smaller" : "bigger", n: 2 });
+    if (todo.includes("missed") && r.missed >= DATA.target) want.push({ say: `${one(r.missed)} missed (3 needs under ${one(DATA.target)})`, tip: step > DATA.bands.missed[1] ? "smaller" : "bigger", n: 3 });
+    if (!want.length) return `\u2713 That run does what it can (already ticked). ${done}${next}`;
+    if (!state.touchedStop) return `Not yet: ${want.map((w) => w.say).join(", ")}. That's the tour's nudge size: move it yourself.`;
+    const tips = want.length > 1 && want[0].tip === want[1].tip ? `Try a ${want[0].tip} nudge.` : want.map((w, i) => `${i ? "for" : "For"} ${w.n}, try ${w.tip}`).join("; ") + ".";
+    return `Not yet: ${want.map((w) => w.say).join(", ")}. ${tips}`;
+  }
+  if (!todo.includes("wrong")) return `${done}${next}`;
+  const kit = state.kit;
+  if (!kit.dips) return `Kitten no. ${state.seed}, ready. Press Play, or Run ${n(KITTENS)} kittens. ${done}`;
+  if (state.firstWrong && !state.compare) return "A worse-jar habit, but against 0: find 1 needs comparing with her usual on.";
+  if (state.firstWrong && !state.touched) return "A worse-jar habit, but on the tour's settings: change something (Next kitten, the nudge) to make it yours.";
+  if (kit.dips < DIPS) return `Kitten no. ${state.seed}, dip ${n(kit.dips)} of ${n(DIPS)}: no worse-jar habit yet.`;
+  const h = habitOf(odds(kit.lean));
+  return h === BEST
+    ? `Not yet: a moon habit (the best jar). Find 1 needs a worse one: try Next kitten.`
+    : `Not yet: kitten no. ${state.seed} never formed a worse-jar habit. Try Next kitten, or a bigger nudge.`;
 }
 
 // ---------- Siggy's words beyond the step's own ----------

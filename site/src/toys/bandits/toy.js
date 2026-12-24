@@ -1,4 +1,9 @@
 // toy.js · the bench for "Which Treat Jar?": four jars, one kitten at a time, and 200 kittens at once.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: right or not, in words. An audit found "Dip 100: the moon
+//   jar. A treat!" headlining a run that isn't a find, and a 200-kitten miss left as "61.7" in a
+//   table against a goal of 40 the player had to remember. A finished run's headline now names her
+//   favorite, and #challenge-status says after every run whether it counts, how far off it is, and
+//   which way to turn the dial: the bands come from the page's build-time sweep, in #kitten-data.)
 // v0.2 · 24DEC2026 · Flame Johnson (rl builder)
 //   v0.2 (reviews/bandits-v1/): missed treats hidden until the lids lift; UCB1 scores as numbers.
 //
@@ -42,6 +47,7 @@ const state = {
   busy: false, progress: 0,
   found: new Set(), event: null,
   touchedEps: false,
+  act: "kitten", // which the player did last: one kitten's dips, or a 200-kitten run (the verdict follows it)
 };
 const CASES = [
   { key: "stuck", name: "Greedy gets stuck" },
@@ -67,6 +73,7 @@ const clock = createClock({
   rate: 6, fastRate: 240,
   tick: (k) => {
     if (state.rule === "you") return false;
+    state.act = "kitten";
     let more = true;
     for (let i = 0; i < k && more; i++) more = oneDip();
     afterMove();
@@ -77,7 +84,7 @@ const clock = createClock({
 const syncBar = wireBar(need("[data-group='play']"), clock);
 const jars = createJars(need("[data-rl-jars]"), {
   names: JARS.map((j) => j.name),
-  onPick: (j) => { if (state.rule === "you") { oneDip(j); afterMove(); } },
+  onPick: (j) => { if (state.rule === "you") { state.act = "kitten"; oneDip(j); afterMove(); } },
 });
 
 // ---------- the challenge ----------
@@ -105,7 +112,7 @@ function afterMove() {
 // ---------- many kittens ----------
 async function runKittens() {
   if (state.busy) return;
-  state.busy = true; state.progress = 0;
+  state.busy = true; state.progress = 0; state.act = "many";
   const summer = state.summer, eps = state.eps;
   tour.draw();
   const result = await kittensAsync("epsilon", SUMMERS[summer], eps, {
@@ -145,11 +152,15 @@ function render() {
   // the stage's words
   const last = state.last;
   const jarName = last ? JARS[last.j].name : "";
+  // A finished run's headline is her favorite, the thing find 1 judges; the last dip's treat moves
+  // to the small line (a big "A treat!" over a run that found nothing read like a win: the audit).
+  const over = state.dips >= SHORT_RUN;
   const head = !last
     ? (auto ? `Kitten no. ${state.seed}, ready. Press Play or Step.` : "Tap a jar to give me a dip.")
+    : over ? `All ${SHORT_RUN} dips done. Favorite: ${JARS[favorite(b)].name} (${b.tries[favorite(b)]} dips).`
     : `Dip ${state.dips}: ${jarName}. ${last.treat ? "A treat!" : "Empty."}`;
-  const sub = state.dips >= SHORT_RUN
-    ? `All ${SHORT_RUN} dips done. Favorite: ${JARS[favorite(b)].name} (${b.tries[favorite(b)]} dips). Replay, or try the next kitten.`
+  const sub = over
+    ? `Last dip: ${jarName}, ${last.treat ? "a treat" : "empty"}. Replay, or try the next kitten.`
     : auto ? `Choosing: ${ruleName(state.rule)}${state.rule === "epsilon" ? `, ${state.eps.toFixed(2)}` : ""}.` : `${SHORT_RUN - state.dips} dips left for this kitten.`;
   need("#status").innerHTML = `${head}<small>${sub}</small>`;
   need("#t-dips").textContent = `${state.dips} of ${SHORT_RUN}`;
@@ -178,10 +189,41 @@ function render() {
   }
   const all = state.found.size === CASES.length;
   need("#case-count").textContent = `${state.found.size} of ${CASES.length}`;
-  need("#case-status").textContent = all
+  need("#challenge-status").textContent = all
     ? "All three. Exploring has a price and a payoff, and the right amount depends on how long you have."
-    : `${state.found.size} of ${CASES.length} found so far.`;
+    : verdict();
   need("[data-bench]").dataset.solved = String(all);
+}
+
+// The challenge's verdict after every move (the stage's challenge line shows it too), about whatever
+// the player did last: one kitten's 100 dips, or a 200-kitten run. Which way to turn the dial comes
+// from the page's build-time sweep (each summer's settings that clear the line are one unbroken
+// band, the page checks), so "smaller" or "bigger" is a fact about these jars, not a guess.
+const NEXT = { stuck: "Greedy and Next kitten, till one gets stuck", short: `under ${GOALS.short} in ${n(SUMMERS.short)} dips`, long: `under ${GOALS.long} in ${n(SUMMERS.long)} dips` };
+function verdict() {
+  const k = state.found.size, done = `${k} of ${CASES.length} done.`;
+  if (!hunting()) return `${done} Finds count from the tour's last step on, or in free play.`;
+  const todo = CASES.filter((c) => !state.found.has(c.key)).map((c) => c.key);
+  const next = todo.length ? ` Next: ${NEXT[todo[0]]}.` : "";
+  const b = state.kit.beliefs, f = favorite(b);
+  if (state.event === "stuck") return `\u2713 Stuck: kitten no. ${state.seed}'s favorite is ${JARS[f].name}, a worse jar. ${done}${next}`;
+  if (state.event) return `\u2713 Under ${GOALS[state.event]}: ${one(state.live[state.event].result.mean)} missed at ${state.eps.toFixed(2)}. ${done}${next}`;
+  if (state.act === "many") {
+    const s = state.summer, live = state.live[s], dips = `${n(SUMMERS[s])} dips`;
+    if (state.busy) return `Running ${n(KITTENS)} kittens\u2026`;
+    if (!live || !state.shown[s]) return `Press Run ${n(KITTENS)} kittens for ${dips}. ${done}`;
+    if (live.eps !== state.eps) return `The dial moved since that run: press Run ${n(KITTENS)} kittens again.`;
+    const m = live.result.mean;
+    if (m < GOALS[s]) return `\u2713 Under ${GOALS[s]} for ${dips} (already ticked). ${done}${next}`;
+    const hi = BUILT.bands[s][1];
+    return `Not yet: ${one(m)} missed on average at ${state.eps.toFixed(2)}; goal under ${GOALS[s]}. Try a ${state.eps > hi ? "smaller" : "bigger"} dial.`;
+  }
+  if (state.dips < SHORT_RUN) return todo[0] === "stuck" && state.rule === "greedy" && !state.dips
+    ? `Greedy, kitten no. ${state.seed}: press Play to watch her ${SHORT_RUN} dips.`
+    : `${done}${next}`;
+  if (!todo.includes("stuck")) return `${done}${next}`;
+  if (state.rule !== "greedy") return `Find 1 needs Greedy: choose it, then Next kitten. ${done}`;
+  return `Not stuck: kitten no. ${state.seed}'s favorite is ${JARS[f].name}, the best one. Press Next kitten.`;
 }
 
 function drawKittens() {
@@ -265,6 +307,7 @@ function apply(step) {
   state.summer = set.summer;
   state.touchedEps = false;
   state.event = null;
+  state.act = "kitten";
   state.shown = { short: false, long: false };
   if (!set.keep) { state.seed = set.seed; restart(); }
 }
@@ -272,20 +315,21 @@ function apply(step) {
 // ---------- wiring ----------
 $$('input[name="rule"]').forEach((r) => r.addEventListener("change", () => {
   if (!r.checked) return;
-  state.rule = r.value; state.event = null;
+  state.rule = r.value; state.event = null; state.act = "kitten";
   restart(); tour.draw();
 }));
 need("#eps").addEventListener("input", (e) => {
   state.eps = Number(e.target.value);
   state.touchedEps = true; state.event = null;
+  if (state.live[state.summer]) state.act = "many"; // the run on screen is now from another dial setting
   if (state.rule === "epsilon") restart();
   tour.draw();
 });
 need("#lids").addEventListener("change", (e) => { state.lids = e.target.checked; tour.draw(); });
-$$('input[name="summer"]').forEach((r) => r.addEventListener("change", () => { if (r.checked) { state.summer = r.value; tour.draw(); } }));
+$$('input[name="summer"]').forEach((r) => r.addEventListener("change", () => { if (r.checked) { state.summer = r.value; state.act = "many"; tour.draw(); } }));
 need("#run-kittens").addEventListener("click", () => { state.event = null; runKittens(); });
-need("#replay").addEventListener("click", () => { state.event = null; restart(); tour.draw(); });
-need("#next-kitten").addEventListener("click", () => { state.event = null; state.seed = (state.seed % 9999) + 1; restart(); tour.draw(); });
+need("#replay").addEventListener("click", () => { state.event = null; state.act = "kitten"; restart(); tour.draw(); });
+need("#next-kitten").addEventListener("click", () => { state.event = null; state.act = "kitten"; state.seed = (state.seed % 9999) + 1; restart(); tour.draw(); });
 
 const tour = createTour({ steps: STEPS, storageKey: "trcl-toys:bandits", apply, render, card });
 for (const k of tour.load().found || []) if (CASES.some((c) => c.key === k)) state.found.add(k);

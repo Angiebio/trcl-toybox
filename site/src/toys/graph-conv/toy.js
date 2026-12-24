@@ -1,4 +1,8 @@
 // toy.js · the bench for "Neighborhood Watch": graph convolution on Zachary's karate club.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: right or not, in words. An audit found a wrong try got only
+//   "25 of 32 right · 2 wrong · 2 ties" in small mono, with nothing saying "not yet", and a find's
+//   words in a card scrolled away and cleared on the next round. #challenge-status now says, after
+//   every move, which job the clues are trying, what's missing (by member), and which way to go.)
 // v0.2 · 24DEC2026 · Flame Johnson (graph builder)
 //   v0.2 (reviews/graph-conv-v1/): step 5's note compares the two clues' voices at the picked member;
 //   the GCN's note says what a weight of 0 does; the legend says what darker means.
@@ -20,7 +24,7 @@ import { num, big } from "../../widgets/graphnet/format.js";
 import { createTour } from "../../lib/tour.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { weightsFor, runLayers } from "./conv.js";
-import { KARATE, NODES, F, CLUB, SIZE, R, HIT, HOW, WEIGHTS, MAX_ROUND, JOBS, startScores, judge, tally, jobsNow, short, label } from "./world.js";
+import { KARATE, NODES, F, CLUB, SIZE, R, HIT, HOW, WEIGHTS, MAX_ROUND, JOBS, JOB_PAIR, LEADERS, QUIET, EARSHOT, startScores, judge, tally, jobsNow, sweep, short, label } from "./world.js";
 
 const KEY = "trcl-toys:graph-conv";
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -178,11 +182,58 @@ function render() {
   }
   const solved = state.found.size === JOBS.length;
   need("#gc-job-count").textContent = `${state.found.size} of ${JOBS.length}`;
-  need("#gc-job-status").textContent = solved
+  need("#challenge-status").textContent = solved
     ? "All three. Well-placed clues travel far, turning down popular voices rescued a lopsided pair, and the right two clues can get every member right."
-    : `${state.found.size} of ${JOBS.length} jobs done so far.`;
+    : verdict(rows, t, now);
   need("[data-bench]").dataset.solved = String(solved);
   if (solved && !tour.load().solved) tour.save({ solved: true, found: [...state.found] });
+}
+
+// ---------- the challenge's verdict, after every move ----------
+// The stage's challenge line shows this sentence too. The clues say which job is being tried: Mr. Hi
+// with member 25 is Quiet the crowd, two clues that aren't leaders can be Within earshot (judged at
+// round 2 or before), and any pair can be Perfect score. Every number is the toy's own tally.
+const NEXT = { earshot: "Within earshot", quiet: "Quiet the crowd", perfect: "Perfect score" }; // the tracker's names, short for a phone
+const members = (ks) => (ks.length > 4 ? `${ks.length} members` : `member${ks.length > 1 ? "s" : ""} ${list(ks.map((k) => String(k + 1)))}`);
+function verdict(rows, t, now) {
+  const n = state.found.size, done = `${n} of ${JOBS.length} done.`, r = state.round;
+  if (!hunting()) return `${done} Jobs count from the tour's last step on, or in free play.`;
+  const todo = JOBS.filter((j) => !state.found.has(j.key)).map((j) => j.key);
+  const next = todo.length ? ` Next: ${NEXT[todo[0]]}.` : "";
+  if (state.event) return `\u2713 ${JOBS.find((j) => j.key === state.event).name}! ${done}${next}`;
+  const isPair = JOB_PAIR.every((k) => state.revealed.includes(k));
+  const quiet = !state.revealed.some((k) => LEADERS.includes(k));
+  const unheardAt = (rs) => rs.map((x, k) => (!x.revealed && !x.reached ? k : -1)).filter((k) => k >= 0);
+  // Quiet the crowd: only the GCN rule gets there (tests/graph-conv.test.js checks), and under it
+  // the guesses depend only on the round, so the toy can say which way the right round lies.
+  if (isPair && todo.includes("quiet")) {
+    const say = `Not yet: ${t.right} of ${t.of} right with Mr. Hi and member 25; Quiet the crowd needs ${QUIET}.`;
+    if (state.how !== "gcn") return `${say} Try the rule that turns popular voices down.`;
+    if (state.friend === 0) return `${say} At weight 0 every score is 0: turn it up.`;
+    const best = sweep(state.revealed, opts(), MAX_ROUND).findIndex((x) => x.right >= QUIET);
+    return `${say} ${best > r ? "Keep pressing One round." : "It was better a few rounds back: press Back one."}`;
+  }
+  if (quiet && todo.includes("earshot") && r <= EARSHOT) {
+    const left = unheardAt(rows);
+    if (r < EARSHOT) return `${members(left)} not reached at round ${r}. Within earshot needs everyone by round ${EARSHOT}: press One round.`;
+    return `Not yet: ${members(left)} haven't heard by round ${EARSHOT}. Try a nearer clue.`;
+  }
+  if (todo.includes("perfect") && !(isPair && todo.includes("quiet"))) {
+    if (r === 0) return `Perfect score needs all ${t.of} right. Press One round.`;
+    const wrong = rows.map((x, k) => (!x.revealed && x.guess && !x.right ? k : -1)).filter((k) => k >= 0);
+    const missing = [wrong.length ? `wrong: ${members(wrong)}` : "", t.tie ? `${t.tie} tie${t.tie > 1 ? "s" : ""}` : "", t.unheard ? `${t.unheard} not reached` : ""].filter(Boolean).join("; ");
+    return `Not yet: ${t.right} of ${t.of} right at round ${r} (${missing}). Perfect needs all ${t.of}.`;
+  }
+  if (quiet && todo.includes("earshot")) {
+    const left = unheardAt(judge(state.revealed, opts(), EARSHOT));
+    return left.length
+      ? `Not yet for Within earshot: at round ${EARSHOT}, ${members(left)} hadn't heard. Try a clue nearer them.`
+      : `Everyone had heard by round ${EARSHOT}, but it's judged round by round: press Back to 0, then One round twice.`;
+  }
+  const again = now.find((k) => state.found.has(k));
+  if (again) return `\u2713 ${JOBS.find((j) => j.key === again).name} again (already ticked). ${done}${next}`;
+  if (todo.includes("earshot")) return `Within earshot can't use Mr. Hi or John A.: pick two other clues. ${done}`;
+  return `${done}${next}`;
 }
 
 // ---------- what Siggy says beyond the step's words ----------

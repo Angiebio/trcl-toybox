@@ -1,4 +1,5 @@
 # tests/e2e/play_policy.py · play toy 11.3 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: checks the verdict after a kitten that isn't a find, a litter miss and a partial find)
 # v0.1 · 24DEC2026 · Flame Johnson (policy builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4435 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_policy.py 4435
@@ -34,6 +35,12 @@ def run_litter(pg):
     pg.click("#run-litter")
     pg.wait_for_function(f"!document.querySelector('#run-litter').disabled && document.querySelector('#litter-rows').innerHTML !== {before!r}", timeout=90000)
     return pg.inner_text("#litter-rows tr:nth-child(1)").replace("\t", " | ")
+
+
+def status_has(pg, want, timeout=5000):
+    """Poll #challenge-status (the sentence the stage's challenge line mirrors) until it holds want; fail loud if not."""
+    pg.wait_for_function("w => document.querySelector('#challenge-status').textContent.includes(w)", arg=want, timeout=timeout)
+    return pg.inner_text("#challenge-status")
 
 
 def note(pg):
@@ -118,6 +125,10 @@ with sync_playwright() as p:
     print("step 7 starts:", pg.inner_text("#case-count"), "| kitten", pg.inner_text("#kitten-no"), "| nudge", pg.inner_text("#nudge-out"))
     finish_run(pg)
     print("  kitten 1 at 0.80 (no worse-jar habit, so no tick):", pg.inner_text("#case-count"))
+    print("  wrong:", status_has(pg, "Not yet: a moon habit (the best jar)."), "| stage line:", pg.inner_text(".stage-say"))
+    head = pg.inner_text("#status").split("\n")[0]
+    print("  headline:", head)
+    assert head.startswith("All 1,000 dips done.") and "A treat!" not in head, "a finished run's headline is her habit, not the last dip"
     setv(pg, "#nudge", str(STOP["3.00"]))
     tries = 0
     while pg.inner_text("#case-count").startswith("0") and tries < 12:
@@ -125,12 +136,18 @@ with sync_playwright() as p:
         if pg.inner_text("#case-count").startswith("0"):
             pg.click("#next-kitten"); tries += 1
     print("  find 1 after", tries, "more kittens at 3.00:", pg.inner_text("#case-count"), "| say:", pg.inner_text("#tour-say")[:120])
+    print("  partial:", status_has(pg, "1 of 3 done. Next:"))
+    run_litter(pg)
+    print("  litter at 3.00:", status_has(pg, "moon habits (2 needs 199)"))
+    assert "Try a smaller nudge." in pg.inner_text("#challenge-status")
     setv(pg, "#nudge", str(STOP["0.20"])); run_litter(pg)
     pg.wait_for_function("document.querySelector('#case-count').textContent.startsWith('2')", timeout=3000)
     print("  find 2 (0.20):", pg.inner_text("#case-count"), "|", pg.inner_text("#tour-say")[:100])
     setv(pg, "#nudge", str(STOP["0.60"])); run_litter(pg)
     pg.wait_for_function("document.querySelector('#case-count').textContent.startsWith('3')", timeout=3000)
-    print("  find 3 (0.60):", pg.inner_text("#case-count"), "|", pg.inner_text("#case-status"))
+    pg.wait_for_selector("#win-banner", state="visible", timeout=3000)  # it shows a beat after the last find
+    print("  find 3 (0.60):", pg.inner_text("#case-count"), "|", pg.inner_text("#challenge-status"), "| banner:", pg.is_visible("#win-banner"))
+    assert pg.is_visible("#win-banner")
     print("stored:", pg.evaluate("localStorage.getItem('trcl-toys:policy')"))
     pg.click("#tour-next")
     pg.wait_for_function("document.querySelector('#tour-title').textContent.includes('bench')", timeout=3000)

@@ -1,6 +1,7 @@
 ---
 // attention.astro · Toy 12.1, "Where to Look": the word "it" sends out a query, every word answers
 // with a key, softmax shares out its attention, and it takes away a mix of the values.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: #challenge-status, the live verdict the stage's challenge line and the win banner show)
 // v0.2 · 24DEC2026 · Flame Johnson (attention builder; fact desk: research/toy-3.5-12.1-12.2-facts.md)
 //   v0.2 (reviews/attention-v1/, GPT and Gemini, Flame's verdicts): a goal that names shares of
 //   attention, not meanings; where different queries really come from (earlier layers); longer
@@ -131,7 +132,7 @@ const fmt = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1);
             </div>
           ))}
         </div>
-        <p class="status" id="target-status" aria-live="polite"></p>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Point the query straight down. Which word wins now, and why? (Look at which key points down.)</li>

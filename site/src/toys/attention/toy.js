@@ -1,4 +1,8 @@
 // toy.js · the bench for "Where to Look": aim the word "it"'s query and watch where it looks.
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: right or not, in words, on every aim. An audit found the
+//   player comparing "0.56" in the stage with "0.70" in the card by hand. #challenge-status now
+//   says, live, the share this ending's target judges, how far it is from the target, and which
+//   way to go; the stage's challenge line shows it.)
 // v0.1 · 24DEC2026 · Flame Johnson (attention builder)
 //
 // Practical: one state object, one render(). The query moves by dragging on the compass or with
@@ -129,11 +133,43 @@ function render() {
   }
   const solved = state.found.size === TARGETS.length;
   need("#target-count").textContent = `${state.found.size} of ${TARGETS.length}`;
-  need("#target-status").textContent = solved
+  need("#challenge-status").textContent = solved
     ? "All three. One word, three sentences, three different places to look: and the only thing that changed was the query."
-    : `${state.found.size} of ${TARGETS.length} met so far.`;
+    : verdict();
   need("[data-bench]").dataset.solved = String(solved);
   if (solved && !tour.load().solved) tour.save({ solved: true, found: [...state.found] });
+}
+
+// The challenge's verdict, live on every aim (the stage's challenge line shows it too): the printed
+// share the target judges, how far it is from the target, and a direction. The direction is a fact
+// about softmax, not a guess: when the wanted word already has the biggest share, a longer query
+// pointing the same way only ever raises it; otherwise the query has to turn toward it.
+const or = (xs) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}`;
+function verdict() {
+  const n = state.found.size, done = `${n} of ${TARGETS.length} done.`;
+  if (!hunting()) return `${done} Targets count from the tour's last step on, or in free play.`;
+  const t = TARGETS.find((x) => x.key === state.ending);
+  const left = TARGETS.filter((x) => !state.found.has(x.key)).map((x) => x.name);
+  const next = left.length ? ` Next: pick ${or(left)}.` : "";
+  const p = shown(look(state.ending, q()).shares);
+  const s2 = (v) => v.toFixed(2);
+  if (hits(state.ending, q())) {
+    const said = t.key === "fast" ? `Siggy ${s2(p[SIGGY])}, mouse ${s2(p[MOUSE])}` : `${t.key === "hungry" ? "Siggy" : "the mouse"} gets ${s2(p[t.key === "hungry" ? SIGGY : MOUSE])}`;
+    return `\u2713 ${t.name}: ${said}${state.event === t.key ? "!" : " (already ticked)."} ${done}${next}`;
+  }
+  if (state.found.has(t.key)) return `${t.name} is already ticked. ${done}${next}`;
+  const canGrow = Math.max(Math.abs(q()[0]), Math.abs(q()[1])) < RANGE.max; // room to lengthen the query
+  if (t.key === "fast") {
+    // One over 0.50 means the other is the one to turn toward; both short means the rest of the
+    // sentence is taking too much, and pointing between them, longer, gathers it back.
+    const loName = p[SIGGY] < p[MOUSE] ? "Siggy" : "the mouse";
+    const tip = Math.max(p[SIGGY], p[MOUSE]) > 0.5 || !canGrow ? `turn toward ${loName}` : "aim between them, and longer";
+    return `Not yet: Siggy ${s2(p[SIGGY])}, mouse ${s2(p[MOUSE])}. Each needs 0.40 to 0.50: ${tip}.`;
+  }
+  const i = t.key === "hungry" ? SIGGY : MOUSE, who = t.key === "hungry" ? "Siggy" : "the mouse";
+  const top = p[i] >= Math.max(...p);
+  const tip = top && canGrow ? "Make the arrow longer." : `Aim closer to ${who}.`;
+  return `Not yet: ${who === "Siggy" ? "Siggy" : "mouse"} ${s2(p[i])}, needs 0.70 (${s2(0.7 - p[i])} to go). ${tip}`;
 }
 
 // What Siggy says beyond the step's words.

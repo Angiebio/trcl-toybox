@@ -1,5 +1,9 @@
 // toy.js · the bench for "A Map That Sorts Itself": a messy map, a box of crayons, and the rule
 // that sorts one into the other.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: right or not, in words. An audit found untwisting a different
+//   map number read "none of the 200 crayons is twisted" with no tick, the reason only below the
+//   bench, and finds that said nothing past a small tick. #challenge-status now says after every
+//   finished map which find it earned, or which rule it missed and how to meet it.)
 // v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
 //   v0.2 (reviews/som-v1/): a neighbor closes a share of its own gap; the reach and pull shown are
 //   the last step's; corner squares read apart from the layout; a shelf map can be used again; the
@@ -86,7 +90,10 @@ function finish({ quiet = false } = {}) {
   state.verdict = v;
   state.running = false;
   state.paused = false;
+  const before = [...state.progress.tidyKeys];
   const earned = judge(state.progress, { seed: state.seed, count: v.count, key: v.key, layoutOk: v.layoutOk, own: state.own });
+  state.earnedNow = earned;                            // for the verdict, until the next map
+  state.repeatLayout = before.includes(v.key);         // a tidy map whose layout was already counted
   state.event = earned.length ? "earned" : v.count >= TWIST_MIN ? "twisted" : v.tidy ? "tidy" : "some";
   if (earned.length) saveProgress();
   // the same map number with the same dials always comes out the same, so it's shelved once
@@ -249,8 +256,33 @@ function render() {
   const twistedList = p.twistedSeeds.length ? ` Your twisted ${p.twistedSeeds.length === 1 ? "map" : "maps"}: no. ${p.twistedSeeds.join(", ")}.` : "";
   need("#challenge-status").textContent = nDone === 3
     ? "All three found. Siggy is delighted: you've hurried a map into a twist, talked the same map out of it, and found two right answers."
-    : `${nDone} of 3 found so far.${p.twisted && !p.untwisted ? twistedList : ""}`;
+    : verdictLine(p, nDone, free) || `${nDone} of 3 found so far.${p.twisted && !p.untwisted ? twistedList : ""}`;
   bench.dataset.solved = String(nDone === 3);
+}
+
+// The challenge's verdict after each finished map (the stage's challenge line shows it too): the find
+// it just earned, or the rule it missed, from the same numbers judge() used. null means nothing new
+// to say, and the plain progress line stands.
+const NEXT = { twisted: "hurry a map into a twist", untwisted: "untwist that same map number", two: "a second tidy layout" };
+function verdictLine(p, nDone, free) {
+  const done = `${nDone} of 3 done.`, v = state.verdict;
+  if (!free && tour.step.id !== "challenge") return null;
+  if (state.running) return `Training map no. ${state.seed}\u2026`;
+  if (!v) return `Map no. ${state.seed}: press Train. ${done}`;
+  const todo = FINDS.filter((k) => !p[k]);
+  const next = todo.length ? ` Next: ${NEXT[todo[0]]}${todo[0] === "untwisted" && p.twistedSeeds.length ? ` (no. ${p.twistedSeeds.join(", ")})` : ""}.` : "";
+  if (!state.own) return "A tour map doesn't count: move a dial or press New map to make one yours.";
+  if (state.earnedNow?.length) return `\u2713 ${state.earnedNow.map((k) => ({ twisted: "Twisted", untwisted: "Untwisted, same map", two: "Two right answers" })[k]).join(" and ")}! ${done}${next}`;
+  if (v.count >= TWIST_MIN) return p.untwisted || !todo.length ? `${done}${next}` : `Twisted again (${v.count} crayons). ${done}${next}`;
+  if (v.count > 0) return `Not yet: ${v.count} twisted crayons. Twisted needs ${TWIST_MIN} or more; untwisted needs none.`;
+  // a tidy map that earned nothing: say which rule it missed
+  if (todo.includes("untwisted") && p.twistedSeeds.length && !p.twistedSeeds.includes(state.seed))
+    return `Tidy, but Untwisted needs the same map as your twisted one (no. ${p.twistedSeeds.join(", ")}): bring it back from the shelf.`;
+  if (todo.includes("untwisted") && !p.twistedSeeds.length) return `Tidy! Untwisted needs a map you twisted first.${todo.includes("two") ? ` Two right answers: ${p.tidyKeys.length} of 2 layouts.` : ""}`;
+  if (todo.includes("two")) return !v.layoutOk
+    ? "Tidy, but this map has no layout by corners, so it can't count for Two right answers."
+    : state.repeatLayout ? `Tidy, but the same layout as before: Two right answers needs a different one. Try another map.` : `${done}${next}`;
+  return `${done}${next}`;
 }
 
 let shelfKey = "";
@@ -315,6 +347,7 @@ function apply(step) {
   state.dials = { ...DEFAULTS };
   state.own = false;
   state.event = null;
+  state.earnedNow = null;
   fresh();
   if (set.trained) {
     while (!state.run.done) state.last = state.run.next();

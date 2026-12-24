@@ -1,4 +1,5 @@
 # tests/e2e/play_maze.py · play toy 11.2 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: checks the verdict after a try that isn't a find and after a partial one)
 # v0.1 · 24DEC2026 · Flame Johnson (rl builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4424 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_maze.py 4424
@@ -28,6 +29,12 @@ def ff(pg, n):
     pg.click("[data-rl-fast]")
     pg.wait_for_function(f"+document.querySelector('#t-trips').textContent >= {goal}", timeout=60000)
     pg.click("[data-rl-fast]"); pg.wait_for_timeout(80)
+
+
+def status_has(pg, want, timeout=5000):
+    """Poll #challenge-status (the sentence the stage's challenge line mirrors) until it holds want; fail loud if not."""
+    pg.wait_for_function("w => document.querySelector('#challenge-status').textContent.includes(w)", arg=want, timeout=timeout)
+    return pg.inner_text("#challenge-status")
 
 
 def route(pg):
@@ -68,14 +75,23 @@ with sync_playwright() as p:
     pg.click("#tour-next"); pg.wait_for_timeout(80); titles.append(pg.inner_text("#tour-title"))
     print("tour:", " | ".join(titles))
 
-    print("step 7 starts:", pg.inner_text("#case-count"), "| route", route(pg))
+    print("step 7 starts:", pg.inner_text("#case-count"), "| route", route(pg), "|", status_has(pg, "A new Siggy."))
+    # a first try at the preset dials: whatever her route does, the verdict says why it isn't a find
+    ff(pg, 60)
+    st = pg.inner_text("#challenge-status")
+    print("  wrong (preset dials, 60 trips):", route(pg), "|", st, "| stage line:", pg.inner_text(".stage-say"))
+    assert pg.inner_text("#case-count") == "0 of 3" and st.startswith(("Stuck, not short-sighted", "Not yet:", "Her route goes")), st
+    pg.click("#replay"); pg.wait_for_timeout(60)
     setv(pg, "#eps", "1"); ff(pg, 150)
     print("  teach 1 (explore 100%, 150 trips):", route(pg), "|", pg.inner_text("#case-count"))
+    print("  partial:", status_has(pg, "\u2713 The bowl in 6 moves! 1 of 3 done. Next:"))
     setv(pg, "#gamma", "0.6"); pg.click("#new-siggy"); ff(pg, 50)
     print("  teach 2 (patience 0.60, new Siggy):", route(pg), "|", pg.inner_text("#case-count"))
     setv(pg, "#gamma", "0.9"); setv(pg, "#alpha", "0.2"); pg.check("#mopped"); pg.click("#new-siggy"); ff(pg, 450)
     print("  teach 3 (mopped, rate 0.20, new Siggy):", route(pg), "|", pg.inner_text("#flick-out"), "|", pg.inner_text("#case-count"))
-    print("status:", pg.inner_text("#case-status"))
+    pg.wait_for_selector("#win-banner", state="visible", timeout=3000)  # it shows a beat after the last find
+    print("status:", pg.inner_text("#challenge-status"), "| banner:", pg.is_visible("#win-banner"))
+    assert pg.is_visible("#win-banner")
     print("stored:", pg.evaluate("localStorage.getItem('trcl-toys:maze')"))
     pg.click("#tour-next"); pg.wait_for_timeout(80)
     print("free play:", pg.inner_text("#tour-title"), "|", pg.inner_text("#tour-say")[:80])

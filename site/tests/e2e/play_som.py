@@ -1,4 +1,5 @@
 # tests/e2e/play_som.py · play Toy 12.6 end to end in Chromium: train, step, read, hurry, untwist.
+# v0.3 · 24DEC2026 · Flame Johnson (v0.3: checks the verdict on a partial find and on a tidy map that isn't the twisted one)
 # v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
 #   v0.2: the challenge keeps the hurried map; the shelf's "again" button; v0.2's words.
 # Run: pnpm build, serve dist/ (python -m http.server 4437 --directory dist), then
@@ -113,8 +114,18 @@ with sync_playwright() as p:
     pg.click("#tour-next"); wait_text(pg, "#tour-step", "Step 7 of 7")
     check(pg.inner_text("#tour-title") == "Your turn" and pg.inner_text("#seed-now") == "10", "the challenge step keeps the hurried map no. 10")
     check(pg.inner_text("#order-out") == "10 steps" and tw(pg) >= 10, "and its dials and its twists")
+    st = pg.inner_text("#challenge-status")
+    print("  partial:", st, "| stage line:", pg.inner_text(".stage-say"))
+    check(st.startswith("\u2713 Twisted! 2 of 3 done. Next: untwist that same map number (no. 10)"), "the challenge opens on the partial find, naming the map to untwist")
     set_range(pg, "#order", "Home", presses=6)
     wait_text(pg, "#order-out", "^1,000 steps$")
+    # a wrong try: a different map, gently. Whatever it does, the verdict says why it isn't untwisted
+    pg.click("#newmap"); wait_text(pg, "#seed-now", "^11$")
+    train_done(pg)
+    st = pg.inner_text("#challenge-status")
+    print("  wrong (map no. 11):", st)
+    check(st.startswith(("Tidy, but Untwisted needs the same map as your twisted one (no. 10)", "Not yet:", "Twisted again")) and pg.get_attribute('[data-item="untwisted"]', "data-done") == "false", "a different map gets a not-yet in words")
+    pg.click('#shelf [data-again="10"]'); wait_text(pg, "#seed-now", "^10$")
     train_done(pg)
     check(tw(pg) == 0 and pg.get_attribute('[data-item="untwisted"]', "data-done") == "true", "the same map no. 10, slower: untwisted, ticked")
     check(pg.inner_text("#goal-count") == "3 of 3" and "All three" in pg.inner_text("#challenge-status"), f"all three found: {pg.inner_text('#goal-count')}")

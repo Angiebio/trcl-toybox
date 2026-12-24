@@ -1,4 +1,5 @@
 // tests/self-attention.test.js · the promises behind Toy 12.2, "Queries, Keys and Values".
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: the verdict's weakest row and its two tips, checked on every dial setting)
 // v0.1 · 24DEC2026 · Flame Johnson (attention builder)
 // Philosophical: the page says "without places no setting can do it", "the row for chased is the
 // same, only reordered", "turning back one tick looks one word back", "dividing by √d brings typical
@@ -6,7 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { clockHand, wordNumbers, queryRecipe, head, heads, TICK, KEY_RECIPE, VALUE_RECIPE } from "../src/toys/self-attention/heads.js";
-import { MEANING, SENTENCES, DIALS, START_DIALS, JOBS, DIMS, KEYS, run, shown, doesJob, jobsNow, spread, draw, meaningsOf } from "../src/toys/self-attention/world.js";
+import { MEANING, SENTENCES, DIALS, START_DIALS, JOBS, DIMS, KEYS, run, shown, doesJob, jobsNow, spread, draw, meaningsOf, weakest } from "../src/toys/self-attention/world.js";
 import { STEPS, SHOW_ALL } from "../src/toys/self-attention/steps.js";
 import { facts, GOAL, selfAttentionGuide } from "../src/toys/self-attention/guide.js";
 import { softmax } from "../src/widgets/bars/softmax.js";
@@ -159,6 +160,25 @@ describe("why divide by √d", () => {
     expect(draw(8, 3).keys).toHaveLength(KEYS);
     expect(draw(512, 1).q).toHaveLength(512);
     expect(DIMS).toEqual([2, 8, 32, 128, 512]);
+  });
+});
+
+describe("the verdict's tips (toy.js verdict())", () => {
+  const steps = (lo, hi, d) => { const xs = []; for (let v = lo; v <= hi + 1e-9; v += d) xs.push(+v.toFixed(2)); return xs; };
+  it("weakest() is the row a job judges: a head does a job exactly when its weakest row is 0.50 or more", () => {
+    for (const scaled of [true, false]) for (const m of steps(-2, 2, 0.5)) for (const p of steps(0, 6, 0.5)) for (const turn of [-1, 1]) {
+      const d = { meaning: m, place: p, turn }, o = { places: true, scaled };
+      expect(weakest(d, turn, o).share >= 0.5, `${m} ${p} ${turn}`).toBe(doesJob(d, turn, o));
+    }
+  });
+  it("'Try more Place' is true: turning Place up to full never lowers the weakest row's share", () => {
+    for (const scaled of [true, false]) for (const m of steps(-2, 2, 0.5)) for (const p of steps(0, 5.5, 0.5)) for (const turn of [-1, 1]) {
+      const o = { places: true, scaled };
+      expect(weakest({ meaning: m, place: DIALS.place.max, turn }, turn, o).share).toBeGreaterThanOrEqual(weakest({ meaning: m, place: p, turn }, turn, o).share);
+    }
+  });
+  it("'Try Meaning nearer 0' is true: at full Place, meaning 0 does each job, with or without dividing", () => {
+    for (const scaled of [true, false]) for (const turn of [-1, 1]) expect(doesJob({ meaning: 0, place: DIALS.place.max, turn }, turn, { places: true, scaled })).toBe(true);
   });
 });
 

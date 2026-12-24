@@ -1,4 +1,5 @@
 // tests/word2vec.test.js · the promises behind Toy 3.5, "Words Near Words".
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: mixed company never counts, even passing through a group)
 // v0.1 · 24DEC2026 · Flame Johnson (attention builder)
 // Philosophical: the page says "most random starts", "salmon and tuna never share a line", "the
 // real pair's score goes up", "sometimes mirror-flipped". Each of those is a count or a check
@@ -7,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DIARY, LITTLE, GROUPS, KINDS, VOCAB, BLORP, DIARY_WORDS, SETTINGS, BLORP_LINES, JOBS,
-  newSession, jobsNow, blorpNear, sameGroupCount, groupOf,
+  newSession, jobsNow, blorpNear, sameGroupCount, groupOf, kindsOf,
 } from "../src/toys/word2vec/world.js";
 import { STEPS, SHOW_ALL } from "../src/toys/word2vec/steps.js";
 import { facts, GOAL, word2vecGuide } from "../src/toys/word2vec/guide.js";
@@ -157,6 +158,24 @@ describe("the challenge: three jobs for blorp", () => {
       if (jobsNow(s.m, ["napped", "slept"]).includes("nap")) ok++;
     }
     expect(ok).toBeGreaterThanOrEqual(8);
+  });
+  it("mixed company never counts, not even while blorp drifts through a group mid-run (the audit's case)", () => {
+    // play + nap lines: before v0.2, both groups ticked as blorp passed through them and it came
+    // to rest between groups. Now no frame of the run counts, wherever blorp happens to be.
+    for (const mix of [["chased", "napped"], ["ate", "slept"], ["batted", "licked", "curled"]]) {
+      expect(kindsOf(mix).length).toBeGreaterThan(1);
+      const s = trained(200);
+      s.setLines([...DIARY, ...mix.map(lineFor)]);
+      for (let p = 0; p < 200; p++) { s.pass(); expect(jobsNow(s.m, mix), `${mix} pass ${p}`).toEqual([]); }
+    }
+    // and a blorp sitting among meals doesn't count as a meal find once it has any other kind of line
+    const t = withLines(trained(200), ["ate", "licked"], 20);
+    expect(jobsNow(t.m, ["ate", "licked"])).toEqual(["meal"]);
+    expect(jobsNow(t.m, ["ate", "licked", "chased"])).toEqual([]);
+  });
+  it("the page and the guide state the rule as judged: every line of that kind", () => {
+    for (const j of JOBS) expect(j.want).toMatch(/every line it has is a/);
+    expect(JSON.stringify(word2vecGuide(""))).toMatch(/every blorp line to be of that kind/);
   });
   it("three jobs, one per kind", () => {
     expect(JOBS.map((j) => j.key)).toEqual(KINDS);

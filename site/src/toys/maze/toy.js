@@ -1,4 +1,9 @@
 // toy.js · the bench for "Siggy's Maze": a Q-learner in a small room, one move at a time or thousands.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: right or not, in words. An audit found a trap: a patient
+//   Siggy stuck at the door reads "2 moves to the treat by the door", exactly like find 2, and
+//   doesn't count, with nothing saying why. #challenge-status now says after every trip which find
+//   her route is near, whether it counts, and why not: stuck versus short-sighted is the answer
+//   key's call at her patience, the same check find 2 makes.)
 // v0.2 · 24DEC2026 · Flame Johnson (rl builder)
 //   v0.2 (GPT's and Gemini's reviews, reviews/maze-v1/): a route only where she has favorites; squares
 //   she can't reach are hatched; the steady-floor line said as a count (fewer than 10 in 20 trips).
@@ -180,10 +185,44 @@ function render() {
   }
   const all = state.found.size === CASES.length;
   need("#case-count").textContent = `${state.found.size} of ${CASES.length}`;
-  need("#case-status").textContent = all
+  need("#challenge-status").textContent = all
     ? "All three. Exploring found the bowl, patience chose it, and a gentle learning rate kept her steady."
-    : `${state.found.size} of ${CASES.length} taught so far.`;
+    : verdict(r);
   need("[data-bench]").dataset.solved = String(all);
+}
+
+// The challenge's verdict after every trip and dial move (the stage's challenge line shows it too).
+// It reads her route the way checkCases() does and says which find it's near and what's missing.
+// "Stuck, not short-sighted" is the answer key's verdict at her patience (solve.js), the very test
+// find 2 uses, so the sentence can't disagree with the tick.
+const NEXT = { fast: "the bowl in 6 moves, dry floor", short: "a short-sighted Siggy (patience down)", steady: "steady arrows on the mopped floor" };
+const ROUTE = { V: "into the vacuum", loop: "round in circles", undecided: "nowhere settled yet", nap: "nowhere within 40 moves" };
+function verdict(r) {
+  const k = state.found.size, done = `${k} of ${CASES.length} done.`;
+  if (!hunting()) return `${done} Teaching counts from the tour's last step on, or in free play.`;
+  const todo = CASES.filter((c) => !state.found.has(c.key)).map((c) => c.key);
+  const next = todo.length ? ` Next: ${NEXT[todo[0]]}.` : "";
+  if (state.event) return `\u2713 ${CASES.find((c) => c.key === state.event).name}! ${done}${next}`;
+  if (!state.born) return "This Siggy started in the tour, so she doesn't count: press New Siggy.";
+  if (!state.log.length) return `A new Siggy. Set the dials, then press Play or fast-forward. ${done}`;
+  const len = r.path.length - 1, pat = state.gamma.toFixed(2);
+  if (state.slip === SLIP) {
+    if (!todo.includes("steady")) return `${done}${next}`;
+    let onMop = 0; for (let i = state.log.length - 1; i >= 0 && state.log[i].slip === SLIP; i--) onMop++;
+    if (onMop < STEADY.trips) return `Mopped floor: ${onMop} of ${STEADY.trips} trips so far. Keep going.`;
+    if (r.end !== "B") return `Not yet: on the mopped floor her route goes ${r.end === "t" ? "to the door treat" : ROUTE[r.end] || "elsewhere"}. Steady needs a route to the bowl.`;
+    return `Not yet: ${Math.round(steadiness() * STEADY.trips)} arrow changes in her last ${STEADY.trips} trips; steady needs fewer than 10. Try a lower learning rate.`;
+  }
+  if (r.end === "B") {
+    if (len === ROUTE_SHORT) return `\u2713 The bowl in ${len} moves (already ticked). ${done}${next}`;
+    return `Not yet: her route takes ${len} moves to the bowl, around the vacuum. Find 1 wants ${ROUTE_SHORT}: explore more.`;
+  }
+  if (r.end === "t") {
+    if (state.moved.gamma && optimumEnd() === "t") return `\u2713 Short-sighted at patience ${pat} (already ticked). ${done}${next}`;
+    if (optimumEnd() === "t") return `Short-sighted, but that patience is the tour's: move the patience dial yourself so it counts.`;
+    return `Stuck, not short-sighted: at patience ${pat} the bowl wins. For 2, lower it.`;
+  }
+  return `Her route goes ${ROUTE[r.end] || "nowhere yet"}. Keep fast-forwarding. ${done}`;
 }
 
 function card({ mode, step }) {

@@ -1,4 +1,9 @@
 // toy.js · the bench for "Queries, Keys and Values": self-attention, places, √d and two heads.
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: right or not, in words, on every dial move. An audit found
+//   places-off heads sitting at 0.25 everywhere with no words, near misses that meant scanning 32
+//   grid cells, and a find's words still up during the next, failing try. #challenge-status now
+//   names the one row that falls short and by how much, says when places are off, and a find's
+//   words last only until the next move.)
 // v0.1 · 24DEC2026 · Flame Johnson (attention builder)
 //
 // Practical: one state object, one render(). The heads run heads.js (the code the page shows), on
@@ -15,7 +20,7 @@ import { createSentence, createHeat, fmt, printShares } from "../../widgets/atte
 import { createTour } from "../../lib/tour.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { queryRecipe, clockHand, wordNumbers } from "./heads.js";
-import { SENTENCES, DIALS, TURN_WORDS, JOBS, DIMS, START_DRAW, meaningsOf, run, jobsNow, spread } from "./world.js";
+import { SENTENCES, DIALS, TURN_WORDS, JOBS, DIMS, START_DRAW, meaningsOf, run, jobsNow, spread, weakest } from "./world.js";
 import { softmax } from "../../widgets/bars/softmax.js";
 
 const KEY = "trcl-toys:self-attention";
@@ -51,7 +56,7 @@ const opts = () => ({ dials: state.heads.slice(0, twoHeads()), places: state.pla
 const hunting = () => tour.mode === "free" || tour.step.id === "heads";
 function learnerMoved() {
   const now = jobsNow(opts());
-  if (!now.includes(state.event)) state.event = null;
+  state.event = null; // a new move: the last find's words have had their moment (they went stale before)
   if (hunting()) {
     for (const j of now) {
       if (state.found.has(j)) continue;
@@ -169,11 +174,41 @@ function render() {
   }
   const solved = state.found.size === JOBS.length;
   need("#sa-job-count").textContent = `${state.found.size} of ${JOBS.length}`;
-  need("#sa-job-status").textContent = solved
+  need("#challenge-status").textContent = solved
     ? "All three. Places made order visible, a turn of the clock picked the direction, and two heads did two jobs at once."
-    : `${state.found.size} of ${JOBS.length} jobs done so far.`;
+    : verdict();
   need("[data-bench]").dataset.solved = String(solved);
   if (solved && !tour.load().solved) tour.save({ solved: true, found: [...state.found] });
+}
+
+// The challenge's verdict on every dial move (the stage's challenge line shows it too). It reads the
+// dials for what each head is trying (turn −1 is a look back, +1 a look ahead), then names the one
+// row that keeps it from the job and the share that row gives. The tips are checked in
+// tests/self-attention.test.js: turning Place up never lowers that row's share, and at full Place
+// a Meaning nearer 0 always does the job.
+const NEXT = { back: "a head that looks one word back", ahead: "a head that looks one word ahead", both: "one head back, the other ahead" };
+function verdict() {
+  const n = state.found.size, done = `${n} of ${JOBS.length} done.`;
+  if (!hunting()) return `${done} Jobs count from the tour's last step on, or in free play.`;
+  const todo = JOBS.filter((j) => !state.found.has(j.key)).map((j) => j.key);
+  const next = todo.length ? ` Next: ${NEXT[todo[0]]}.` : "";
+  if (state.event) return `\u2713 ${JOBS.find((j) => j.key === state.event).name}, in both sentences! ${done}${next}`;
+  if (!state.places) return "Not yet: places are off, so Place and Turn do nothing. Switch places on.";
+  const hs = state.heads.slice(0, twoHeads());
+  const aims = hs.map((d) => (d.place === 0 ? null : d.turn === -1 ? "back" : d.turn === 1 ? "ahead" : null));
+  if (hs.every((d) => d.place === 0)) return `Not yet: Place is at 0, so places don't count. Turn Place up. ${done}`;
+  if (todo.includes("both") && hs.length > 1 && aims[0] && aims[0] === aims[1] && state.found.has(aims[0]))
+    return `Both at once needs one head back, one ahead: turn head 2 the other way. ${done}`;
+  for (const [k, d] of hs.entries()) {
+    if (!aims[k] || !(todo.includes(aims[k]) || todo.includes("both"))) continue;
+    const w = weakest(d, aims[k] === "back" ? -1 : 1, opts());
+    if (w.share >= 0.5) continue;
+    const tip = d.place < DIALS.place.max ? "Try more Place." : d.meaning !== 0 ? "Try Meaning nearer 0." : "";
+    return `Not yet: head ${k + 1}, \u201c${w.from}\u201d gives \u201c${w.to}\u201d ${w.share.toFixed(2)}${w.sentence === "b" ? " (flipped)" : ""}; needs 0.50. ${tip}`.trim();
+  }
+  if (hs.some((d) => d.place > 0 && Math.abs(d.turn) === 2)) return `Two words away isn't a job: turn it to one word back or ahead. ${done}`;
+  if (aims.every((a) => !a)) return `Not yet: each word asks for its own place. Turn a head one word back or ahead. ${done}`;
+  return `${done}${next}`;
 }
 
 // What Siggy says beyond the step's words.

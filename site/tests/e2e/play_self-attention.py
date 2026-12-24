@@ -1,4 +1,5 @@
 # tests/e2e/play_self-attention.py · play Toy 12.2 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: checks the verdict after a wrong try, a near miss and a partial find)
 # v0.1 · 24DEC2026 · Flame Johnson (attention builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4425 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_self-attention.py 4425
@@ -20,6 +21,12 @@ def setv(pg, sel, v):
 def row(pg, grid="#sa-grid1", r=None):
     sel = f"{grid} tbody tr" + (f'[data-row="{r}"]' if r is not None else '[data-picked="true"]')
     return pg.inner_text(sel).replace("\t", " ").replace("\n", " ")
+
+
+def status_has(pg, text, timeout=5000):
+    """Poll #challenge-status (the sentence the stage's challenge line mirrors) until it holds text."""
+    pg.wait_for_function("t => document.querySelector('#challenge-status').textContent.includes(t)", arg=text, timeout=timeout)
+    return pg.inner_text("#challenge-status")
 
 
 def head(pg, k, meaning, place, turn):
@@ -65,12 +72,20 @@ with sync_playwright() as p:
             print("step 6 start:", pg.inner_text("#sa-job-count"), "| head 2 shown:", pg.is_visible("#sa-grid2"))
             head(pg, 1, 0, 6, -1)
             print("  look back without places:", pg.inner_text("#sa-job-count"))
+            print("  wrong (places off):", status_has(pg, "Not yet: places are off"), "| stage line:", pg.inner_text(".stage-say"))
             pg.check("#places"); pg.wait_for_timeout(40)
             print("  with places:", pg.inner_text("#sa-job-count"), "| say:", pg.inner_text("#tour-say")[:60])
+            print("  partial:", status_has(pg, "1 of 3 done. Next: a head that looks one word ahead."))
+            head(pg, 2, 0, 2, 1)
+            print("  near miss:", status_has(pg, "Not yet: head 2,"))
+            assert "needs 0.50. Try more Place." in pg.inner_text("#challenge-status")
+            assert "A look-back head" not in pg.inner_text("#tour-say"), "a find's words don't stay up through the next try"
             head(pg, 2, 0, 6, 1)
             print("  head 2 ahead:", pg.inner_text("#sa-job-count"), "| say:", pg.inner_text("#tour-say")[:60])
             print("  head 1 rows:", [row(pg, r=r) for r in range(4)])
-            print("status:", pg.inner_text("#sa-job-status"))
+            pg.wait_for_selector("#win-banner", state="visible", timeout=3000)  # it shows a beat after the last find
+            print("status:", pg.inner_text("#challenge-status"), "| banner:", pg.is_visible("#win-banner"))
+            assert pg.is_visible("#win-banner")
         pg.click("#tour-next"); pg.wait_for_timeout(80)
     print("tour:", " | ".join(titles))
     print("free play:", pg.inner_text("#tour-title"), "| stored:", pg.evaluate("localStorage.getItem('trcl-toys:self-attention')"))

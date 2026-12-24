@@ -1,4 +1,8 @@
 // toy.js · the bench for "Who Knows Whom": message passing on twelve cats, one round at a time.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: right or not, in words. An audit found a wrong try got only
+//   "(it took 7 rounds)" in small mono, to compare with the target by hand, and a find's words lived
+//   in a card scrolled out of sight and cleared on the next round. #challenge-status now says, after
+//   every move, which job the bench is trying, whether it counts, and what's missing.)
 // v0.2 · 24DEC2026 · Flame Johnson (graph builder)
 //   v0.2 (reviews/message-passing-v1/, GPT and Gemini): weights, not shares; rings follow the active
 //   rule (a cat that doesn't count itself can lose touch); the spread prints three decimals so round
@@ -21,7 +25,7 @@ import { small, num, decimals } from "../../widgets/graphnet/format.js";
 import { createTour } from "../../lib/tour.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { heardFrom, shares, settlesAt } from "./listen.js";
-import { CATS, N, FRIENDS, NEWS, TOP, SIZE, R, HIT, JOBS, RADIUS, MATCH_ROUNDS, opinions, newsFrom, jobsNow, replay, away } from "./world.js";
+import { CATS, N, FRIENDS, NEWS, TOP, SIZE, R, HIT, JOBS, RADIUS, MATCH_ROUNDS, SETTLED, SIGGY, opinions, newsFrom, jobsNow, replay, away, settled } from "./world.js";
 
 const KEY = "trcl-toys:message-passing";
 const MAX_ROUND = 999;
@@ -266,11 +270,52 @@ function render() {
   }
   const solved = state.found.size === JOBS.length;
   need("#mp-job-count").textContent = `${state.found.size} of ${JOBS.length}`;
-  need("#mp-job-status").textContent = solved
+  need("#challenge-status").textContent = solved
     ? `All three. The middle of the web spreads news fastest, one new friendship can cut my news's trip from ${SIGGY_FAR} rounds to ${MATCH_ROUNDS}, and a group with no way across settles on its own number.`
-    : `${state.found.size} of ${JOBS.length} jobs done so far.`;
+    : verdict({ fr, nums, heardN, far, now });
   need("[data-bench]").dataset.solved = String(solved);
   if (solved && !tour.load().solved) tour.save({ solved: true, found: [...state.found] });
+}
+
+// The challenge's verdict after every move (the stage's challenge line shows it too). The bench's
+// friendships say which job is being tried: none changed is a gossip try, one added a matchmaker
+// try, one cut a two-camps try. Each sentence is the same check jobsNow() makes, said in words.
+const NEXT = { gossip: "the fastest gossip", match: "one new friendship for my news", camps: "one cut, two camps" };
+const pair = (k) => k.split("-").map((x) => name(Number(x))).join("\u2013");
+function verdict({ fr, nums, heardN, far, now }) {
+  const n = state.found.size, done = `${n} of ${JOBS.length} done.`;
+  if (!hunting()) return `${done} Jobs count from the tour's last step on, or in free play.`;
+  const todo = JOBS.filter((j) => !state.found.has(j.key)).map((j) => j.key);
+  const next = todo.length ? ` Next: ${NEXT[todo[0]]}.` : "";
+  if (state.event) return `\u2713 ${JOBS.find((j) => j.key === state.event).name}! ${done}${next}`;
+  // the bench does a job it already has: say so, and point at the next one
+  const again = now.find((k) => state.found.has(k));
+  if (again) return `\u2713 ${JOBS.find((j) => j.key === again).name} again (already ticked). ${done}${next}`;
+  const { added, cut } = changes(FRIENDS, state.edges);
+  const news = state.mode === "news", src = name(state.source), r = state.round;
+  const waiting = `${heardN} of ${N} ${heardN === 1 ? "has" : "have"} heard after round ${r}. Press One round.`;
+  if (!added.length && !cut.length) {
+    if (!news) return `Not yet: on this web every cat ends up agreeing. Two camps needs one friendship cut first. ${done}`;
+    if (r === 0) return `Ready: news from ${src}. Press One round, or tap a cat and Start the news here.`;
+    if (heardN < N) return `News from ${src}: ${waiting}`;
+    return `Not yet: ${src}'s news took ${far} rounds; the best is ${RADIUS}. Try a more central cat.`;
+  }
+  if (added.length === 1 && !cut.length) {
+    const via = `With ${pair(added[0])}`;
+    if (!news || state.source !== SIGGY) return `${via}: Matchmaker counts my news. Tap me, then Start the news here.`;
+    if (heardN === N) return `Not yet: ${via}, my news took ${far} rounds. Matchmaker needs ${MATCH_ROUNDS} or fewer: try another pair.`;
+    if (r >= MATCH_ROUNDS) return `Not yet: ${via}, ${N - heardN} still haven't heard after round ${r}. Matchmaker needs ${MATCH_ROUNDS}: try another pair.`;
+    return `${via}: ${waiting}`;
+  }
+  if (cut.length === 1 && !added.length) {
+    const without = `without ${pair(cut[0])}`;
+    if (new Set(groups(fr)).size < 2) return `Not yet: ${without}, there's still a way around, so it's one group. Cut another friendship.`;
+    if (!state.countSelf) return `Not yet: two groups, but Two camps needs each cat counting its own number: switch that back on.`;
+    const s = settled(nums, fr), widest = Math.max(...s.parts.map((p) => p.hi - p.lo));
+    if (!s.calm) return `Two groups, still settling (one spreads ${num(widest, 3)}; needs under ${SETTLED}). Press 50 rounds.`;
+    return `Not yet: both groups settled on the same number. Press New opinions, or change a cat's start.`;
+  }
+  return `Not yet: each job changes one friendship, and you've changed ${added.length + cut.length}. Press Put them back, then change one.`;
 }
 
 /** The spread (highest minus lowest) round by round, drawn small. */

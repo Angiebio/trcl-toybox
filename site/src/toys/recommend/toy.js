@@ -1,5 +1,9 @@
 // toy.js · the bench for "Recommend Me a Toy": a ratings grid with blanks, two hidden numbers for
 // every cat and toy, an envelope of sealed ratings, a dial that turns the tastes, and a new kitten.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: right or not, in words. An audit found the envelope clear but
+//   the "turned" and Nova parts silent: 45 degrees when 90 are needed, or one rating when two are,
+//   changed nothing near the stage. #challenge-status now says after every move which part it was,
+//   whether it counts, and what's missing.)
 // v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
 //   v0.2 (reviews/recommend-v1/): the sum shown adds up with the rounded numbers it shows (and
 //   gives the all-digits answer beside it when they differ); Nova's guesses are described as her
@@ -58,6 +62,8 @@ const state = {
   running: false,
   progress: newProgress(),
   event: null,
+  act: null,           // what the player did last: "train", "nova", "envelope" or "turn" (the verdict follows it)
+  earnedNow: null,     // the find that move earned, named until the next move
 };
 
 // ---------- the pictures ----------
@@ -69,6 +75,7 @@ const grid = createRatingsGrid(need("#grid"), {
   onRate: (r, c, v) => {
     if (r !== NOVA) return;
     if (v) state.nova[c] = v; else delete state.nova[c];
+    moved("nova");
     fresh();
     tour.draw();
     need("#announce").textContent = `${v ? `Nova gives the ${TOYS[c]} ${paws(v)}.` : `Nova's rating for the ${TOYS[c]} is gone.`} The model starts again untrained; press Train.`;
@@ -93,13 +100,14 @@ function finished(by) {
   state.trainedBy = by;
   if (by !== "learner") return;
   const earned = judgeNova(state.progress, { nova: state.nova, m: state.run.m, trained: true });
-  if (earned.length) { state.event = "earned"; saveProgress(); need("#announce").textContent = `Trained. ${EARNED.warmed}`; }
+  if (earned.length) { state.event = "earned"; state.earnedNow = "warmed"; saveProgress(); need("#announce").textContent = `Trained. ${EARNED.warmed}`; }
   else need("#announce").textContent = `Trained: ${state.rounds} rounds, practice miss ${f2(practiceMiss(state.run.m, state.nova))} paws.`;
 }
 
 let raf = 0;
 function train() {
   if (state.running) { stop(); tour.draw(); return; }
+  moved("train");
   if (state.run.done) fresh();
   state.open = false;
   state.running = true;
@@ -127,6 +135,7 @@ function stop() { state.running = false; cancelAnimationFrame(raf); }
 
 function stepOnce() {
   stop();
+  moved("train");
   if (state.run.done) fresh();
   state.open = false;
   state.last = state.run.next();
@@ -138,11 +147,12 @@ function stepOnce() {
 }
 
 function openEnvelope() {
+  moved("envelope");
   state.open = true;
   state.opens++;
   const miss = envelopeMiss(state.run.m);
   const earned = judgeEnvelope(state.progress, { miss, own: state.trainedBy === "learner" });
-  if (earned.length) { state.event = "earned"; saveProgress(); }
+  if (earned.length) { state.event = "earned"; state.earnedNow = "beat"; saveProgress(); }
   else state.event = miss < yardstickMiss() ? "good" : "bad";
   tour.draw();
   // say why a winning envelope didn't tick, when the tour (not the learner) trained the model
@@ -151,6 +161,9 @@ function openEnvelope() {
   need("#announce").textContent = envelopeWords() + (earned.length ? ` ${EARNED.beat}` : why);
 
 }
+
+// every move ends the last find's moment, and says which part the verdict should talk about
+function moved(act) { state.act = act; state.earnedNow = null; }
 
 // ---------- words ----------
 const EARNED = {
@@ -220,10 +233,14 @@ function render() {
   need("#round-total").textContent = String(r.rounds);
   need("#prac-now").textContent = f2(prac);
   const status = need("#status");
+  // When the stage's challenge line is showing (the last step and free play), it says whether a move
+  // counts, so the status line here keeps to what the model did: on a phone the two together must
+  // stay under half the screen (play_recommend checks).
+  const lineShown = free || tour.step.id === "challenge";
   if (state.running) status.textContent = `Training: round ${r.round} of ${r.rounds}, practice miss ${f2(prac)} paws.`;
   else if (state.last && !r.done) status.textContent = nudgeWords(state.last);
-  else if (state.open) status.textContent = envelopeWords() + (state.trainedBy !== "learner" && !state.progress.beat ? " The tour trained this model, so it doesn't count for the challenge: press Train again yourself, then open it." : "");
-  else if (r.done) status.textContent = `Trained: ${r.rounds} rounds, practice miss ${f2(prac)} paws.${show.includes("envelope") ? " Open the envelope to check." : ""}${state.trainedBy === "preset" && (free || tour.step.id === "challenge") ? " (I trained this one; press Train to make it yours.)" : ""}`;
+  else if (state.open) status.textContent = envelopeWords() + (!lineShown && state.trainedBy !== "learner" && !state.progress.beat ? " The tour trained this model, so it doesn't count for the challenge: press Train again yourself, then open it." : "");
+  else if (r.done) status.textContent = `Trained: start no. ${state.seed}, ${r.rounds} rounds, practice miss ${f2(prac)} paws.${show.includes("envelope") ? " Open the envelope to check." : ""}`;
   else status.textContent = `Start no. ${state.seed}, untrained: random hidden numbers. Press Train${show.includes("read") ? " or Step" : ""}.`;
   bench.dataset.result = state.open ? (envelopeMiss(r.m) < yardstickMiss() ? "good" : "bad") : "";
   need("#train").textContent = state.running ? "Pause" : r.done ? "Train again" : r.round > 0 || state.nudges ? "Keep going" : "Train";
@@ -265,9 +282,44 @@ function render() {
   need("#goal-count").textContent = `${n} of 3`;
   need("#challenge-status").textContent = n === 3
     ? "All three found. Siggy is delighted: you've checked a recommender honestly, turned its tastes without changing a guess, and warmed up a brand-new kitten."
-    : `${n} of 3 found so far.`;
+    : verdictLine(p, n, free);
   bench.dataset.solved = String(n === 3);
 }
+// The challenge's verdict after every move (the stage's challenge line shows it too), about whatever
+// the player did last, from the same numbers the three judges in world.js use: the envelope's miss
+// against the yardstick, the turn against TURN_MIN, Nova's ratings against NOVA_MIN and her best
+// unrated guess against NOVA_LOVE.
+// short, so a verdict fits two lines in a phone's pinned stage; the names match the tracker's chips
+const NEXT = { beat: "train it, then open the envelope", turned: `turn a trained model ${TURN_MIN}\u00b0+`, warmed: `rate ${NOVA_MIN} toys for Nova, then Train` };
+const NAME = { beat: "Beat it", turned: "Turned", warmed: "Nova warmed up" };
+function verdictLine(p, n, free) {
+  const done = `${n} of 3 done.`, r = state.run;
+  const todo = FINDS.filter((k) => !p[k]);
+  const next = todo.length ? ` Next: ${NEXT[todo[0]]}.` : "";
+  if (!free && tour.step.id !== "challenge") return `${done} Finds count from the tour's last step on, or in free play.`;
+  if (state.running) return "Training\u2026";
+  if (state.earnedNow) return `\u2713 ${NAME[state.earnedNow]}! ${done}${next}`;
+  const rated = Object.keys(state.nova).length;
+  if (state.act === "envelope" && todo.includes("beat")) {
+    const miss = envelopeMiss(r.m), y = yardstickMiss();
+    if (state.trainedBy !== "learner") return "The tour trained this model, so it doesn't count: press Train yourself, then open it.";
+    if (miss >= y) return `Not yet: these guesses miss by ${f2(miss)}, the yardstick by ${f2(y)}. Try New start or other rounds, train, open it.`;
+  }
+  if (state.act === "turn" && todo.includes("turned")) {
+    if (!r.done) return `Turned ${state.angle}\u00b0, but the model isn't trained yet: press Train, then turn.`;
+    if (Math.abs(state.angle) < TURN_MIN) return `Turned ${state.angle}\u00b0: every guess stayed the same. Turn to ${TURN_MIN}\u00b0 or more.`;
+  }
+  if ((state.act === "nova" || state.act === "train") && todo.includes("warmed") && (rated || state.act === "nova")) {
+    if (rated < NOVA_MIN) return `Nova has ${rated} ${rated === 1 ? "rating" : "ratings"}: give her ${NOVA_MIN - rated} more, then Train.`;
+    if (!r.done) return `Nova has ${rated} ratings. Press Train to use them.`;
+    const open = TOYS.map((_, t) => t).filter((t) => !state.nova[t]);
+    const best = open.length ? Math.max(...open.map((t) => guess(r.m.cats[NOVA], r.m.toys[t]))) : 0;
+    return `Not yet: Nova's best unrated guess is ${fmtGuess(best)} paws; she needs ${NOVA_LOVE} or more. Try other ratings.`;
+  }
+  if (r.done && state.trainedBy === "preset" && todo.includes("beat")) return `I trained this one: press Train to make it yours. ${done}`;
+  return `${done}${next}`;
+}
+
 function topNova() {
   const m = state.run.m;
   const open = TOYS.map((_, t) => t).filter((t) => !state.nova[t]);
@@ -303,6 +355,7 @@ function apply(step) {
   state.nova = {};
   state.angle = 0;
   state.event = null;
+  state.act = null; state.earnedNow = null;
   // the new-kitten step opens on one of Nova's squares, so the readout shows her random-start sum
   if (step.id === "nova") state.picked = [NOVA, 0];
   fresh();
@@ -318,23 +371,26 @@ need("#train").addEventListener("click", train);
 need("#step").addEventListener("click", stepOnce);
 need("#open").addEventListener("click", openEnvelope);
 need("#newstart").addEventListener("click", () => {
+  moved("train");
   state.seed++;
   fresh();
   tour.draw();
   need("#announce").textContent = `Start no. ${state.seed}: new random hidden numbers. Press Train.`;
 });
 need("#rounds").addEventListener("input", (e) => {
+  moved("train");
   state.rounds = ROUND_CHOICES[Number(e.target.value)];
   fresh();
   tour.draw();
 });
 need("#turn").addEventListener("input", (e) => {
+  moved("turn");
   state.angle = Number(e.target.value);
   tour.draw();
   const earned = judgeTurn(state.progress, { degrees: state.angle, trained: state.run.done, biggestChange: state.biggest });
-  if (earned.length) { state.event = "earned"; saveProgress(); tour.draw(); need("#announce").textContent = EARNED.turned; }
+  if (earned.length) { state.event = "earned"; state.earnedNow = "turned"; saveProgress(); tour.draw(); need("#announce").textContent = EARNED.turned; }
 });
-need("#nova-clear").addEventListener("click", () => { state.nova = {}; fresh(); tour.draw(); });
+need("#nova-clear").addEventListener("click", () => { moved("nova"); state.nova = {}; fresh(); tour.draw(); });
 
 const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
 const saved = tour.load();

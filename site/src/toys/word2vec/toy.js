@@ -1,4 +1,9 @@
 // toy.js · the bench for "Words Near Words": Siggy's diary trains a map, one nudge at a time.
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: right or not, in words. Angie's 14-year-old couldn't tell
+//   a win from a miss on Toy 1.1, and an audit found the same here: blorp's finds went to a card
+//   hidden under the stage, and a run with mixed company ticked two groups as blorp drifted through
+//   them. Now #challenge-status says after every run where blorp landed and whether it counts, a
+//   find is judged only where a run ends, and the find words stay until the next move.)
 // v0.1 · 24DEC2026 · Flame Johnson (attention builder)
 //
 // Practical: one training session (widgets/words/session.js, running sgns.js, the code the page
@@ -19,7 +24,7 @@ import { createTour } from "../../lib/tour.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import {
   DIARY, GROUPS, KINDS, VOCAB, DIARY_WORDS, SETTINGS, RADIUS, BLORP_LINES, MAX_BLORP_LINES,
-  JOBS, groupOf, newSession, blorpNear, jobsNow, sameGroupCount,
+  JOBS, groupOf, newSession, blorpNear, jobsNow, kindsOf, sameGroupCount,
 } from "./world.js";
 
 const KEY = "trcl-toys:word2vec";
@@ -43,7 +48,8 @@ const state = {
   playing: 0,           // passes left in this run
   lines: [],            // blorp's lines (keys of BLORP_LINES)
   found: new Set(),     // jobs the learner has done
-  event: null,          // the job just done, for Siggy's face
+  event: null,          // the job just done, for Siggy's face (kept until the learner's next move)
+  untrained: true,      // blorp's lines changed and no pass has run since: where it sits isn't theirs yet
 };
 
 // ---------- the map ----------
@@ -62,15 +68,16 @@ function setLines() {
 }
 let frame = 0;
 function play() {
-  if (state.playing) { state.playing = 0; tour.draw(); return; } // pause
+  if (state.playing) { state.playing = 0; learnerMoved(); return; } // pause: blorp is at rest, so judge it
   state.nudge = null;
   state.playing = RUN;
-  if (reducedMotion) { while (state.playing) { state.s.pass(); state.playing--; } learnerMoved(); return; }
+  if (reducedMotion) { while (state.playing) { state.s.pass(); state.playing--; } state.untrained = false; learnerMoved(); return; }
   // A pass a frame. The quiet frames redraw only the map and the status line; the last frame
   // redraws everything, so the panels and the tracker never lag behind the Play button.
   const tick = () => {
     if (!state.playing) return; // paused
     state.s.pass();
+    state.untrained = false;
     state.playing--;
     if (state.playing) { learnerMoved({ quiet: true }); frame = requestAnimationFrame(tick); }
     else learnerMoved();
@@ -80,9 +87,14 @@ function play() {
   frame = requestAnimationFrame(tick);
 }
 const hunting = () => tour.mode === "free" || tour.step.id === "blorp";
+// A find is judged where blorp comes to rest: the end of a run (or a pause, one pass, one nudge),
+// never a frame in passing. The quiet frames of a run only redraw. (24 Dec: judging every frame let
+// blorp tick two groups as it drifted through them on the way to resting between them.) A change
+// to its lines alone never counts either: training has to move it there.
 function learnerMoved({ quiet = false } = {}) {
-  const now = jobsNow(state.s.m, state.lines);
-  if (!now.includes(state.event)) state.event = null;
+  if (quiet) { tour.draw({ quiet }); return; }
+  const now = state.untrained ? [] : jobsNow(state.s.m, state.lines);
+  state.event = null; // a new move: the last find's words have had their moment
   if (hunting()) {
     for (const j of now) {
       if (state.found.has(j)) continue;
@@ -211,11 +223,39 @@ function render({ quiet = false } = {}) {
   }
   const solved = state.found.size === JOBS.length;
   need("#job-count").textContent = `${state.found.size} of ${JOBS.length}`;
-  need("#job-status").textContent = solved
+  need("#challenge-status").textContent = solved
     ? "All three. Same word, three places on the map, and the only thing you changed was its company."
-    : `${state.found.size} of ${JOBS.length} jobs done so far.`;
+    : verdict(bn, now);
   need("[data-bench]").dataset.solved = String(solved);
   if (solved && !tour.load().solved) tour.save({ solved: true, found: [...state.found] });
+}
+
+// The challenge's verdict after every move, in words (the stage's challenge line shows it too).
+// Each branch is a check the toy just made: blorp's lines, whether a pass has run since they
+// changed, its three nearest neighbors, and which groups are ticked.
+const WORDS = { meal: "meal words", play: "play words", nap: "nap words" };
+const andList = (xs) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+function verdict(bn, now) {
+  const n = state.found.size, done = `${n} of ${JOBS.length} done.`;
+  if (!hunting()) return `${done} Groups count from the tour's last step on, or in free play.`;
+  if (state.playing) return "Training… watch where blorp comes to rest.";
+  const kinds = kindsOf(state.lines);
+  const left = JOBS.filter((j) => !state.found.has(j.key)).map((j) => GROUPS[j.key].label);
+  if (!kinds.length) return n
+    ? `Blorp has no lines now. Give it one kind of company, then press Play. ${done}`
+    : "Not yet: blorp has no lines, so it can't move. Add one, then press Play.";
+  if (kinds.length > 1) return `Mixed company doesn't count: clear blorp's lines, add one kind. ${done}`;
+  const k = kinds[0];
+  if (state.untrained || bn.length < 3) return `Blorp has ${state.lines.length} ${k} line${state.lines.length > 1 ? "s" : ""}. Press Play to see where it lands. ${done}`;
+  if (now.includes(k)) {
+    const next = left.length ? ` Next: clear its lines, try ${andList(left).replace(/ and /, " or ")}.` : "";
+    return state.event === k
+      ? `\u2713 Among the ${GROUPS[k].label}! ${done}${next}`
+      : `\u2713 Among the ${GROUPS[k].label} again (already ticked). ${done}${next}`;
+  }
+  const groups = new Set(bn.map((x) => groupOf(x.i)));
+  if (groups.size === 1) return `Not yet: blorp sits with the ${WORDS[[...groups][0]]}, but its lines are ${k} lines. Press Play again.`;
+  return `Not yet: blorp's neighbors (${bn.map((x) => VOCAB[x.i]).join(", ")}) aren't all ${WORDS[k]}. Press Play again.`;
 }
 
 // What Siggy says beyond the step's words.
@@ -246,6 +286,7 @@ function apply(step) {
   state.nudge = null;
   state.event = null;
   state.lines = [];
+  state.untrained = true;
   state.s = newSession(SETTINGS.seed);
   trainTo(step.set?.passes || 0);
   map.reset();
@@ -255,8 +296,8 @@ function apply(step) {
 
 // ---------- wiring ----------
 need("#train").addEventListener("click", play);
-need("#one-pass").addEventListener("click", () => { state.playing = 0; state.nudge = null; state.s.pass(); learnerMoved(); });
-need("#one-nudge").addEventListener("click", () => { state.playing = 0; state.nudge = state.s.nudgeOnce(); learnerMoved(); });
+need("#one-pass").addEventListener("click", () => { state.playing = 0; state.nudge = null; state.s.pass(); state.untrained = false; learnerMoved(); });
+need("#one-nudge").addEventListener("click", () => { state.playing = 0; state.nudge = state.s.nudgeOnce(); state.untrained = false; learnerMoved(); });
 need("#new-start").addEventListener("click", () => {
   cancelAnimationFrame(frame);
   state.playing = 0;
@@ -264,6 +305,7 @@ need("#new-start").addEventListener("click", () => {
   const lines = state.s.lines;
   state.s = newSession(state.s.seed + 1);
   state.s.setLines(lines);
+  state.untrained = true; // blorp is back at the middle
   map.reset();
   learnerMoved();
 });
@@ -272,6 +314,7 @@ $$("[data-add]").forEach((b) => b.addEventListener("click", () => {
   if (state.lines.length >= MAX_BLORP_LINES) return;
   state.lines.push(b.dataset.add);
   setLines();
+  state.untrained = true;
   learnerMoved();
 }));
 need("#blorp-list").addEventListener("click", (e) => {
@@ -279,9 +322,10 @@ need("#blorp-list").addEventListener("click", (e) => {
   if (!b) return;
   state.lines.splice(Number(b.dataset.remove), 1);
   setLines();
+  state.untrained = true;
   learnerMoved();
 });
-need("#blorp-clear").addEventListener("click", () => { state.lines = []; setLines(); learnerMoved(); });
+need("#blorp-clear").addEventListener("click", () => { state.lines = []; setLines(); state.untrained = true; learnerMoved(); });
 addEventListener("resize", () => tour.draw());
 
 const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });

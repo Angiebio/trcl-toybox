@@ -1,4 +1,9 @@
 /* toybox.therealcat.ai · src/styles/widgets/matrix.css
+   v0.2 · 24DEC2026 · Flame Johnson (v0.2: a tighter pinned stage on phones. The shared challenge line
+     (tour.js .stage-say) now sits inside the stage, and it pushed Toy 3.4's pinned grid past half a
+     390x844 phone; the grid rows, the Nova row and the stage's gaps give the room back, and the
+     top line (start, round, miss) folds into the status line, which already says the same. Rows are
+     23px on a 25px pitch, inside WCAG 2.2's 24px target-spacing rule.)
    v0.1 · 24DEC2026 · Flame Johnson (somrec builder)
 
    Practical: the matrix widget (.mx-grid, the ratings table; .mx-tastes, the tastes map; the
@@ -99,7 +104,7 @@
   .btn.mx-go { padding: 6px 12px; font-size: 14.5px; min-width: 6.5em; }
   .btn.mx-btn { padding: 4px 9px; font-size: 13.5px; }
   .mx-status { font-size: 13px; min-height: 2.8em; line-height: 1.35; }
-  .mx-foot { gap: 4px; padding-top: 5px; }
+  .mx-foot { gap: 3px; padding-top: 4px; }
   .mx-chip { font-size: 12px; padding: 2px 6px; }
   .mx-goal { max-width: none; }
   .mx-vlab { display: none; }
@@ -110,19 +115,19 @@
   .mx-t th { font-size: 10.5px; padding: 1px 0; }
   .mx-t tbody th { width: 3.9em; padding-right: 3px; }
   .mx-t .mx-corner { width: 3.9em; }
-  .mx-t td { height: 27px; }
-  .mx-t thead th { line-height: 1.2; padding: 0; }
+  .mx-t td { height: 23px; }
+  .mx-t thead th { line-height: 1.15; padding: 0; }
   /* a sealed square keeps to one line on a phone: "? 4.0", or "4 4.0" once opened */
   .mx-t td[data-kind="sealed"] .mx-g { display: inline; margin-left: 3px; }
   .mx-t td[data-kind="sealed"] .mx-word { display: none; }
-  .mx-stage { gap: 5px; }
+  .stage.mx-stage { gap: 4px; padding: 6px 8px; }
   .btn.mx-go, .btn.mx-btn { padding-top: 4px; padding-bottom: 4px; }
   .mx-v { font-size: 15px; }
   .mx-g { font-size: 11px; }
-  .mx-t td[data-kind="edit"] { height: 34px; }
+  .mx-t td[data-kind="edit"] { height: 31px; }
   .mx-t td[data-kind="edit"] select { font-size: 11.5px; padding: 0; }
   .mx-t td[data-kind="edit"] .mx-g { font-size: 10.5px; }
-  .mx-top { font-size: 11.5px; }
+  .mx-top { display: none; } /* #status says the round, the miss and the start number on phones */
   .mx-status { font-size: 12.5px; }
   .mx-chip { font-size: 11.5px; padding: 2px 5px; }
 }

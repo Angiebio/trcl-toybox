@@ -1,6 +1,10 @@
 // toy.js · the bench for "Forger and Detective": train a forger and a detective against each
 // other, watch the fakes, the score and the two ouches, catch the hops, train twenty forgers at
 // once, and change the settings to change the odds.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: right or not, in words. An audit found Play on the tour's own
+//   run showing "Hops 3" while the Hop note stayed empty, with nothing saying why. #challenge-status
+//   now says after every move whether the run is the player's own, which note it earned or is near,
+//   and what's missing; a note just earned stays named until the player's next move.)
 // v0.2 · 24DEC2026 · Flame Johnson (gan builder)
 //   v0.2 (GPT's and Gemini's reviews, reviews/gan-v1/): "neither hump" for fakes in neither zone (it
 //   counts fakes off either end too, not only those between); the batch's readout names each verdict.
@@ -52,6 +56,8 @@ const state = {
   braf: 0,
   notes: { hop: false, both: false, odds: false },
   said: "",
+  act: "bench",          // what the player did last: the run on the bench, or the twenty (the verdict follows it)
+  earned: null,          // the note this move just earned, named until the next move
 };
 
 // ---------- the run on the bench ----------
@@ -212,7 +218,7 @@ function render() {
   // field notes
   const earned = notesFor({ own: state.own, hops: state.hop.hops, end: state.ended, batch: b && b.done ? { own: b.own, both: batchBoth(b) } : null });
   let changed = false;
-  for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; changed = true; }
+  for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; changed = true; state.earned = n.key; }
   if (changed) tour.save({ notes: state.notes, ...(NOTES.every((n) => state.notes[n.key]) ? { solved: true } : {}) });
   const got = NOTES.filter((n) => state.notes[n.key]).length;
   for (const n of NOTES) {
@@ -230,9 +236,36 @@ function render() {
   }
   need("#notes-count").textContent = `${got} of ${NOTES.length}`;
   const solved = got === NOTES.length;
-  need("#challenge-status").textContent = solved ? `All ${NOTES.length} field notes. Now read what we found below.` : `${got} of ${NOTES.length} field notes so far.`;
+  need("#challenge-status").textContent = solved ? `All ${NOTES.length} field notes. Now read what we found below.` : verdictLine(got, b);
   need("[data-bench]").dataset.solved = String(solved);
   need("#found").hidden = !solved;
+}
+
+// The challenge's verdict after every move (the stage's challenge line shows it too). Each branch is
+// a check notesFor() makes: is the run the player's own, how many hops, how it ended at round 3,000,
+// and how many of the twenty covered both humps. The tour's own run says plainly that it doesn't
+// count, the way Toy 12.6's tour maps do.
+const NEXT = { hop: "catch a hop in a run of your own", both: "a run of your own that ends on both humps", odds: `settings where ${ODDS_NEED} of ${BATCH} cover both` };
+function verdictLine(got, b) {
+  const done = `${got} of ${NOTES.length} done.`, g = state.gan, hops = state.hop.hops;
+  const todo = NOTES.filter((x) => !state.notes[x.key]).map((x) => x.key);
+  const next = todo.length ? ` Next: ${NEXT[todo[0]]}.` : "";
+  if (tour.mode !== "free" && tour.step.id !== "challenge") return `${done} The notes tick in any step once a run is your own.`;
+  if (state.earned) return `\u2713 ${NOTES.find((x) => x.key === state.earned).name}! ${done}${next}`;
+  if (state.act === "batch" && b) {
+    if (!b.done) return `Training ${BATCH} forgers\u2026 ${batchBoth(b)} cover both humps so far.`;
+    if (!todo.includes("odds")) return `${done}${next}`;
+    if (!b.own) return `These twenty used the page's settings, so they don't count for Better odds: change a setting first.`;
+    return `Not yet: ${batchBoth(b)} of ${BATCH} covered both humps; Better odds needs ${ODDS_NEED}. Try other settings.`;
+  }
+  if (!state.own) return g.rounds
+    ? "The tour's own run doesn't count: press New run or change a setting."
+    : `Press New run or change a setting to make a run your own, then Play. ${done}`;
+  if (!g.rounds) return `Run no. ${state.run} is yours: press Play. ${done}`;
+  if (!state.ended) return todo.includes("hop") && !hops ? `Run no. ${state.run}, round ${n0(g.rounds)}: no hop yet. Keep playing.` : `Run no. ${state.run}, round ${n0(g.rounds)}, ${hops} ${hops === 1 ? "hop" : "hops"}. Play on to ${n0(ROUNDS)}.`;
+  if (todo.includes("both") && state.ended !== "both") return `Not yet: run no. ${state.run} ended on ${WORD[state.ended].toLowerCase()}. Both humps needs both at round ${n0(ROUNDS)}: try New run.`;
+  if (todo.includes("hop") && !hops) return `No hops in run no. ${state.run}: Caught hopping needs one. Try New run.`;
+  return `${done}${next}`;
 }
 
 function tallyWords(results) {
@@ -283,6 +316,11 @@ function describeStates(states) {
 function card({ mode, step }) {
   const solved = NOTES.every((n) => state.notes[n.key]);
   const g = state.gan;
+  // a note just earned gets Siggy's words too (the audit: card() had no find branch)
+  if (state.earned && !solved && (mode === "free" || step.id === "challenge")) {
+    const got = NOTES.filter((n) => state.notes[n.key]).length;
+    return { face: "amazed", say: `${NOTES.find((n) => n.key === state.earned).name}! That's ${got} of ${NOTES.length} field notes.` };
+  }
   if (mode === "free") {
     return {
       face: solved ? "blep" : "happy",
@@ -328,25 +366,28 @@ function apply(step) {
   if (set.train) advance(set.train);
   state.said = "";
   state.own = false; state.ownSettings = false;
+  state.act = "bench"; state.earned = null;
   showBatch();
 }
 
 // ---------- wiring ----------
 const mine = ({ settings = false } = {}) => { state.own = true; if (settings) state.ownSettings = true; };
-const playPause = () => { if (state.playing) pause(); else play(); tour.draw(); };
+// every move the player makes ends the last note's moment, and says which view the verdict follows
+const moved = (act = "bench") => { state.act = act; state.earned = null; };
+const playPause = () => { moved(); if (state.playing) pause(); else play(); tour.draw(); };
 need("#train-play").addEventListener("click", playPause);
 need("#stage-play").addEventListener("click", playPause);
-need("#step10").addEventListener("click", () => { if (busy()) return; pause(); advance(10); tour.draw(); });
-need("#restart").addEventListener("click", () => { fresh(); state.said = ""; tour.draw(); });
+need("#step10").addEventListener("click", () => { if (busy()) return; moved(); pause(); advance(10); tour.draw(); });
+need("#restart").addEventListener("click", () => { moved(); fresh(); state.said = ""; tour.draw(); });
 need("#speed").addEventListener("change", (e) => { state.speed = e.target.value; });
-const setting = (fn) => { mine({ settings: true }); fn(); fresh(); showBatch(); tour.draw(); };
+const setting = (fn) => { moved(); mine({ settings: true }); fn(); fresh(); showBatch(); tour.draw(); };
 need("#rate-g").addEventListener("input", (e) => setting(() => { state.s.rateG = RATES_G[+e.target.value]; }));
 need("#rate-d").addEventListener("input", (e) => setting(() => { state.s.rateD = RATES_D[+e.target.value]; }));
 $$("input[name=turns]").forEach((r) => r.addEventListener("change", () => setting(() => { state.s.k = +r.value; })));
-const goRun = (n) => { if (!Number.isInteger(n) || n < 1) return; mine(); state.run = n; fresh(); tour.draw(); };
+const goRun = (n) => { if (!Number.isInteger(n) || n < 1) return; moved(); mine(); state.run = n; fresh(); tour.draw(); };
 need("#new-run").addEventListener("click", () => goRun(state.run + 1));
 need("#run-no").addEventListener("change", (e) => goRun(Math.min(9999, Math.max(1, Math.round(+e.target.value) || 1))));
-need("#batch-go").addEventListener("click", () => { startBatch(); tour.draw(); });
+need("#batch-go").addEventListener("click", () => { moved("batch"); startBatch(); tour.draw(); });
 need("#tiles").addEventListener("click", (e) => {
   const btn = e.target.closest(".gn-tile");
   if (!btn || btn.disabled) return;

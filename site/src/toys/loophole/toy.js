@@ -1,4 +1,8 @@
 // toy.js · the bench for "The Loophole": you write the pay rule, Siggy learns whatever it rewards.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: right or not, in words. An audit found a trap: under the fair
+//   hint, "never eats" after 14 trips looks like a loophole and doesn't count, with only small gray
+//   type as a clue. #challenge-status now says after every trip which find the deal is near, whether
+//   it counts and why not: too few trips, a mixed log, or a deal the answer key says has no loophole.)
 // v0.2 · 24DEC2026 · Flame Johnson (rl builder)
 //   v0.2 (GPT's and Gemini's reviews, reviews/loophole-v1/): habit mode freezes learning; no habit drawn
 //   where moves tie; the "another loophole" tick needs a settled loop beside the bowl; pay compared
@@ -211,10 +215,43 @@ function render() {
   }
   const all = state.found.size === CASES.length;
   need("#case-count").textContent = `${state.found.size} of ${CASES.length}`;
-  need("#case-status").textContent = all
+  need("#challenge-status").textContent = all
     ? "All three. A loophole lives in the rule, not the learner, and some rules can be written so that no loophole pays."
-    : `${state.found.size} of ${CASES.length} found so far.`;
+    : verdict(r, dealTrips);
   need("[data-bench]").dataset.solved = String(all);
+}
+
+// The challenge's verdict after every trip and change (the stage's challenge line shows it too). It
+// makes checkCases()'s checks in the same order and says the first one that fails. "This deal has
+// no loophole" is the answer key's call (dealEats(), solve.js), the same test finds 2 and 3 use.
+const NEXT = { other: "another loophole (the near-the-bowl hint)", big: "a hint of 3 that still eats", faster: "a hint that beats treats only" };
+function verdict(r, dealTrips) {
+  const k = state.found.size, done = `${k} of ${CASES.length} done.`;
+  if (!hunting()) return `${done} Finds count from the tour's last step on, or in free play.`;
+  const todo = CASES.filter((c) => !state.found.has(c.key)).map((c) => c.key);
+  const next = todo.length ? ` Next: ${NEXT[todo[0]]}.` : "";
+  if (state.event) return `\u2713 ${CASES.find((c) => c.key === state.event).name}! ${done}${next}`;
+  if (!state.born) return "This Siggy started in the tour, so she doesn't count: press Replay or New Siggy.";
+  const trips = state.log.length;
+  if (!trips) return `Pick a deal and a hint, then fast-forward 30 trips or more. ${done}`;
+  if (dealTrips < trips) return "She learned part of this under another deal: press Replay to start clean.";
+  const eats = r.end === "B";
+  if (trips < 30) return `${eats ? "She eats" : "She doesn't eat yet"}, but only ${trips} of 30 trips under this deal: keep going.`;
+  if (state.rule === "eat") return `Treats only can't tick anything: pick a deal with a hint. ${done}`;
+  const fair = dealEats();
+  if (!eats) {
+    if (state.rule === "closer") return "That's the step-closer loophole from the tour: find 1 needs a different one.";
+    if (fair) return `She never eats yet, but this deal has no loophole: keep going. ${done}`;
+    if (state.rule === "near") return "This deal has a loophole, but she hasn't settled into a loop beside the bowl yet: keep going.";
+    return `She never eats yet: keep going. ${done}`;
+  }
+  if (!fair) return `She eats for now, but this deal has a loophole, so it can't count for 2 or 3.${state.rule === "near" && todo.includes("other") ? " For 1, keep going." : ""}`;
+  if (todo.includes("big") && state.h !== HINT.max) return `She eats, and this deal has no loophole. Find 2 needs the hint at ${HINT.max}.${todo.includes("faster") && state.firstEat !== null ? ` For 3: bowl after trip ${state.firstEat}; treats only needs ${baseline(state.seed) ?? "over 600"}.` : ""}`;
+  if (todo.includes("faster") && state.firstEat !== null) {
+    const b = baseline(state.seed);
+    return `Not yet for 3: her route reached the bowl after trip ${state.firstEat}; treats only needs ${b ?? "over 600"} for this kitten. Try another hint or kitten.`;
+  }
+  return todo.length ? `She eats, and this deal has no loophole. ${done}${next}` : `${done}`;
 }
 
 function card({ mode, step }) {
