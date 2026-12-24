@@ -1,5 +1,9 @@
 // view.js · the net widget's drawing: a small layered network as an SVG you can tap.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (batch 2: Toys 2.7 and 5.5): `hideValues` (layers whose circles stay unnumbered, for a crowded
+//   column like Toy 5.5's eight helpers; screen readers still hear every value); a switched-off neuron
+//   says so to screen readers, and draws no number, only its dashed rim and sand fill; lines and
+//   neurons that aren't buttons are labelled images (role img), so their labels are allowed.
 //
 // Practical: createNet(svg, opts) draws nodes in columns and the edges between them, then
 // draw(state) paints numbers onto them. It knows nothing about any one toy:
@@ -54,7 +58,7 @@ export const key = (p) => (p ? (p.kind === "edge" ? `e${p.l}:${p.j}:${p.i}` : `n
 export function createNet(svg, opts) {
   const {
     sizes, names = [], face = null, valueDigits = 2, weightDigits = 1,
-    showMood = false, blameLabel = "blame",
+    showMood = false, blameLabel = "blame", hideValues = [],
     pickable = () => true, onPick = () => {},
     narrow = null, narrowAt = 480,
   } = opts;
@@ -155,7 +159,10 @@ export function createNet(svg, opts) {
           if (pickable(pick)) {
             wireUp(g, pick);
             knobHit.addEventListener("click", () => onPick(pick, "pointer"));
-          } else { g.classList.add("fixed"); lg.classList.add("fixed"); }
+          } else {
+            // not a button, but still labelled: an image role makes its label allowed (axe: aria-prohibited-attr)
+            g.classList.add("fixed"); lg.classList.add("fixed"); g.setAttribute("role", "img");
+          }
           edges.push(e);
         }
       }
@@ -195,7 +202,7 @@ export function createNet(svg, opts) {
       const blame = el("text", { class: "blame", x, y: under + (moodT ? 32 : 16) + (kind === "output" && face && !moodT ? 1 : 0), "text-anchor": "middle" }, g);
       const n = { pick, g, halo, body, img, val, name, moodT, blame, kind, nm };
       if (pickable(pick)) wireUp(g, pick);
-      else g.classList.add("fixed");
+      else { g.classList.add("fixed"); g.setAttribute("role", "img"); }
       return n;
     }));
   }
@@ -290,12 +297,13 @@ export function createNet(svg, opts) {
       n.halo.style.opacity = (k * (n.kind === "input" ? 0.4 : 0.85)).toFixed(3);
       n.body.style.setProperty("--k", k.toFixed(3));
       const bent = l > 0 && layers[l - 1].bend === "sigmoid";
-      n.val.textContent = dim ? (n.kind === "output" && face ? "" : "\u00b7") : isOff ? "off" : bent ? fmtScore(a, valueDigits) : fmt(a, valueDigits);
+      const quiet = hideValues.includes(l);
+      n.val.textContent = quiet ? "" : dim ? (n.kind === "output" && face ? "" : "\u00b7") : isOff ? "off" : bent ? fmtScore(a, valueDigits) : fmt(a, valueDigits);
       if (n.moodT) n.moodT.textContent = dim ? "" : `mood ${fmt(layers[l - 1].mood[j], weightDigits)}`;
       const zb = back && l > 0 && zShown(l - 1) ? back.blameTotal[l - 1][j] : null;
       n.blame.textContent = zb === null || dim ? "" : `${blameLabel} ${fmtSigned(zb)}`;
       const what = l === 0 ? "clue" : l === L ? "answer" : "answer";
-      n.g.setAttribute("aria-label", `${n.nm || (l === 0 ? `input ${j + 1}` : `neuron ${j + 1}`)}: ${what} ${dim ? "not yet worked out" : fmt(a, valueDigits)}` +
+      n.g.setAttribute("aria-label", `${n.nm || (l === 0 ? `input ${j + 1}` : `neuron ${j + 1}`)}: ${isOff ? "switched off" : `${what} ${dim ? "not yet worked out" : fmt(a, valueDigits)}`}` +
         (l > 0 ? `, mood ${fmt(layers[l - 1].mood[j], 1)}` : "") + (zb !== null ? `, blame at its total ${fmtSigned(zb)}` : ""));
     }));
   }

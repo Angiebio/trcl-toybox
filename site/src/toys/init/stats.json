@@ -1,0 +1,51 @@
+{
+ "seeds": 200,
+ "patience": 2000,
+ "spreads": [
+  {
+   "spread": 0.1,
+   "solved": 23,
+   "median": 1634,
+   "stuckFlat": 0
+  },
+  {
+   "spread": 0.5,
+   "solved": 183,
+   "median": 303,
+   "stuckFlat": 13
+  },
+  {
+   "spread": 1,
+   "solved": 162,
+   "median": 124,
+   "stuckFlat": 38
+  },
+  {
+   "spread": 2,
+   "solved": 132,
+   "median": 67,
+   "stuckFlat": 68
+  },
+  {
+   "spread": 4,
+   "solved": 105,
+   "median": 34,
+   "stuckFlat": 95
+  },
+  {
+   "spread": 8,
+   "solved": 78,
+   "median": 27,
+   "stuckFlat": 122
+  }
+ ],
+ "glorot": {
+  "spreads": [
+   1.224744871391589,
+   1.4142135623730951
+  ],
+  "solved": 158,
+  "median": 98,
+  "stuckFlat": 42
+ }
+}

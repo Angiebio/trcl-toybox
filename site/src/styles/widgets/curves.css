@@ -1,5 +1,6 @@
-/* styles/widgets/curves.css · the curves widget, and the toys built on it (1.4 activations, 1.6 loss)
-   v0.1 · 23DEC2026 · Flame Johnson
+/* styles/widgets/curves.css · the curves widget, and the toys built on it (1.4 activations, 1.6 loss,
+   4.4 dying ReLUs, 5.5 dropout)
+   v0.2 · 23DEC2026 · Flame Johnson (v0.2: points, crowds, bands, still plots; Toys 4.4 and 5.5 below)
 
    Practical: the widget part (.curves*) is generic: any page that calls createCurves() imports this
    file. Curve colors come from a tone class (tone-purple, -orange, -green, -lilac, -gold) setting
@@ -44,6 +45,25 @@
 @media (prefers-reduced-motion: no-preference) {
   .curves__dot, .curves__thumb { transition: none; } /* the dot follows the finger: no easing to lag behind it */
 }
+
+/* v0.2 (batch 2): points, a crowd riding the curve, bands, and plots that are pictures, not sliders.
+   Filled or hollow carries the meaning as well as colour does (a hollow dot is an example on a flat
+   spot, or a test example), so nothing is told apart by colour alone. */
+.curves.is-still { cursor: default; }
+.curves__band { fill: rgba(91, 181, 69, 0.13); }
+.curves__band.is-wake { fill: rgba(245, 132, 31, 0.13); }
+.curves__pt { fill: var(--purple); stroke: #fff; stroke-width: 1.5; }
+.curves__pt.is-practice { fill: var(--purple); }
+.curves__pt.is-test { fill: var(--paper); stroke: #7a5c8e; stroke-width: 1.8; }
+.curves__pt.is-new { fill: var(--orange); stroke: var(--night); stroke-width: 1.2; }
+.curves__pt.is-off { fill: var(--paper); stroke: var(--purple); stroke-dasharray: 2 2; }
+.curves__crowd-dot { stroke-width: 2.2; }
+.curves__crowd-dot.is-slope { fill: var(--orange); stroke: var(--night); }
+.curves__crowd-dot.is-flat, .curves__crowd-dot.is-corner { fill: var(--paper); stroke: var(--purple); }
+.curves__crowd-dot.is-new.is-slope { fill: var(--green-lg); }
+.curves__crowd-dot.is-new.is-flat { stroke: var(--green-ink); }
+.curves__crowd-dot.is-ghost { fill: none; stroke: var(--orange-lg); stroke-dasharray: 3 2.5; stroke-width: 2; }
+.curves__crowd-dot.is-off { stroke-dasharray: 2 2; }
 
 /* ---------- the bench pieces Toys 1.4 and 1.6 share ---------- */
 .cv-stage { padding: 14px 16px 12px; }
@@ -185,3 +205,75 @@ html.instructor .ouch-meter figcaption b { font-size: 24px; }
 html.instructor .cv-readout { font-size: 19px; }
 html.instructor .cv-flat { font-size: 18px; }
 html.instructor .cv-spec { font-size: 17px; }
+
+/* ---------- Toy 4.4: Dying ReLUs ---------- */
+.relu-goal { max-width: 330px; }
+.relu-goal__pic { display: block; margin-top: 6px; }
+.relu-goal__pic .ramp { fill: none; stroke: var(--purple); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.relu-goal__pic .on { fill: var(--orange); stroke: var(--night); stroke-width: 1.5; }
+.relu-goal__pic .off { fill: var(--paper); stroke: var(--purple); stroke-width: 2; }
+.relu-goal__words { font: 650 14.5px/1.4 var(--sans); color: var(--purple); margin-top: 4px; max-width: 17rem; }
+.relu-readout #on-ramp[data-dead="true"] { color: var(--orange-lg); box-shadow: inset 0 -3px 0 var(--warm); }
+.relu-dead { flex-basis: 100%; font: 650 14px/1.4 var(--sans); color: var(--orange-lg); }
+.relu-dead:empty { display: none; }
+.relu-tracker .tk { display: inline-flex; align-items: center; gap: 5px; font: 700 12.5px var(--mono); color: var(--purple); }
+.relu-tracker .tk i { position: relative; width: 17px; height: 17px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink-soft); font: 900 11px/14px var(--sans); text-align: center; font-style: normal; }
+.relu-tracker .tk[data-right="true"] i { border-color: var(--green-lg); color: var(--green-ink); }
+.relu-tracker .tk[data-right="true"] i::after { content: "\2713"; }
+.relu-tracker #tracker-count { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
+.relu-btns { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 6px; }
+.relu-btns .btn { padding: 9px 15px; }
+.relu-fig svg { max-width: 560px; }
+.relu-probe { font-size: 15px; line-height: 1.5; color: var(--ink); }
+.relu-probe[data-ramp="true"] { color: var(--green-ink); font-weight: 650; }
+.relu-note { font-size: 14px; color: var(--ink-soft); margin-top: 6px; }
+.relu-nums { border-collapse: collapse; margin-top: 6px; width: 100%; max-width: 460px; font: 400 14px var(--mono); }
+.relu-nums th, .relu-nums td { padding: 5px 8px; border-bottom: 1px solid var(--hair); text-align: right; }
+.relu-nums thead th { font: 700 12px var(--mono); color: var(--purple); letter-spacing: .02em; }
+.relu-nums tbody th { text-align: left; font: 650 14px var(--sans); color: var(--purple); }
+.relu-nums td { color: var(--purple); font-weight: 700; }
+.relu-nums td[data-blame] { color: var(--green-ink); }
+.relu-nums td[data-zero="true"] { color: var(--orange-lg); }
+@media (max-width: 960px) {
+  .relu-stage .cv-tracker .k { display: none; }
+  .relu-tracker .tk { font-size: 11.5px; }
+}
+@media (max-width: 560px) {
+  .relu-nums { font-size: 12.5px; }
+  .relu-nums th, .relu-nums td { padding: 4px 4px; }
+  .relu-nums tbody th { font-size: 12.5px; }
+}
+html.instructor .relu-probe, html.instructor .relu-note { font-size: 18px; }
+html.instructor .relu-nums { font-size: 18px; max-width: 620px; }
+.relu-back { flex-basis: 100%; font: 650 14px/1.4 var(--sans); color: var(--green-ink); }
+.relu-back:empty { display: none; }
+#rate-note:empty { display: none; }
+
+/* ---------- Toy 5.5: Practice with Missing Whiskers (the plot half; the whiskers are in net.css) ---------- */
+.drop-goal { max-width: 330px; }
+.drop-goal__words { font: 650 14.5px/1.4 var(--sans); color: var(--purple); margin-top: 4px; max-width: 16rem; }
+.drop-table { border-collapse: collapse; margin-top: 6px; width: 100%; font: 400 14px var(--mono); }
+.drop-table th, .drop-table td { padding: 4px 8px; border-bottom: 1px solid var(--hair); text-align: right; }
+.drop-table thead th { font: 700 12px var(--mono); color: var(--purple); letter-spacing: .02em; }
+.drop-table tbody th { text-align: left; font: 650 14px var(--sans); color: var(--purple); white-space: nowrap; }
+.drop-table tbody th .k { font-size: 12px; font-weight: 400; }
+.drop-table td { color: var(--purple); font-weight: 700; }
+.drop-table td[data-new] { box-shadow: inset 0 -3px 0 var(--warm); }
+.drop-table .sw { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--purple); margin-right: 6px; vertical-align: middle; }
+.drop-table .sw.plain { border-top-style: dashed; }
+.drop-table .sw.drop { border-top-color: var(--orange-lg); }
+.drop-verdict { font: 650 14px/1.4 var(--sans); color: var(--green-ink); margin-top: 4px; }
+.drop-verdict:empty { display: none; }
+.drop-stage .curves__pt.is-test { stroke-width: 1.4; }
+@media (max-width: 960px) {
+  .drop-table { font-size: 12.5px; }
+  .drop-table tbody th { font-size: 12.5px; }
+  .drop-table th, .drop-table td { padding: 2px 4px; }
+  .drop-verdict { font-size: 13px; }
+}
+@media (max-width: 560px) {
+  .drop-table tbody th .k { display: none; }
+  .drop-table .sw { width: 14px; margin-right: 4px; }
+}
+html.instructor .drop-table { font-size: 18px; }
+.drop-map td, .drop-map th { overflow-wrap: anywhere; }  /* three columns at 360 px: let long words break */

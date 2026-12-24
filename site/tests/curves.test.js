@@ -1,10 +1,10 @@
 // tests/curves.test.js · the curves widget's arithmetic (widgets/curves/sample.js).
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson (v0.2: classify and pin, for Toys 4.4 and 5.5)
 // Philosophical: toys will print what this file computes ("flat beyond about 4.6"), so the
 // sampler gets the same scrutiny as the toys' own maths.
 
 import { describe, expect, it } from "vitest";
-import { clean, extent, flatSpots, grid, isFlatSlope, segments, snap, steepest } from "../src/widgets/curves/sample.js";
+import { classify, clean, extent, flatSpots, grid, isFlatSlope, pin, segments, snap, steepest } from "../src/widgets/curves/sample.js";
 
 const R = { min: -6, max: 6, step: 0.05 };
 const sig = (z) => 1 / (1 + Math.exp(-z));
@@ -72,6 +72,28 @@ describe("flat spots", () => {
     expect(isFlatSlope(0, 0.01)).toBe(true);
     expect(isFlatSlope(-0.009, 0.01)).toBe(true);
     expect(isFlatSlope(0.01, 0.01)).toBe(false);
+  });
+});
+
+describe("v0.2: a crowd riding a curve (classify) and dots kept in view (pin)", () => {
+  const leakySlope = (z) => (z === 0 ? null : z > 0 ? 1 : 0.1);
+  it("calls ReLU's left side exactly flat, its right side sloped, and its corner a corner", () => {
+    expect(classify(reluSlope, -0.5)).toEqual({ kind: "flat", slope: 0, exact: true });
+    expect(classify(reluSlope, 0.5)).toEqual({ kind: "slope", slope: 1, exact: false });
+    expect(classify(reluSlope, 0)).toEqual({ kind: "corner", slope: null, exact: false });
+  });
+  it("calls a leaky ReLU's left side sloped (0.1 is not under 0.01), so no example of it is ever flat", () => {
+    for (const z of [-5, -1, -0.05]) expect(classify(leakySlope, z).kind).toBe("slope");
+  });
+  it("calls the sigmoid's far ends flat but not exactly flat", () => {
+    expect(classify(sigSlope, 6)).toMatchObject({ kind: "flat", exact: false });
+    expect(classify(sigSlope, 0).kind).toBe("slope");
+  });
+  it("pins a value past an edge to the edge and says so", () => {
+    expect(pin(3, -1, 2)).toEqual({ v: 2, off: true });
+    expect(pin(-4, -1, 2)).toEqual({ v: -1, off: true });
+    expect(pin(0.5, -1, 2)).toEqual({ v: 0.5, off: false });
+    expect(pin(2, -1, 2)).toEqual({ v: 2, off: false });
   });
 });
 
