@@ -1,0 +1,186 @@
+/* toybox.therealcat.ai · src/styles/widgets/tape.css
+   v0.1 · 24DEC2026 · Flame Johnson (batch 3: Toys 8.1, 8.3, 8.4)
+
+   Practical: the tape widget (src/widgets/tape/tape.js) and the Chapter 8 benches. Prefixes: tp- the widget
+   and the bench layout every Chapter 8 toy shares; rn- Toy 8.1; fg- Toy 8.3; ls- Toy 8.4.
+   The bench: the tape on top, full width, with its readout (it's the thing being changed, so on phones it's
+   pinned, like Siggy in Toy 1.1); Siggy's card and the controls side by side under it on wide screens, one
+   after the other on phones. A long tape scrolls sideways inside its strip, never the page.
+   Colours keep the toy box's grammar: values in purple ink; a memory leaning "squeak" warm orange, leaning
+   "woof" cool lilac (Toy 1.1's push and hold-back); slopes, signals and blame green; gates are multipliers and
+   wear a thin green fill showing how open they are.
+
+   Philosophical: a timeline should read like one. Left to right is earlier to later, every column is the same
+   machine, and the only thing that travels between columns is the memory. */
+
+/* ---------- the bench ---------- */
+.tp-bench__in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "stage stage" "card controls"; gap: 18px 32px; align-items: start; }
+.tp-stage-col { grid-area: stage; position: static; min-width: 0; }
+.tp-card { grid-area: card; min-width: 0; }
+.tp-controls { grid-area: controls; margin-top: 0; min-width: 0; }
+.tp-stage { padding: 12px 14px 10px; }
+
+/* ---------- the strip: names fixed on the left, the tape scrolling on the right ---------- */
+.tp { min-width: 0; }
+.tp-strip { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+.tp-labels { display: block; flex: none; }
+.tp-scroll { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--lilac) transparent; padding-bottom: 4px; }
+.tp-scroll:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.tp-svg { display: block; overflow: visible; touch-action: pan-x pan-y; }
+.tp-svg text, .tp-labels text { font-family: var(--mono); }
+.tp-name { font: 700 11.5px var(--sans); fill: var(--purple); }
+.tp-sym { font-size: 10.5px; fill: var(--ink-soft); }
+.tp-labels .tp-keyline { font: 700 10.5px var(--sans); fill: var(--orange-lg); }
+.tp-narrow { display: none; }
+@media (max-width: 560px) { .tp-wide { display: none; } .tp-narrow { display: inline; } }
+.tp-gridlab { fill: var(--ink-soft); }
+.tp-step { fill: var(--ink-soft); }
+.tp-glyph { font: 800 22px var(--sans); fill: var(--purple); }
+.tp-sub { fill: var(--ink-soft); }
+.tp-quiet { fill: none; stroke: var(--lilac); stroke-width: 1.5; }
+.tp-item.unseen, .tp-cell.unseen, .tp-chip.unseen, .tp-arrow.unseen { opacity: .28; }
+.tp-box { fill: #fff; stroke: var(--purple); stroke-width: 1.4; }
+.tp-zero { stroke: var(--lilac); stroke-width: 1; }
+.tp-bar.pos { fill: var(--warm); }
+.tp-bar.neg { fill: var(--cool); }
+.tp-over { fill: var(--orange-lg); }
+.tp-q { fill: var(--ink-soft); font-weight: 700; }
+.tp-val { fill: var(--purple); font-weight: 700; }
+.tp-val.small { font-weight: 400; fill: var(--ink-soft); }
+.tp-start { fill: var(--ink-soft); }
+.tp-arrow { stroke: var(--purple); stroke-width: 1.4; opacity: .55; }
+.tp-head { fill: var(--purple); opacity: .55; }
+.tp-chip rect { fill: #fff; stroke: var(--purple); stroke-width: 1.1; }
+.tp-chip text { fill: var(--purple); font-weight: 700; }
+.tp-chip.u rect { stroke: var(--orange-lg); }
+.tp-chip.u text { fill: var(--orange-lg); }
+.tp-chip.gate rect { stroke: var(--green-lg); }
+.tp-chip.gate text { fill: var(--green-ink); }
+.tp-chip .tp-fill { fill: var(--green); stroke: none; }
+.tp-band { fill: var(--lilac-pale); stroke: var(--lilac); stroke-width: 1; }
+.tp-roller { fill: #fff; stroke: var(--lilac); stroke-width: 1; }
+.tp-grid { stroke: var(--lilac); stroke-width: 1; opacity: .45; }
+.tp-grid.one { stroke: var(--purple); opacity: .55; stroke-dasharray: 4 3; }
+.tp-logpath { fill: none; stroke: var(--green-lg); stroke-width: 2.2; }
+.tp-dot { fill: var(--green-lg); }
+.tp-dot.neg { fill: var(--paper); stroke: var(--green-lg); stroke-width: 2; }
+.tp-zerox { stroke: var(--orange-lg); stroke-width: 2.2; stroke-linecap: round; }
+.tp-overtri { fill: var(--orange-lg); }
+.tp-undertri { fill: var(--purple); opacity: .7; }
+.tp-lognote { font-weight: 700; fill: var(--green-ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.tp-lognote.picked { fill: var(--orange-lg); }
+.tp-blame { fill: var(--green-lg); }
+.tp-col { fill: rgba(245, 132, 31, 0.10); stroke: var(--orange); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.tp-hit { fill: transparent; cursor: pointer; }
+@keyframes tp-pulse { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.tp-pulse .tp-chip { animation: tp-pulse .5s ease-out; transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) { .tp-pulse .tp-chip { animation: none; } }
+
+/* ---------- under the tape: the readout, the reading buttons, the tracker ---------- */
+.tp-read { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.tp-read .btn { padding: 8px 14px; font-size: 14.5px; }
+.tp-read .link-btn { font-size: 14.5px; }
+.tp-answer { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 18rem; }
+.tp-answer img { width: 46px; height: 46px; flex: none; }
+.tp-answer p { font-size: 16px; line-height: 1.4; color: var(--ink); }
+.tp-stage .tp-answer b { font: 850 16.5px var(--sans); color: var(--purple); margin: 0; }  /* not the figure caption's Courier */
+.tp-btns { display: inline-flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.tp-answer b[data-says="squeak"] { color: var(--orange-lg); }
+.tp-answer .num { font: 700 14px var(--mono); color: var(--purple); }
+.tp-hint { font: 400 12.5px var(--mono); color: var(--ink-soft); margin-top: 4px; }
+.tp-key { font-size: 13.5px; color: var(--ink-soft); line-height: 1.45; margin-top: 6px; }
+.tp-key b { font: 700 12.5px var(--mono); color: var(--purple); margin-right: 4px; }
+.tp-tapes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.tp-tapes .k { font-weight: 700; color: var(--purple); }
+.tp-tape { display: inline-flex; align-items: center; gap: 5px; font: 700 13.5px var(--mono); color: var(--purple); background: #fff; border: 1.5px solid var(--purple); padding: 5px 9px; min-height: 34px; cursor: pointer; }
+.tp-tape[aria-pressed="true"] { background: var(--purple); color: #fff; }
+.tp-tape i { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid currentColor; font: 900 10px/12px var(--sans); text-align: center; font-style: normal; background: #fff; color: var(--ink-soft); }
+.tp-tape[data-right="true"] i { border-color: var(--green-lg); color: var(--green-ink); }
+.tp-tape[data-right="true"] i::after { content: "\2713"; }
+.tp-tape[data-right="false"] i { border-color: var(--orange-lg); color: var(--orange-lg); }
+.tp-tape[data-right="false"] i::after { content: "\2717"; }
+.tp-tapes > b { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
+
+/* the inspector for one step, and the multiplication written out */
+.tp-inspect { margin-top: 0; padding: 10px 12px 8px; background: #fff; border: 1.5px solid var(--purple); box-shadow: 3px 3px 0 rgba(74, 8, 115, 0.12); display: grid; gap: 6px; }
+.tp-inspect .k { font-size: 13px; }
+.tp-inspect .row { min-height: 36px; }
+.tp-say { font-size: 14.5px; line-height: 1.5; color: var(--ink); }
+.tp-say b { font-family: var(--mono); color: var(--purple); }
+.tp-say b.g { color: var(--green-ink); }
+.tp-line { font: 400 13.5px/1.9 var(--mono); color: var(--ink); border-top: 1px dashed var(--hair); padding-top: 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+.tp-line:empty { display: none; }
+.tp-line .lead-in { font-family: var(--sans); font-size: 14px; color: var(--ink); margin-right: 2px; }
+.tp-line .f { display: inline-grid; justify-items: center; line-height: 1.15; padding: 2px 4px 0; border-bottom: 3px solid var(--green-lg); }
+.tp-line .f small { font: 400 10.5px var(--sans); color: var(--ink-soft); }
+.tp-line .op { color: var(--ink-soft); }
+.tp-line b { color: var(--green-ink); }
+.tp-big { font-size: 17px; font-weight: 650; color: var(--ink); }
+.tp-big b { font-family: var(--mono); color: var(--green-ink); font-size: 18px; box-shadow: inset 0 -3px 0 var(--green); }
+.tp-big span { font-size: 14px; color: var(--ink-soft); font-weight: 400; }
+.tp-controls .row { grid-template-columns: 132px minmax(0, 1fr) 58px; }
+.tp-controls .hint { font-size: 14.5px; color: var(--ink-soft); }
+.tp-controls .acts span { padding: 6px 12px; font-size: 14.5px; }
+.tp-gate-head { display: grid; grid-template-columns: 132px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; font: 400 12px var(--mono); color: var(--ink-soft); }
+
+/* the goal card's little tape, and its list of sizes */
+.tp-goal-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; font: 400 14px var(--mono); color: var(--ink); }
+.tp-goal-list li { display: flex; justify-content: space-between; gap: 18px; }
+.tp-goal-list b { color: var(--green-ink); }
+.fg-tk { cursor: default; }
+.fg-read { flex-direction: column; align-items: flex-start; gap: 2px; }
+.tp-goal { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+.tp-goal img { width: 34px; height: 34px; }
+.tp-goal .q { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--lilac); display: inline-block; margin: 0 3px; }
+.tp-goal .ask { font: 800 22px var(--sans); color: var(--orange-lg); margin-left: 4px; }
+
+/* ---------- phones and tablets: the tape pinned on top, then the card, then the controls ---------- */
+@media (max-width: 960px) {
+  .tp-bench__in { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "card" "controls"; gap: 14px; }
+  .tp-stage-col { position: sticky; top: 0; z-index: 3; background: var(--cream); margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) 6px; }
+  .stage.tp-stage { display: block; padding: 6px 8px; }  /* global .stage turns into Siggy's two columns here */
+  .tp-key, .tp-hint.wide-hint { display: none; }
+  .tp-answer { flex-basis: 100%; }
+  .tp-answer img { width: 32px; height: 32px; }
+  .tp-answer p { font-size: 14px; line-height: 1.35; }
+  .tp-stage .tp-answer b { font-size: 15px; }
+  .tp-read { margin-top: 4px; padding-top: 6px; gap: 6px 10px; }
+  .tp-tapes { margin-top: 6px; padding-top: 6px; gap: 4px 6px; }
+  .tp-tapes .k { display: none; }
+}
+@media (max-width: 560px) {
+  .tp-sym { font-size: 9.5px; }
+  .tp-name { font-size: 11px; }
+  .tp-key { display: none; }
+  .tp-controls .row { grid-template-columns: 96px minmax(0, 1fr) 50px; }
+  .tp-gate-head { grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr); }
+  .tp-read .btn { padding: 6px 10px; font-size: 13.5px; }
+  .tp-read .link-btn { font-size: 13.5px; }
+  .tp-tape { padding: 2px 6px; font-size: 12.5px; min-height: 30px; }
+  .tp-tapes > b { font-size: 13px; }
+  .tp-say { font-size: 13.5px; }
+  .tp-big { font-size: 14px; line-height: 1.4; }
+  .tp-big b { font-size: 14.5px; }
+  .tp-line { font-size: 12.5px; }
+}
+
+html.instructor .tp-answer p, html.instructor .tp-say { font-size: 19px; }
+html.instructor .tp-big { font-size: 22px; }
+
+/* ---------- Toy 8.1: the five tapes below the bench ---------- */
+.rn-trow { grid-template-columns: 36px minmax(0, 1fr) auto 44px; }
+.rn-n { font: 700 18px var(--mono); color: var(--purple); }
+.rn-strip { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; margin: 4px 0 2px; }
+.trow .rn-strip img { width: 26px; height: 26px; }
+.rn-strip .q, .tp-goal .q { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--lilac); display: inline-block; margin: 0 4px; }
+@media (max-width: 560px) {
+  .rn-trow { grid-template-columns: 26px minmax(0, 1fr) 30px; }
+  .rn-trow .verdict { grid-column: 2; }
+  .rn-trow .check { grid-column: 3; grid-row: 1 / span 2; }
+  .trow .rn-strip img { width: 22px; height: 22px; }
+}
+
+/* ---------- Toy 8.4: the gates' dials, and the tapes' stories below ---------- */
+.ls-gate .row label { font-size: 14.5px; font-weight: 600; }
+.tp-goal .ls-grass { width: 26px; height: 26px; }
+.ls-run { font: 400 12.5px var(--mono); color: var(--ink-soft); padding: 0 4px; }
