@@ -1,0 +1,34 @@
+[
+  {
+    "tool": "codex exec",
+    "seconds": 143,
+    "tokens": "58,020",
+    "label": "technical-gpt",
+    "model": "codex default",
+    "date": "2026-12-23 23:00"
+  },
+  {
+    "label": "FAILED",
+    "model": "?",
+    "tool": "?",
+    "seconds": 0,
+    "error": "ual quota reached. Please upgrade your subscription to increase your limits. Resets in 110h55m27s.\nAGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 110h55m27s.\",\"status\":\"RESOURCE_EXHAUSTED\",\"error_code\":429,\"code_kind\":\"http\",\"retryable\":true,\"error_id\":\"d30fcd54-ea1a-4a3c-8671-b8e8aa3eb779-1\"}\n",
+    "date": "2026-12-23 23:00"
+  },
+  {
+    "label": "FAILED",
+    "model": "?",
+    "tool": "?",
+    "seconds": 0,
+    "error": "ual quota reached. Please upgrade your subscription to increase your limits. Resets in 110h55m27s.\nAGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 110h55m27s.\",\"status\":\"RESOURCE_EXHAUSTED\",\"error_code\":429,\"code_kind\":\"http\",\"retryable\":true,\"error_id\":\"a2518ab7-3acf-495c-849a-ea490a942004-1\"}\n",
+    "date": "2026-12-23 23:00"
+  },
+  {
+    "label": "FAILED",
+    "model": "?",
+    "tool": "?",
+    "seconds": 0,
+    "error": "ual quota reached. Please upgrade your subscription to increase your limits. Resets in 110h55m27s.\nAGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 110h55m27s.\",\"status\":\"RESOURCE_EXHAUSTED\",\"error_code\":429,\"code_kind\":\"http\",\"retryable\":true,\"error_id\":\"d3cf495b-cca7-4e8f-822d-1a37b19fba89-1\"}\n",
+    "date": "2026-12-23 23:00"
+  }
+]

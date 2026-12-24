@@ -1,5 +1,7 @@
 // view.js · the graph widget's drawing: a calculation as a relay of tiny steps, as an SVG.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (batch 2): a step missing from the blame map shows no number (Toy 2.5's homework covers four steps).
+//   Its siblings: ladder.js (a deep stack's signal, Toys 4.2 and 4.5) and errchart.js (Toy 2.5's valley).
 //
 // Practical: createGraph(svg, opts) draws one graph from graph.js; draw(state) paints numbers.
 //   opts   graph    graph.js steps, in order
@@ -9,6 +11,8 @@
 //          wide     { w, h, col, row, x0, y0, r } the grid in viewBox units (narrow: the same, for
 //                   phones; the widget switches by its own width, at narrowAt)
 //          end      the step whose blame starts at 1 (the ouch)
+//          blameFmt   how to print it (default fmtSigned, 3 decimals; Toy 2.5 prints 4 significant digits)
+//          localFmt   how to print an arrow's slope (default 2 decimals; Toy 4.5 matches its 4-figure road lines)
 //          blameWord  what to call it on screen ("blame" for an ouch; a graph that ends somewhere
 //                   else, like Toy 2.1's urge, can say "slope")
 //          onPick(id, how)  a step was tapped or chosen with Enter/Space
@@ -44,7 +48,7 @@ export const fmtSigned = (v, d = 3) => {
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function createGraph(svg, opts) {
-  const { graph, look = {}, end, onPick = () => {}, narrowAt = 520, blameWord = "blame" } = opts;
+  const { graph, look = {}, end, onPick = () => {}, narrowAt = 520, blameWord = "blame", blameFmt = fmtSigned, localFmt = null } = opts;
   const WIDE = { w: 560, h: 280, col: 112, row: 120, x0: 52, y0: 92, r: 24, lh: 16 };
   const shapes = { wide: { ...WIDE, ...opts.wide }, narrow: opts.narrow ? { ...WIDE, ...opts.narrow } : null };
   svg.classList.add("gr");
@@ -154,8 +158,9 @@ export function createGraph(svg, opts) {
       const N = nodes[n.id];
       const v = run.value[n.id];
       N.val.textContent = fmt(v, Math.abs(v) >= 10 ? 1 : 2);
-      const showB = show.blame && blame && (!revealed || revealed.has(n.id));
-      N.blame.textContent = showB ? `${blameWord} ${fmtSigned(blame[n.id])}` : "";
+      // a step with no number in the map shows none (Toy 2.5: Siggy did homework on four steps, not all)
+      const showB = show.blame && blame && blame[n.id] != null && (!revealed || revealed.has(n.id));
+      N.blame.textContent = showB ? `${blameWord} ${blameFmt(blame[n.id])}` : "";
       N.g.classList.toggle("picked", picked === n.id);
       N.g.classList.toggle("on-path", onPath.has(n.id));
       const dv = moved ? moved[n.id] : 0;
@@ -172,7 +177,7 @@ export function createGraph(svg, opts) {
         N.tagRect.setAttribute("width", w.toFixed(1));
       }
       N.g.setAttribute("aria-label", `${N.lk.name || n.id}${N.lk.note ? ` (${N.lk.note})` : ""}: ${fmt(v, 3)}` +
-        (showB ? `, ${blameWord} ${fmtSigned(blame[n.id])}` : "") + (felt ? `, moved ${fmtSigned(dv, 5)}` : ""));
+        (showB ? `, ${blameWord} ${blameFmt(blame[n.id])}` : "") + (felt ? `, moved ${fmtSigned(dv, 5)}` : ""));
     }
     for (const e of edges) {
       const lv = run.local[e.to][e.k];
@@ -180,7 +185,7 @@ export function createGraph(svg, opts) {
       e.tg.style.display = shown ? "" : "none";
       e.g.classList.toggle("on-path", onEdge(e.from, e.to));
       if (shown) {
-        const t = `\u00d7${fmt(lv, Math.abs(lv) >= 10 ? 1 : 2)}`;
+        const t = `\u00d7${localFmt ? localFmt(lv) : fmt(lv, Math.abs(lv) >= 10 ? 1 : 2)}`;
         e.text.textContent = t;
         const w = 7.2 * t.length + 10;
         e.rect.setAttribute("x", (-w / 2).toFixed(1));

@@ -39,7 +39,7 @@ describe("run", () => {
     const pts = [[0.7, -1.3], [2, 0.5], [-0.4, 0.9]];
     for (const [name, op] of Object.entries(OPS)) {
       for (const p of pts) {
-        const args = ["square", "sigmoid", "tanh", "relu", "times"].includes(name) ? [p[0]] : p;
+        const args = ["square", "sigmoid", "tanh", "relu", "times", "plus"].includes(name) ? [p[0]] : p;
         const k = 3;
         const d = op.d(args, k);
         args.forEach((_, idx) => {
