@@ -1,4 +1,5 @@
 // guide.js · Toy 1.3's briefing for a learner's AI helper, served as /bias/agents.md.
+// v0.2 · 24DEC2026 · Flame Johnson (verdict fixer vA; v0.2: each part counts where the line stops)
 // v0.1 · 23DEC2026 · Flame Johnson (plane builder)
 // Practical: built from the toy's own files; the pinned line's best is computed by lines.js. The
 // registry entry has no play time yet (the toy is "planned" there until it ships), so this supplies one.
@@ -20,7 +21,7 @@ export function biasGuide(code) {
     goal: "Sort the toys (they wiggle more than halfway) from the not-toys (they wiggle less) with Siggy's line while it's pinned to the zero-zero corner (no bias), discover that no pinned line can do it in this room, then switch the bias (her \"mood\") on and get every point right. Finally, rearrange the points so a pinned line works, to see when a bias isn't needed.",
     tutoring: [
       "Ask before telling. \"What's her score at the corner, where wiggle and size are both zero?\" leads straight to the idea.",
-      `The three challenges: (1) mood off, get the pinned line down to ${pinned} mistakes, the best any line through the corner can do here; (2) mood on, every point right; (3) mood off, move or erase points (keep at least ${MIN_EACH} of each kind) until a pinned line can get them all, and get it there.`,
+      `The three challenges: (1) mood off, get the pinned line down to ${pinned} mistakes, the best any line through the corner can do here, and leave it there (each part counts when the knob is let go or the training paused, not in passing); (2) mood on, every point right; (3) mood off, move or erase points (keep at least ${MIN_EACH} of each kind) until a pinned line can get them all, and get it there.`,
       "Training with the bias off never settles here, and a nudge that fixes one point can upset another, so training doesn't hunt for the fewest mistakes. Suggest the knob for challenge 1 (or pausing when the count shows the best).",
       `Why no pinned line beats ${pinned}: in order of direction from the corner, the points run toy, not-toy, toy three times in a row; one cut through that order can't get any of those runs fully right. The page's Fig. 3 draws it.`,
       "Turning the bias on doesn't fix things by itself: it lets the line slide as well as turn, and training then finds pulls and a bias that work.",

@@ -1,4 +1,6 @@
 # tests/e2e/play_xor.py · play Toy 1.8 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.2: right or not after each try; one line's
+#   best counts where the knob is let go, not mid-drag)
 # v0.1 · 23DEC2026 · Flame Johnson (plane builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4401 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_xor.py [base-url]
@@ -14,6 +16,18 @@ fails = []
 def check(ok, what):
     print(("ok   " if ok else "FAIL ") + what)
     if not ok: fails.append(what)
+
+# Right or not, in words (24 Dec): #challenge-status is the sentence a player sees after every try
+# (tour.js mirrors it into the pinned stage on the last step and in free play). Poll it, don't sleep.
+def says(pg, *bits, ms=6000):
+    try:
+        pg.wait_for_function("(bits) => { const t = document.querySelector('#challenge-status').textContent; return bits.every((b) => t.includes(b)); }", arg=list(bits), timeout=ms)
+    except Exception:
+        pass
+    return pg.inner_text("#challenge-status")
+def stage_line(pg):
+    s = pg.locator(".stage-say")
+    return s.inner_text() if s.count() and s.is_visible() else ""
 
 def screen(pg, x, y):
     pg.evaluate("""() => { const s = document.querySelector('.plane-svg').getBoundingClientRect();
@@ -65,7 +79,18 @@ with sync_playwright() as p:
     # step 2: one line, dragged to its best
     pg.click("#tour-next"); pg.wait_for_timeout(100)
     print("one line starts:", pg.inner_text("#st-mistakes"), "|", pg.inner_text("#best-line"))
-    drag(pg, knob(pg, 0), (0.9, 0.55))
+    st = says(pg, "Not yet: 6 of 12")
+    check(st.startswith("Not yet: 6 of 12 right. One line can get 9 here."), f"the start says the count and the target ({st})")
+    # hold the first knob where the line reaches its best: it counts on letting go, not on the way
+    ax, ay = screen(pg, *knob(pg, 0)); bx, by = screen(pg, 0.9, 0.55)
+    pg.mouse.move(ax, ay); pg.mouse.down()
+    for k in range(1, 9): pg.mouse.move(ax + (bx - ax) * k / 8, ay + (by - ay) * k / 8); pg.wait_for_timeout(15)
+    held = pg.inner_text("#st-mistakes"); st = says(pg, "Let go here")
+    check(held.startswith("3 mistakes") and pg.get_attribute('[data-tick="bestline"]', "data-done") == "false" and "Let go here to keep it" in st,
+          f"held at the best: not ticked yet ({held} | {st})")
+    pg.mouse.up(); pg.wait_for_timeout(80)
+    st = says(pg, "one line's best")
+    check(st.startswith("\u2713 9 of 12: one line's best.") and "Next: Helpers with a bend" in st, f"let go there: ticked, next part named ({st})")
     drag(pg, knob(pg, 1), (0.55, 0.9))
     if not pg.inner_text("#st-mistakes").startswith("3 "): pg.click("[data-plane-flip]"); pg.wait_for_timeout(80)
     print("after dragging:", pg.inner_text("#st-mistakes"), "| card:", pg.inner_text("#tour-say")[:70])
@@ -82,10 +107,14 @@ with sync_playwright() as p:
     pg.click("#tour-next"); pg.wait_for_timeout(100)
     check(pg.locator(".hint").count() == 2, "two dashed helper lines (h1, h2)")
     check(pg.locator("[data-knob]").count() == 0, "no knobs on the network")
+    st = says(pg, "press Play until solved")
+    check(st.startswith("Helpers with a bend: press Play until solved."), f"a fresh bent network says what to do ({st})")
     play_until(pg, "document.querySelector('#st-more').textContent.startsWith('solved')", 8000)
     print("bent:", pg.inner_text("#st-mistakes"), "|", pg.inner_text("#st-more"), "| card:", pg.inner_text("#tour-say")[:50])
     check(pg.inner_text("#st-mistakes") == "No mistakes", "the bent network solves XOR")
     check(pg.get_attribute('[data-tick="bend"]', "data-done") == "true", "tick 2 (bend it)")
+    st = says(pg, "Solved with a bend")
+    check(st.startswith("\u2713 Solved with a bend in") and "2 of 3 done" in st and "Next: Helpers, no bend" in st, f"the solve says so ({st})")
     bent = straightness(pg)
     print("border bend (max distance from straight, SVG units):", round(bent, 1))
     check(bent > 20, "the solved border is curved")

@@ -2,6 +2,11 @@
 // learner drags bumps; Fig. 2 is bump space, where every spot is re-plotted by its closeness to the
 // bumps and a straight cut (a perceptron) learns to split them. The cut, pulled back into the room,
 // is the curved border there.
+// v0.2 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+//   v0.2: a border is judged with both maps at rest (plane.dragging, plane.js v0.5), so a bump
+//   dragged through a right answer and on past it doesn't tick (the 24 Dec audit's catch on the
+//   other plane toys); #challenge-status, which tour.js mirrors into the stage, says which border
+//   is next and what's still wrong, not only "0 of 3 done".
 // v0.1 · 24DEC2026 · Flame Johnson (bumps builder)
 //
 // Practical: two plane widgets (plane.js v0.3). The room's model is a straight line with knobs in
@@ -38,6 +43,7 @@ const state = {
   map: "circle", mode: "line", count: 1, wi: START_WIDTH,
   moved: false,      // the learner moved a bump, the width, a line or trained since this map's preset
   edited: false,     // the learner changed the spots (the challenge needs the map's own spots)
+  news: null,        // the border that just ticked, said until the learner's next move
   done: { circle: false, two: false, fun: false },
 };
 // the plane widget reads its names array as it draws; mutating it relabels the kinds (fun map)
@@ -60,7 +66,11 @@ function remap(force = false) {
   sig = s;
   space.setPoints(toSpace(room.points, rbf.bumps, rbf.width));
 }
+// a new move by the learner ends the "✓ just ticked" line
+const freshMove = (evt) => (evt.kind === "handle" && evt.grab) || evt.kind === "grab" || evt.kind === "play" || evt.kind === "reset"
+  || (evt.kind === "line" && !evt.done) || (evt.kind === "beat" && evt.by === "step") || (evt.kind === "points" && (evt.change === "add" || evt.change === "remove"));
 function onRoom(evt) {
+  if (freshMove(evt)) state.news = null;
   // a drag that moved a bump counts; a tap on one without moving it doesn't
   if (evt.kind === "handle" && !evt.grab && evt.moved !== false) state.moved = true;
   if (evt.kind === "line" && state.mode === "line") state.moved = true;
@@ -70,6 +80,7 @@ function onRoom(evt) {
   tour?.draw();
 }
 function onSpace(evt) {
+  if (freshMove(evt)) state.news = null;
   if (evt.kind === "beat" || evt.kind === "line" || evt.kind === "settled") state.moved = true;
   tour?.draw();
 }
@@ -95,6 +106,7 @@ function relabel(map) {
 }
 function setMap(map, count = MAPS[map].bumps) {
   state.map = map;
+  state.news = null;
   state.count = count;
   room.setPoints(MAPS[map].points);
   rbf.bumps.splice(0, 2, ...startBumps(map, count));
@@ -151,7 +163,7 @@ function render() {
   const ceiling = bumpsMode ? bestOf(mapped) : 0;
   need("#st-more").textContent = !bumpsMode
     ? `The best any straight line can do here: ${pts.length - bestOf(pts)} of ${pts.length} right.`
-    : `${state.count} ${state.count === 1 ? "bump" : "bumps"}, width ${WIDTHS[state.wi]}. With these bumps, the best any straight cut in Fig. 2 could get: ${mapped.length - ceiling} of ${mapped.length} right.`;
+    : `${state.count} ${state.count === 1 ? "bump" : "bumps"}, width ${WIDTHS[state.wi]} · the best possible cut in Fig. 2: ${mapped.length - ceiling} of ${mapped.length} right`;
   // GPT's review: say plainly when no cut can do it, so Play isn't pressed at an impossible placement
   need("#space-status").textContent = !bumpsMode ? ""
     : spaceModel.mistakes(mapped) === 0 ? "The cut splits them: every spot on its own side."
@@ -167,9 +179,14 @@ function render() {
   ws.setAttribute("aria-valuetext", `width ${WIDTHS[state.wi]}`);
   need("#bump-where").textContent = rbf.bumps.map((c, k) => (c ? `bump ${"AB"[k]} at ${c[0].toFixed(2)} across, ${c[1].toFixed(2)} up` : "")).filter(Boolean).join("; ") + ".";
 
-  // the challenge: the learner's own moves, on the map's own spots, with the right number of bumps
+  // the challenge: the learner's own moves, on the map's own spots, with the right number of bumps,
+  // judged with both maps at rest (a bump or a cut mid-drag is only passing through)
+  const rest = !room.dragging && !space.dragging;
   for (const c of CHALLENGE) {
-    if (bumpsMode && state.moved && !state.edited && state.map === c.map && state.count === c.bumps && wrong === 0) state.done[c.key] = true;
+    if (rest && bumpsMode && state.moved && !state.edited && state.map === c.map && state.count === c.bumps && wrong === 0 && !state.done[c.key]) {
+      state.done[c.key] = true;
+      state.news = c.key;
+    }
   }
   const d = state.done;
   const n = Object.values(d).filter(Boolean).length;
@@ -185,10 +202,27 @@ function render() {
   need("#tracker-count").textContent = `${n} of ${CHALLENGE.length}`;
   need("#challenge-status").textContent = n === CHALLENGE.length
     ? "All three. One bump made a circle, two bumps made a curve, and the same straight cut in bump space did all of it."
-    : `${n} of ${CHALLENGE.length} done.`;
+    : verdict({ d, n, wrong, bumpsMode, rest });
   const saved = tour.load();
   if (JSON.stringify(saved.done || {}) !== JSON.stringify(d) || (n === CHALLENGE.length && !saved.solved)) tour.save({ done: { ...d }, ...(n === CHALLENGE.length ? { solved: true } : {}) });
   cardNow = { wrong, best: bestOf(pts), total: pts.length, moved: state.moved, mode: state.mode, map: state.map };
+}
+
+// Right or not, in words (24 Dec): the border that just ticked and the next one, or what the border
+// on the bench still needs. Short: on a phone it's two lines under the maps.
+const SAY = { circle: "the cozy circle, one bump", two: "two cozy spots, two bumps", fun: "the fun map, two bumps" };
+function verdict({ d, n, wrong, bumpsMode, rest }) {
+  const of = `${n} of ${CHALLENGE.length} done.`;
+  const next = CHALLENGE.find((c) => !d[c.key]);
+  if (state.news) return `\u2713 ${CHALLENGE.find((x) => x.key === state.news).name}! ${of} Next: ${SAY[next.key]}.`;
+  const here = CHALLENGE.find((c) => c.map === state.map);
+  if (!bumpsMode) return `One straight line can't. Next: ${SAY[next.key]}. ${of}`;
+  if (d[here.key]) return `Done here. Next: ${SAY[next.key]}. ${of}`;
+  if (state.edited) return `Borders count on the map's own spots: put them back. ${of}`;
+  if (state.count !== here.bumps) return `This map needs ${here.bumps} ${here.bumps === 1 ? "bump" : "bumps"}: pick ${here.bumps} below. ${of}`;
+  if (wrong > 0) return `Not yet: ${wrong} on the wrong side. Move a bump or train the cut. ${of}`;
+  if (!rest) return `All on their own side: let go to keep it. ${of}`;
+  return `All on their own side from the step's setup: move a bump yourself. ${of}`;
 }
 
 let cardNow = {};

@@ -1,4 +1,6 @@
 # tests/e2e/play_perceptron.py · play Toy 1.2 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.3: the challenge line says right or not after
+#   each try, and the stage mirrors it on the last step)
 # v0.2 · 23DEC2026 · Flame Johnson (plane builder) (v0.2: 31 nudges from the new start; the squeeze
 #   halves the street; step 1's map is locked)
 # Run: pnpm build, serve dist/ (python -m http.server 4401 --directory dist), then
@@ -15,6 +17,18 @@ fails = []
 def check(ok, what):
     print(("ok   " if ok else "FAIL ") + what)
     if not ok: fails.append(what)
+
+# Right or not, in words (24 Dec): #challenge-status is the sentence a player sees after every try
+# (tour.js mirrors it into the pinned stage on the last step and in free play). Poll it, don't sleep.
+def says(pg, *bits, ms=6000):
+    try:
+        pg.wait_for_function("(bits) => { const t = document.querySelector('#challenge-status').textContent; return bits.every((b) => t.includes(b)); }", arg=list(bits), timeout=ms)
+    except Exception:
+        pass
+    return pg.inner_text("#challenge-status")
+def stage_line(pg):
+    s = pg.locator(".stage-say")
+    return s.inner_text() if s.count() and s.is_visible() else ""
 
 def screen(pg, x, y):
     # Playwright scrolls buttons into view before clicking them, which can push the map off screen
@@ -64,6 +78,8 @@ with sync_playwright() as p:
     pg.click("#tour-next"); pg.wait_for_timeout(80)
     m0 = pg.inner_text("#st-mistakes"); print("step 2:", m0)
     check(m0.startswith("9 mistakes"), "her first guess makes 9 mistakes")
+    st = says(pg, "Not yet: 9 mistakes now")
+    check(st.startswith("Not yet: 9 mistakes now") and "0 of 3 done" in st, f"a wrong first guess says so, with what to do ({st})")
 
     # step 3: Step until a nudge
     pg.click("#tour-next"); pg.wait_for_timeout(80)
@@ -81,24 +97,37 @@ with sync_playwright() as p:
     check(pg.get_attribute('[data-tick="zero"]', "data-done") == "true", "tick 1 (settle)")
     check("31 nudges" in pg.inner_text("#st-more"), "settling takes the 31 nudges the page promises")
     check(pg.locator('[data-layer="boundary"] line').count() == 1, "the line is on the map when she settles")
+    st = says(pg, "Settled!")
+    check(st.startswith("\u2713 Settled!") and "1 of 3 done" in st and "Next: squeeze" in st, f"a part done says so and names the next ({st})")
 
     # the challenge: squeeze, then break
     pg.click("#tour-free"); pg.wait_for_timeout(80)
     pg.click('#tour-back'); pg.wait_for_timeout(80)  # back to the challenge step (fresh points)
     print("challenge:", pg.inner_text("#tour-title"), "|", pg.inner_text("#challenge-status"))
+    st = says(pg, "the street is 0.27 wide")
+    check(st.startswith("Not yet: the street is 0.27 wide (0.14 or less)"), f"the challenge opens with the street to beat ({st})")
+    check(st in stage_line(pg) and stage_line(pg).startswith("Your turn:"), f"the pinned stage shows the same line ({stage_line(pg)})")
     pg.check('input[name="brush"][value="1"]', force=True)
     tap(pg, 0.56, 0.22)                    # a new toy near the purple squares...
+    st = says(pg, "0.19 wide")
+    check(st.startswith("Not yet: the street is 0.19 wide"), f"a squeeze that falls short says by how much ({st})")
     drag(pg, (0.56, 0.22), (0.50, 0.28))   # ...dragged closer: the street halves (tests: 0.11 wide, 40 nudges)
     print("squeeze read-out:", pg.inner_text("#settle-line"))
+    st = says(pg, "narrow enough")
+    check("0.11 wide: narrow enough" in st, f"narrow enough, now train ({st})")
     pg.click("[data-plane-reset]")
     play_until(pg, "document.querySelector('#st-more').textContent.includes('settled')")
     print("squeezed:", pg.inner_text("#st-more"))
     check(pg.get_attribute('[data-tick="squeeze"]', "data-done") == "true", "tick 2 (squeeze)")
+    st = says(pg, "Squeezed")
+    check(st.startswith("\u2713 Squeezed: 40 nudges (31 before).") and "2 of 3 done" in st, f"the squeeze says its nudges against the start's ({st})")
 
     pg.check('input[name="brush"][value="1"]', force=True)
     tap(pg, 0.24, 0.62)  # a toy among the not-toys
     print("break read-out:", pg.inner_text("#settle-line"))
     check("No straight line" in pg.inner_text("#settle-line"), "the page says no line can split them")
+    st = says(pg, "No line splits these")
+    check(st.startswith("No line splits these: round 0 of 3"), f"breaking her counts the rounds ({st})")
     play_until(pg, "document.querySelector('[data-tick=broken]').dataset.done === 'true'", 8000)
     print("broken:", pg.inner_text("#st-more"), "| face:", pg.get_attribute("#tour-face", "src"))
     check(pg.get_attribute('[data-tick="broken"]', "data-done") == "true", "tick 3 (break)")

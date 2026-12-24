@@ -1,4 +1,10 @@
 // toy.js · the bench for "Sharing Out the Certainty": scores in, shares out, a kitten's moods.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+//   v0.3 (Angie's 14-year-old on Toy 1.1: "I can't tell when I've won"): the challenge line is now
+//   #challenge-status (it was #mood-status, which tour.js doesn't know), so it shows in the pinned
+//   stage and the win banner quotes it; after every move it names a mood just found, or the nearest
+//   miss with its number ("Not yet: Dithery needs every toy at 0.30 or less; the laser dot has
+//   0.33."). The sliders sit below the card on a phone, so the card's "Decisive!" was out of view.
 // v0.2 · 23DEC2026 · Flame Johnson
 //   v0.2 (outside reviews): shares print with largest-remainder rounding, so the ones on screen add
 //   up to 1.00; a printed 0.00 that isn't really zero says so; temperature ends read "sharper"
@@ -17,7 +23,7 @@
 
 import { softmax, favorites } from "../../widgets/bars/softmax.js";
 import { createBars } from "../../widgets/bars/bars.js";
-import { ALL, BOX, MOODS, RANGES, START, THINGS, moodsOf, shown } from "./world.js";
+import { ALL, BOX, FEATHER, MOODS, RANGES, START, THINGS, moodsOf, shown } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 
@@ -143,9 +149,9 @@ function render() {
   }
   const solved = state.found.size === MOODS.length;
   need("#mood-count").textContent = `${state.found.size} of ${MOODS.length}`;
-  need("#mood-status").textContent = solved
+  need("#challenge-status").textContent = solved
     ? "All four moods. Same formula, two knobs: you just played a softmax like an instrument."
-    : `${state.found.size} of ${MOODS.length} moods found so far.`;
+    : verdict(scores, favs);
   need("[data-bench]").dataset.solved = String(solved);
   $$("[data-after-solve]").forEach((el) => { el.hidden = !solved && !tour.load().solved; });
   if (solved && !tour.load().solved) tour.save({ solved: true, found: [...state.found] });
@@ -155,6 +161,47 @@ function render() {
   need("#ratio-without").textContent = f2(lm(four()));
   need("#ratio-with").textContent = f2(lm(state.scores.slice(0, ALL.length)));
   need("#put-box").textContent = state.box ? "Take the box away" : "Put the box down";
+}
+
+// Right or not, in words (24 Dec): after every move, the mood just found, or the nearest mood not yet
+// found and what it still needs, on the shares as the page prints them (the same numbers the moods
+// are judged on, world.js). Short: on a phone it's two lines in the pinned stage.
+const name = (i) => THINGS[i].name;
+function verdict(scores, favs) {
+  const of = `${state.found.size} of ${MOODS.length} found.`;
+  const left = MOODS.filter((m) => !state.found.has(m.key));
+  if (state.box) return `With the box down, moods don't count: take it away. ${of}`;
+  if (!hunting()) return `The tour is practice: moods count from its last step. ${of}`;
+  const sc = four(), p = shown(softmax(sc, state.temperature));
+  const top = p.indexOf(Math.max(...p));
+  if (state.event) {
+    const m = MOODS.find((x) => x.key === state.event);
+    const why = {
+      decisive: `${name(top)} has ${f2(p[top])}`,
+      dithery: `none above ${f2(p[top])}`,
+      feather: `the feather wand has ${f2(p[FEATHER])}`,
+      torn: `two tie at ${f2(p[favs[0]])}`,
+    }[m.key];
+    return `\u2713 ${m.name}: ${why}. ${of}${left.length ? ` Next: ${left[0].name}.` : ""}`;
+  }
+  // the nearest miss: how far each mood not yet found is from its rule, in shares
+  const fav = favorites(sc);
+  const miss = left.map((m) => {
+    if (m.key === "decisive") return { gap: 0.9 - p[top], say: `Decisive needs one \u2265 0.90; ${name(top)} has ${f2(p[top])}` };
+    if (m.key === "dithery") return { gap: p[top] - 0.3, say: `Dithery needs all \u2264 0.30; ${name(top)} has ${f2(p[top])}` };
+    if (m.key === "feather") {
+      return fav.length === 1 && fav[0] === FEATHER
+        ? { gap: 0.7 - p[FEATHER], say: `Feather fan needs \u2265 0.70; the feather wand has ${f2(p[FEATHER])}` }
+        : { gap: 0.75 - p[FEATHER], say: `Feather fan needs the feather wand on top` };
+    }
+    if (fav.length === 2) {
+      const v = p[fav[0]];
+      return { gap: v < 0.45 ? 0.45 - v : v - 0.5, say: `Torn needs 0.45 to 0.50 each; the tied two have ${f2(v)}` };
+    }
+    const sorted = [...p].sort((a, b) => b - a);
+    return { gap: 0.1 + sorted[0] - sorted[1], say: "Torn needs two toys tied for favorite" };
+  }).sort((a, b) => a.gap - b.gap);
+  return miss.length ? `Not yet: ${miss[0].say}. ${of}` : of;
 }
 
 // What Siggy says beyond the step's words.

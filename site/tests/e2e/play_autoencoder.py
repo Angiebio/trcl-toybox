@@ -1,4 +1,5 @@
 # tests/e2e/play_autoencoder.py · play Toy 3.3 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.2: right or not after each try)
 # v0.1 · 23DEC2026 · Flame Johnson (plane builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4411 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_autoencoder.py 4411
@@ -17,6 +18,18 @@ fails = []
 def check(ok, what):
     print(("ok   " if ok else "FAIL ") + what)
     if not ok: fails.append(what)
+
+# Right or not, in words (24 Dec): #challenge-status is the sentence a player sees after every try
+# (tour.js mirrors it into the pinned stage on the last step and in free play). Poll it, don't sleep.
+def says(pg, *bits, ms=6000):
+    try:
+        pg.wait_for_function("(bits) => { const t = document.querySelector('#challenge-status').textContent; return bits.every((b) => t.includes(b)); }", arg=list(bits), timeout=ms)
+    except Exception:
+        pass
+    return pg.inner_text("#challenge-status")
+def stage_line(pg):
+    s = pg.locator(".stage-say")
+    return s.inner_text() if s.count() and s.is_visible() else ""
 
 def screen(pg, x, y):
     pg.evaluate("""() => { const s = document.querySelector('.plane-svg').getBoundingClientRect();
@@ -61,11 +74,15 @@ with sync_playwright() as p:
 
     # step 3: train until settled
     pg.click("#tour-next"); pg.wait_for_timeout(100)
+    st = says(pg, "Not yet: press Play")
+    check(st.startswith("Not yet: press Play until the status says Settled."), f"untrained: not yet ({st})")
     play_until(pg, SETTLED, 20000)
     print("trained:", pg.inner_text("#st-mistakes"), "|", pg.inner_text("#st-more"), "| angle", pg.inner_text("#n-angle"))
     check(pg.inner_text("#st-mistakes") == "Settled", "the squeezer settles")
     check(float(pg.inner_text("#n-angle").rstrip("°")) < 0.1, "within a tenth of a degree of Pearson's line")
     check(pg.get_attribute('[data-tick="close"]', "data-done") == "true", "tick 1 (squeeze it)")
+    st = says(pg, "Squeezed")
+    check(st.startswith("\u2713 Squeezed:") and "Next: a new odd one" in st, f"the squeeze says so ({st})")
 
     # step 4: Pearson's line on top; step 5: the ring on the box
     pg.click("#tour-next"); pg.wait_for_timeout(100)
@@ -92,6 +109,11 @@ with sync_playwright() as p:
     print("mode:", pg.get_attribute("[data-bench]", "data-mode"))
     pg.click("#restore-points"); pg.wait_for_timeout(80)
     pg.check('input[name="brush"][value="1"]', force=True); pg.wait_for_timeout(50)
+    tap(pg, 0.5, 0.5)  # an ordinary new thing, in the middle of the cloud: not the odd one
+    play_until(pg, SETTLED, 20000)
+    st = says(pg, "worst")
+    check(st.startswith("Not yet: I rebuild a cardboard box worst. Put yours farther out."), f"an ordinary new thing: not yet, and who's worst ({st})")
+    check(st in stage_line(pg), f"free play's stage shows the same line ({stage_line(pg)})")
     tap(pg, 0.05, 0.95)
     play_until(pg, SETTLED, 20000)
     print("new odd one:", pg.inner_text("#st-mistakes"), "|", pg.inner_text("#st-more"))

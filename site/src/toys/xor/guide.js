@@ -1,4 +1,5 @@
 // guide.js · Toy 1.8's briefing for a learner's AI helper, served as /xor/agents.md.
+// v0.2 · 24DEC2026 · Flame Johnson (verdict fixer vA; v0.2: "one line" counts where the line stops)
 // v0.1 · 23DEC2026 · Flame Johnson (plane builder)
 // Practical: built from the toy's own files; the best-line count comes from lines.js and the stuck
 // counts from world.js at build time. The registry entry has no play time yet (the toy is
@@ -21,7 +22,7 @@ export function xorGuide(code) {
     goal: "Sort the fun things (exactly one trick: wiggles OR makes noise) from the not-fun ones (neither, or both) on a two-feature map. First with one straight line, which can't do it (this is XOR); then with a hidden layer of two units with a tanh bend, which can; then with the same hidden layer and no bend, which can't, because a sum of straight-line totals is still a straight line. It takes several helpers AND a bend: one bent helper is still one straight cut.",
     tutoring: [
       "Ask before telling. \"Where would the line have to go to put both fun corners on one side?\" lets them discover the diagonal problem.",
-      `The three challenges: (1) with "One line", get the line to ${n - best} of ${n} right, the best any line can do here; (2) with "Hidden layer, with a bend", train until solved: all ${n} right AND log loss under 0.15 (the tick waits for both; the status line says "getting surer" in between); (3) with "Hidden layer, no bend", train ${FLAT_STEPS} steps and watch the border stay straight.`,
+      `The three challenges: (1) with "One line", get the line to ${n - best} of ${n} right, the best any line can do here, and leave it there (it counts when the knob is let go or the training paused, not in passing); (2) with "Hidden layer, with a bend", train until solved: all ${n} right AND log loss under 0.15 (the tick waits for both; the status line says "getting surer" in between); (3) with "Hidden layer, no bend", train ${FLAT_STEPS} steps and watch the border stay straight.`,
       `If the bent network takes too long (with two hidden units, ${stats.stuck[2]} of ${stats.starts} starts hadn't solved it after ${PATIENCE} steps in our test; at least one of those, start no. 177, finishes later), suggest New start or a third hidden unit. Don't call it a local minimum: a deadline can't tell slow from stuck.`,
       "Her score runs from 0 to 1; above 0.5 she says fun. The wash is paler near 0.5. The dashed green lines are where each hidden unit's own answer crosses zero; they are not decision borders. The purple line is the border.",
       "If they ask why the bend matters: with no bend, v1·(w1·x + b1) + v2·(w2·x + b2) + c is just another w·x + b. One line in disguise.",

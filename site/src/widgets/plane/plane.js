@@ -1,5 +1,10 @@
 // plane.js · the plane widget: a map of two features where the learner places points and a model
 // learns to split them. Reused by every toy that draws a boundary.
+// v0.5 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+//   v0.5: `plane.dragging`, true while a pointer or the keyboard is carrying a point, a knob, a
+//   handle or the probe. Toys judge their challenge only when the map is at rest, so a tick can't be
+//   earned halfway through a drag and then sit beside a map that's wrong again (the 24 Dec audit's
+//   catch on Toys 1.2 and 1.8). Read-only; every earlier toy behaves exactly as before.
 // v0.4 · 24DEC2026 · Flame Johnson (merging batch 3's two plane builders)
 //   v0.4: both v0.3s below, together (the "path" and "image" overlay marks sit side by side).
 // v0.3 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
@@ -45,6 +50,7 @@
 //                                       // or just read the map (plane.probe = [x, y], no point added)
 //   plane.speed = "slow" | "medium" | "fast"
 //   plane.step() · plane.play() · plane.pause() · plane.playing
+//   plane.dragging                      // v0.5: a drag (pointer or keyboard) is under way right now
 //
 // The widget never repaints on its own: every change calls onUpdate, and the toy's render()
 // calls plane.draw(), the same "input → tour.draw() → render()" loop the tour uses (lib/tour.js).
@@ -805,6 +811,8 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     get speed() { return S.speed; },
     set speed(v) { if (S.model.speeds[v]) { S.speed = v; syncBar(); } },
     get playing() { return S.playing; },
+    // v0.5: mid-drag, the map is only passing through; a toy waits for the drop before it judges
+    get dragging() { return Boolean(S.drag) || S.kgrab !== null || S.khandle !== null; },
     get judged() { return S.judged; },
     get probe() { return S.probe; },
     set probe(v) { S.probe = v ? clampPt(v) : null; },

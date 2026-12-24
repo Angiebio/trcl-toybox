@@ -1,4 +1,6 @@
 # tests/e2e/play_dropout.py · play Toy 5.5 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.3: right or not after each practice and whisker
+#   tap; the stage verdict compares the table's own ouch; it exits non-zero if a check fails)
 # v0.2 · 24DEC2026 · Flame Johnson
 #   v0.2 (reviews/dropout-gemini/): reads the probe line (both guesses), the verdict's typical misses
 #   and the list of single-whisker tries.
@@ -12,6 +14,22 @@ import sys
 from playwright.sync_api import sync_playwright
 PORT = sys.argv[1] if len(sys.argv) > 1 else "4414"
 U = f"http://127.0.0.1:{PORT}"
+fails = []
+def check(ok, what):
+    print(("ok   " if ok else "FAIL ") + what)
+    if not ok: fails.append(what)
+
+# Right or not, in words (24 Dec): #challenge-status is the sentence a player sees after every try
+# (tour.js mirrors it into the pinned stage on the last step and in free play). Poll it, don't sleep.
+def says(pg, *bits, ms=6000):
+    try:
+        pg.wait_for_function("(bits) => { const t = document.querySelector('#challenge-status').textContent; return bits.every((b) => t.includes(b)); }", arg=list(bits), timeout=ms)
+    except Exception:
+        pass
+    return pg.inner_text("#challenge-status")
+def stage_line(pg):
+    s = pg.locator(".stage-say")
+    return s.inner_text() if s.count() and s.is_visible() else ""
 
 def txt(pg, sel):
     return (pg.text_content(sel) or "").strip()
@@ -64,18 +82,35 @@ with sync_playwright() as p:
     # the challenge, by hand
     pg.click("#tour-next"); pg.wait_for_timeout(300)
     print("challenge:", txt(pg, "#tour-title"), "| keep", txt(pg, "#keep-out"), "|", txt(pg, "#rounds"), "|", txt(pg, "#tracker-count"))
-    keep(pg, 0.8); practice(pg); print("keep 0.8:", rows(pg), "|", txt(pg, "#tracker-count"), "| card:", txt(pg, "#tour-say")[:60])
+    st = says(pg, "Keep 1 is no dropout")
+    check(st.startswith("Keep 1 is no dropout at all: lower the keep, then Practice.") and st in stage_line(pg), f"keep 1: says it's no dropout at all, in the stage too ({st})")
+    practice(pg)
+    st = says(pg, "Keep 1 is no dropout")
+    check(st.startswith("Keep 1 is no dropout") and txt(pg, "#tracker-count") == "0 of 3", f"practicing at keep 1 earns nothing, and says why ({st})")
+    keep(pg, 0.8); practice(pg)
+    st = says(pg, "Dropout helped")
+    check(st.startswith("\u2713 Dropout helped at keep 0.80.") and "Next: a keep where it hurts" in st, f"a keep that helps says so ({st})")
+    v = txt(pg, "#verdict")
+    check("an ouch of" in v and "typical miss" in v, f"the stage verdict compares the table's ouch, the typical miss beside it ({v})")
+    print("keep 0.8:", rows(pg), "|", txt(pg, "#tracker-count"), "| card:", txt(pg, "#tour-say")[:60])
     keep(pg, 0.65); practice(pg); print("keep 0.65:", rows(pg), "|", txt(pg, "#tracker-count"), "| card:", txt(pg, "#tour-say")[:60])
     # the fragile whisker: try each, one at a time, and keep the worst
     worst, worst_j = -1, 0
+    said_not = said_one = False
     for j in range(8):
         pg.click(f'#net [data-key="n1:{j}"]'); pg.wait_for_timeout(40)
+        st = txt(pg, "#challenge-status")
+        if "Not the most fragile" in st and st.startswith(f"Whisker {j + 1} off: the no-dropout ouch"): said_not = True
+        # (the fragile whisker is the last part here, so the win line says it: "...the whisker the memorizer leaned on most")
+        if st.startswith("\u2713 That's the one: whisker") or "the whisker the memorizer leaned on most" in st: said_one = True
         note = txt(pg, "#whisker-note")
         after = float(note.split("without dropout ")[1].split(" → ")[1].split(";")[0])
         if after > worst: worst, worst_j = after, j
         pg.click(f'#net [data-key="n1:{j}"]'); pg.wait_for_timeout(40)
         if txt(pg, "#tracker-count") == "3 of 3": break
     print("fragile whisker:", worst_j + 1, "| tracker", txt(pg, "#tracker-count"))
+    check(said_one, "the most fragile whisker says so")
+    check(said_not or worst_j == 0, "a whisker that isn't the most fragile says so")
     print("tried list:", txt(pg, "#tried-words"))
     print("status:", txt(pg, "#challenge-status"), "| face:", pg.get_attribute("#tour-face", "src"))
     print("stored:", pg.evaluate("localStorage.getItem('trcl-toys:dropout')"))
@@ -89,3 +124,5 @@ with sync_playwright() as p:
     print("phone overflow:", ph.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"), "| net shape:", ph.get_attribute("#net", "data-shape"))
     print("errors:", errs)
     b.close()
+check(not errs, "no page errors")
+sys.exit(1 if fails else 0)

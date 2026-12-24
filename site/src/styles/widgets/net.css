@@ -1,4 +1,6 @@
 /* toybox.therealcat.ai · src/styles/widgets/net.css
+   v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA; v0.3: .net-verdict, Toy 1.1's right-or-not line
+   under the decision, on its own row so the decision keeps its place beside the things on a phone)
    v0.2 · 23DEC2026 · Flame Johnson (v0.2: Toys 2.7 init and 5.5 dropout, at the end)
 
    Practical: the net widget (src/widgets/net/view.js) and the pages built on it: Toy 1.7 (layers)
@@ -87,6 +89,10 @@ svg.net text { font-family: var(--mono); }
 
 /* ---------- under the diagram: what's in the grass, her decision, the tracker ---------- */
 .net-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; border-top: 1px dashed var(--hair); padding-top: 8px; }
+/* v0.3: right or not for the thing in the grass (Toy 1.1's line), a row of its own under the decision */
+.net-foot .net-verdict { flex-basis: 100%; margin-top: -4px; text-align: right; font: 800 15px/1.3 var(--sans); }
+.net-foot .net-verdict[data-right="true"] { color: var(--green-ink); }
+.net-foot .net-verdict[data-right="false"] { color: var(--orange-lg); }
 .net-things { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
 .net-things > .k { font-size: 12.5px; margin-right: 4px; }
 .thing-btn { padding: 2px; border: 1.5px solid transparent; background: none; cursor: pointer; width: 46px; height: 46px; display: grid; place-items: center; }
@@ -228,6 +234,7 @@ html.instructor .goal-card__k { display: none; }
   .net-editor .row label { font-size: 13.5px; }
   .net-foot .decision strong { font-size: 19px; }
   .net-foot .decision span { font-size: 12px; }
+  .net-foot .net-verdict { font-size: 14px; margin-top: -2px; }
   .lg-head { display: none; }
   .lg-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; }
   .lg-thing { grid-column: 1 / -1; grid-template-columns: 48px minmax(0, 1fr); }

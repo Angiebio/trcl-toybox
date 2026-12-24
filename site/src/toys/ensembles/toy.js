@@ -1,4 +1,10 @@
 // toy.js · the bench for Toy 5.6, "Ask the Whole Litter": one kitten, a litter of kittens, a vote.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+//   v0.3 (Angie's 14-year-old on Toy 1.1: "I can't tell when I've won"): every tap and every New
+//   world gets a plain answer in #challenge-status, mirrored into the pinned stage by tour.js: "Not
+//   yet: 25 of 25 say toy here. A split is 12 or 13: tap nearer the litter's border." A miss used to
+//   show only a crosshair, with the tap's answer in a fieldset below the card. A new tap also ends
+//   the last find's words (Siggy's card kept "A split decision!" through the next miss).
 // v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
 //   v0.2 (GPT's and Gemini's reviews, reviews/ensembles-v1/): a tap near a new thing reads that very
 //   thing (the probe snaps to it), so the read-out and the tick always agree; "loses" needs a new
@@ -128,6 +134,8 @@ function onUpdate(evt) {
 }
 function probeAt(tap, done) {
   const e = entry(), n = model.voting;
+  // a new tap is a new attempt: the last find's words end here (a find below sets them again)
+  if (state.event?.kind === "done") state.event = null;
   // a tap near a new thing reads that very thing, so what's said and what's scored always agree
   let near = null, best = NEAR;
   if (state.fresh) e.world.fresh.forEach((p, j) => { const d = Math.hypot(p.x[0] - tap[0], p.x[1] - tap[1]); if (d < best) { best = d; near = j; } });
@@ -236,9 +244,50 @@ function render() {
     }
   }
   need("#tracker-count").textContent = `${n} of 3`;
-  need("#challenge-status").textContent = n === 3 ? "All three. You've seen where a litter is sure, where it's wiser, and where it isn't: that's an honest ensemble." : `${n} of 3 found.`;
+  need("#challenge-status").textContent = n === 3 ? "All three. You've seen where a litter is sure, where it's wiser, and where it isn't: that's an honest ensemble." : verdict({ d, n, t, learning });
   need("[data-bench]").dataset.solved = String(n === 3);
   cardNow = { t, learning };
+}
+
+// ---------- right or not, in words (24 Dec) ----------
+// The sentence the stage shows after every tap and every New world: a find and what's next; why a
+// tap doesn't count yet (the wrong kittens, a smaller litter, still learning); or what the tap
+// found against what the find needs. Every number is the toy's own: the same votes the ticks use.
+const NEXT = { split: "a 12-to-13 split", wiser: "where the litter is wiser", loses: "a world where it loses" };
+function verdict({ d, n, t, learning }) {
+  const of = `${n} of 3 found.`;
+  const next = NEXT[["split", "wiser", "loses"].find((k) => !d[k])];
+  const e = state.event;
+  if (e?.kind === "done") {
+    const said = {
+      split: `\u2713 A split decision: ${state.probe?.votes} of ${MAX_LITTER} say toy.`,
+      wiser: "\u2713 Wiser: my kitten wrong, the litter right.",
+      loses: `\u2713 World ${state.worldSeed}: the litter loses, ${t.litter?.fresh} wrong to ${t.lone.fresh}.`,
+    }[e.k];
+    return `${said} ${of} Next: ${next}.`;
+  }
+  if (!hunting()) return `The tour is practice: finds count from its last step. ${of}`;
+  if (state.kind !== "bendy") return `Finds count with bendy kittens: switch back. ${of}`;
+  if (SIZES[state.sizeIdx] !== MAX_LITTER) return `Finds count with all ${MAX_LITTER} voting: slide the size back up. ${of}`;
+  if (!state.wantLitter) return `Press Ask the litter first. ${of}`;
+  if (learning || !fullShown()) return `Kitten ${Math.max(1, state.shown)} of ${MAX_LITTER} is still learning: wait for it. ${of}`;
+  const pr = state.probe;
+  if (pr && pr.near !== null && pr.near !== undefined && !d.wiser) {
+    const ent = entry(), p = ent.world.fresh[pr.near];
+    const loneRight = ent.lone.onFresh[pr.near] === p.c;
+    const litterRight = (2 * pr.votes > pr.of ? 1 : 0) === p.c;
+    if (loneRight && litterRight) return `Both get that new thing right. Wiser needs my kitten wrong. ${of}`;
+    if (!loneRight && !litterRight) return `Both get that new thing wrong. Wiser needs the litter right. ${of}`;
+    return `Other way round: my kitten right, the litter wrong there. ${of}`;
+  }
+  if (pr && !d.split) return `Not yet: ${pr.votes} of ${pr.of} say toy here (a split is 12 or 13). ${of}`;
+  if (pr && !d.wiser) return state.fresh ? `That's not a new thing: for wiser, tap a small dot. ${of}` : `Show the new things, then tap one. ${of}`;
+  if (state.moved && !d.loses && t.litter) {
+    const diff = t.lone.fresh - t.litter.fresh;
+    if (diff < 0) return `World ${state.worldSeed}: the litter loses by ${-diff}. ${of}`;
+    return `World ${state.worldSeed}: ${diff > 0 ? `the litter wins by ${diff}` : "a tie"}. Not a loss: New world again. ${of}`;
+  }
+  return `Next: ${next}. ${of}`;
 }
 
 // ---------- Siggy's card, where it depends on what just happened ----------

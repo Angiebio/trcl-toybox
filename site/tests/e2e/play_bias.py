@@ -1,4 +1,6 @@
 # tests/e2e/play_bias.py · play Toy 1.3 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.2: right or not after each try; the best
+#   counts where the line is let go, not mid-drag)
 # v0.1 · 23DEC2026 · Flame Johnson (plane builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4401 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_bias.py [base-url]
@@ -14,6 +16,18 @@ fails = []
 def check(ok, what):
     print(("ok   " if ok else "FAIL ") + what)
     if not ok: fails.append(what)
+
+# Right or not, in words (24 Dec): #challenge-status is the sentence a player sees after every try
+# (tour.js mirrors it into the pinned stage on the last step and in free play). Poll it, don't sleep.
+def says(pg, *bits, ms=6000):
+    try:
+        pg.wait_for_function("(bits) => { const t = document.querySelector('#challenge-status').textContent; return bits.every((b) => t.includes(b)); }", arg=list(bits), timeout=ms)
+    except Exception:
+        pass
+    return pg.inner_text("#challenge-status")
+def stage_line(pg):
+    s = pg.locator(".stage-say")
+    return s.inner_text() if s.count() and s.is_visible() else ""
 
 def screen(pg, x, y):
     # Playwright scrolls buttons into view before clicking them, which can push the map off screen
@@ -60,9 +74,21 @@ with sync_playwright() as p:
     check(pg.locator(".pin").count() == 1, "step 2: the pin is drawn at the corner")
     check(pg.locator("[data-knob]").count() == 1, "step 2: one knob (it turns about the pin)")
     print("start:", pg.inner_text("#st-mistakes"), "|", pg.inner_text("#st-more"))
+    st = says(pg, "Not yet: 6 wrong")
+    check(st.startswith("Not yet: 6 wrong. A stuck line can get down to 3 here."), f"the start says the count and the target ({st})")
     k0 = knob(pg)
     target = (0.62 * math.cos(math.radians(50)), 0.62 * math.sin(math.radians(50)))
-    drag(pg, k0, target)
+    # hold the knob at the best: it counts when it's let go there, not on the way (the 24 Dec audit)
+    ax, ay = screen(pg, *k0); bx, by = screen(pg, *target)
+    pg.mouse.move(ax, ay); pg.mouse.down()
+    for k in range(1, 11): pg.mouse.move(ax + (bx - ax) * k / 10, ay + (by - ay) * k / 10); pg.wait_for_timeout(15)
+    held = pg.inner_text("#st-mistakes")
+    st = says(pg, "Let go here")
+    check(held.startswith("3 mistakes") and pg.get_attribute('[data-tick="best"]', "data-done") == "false" and "Let go here to keep it" in st,
+          f"held at the best: not ticked yet, and the line says to let go ({held} | {st})")
+    pg.mouse.up(); pg.wait_for_timeout(80)
+    st = says(pg, "a stuck line's best")
+    check(st.startswith("\u2713 3 wrong: a stuck line's best.") and "Next: switch my mood on" in st, f"let go there: ticked, and the next part named ({st})")
     print("after turning to ~50°:", pg.inner_text("#st-mistakes"), "| card:", pg.inner_text("#tour-say")[:80])
     check(pg.inner_text("#st-mistakes").startswith("3 mistakes"), "the pinned line's best is 3 wrong")
     check(pg.get_attribute('[data-tick="best"]', "data-done") == "true", "tick 1 (pinned best)")
@@ -82,6 +108,8 @@ with sync_playwright() as p:
     print("unpinned:", pg.inner_text("#st-mistakes"), "| b =", pg.inner_text("#n-b"), "| card:", pg.inner_text("#tour-say")[:60])
     check(pg.inner_text("#st-mistakes") == "No mistakes", "with a mood, every point right")
     check(pg.get_attribute('[data-tick="unpinned"]', "data-done") == "true", "tick 2 (pull the pin)")
+    st = says(pg, "Free:")
+    check(st.startswith("\u2713 Free: every thing on its own side.") and "2 of 3 done" in st, f"pulling the pin says so ({st})")
 
     # mood off again: the line jumps back to the corner
     pg.check('input[name="mood"][value="off"]', force=True); pg.wait_for_timeout(100)
@@ -94,6 +122,9 @@ with sync_playwright() as p:
     for xy in [(0.64, 0.86), (0.34, 0.10), (0.44, 0.30)]: tap(pg, *xy)
     print("after erasing three:", pg.inner_text("#pinned-best"))
     check("no mood needed" in pg.inner_text("#pinned-best"), "now a pinned line can get them all")
+    st = says(pg, "A stuck line can get them all here")
+    check(st.startswith("A stuck line can get them all here:") and "wrong now" in st, f"the new room's not-yet names the count ({st})")
+    check(st in stage_line(pg), f"the pinned stage shows the same line ({stage_line(pg)})")
     play_for(pg, 2500)
     print("pinned and right:", pg.inner_text("#st-mistakes"))
     check(pg.get_attribute('[data-tick="harmless"]', "data-done") == "true", "tick 3 (no pin needed)")

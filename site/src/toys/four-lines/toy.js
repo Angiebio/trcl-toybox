@@ -1,4 +1,11 @@
 // toy.js · the bench for Toy 3.1, "Four Ways to Draw a Line": four teachers, one map, one ball of yarn.
+// v0.4 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+//   v0.4 (Angie's 14-year-old on Toy 1.1: "I can't tell when I've won"): every attempt gets a plain
+//   answer in #challenge-status, mirrored into the pinned stage by tour.js: after a drag, why it was
+//   or wasn't "ignored" ("The SVM's line moved too (0.041): drag a point far from its street."), and
+//   what trip and bad apple still need. The status line says whose line it judges ("SVM's line: no
+//   mistakes" read like a win). Ticks are judged when the point is put down (plane.dragging), so
+//   none is earned halfway through a drag.
 // v0.3 · 24DEC2026 · Flame Johnson (plane builder)
 //   v0.3 (Gemini's review): least squares' arrows point into their points, the way its line moves
 //   (now drawn that way by models.js v0.4); the perceptron's "rounds" are said as passes through the points.
@@ -30,6 +37,7 @@ import { createTour } from "../../lib/tour.js";
 
 const KEY = "trcl-toys:four-lines";
 const NAME = { perceptron: "Perceptron", squares: "Least squares", svm: "SVM", logistic: "Logistic regression" };
+const POSS = { perceptron: "The perceptron's", squares: "Least squares'", svm: "The SVM's", logistic: "Logistic regression's" };
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const need = (sel) => {
@@ -44,6 +52,7 @@ const state = {
   touched: false,     // the learner added, moved or removed a point since the last preset
   drag: null,         // { index, from, lines: {t: line}, max: {t: number} } while a point is held
   last: null,         // { dist, moved: {t: number}, max: {t: number}, index } from the latest drag
+  news: null,         // the part that just ticked, said until the learner's next move
   done: { trip: false, ignore: false, apple: false },
 };
 
@@ -61,6 +70,8 @@ function bestOf(points) {
 }
 
 function onUpdate(evt) {
+  // a new move by the learner ends the "✓ just ticked" line
+  if (evt.kind === "grab" || (evt.kind === "points" && (evt.change === "add" || evt.change === "remove"))) state.news = null;
   if (evt.kind === "grab") {
     const p = plane.points[evt.index];
     state.drag = { index: evt.index, from: [...p.x], lines: Object.fromEntries(TEACHERS.map((t) => [t, model.lineOf(t)])), max: {} };
@@ -126,18 +137,22 @@ function render() {
   // the status line under the map
   const st = need("#st-mistakes");
   const tw = wrong[model.teacher];
-  st.textContent = !plane.showModel ? `${pts.length} things on the map` : `${NAME[model.teacher]}: ${tw === 0 ? "no mistakes" : `${tw} ${tw === 1 ? "mistake" : "mistakes"}`}`;
+  // whose line it judges, in so many words: a bare "SVM: no mistakes" read like a win (the 24 Dec audit)
+  st.textContent = !plane.showModel ? `${pts.length} things on the map` : `${POSS[model.teacher]} line: ${tw === 0 ? "no mistakes" : `${tw} ${tw === 1 ? "mistake" : "mistakes"}`}`;
   st.dataset.good = String(plane.showModel && tw === 0);
   need("#st-more").textContent = !plane.showModel ? "" : split ? "a straight line can get them all" : `the best any line can do: ${best} wrong`;
 
-  // the challenge (ticks are kept once earned)
-  const d = state.done;
+  // the challenge (ticks are kept once earned). Judged when the point is put down, never mid-drag:
+  // "ignored" is about the whole drag, and a map passed through on the way isn't one you made.
+  const d = state.done, before = { ...d };
+  const rest = !plane.dragging;
   // "obviously right": every point outside the SVM's street (margin at least 1, give or take rounding)
   const clear = split && fits.svm && pts.every((p) => margin(fits.svm, p) >= 1 - 1e-6);
-  if (state.touched && clear && fits.squares && wrong.squares >= 1) d.trip = true;
+  if (rest && state.touched && clear && fits.squares && wrong.squares >= 1) d.trip = true;
   const L = state.last;
-  if (L && L.dist >= IGNORE_DRAG && L.max.svm < IGNORE_STILL && L.moved.squares >= IGNORE_LS) d.ignore = true;
-  if (state.touched && !split && fits.squares && fits.svm && wrong.squares > wrong.svm) d.apple = true;
+  if (rest && L && L.dist >= IGNORE_DRAG && L.max.svm < IGNORE_STILL && L.moved.squares >= IGNORE_LS) d.ignore = true;
+  if (rest && state.touched && !split && fits.squares && fits.svm && wrong.squares > wrong.svm) d.apple = true;
+  for (const k of Object.keys(d)) if (d[k] && !before[k]) state.news = k;
   const n = Object.values(d).filter(Boolean).length;
   for (const k of Object.keys(d)) {
     $$(`[data-tick="${k}"]`).forEach((el) => { el.dataset.done = String(d[k]); });
@@ -151,10 +166,47 @@ function render() {
   need("#tracker-count").textContent = `${n} of 3`;
   need("#challenge-status").textContent = n === 3
     ? "All three. Four teachers, four ideas of a good line, and now you know who each one listens to."
-    : `${n} of 3 done.`;
+    : verdict({ d, n, split, clear, wrong, L });
   const saved = tour.load();
   if (JSON.stringify(saved.done || {}) !== JSON.stringify(d) || (n === 3 && !saved.solved)) tour.save({ done: { ...d }, ...(n === 3 ? { solved: true } : {}) });
   cardNow = { split, wrong, last: state.last, settled: P?.settled, yarnMoved: Boolean(L && plane.points[L.index]?.key === "yarn") };
+}
+
+// Right or not, in words (24 Dec): the sentence the stage shows after every move. A part that just
+// ticked and what's next; after a drag, what "ignored" still needed; otherwise what trip or bad apple
+// still needs, with the numbers. Short: on a phone it's two lines under the map. Every number is the
+// toy's own (the same ones the ticks use).
+const NEXT = { trip: "trip up least squares", ignore: "a point the SVM ignores", apple: "one bad apple" };
+const d3 = (v) => (Number.isFinite(v) ? v.toFixed(3) : "off the map");
+function verdict({ d, n, split, clear, wrong, L }) {
+  const of = `${n} of 3 done.`;
+  const next = NEXT[["trip", "ignore", "apple"].find((k) => !d[k])];
+  if (state.news) {
+    const said = {
+      trip: `\u2713 Tripped: least squares gets ${wrong.squares} wrong.`,
+      ignore: "\u2713 Ignored: the SVM's line stayed put.",
+      apple: `\u2713 Bad apple: least squares ${wrong.squares} wrong, SVM ${wrong.svm}.`,
+    }[state.news];
+    return `${said} ${of} Next: ${next}.`;
+  }
+  if (plane.dragging) return `Put it down to see what counts. ${of}`;
+  if (!split) {
+    if (d.apple) return `No line splits these: put the points back for the next part. ${of}`;
+    return `Not yet: least squares ${wrong.squares} wrong, SVM ${wrong.svm}. It needs more. ${of}`;
+  }
+  // a drag just finished and "ignored" isn't done: say what that drag lacked
+  if (L && L.dist > 0.02 && !d.ignore) {
+    if (L.dist < IGNORE_DRAG) return `That drag was ${L.dist.toFixed(2)}; \u201cignored\u201d needs ${IGNORE_DRAG} or more. ${of}`;
+    if (L.max.svm >= IGNORE_STILL) return `The SVM's line moved too (${d3(L.max.svm)}): drag far from its street. ${of}`;
+    return `Least squares moved only ${d3(L.moved.squares)} (needs ${IGNORE_LS}). ${of}`;
+  }
+  if (!d.trip) {
+    if (!clear) return `Not yet: a point is inside the SVM's street. ${of}`;
+    if (wrong.squares === 0) return `Least squares is still all right: add far toys, bottom-right. ${of}`;
+    return `Least squares has ${wrong.squares} wrong: move a point yourself to count it. ${of}`;
+  }
+  if (!d.ignore) return `Next: drag a point ${IGNORE_DRAG}+ while the SVM's line stays still. ${of}`;
+  return `A line still splits these: put a toy deep among the not-toys. ${of}`;
 }
 
 // Siggy's words where they depend on what the learner just did.
@@ -198,7 +250,7 @@ function apply(step) {
   if (set.shown) model.shown = new Set(set.shown);
   if ("tugs" in set) model.tugs = set.tugs;
   if ("street" in set) model.street = set.street;
-  state.drag = null; state.last = null;
+  state.drag = null; state.last = null; state.news = null;
   model.fit(plane.points);
   plane.clearMarks();
 }
@@ -210,7 +262,7 @@ need("#show-street").addEventListener("change", (e) => { model.street = e.target
 $$('input[name="brush"]').forEach((r) => r.addEventListener("change", () => { if (r.checked) plane.brush = r.value; }));
 need("#restore-points").addEventListener("click", () => {
   plane.setPoints(POINTS);
-  state.touched = false; state.last = null; state.drag = null;
+  state.touched = false; state.last = null; state.drag = null; state.news = null;
   tour.draw();
 });
 

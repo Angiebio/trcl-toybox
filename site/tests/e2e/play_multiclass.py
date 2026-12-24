@@ -1,4 +1,6 @@
 # tests/e2e/play_multiclass.py · play Toy 3.2 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.2: right or not after each try; a probe
+#   dragged to a tie counts when it's let go)
 # v0.1 · 23DEC2026 · Flame Johnson (plane builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4411 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_multiclass.py 4411
@@ -16,6 +18,18 @@ fails = []
 def check(ok, what):
     print(("ok   " if ok else "FAIL ") + what)
     if not ok: fails.append(what)
+
+# Right or not, in words (24 Dec): #challenge-status is the sentence a player sees after every try
+# (tour.js mirrors it into the pinned stage on the last step and in free play). Poll it, don't sleep.
+def says(pg, *bits, ms=6000):
+    try:
+        pg.wait_for_function("(bits) => { const t = document.querySelector('#challenge-status').textContent; return bits.every((b) => t.includes(b)); }", arg=list(bits), timeout=ms)
+    except Exception:
+        pass
+    return pg.inner_text("#challenge-status")
+def stage_line(pg):
+    s = pg.locator(".stage-say")
+    return s.inner_text() if s.count() and s.is_visible() else ""
 
 def screen(pg, x, y):
     pg.evaluate("""() => { const s = document.querySelector('.plane-svg').getBoundingClientRect();
@@ -72,6 +86,8 @@ with sync_playwright() as p:
 
     # step 3: train softmax to a solution
     pg.click("#tour-next"); pg.wait_for_timeout(100)
+    st = says(pg, "press Play until")
+    check(st.startswith("Not yet: press Play until every thing is in its territory."), f"untrained: not yet, and what to do ({st})")
     play_until(pg, "document.querySelector('#st-more').textContent.startsWith('solved')", 20000)
     print("trained:", pg.inner_text("#st-mistakes"), "|", pg.inner_text("#st-more"), "| ouch", pg.inner_text("#n-ouch"))
     check(pg.inner_text("#st-more").startswith("solved"), "softmax solves the three kinds")
@@ -79,15 +95,24 @@ with sync_playwright() as p:
     check(pg.locator(".wash.c0").count() == 1 and pg.locator(".wash.c1").count() == 1 and pg.locator(".wash.c2").count() == 1, "three territories")
     check(pg.locator(".edge").count() == 3, "three straight borders")
     check(pg.get_attribute('[data-tick="sort"]', "data-done") == "true", "tick 1 (sort)")
+    st = says(pg, "Sorted")
+    check(st.startswith("\u2713 Sorted, sure enough, in") and "Next: a near-tie" in st, f"the sort says so ({st})")
 
     # step 5: find the three-way tie (the model from step 3 is kept)
     pg.click("#tour-next"); pg.click("#tour-next"); pg.wait_for_timeout(100)
     jx, jy = junction(pg)
     print("borders meet near", round(jx, 3), round(jy, 3))
+    tap(pg, 0.2, 0.8)  # a first probe deep in one territory: not a tie, and the line says by how much
+    st = says(pg, "% here")
+    check(st.startswith("Not yet:") and "% here (40% at most)" in st, f"a probe far from the tie says its biggest share and the ceiling ({st})")
     pg.mouse.move(*screen(pg, jx - 0.15, jy - 0.15)); pg.mouse.down()
     for k in range(1, 21):
         pg.mouse.move(*screen(pg, jx - 0.15 + 0.15 * k / 20, jy - 0.15 + 0.15 * k / 20)); pg.wait_for_timeout(15)
+    st = says(pg, "Let go at")
+    check(pg.get_attribute('[data-tick="tie"]', "data-done") == "false" and "Let go at 25% to 40% each" in st, f"held at the tie: not ticked until it's let go ({st})")
     pg.mouse.up(); pg.wait_for_timeout(150)
+    st = says(pg, "near-tie:")
+    check(st.startswith("\u2713 A near-tie:") and "2 of 3 done" in st, f"let go there: the tie says its shares ({st})")
     vals = [pctval(s) for s in shares(pg)]
     print("at the meeting point:", shares(pg), "| card:", pg.inner_text("#tour-say")[:40])
     check(all(v >= 25 for v in vals) and abs(sum(vals) - 100) < 0.05, "every kind at least a quarter, shares adding to 100")
@@ -97,6 +122,8 @@ with sync_playwright() as p:
     pg.click("#tour-next"); pg.wait_for_timeout(100)
     check(pg.locator(".ov-poly.band").count() == 3, "three rubber bands")
     tap(pg, 0.2, 0.2)
+    st = says(pg, "Hidden in another band")
+    check(st.startswith("Hidden in another band: 0 of 300 steps."), f"the stump counts its steps ({st})")
     play_until(pg, "+document.querySelector('#n-steps').textContent >= 320", 30000)
     print("island:", pg.inner_text("#st-mistakes"), "| steps", pg.inner_text("#n-steps"), "| card:", pg.inner_text("#tour-say")[:50])
     check(pg.inner_text("#st-mistakes") != "No mistakes", "the hidden toy stays wrong")

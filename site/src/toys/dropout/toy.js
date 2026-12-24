@@ -1,5 +1,12 @@
 // toy.js · the bench for Toy 5.5, "Practice with Missing Whiskers": two networks practice the same
 // slides from the same start, one with dropout; compare them on slides neither has seen.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+//   v0.3 (Angie's 14-year-old on Toy 1.1: "I can't tell when I've won"): every try gets a plain answer
+//   in #challenge-status, which tour.js mirrors into the pinned stage: keep 1 is no dropout at all;
+//   each whisker tap says how much the no-dropout ouch rose and whether it's the most fragile one
+//   ("That's the one!" was in the card, scrolled away under the stage). The stage's verdict compares
+//   the same new-slide ouch as the table above it, with the typical miss beside it (it gave only the
+//   miss, so the two read as different contests).
 // v0.2 · 24DEC2026 · Flame Johnson
 //   v0.2 (reviews/dropout-gemini/): both guesses printed at the probe (the plot's rider only marks
 //   one curve); the verdict gives each network's typical miss beside the ouch; every single-whisker
@@ -212,16 +219,21 @@ function render() {
   need("#keep-label").textContent = state.keep >= 1 ? "keep 1: no whisker ever sits out" : `keep ${state.keep.toFixed(2)}`;
   need("#rounds").textContent = live ? `${live.t.toLocaleString("en-US")} of ${ROUNDS.toLocaleString("en-US")} rounds` : state.plain ? `${ROUNDS.toLocaleString("en-US")} rounds done` : "not practiced yet";
   const better = state.plain && state.drop && state.keep < 1 ? testOuchOn(state.drop, NEW) < testOuchOn(state.plain, NEW) : null;
-  // typical misses, with as many digits as it takes for "better" or "worse" to show in the numbers
-  let missD = "", missP = "";
+  // the new-slide ouch (the table's own column) and the typical miss beside it, each with as many
+  // digits as it takes for "better" or "worse" to show in the numbers
+  let missD = "", missP = "", ouchD = "", ouchP = "";
   if (better !== null) {
-    const md = typicalMiss(testOuchOn(state.drop, NEW)), mp = typicalMiss(testOuchOn(state.plain, NEW));
+    const od = testOuchOn(state.drop, NEW), op = testOuchOn(state.plain, NEW);
+    const md = typicalMiss(od), mp = typicalMiss(op);
     let k = 3;
     while (k < 6 && md.toFixed(k) === mp.toFixed(k)) k++;
     missD = md.toFixed(k); missP = mp.toFixed(k);
+    let j = 4;
+    while (j < 7 && od.toFixed(j) === op.toFixed(j)) j++;
+    ouchD = od.toFixed(j); ouchP = op.toFixed(j);
   }
   need("#verdict").textContent = better === null ? ""
-    : `On the new slides, dropout did ${better ? "better" : "worse"} this time: a typical miss of ${missD} against ${missP}.`;
+    : `Dropout did ${better ? "better" : "worse"} on the new slides this time: an ouch of ${ouchD} against ${ouchP} (a typical miss of ${missD} against ${missP}).`;
   // both guesses at the probe, in print (the plot's moving dot marks only one curve)
   const at = (run) => guess(run.net, state.probe, on, run.testScale).y.toFixed(2);
   need("#probe-words").textContent = !plainRun ? ""
@@ -269,11 +281,40 @@ function render() {
   need("[data-bench]").dataset.solved = String(solved);
   need("#challenge-status").textContent = solved
     ? "All three: a keep where dropout helped, one where it hurt, and the whisker the memorizer leaned on most."
-    : `${n} of 3 parts done so far.`;
+    : verdict({ n, better });
   const saved = tour.load();
   if ((saved.done || []).length !== state.done.size || (solved && !saved.solved)) tour.save({ done: [...state.done], ...(solved ? { solved: true } : {}) });
   cardNow = { solved };
 }
+// Right or not, in words (24 Dec): the sentence the stage shows after every try. A part just done and
+// what's next; keep 1 (no dropout at all); how this keep did; or, for a whisker tap, how much the
+// no-dropout ouch rose and whether that's the most fragile one. Short: two lines in the pinned stage.
+const NEXT = { helps: "a keep where it helps", hurts: "a keep where it hurts", fragile: "the most fragile whisker" };
+const rose = (d) => (Math.abs(d) < 0.00005 ? "barely moved" : `${d < 0 ? "fell" : "rose"} ${Math.abs(d).toFixed(4)}`);
+function verdict({ n, better }) {
+  const of = `${n} of 3 done.`;
+  const next = NEXT[["helps", "hurts", "fragile"].find((k) => !state.done.has(k))];
+  const said = {
+    helps: `\u2713 Dropout helped at keep ${state.keep.toFixed(2)}.`,
+    hurts: `\u2713 Dropout hurt at keep ${state.keep.toFixed(2)}.`,
+    fragile: `\u2713 That's the one: whisker ${[...state.off][0] + 1} is the most fragile.`,
+  };
+  if (state.event && said[state.event]) return `${said[state.event]} ${of} Next: ${next}.`;
+  if (!crediting()) return `The tour is practice: parts count from its last step. ${of}`;
+  if (state.running) return `Practicing\u2026 ${state.live ? state.live.t.toLocaleString("en-US") : ""} of ${ROUNDS.toLocaleString("en-US")} rounds. ${of}`;
+  if (state.keep >= 1) return `Keep 1 is no dropout at all: lower the keep, then Practice. ${of}`;
+  if (!state.plain) return `Keep ${state.keep.toFixed(2)}: press Practice to train both. ${of}`;
+  if (state.off.size === 1) {
+    const j = [...state.off][0];
+    if (state.done.has("fragile")) return `Whisker ${j + 1} off: the no-dropout ouch ${rose(damage(state.plain, j))}. ${of}`;
+    return `Whisker ${j + 1} off: the no-dropout ouch ${rose(damage(state.plain, j))}. Not the most fragile. ${of}`;
+  }
+  if (state.off.size > 1) return `${state.off.size} whiskers off: switch them back, then try one at a time. ${of}`;
+  const run = better === null ? "" : `Keep ${state.keep.toFixed(2)}: dropout did ${better ? "better" : "worse"}. `;
+  if (!state.done.has("helps") || !state.done.has("hurts")) return `${run}Now find ${next}. ${of}`;
+  return `${run}Next: tap a whisker to switch it off. ${of}`;
+}
+
 // a run's ouch on some slides, with the whiskers the learner switched off left out (or `on` given)
 function testOuchOn(run, slides, on = onMask()) {
   return slides.reduce((s, [x, y]) => s + 0.5 * (guess(run.net, x, on, run.testScale).y - y) ** 2, 0) / slides.length;
