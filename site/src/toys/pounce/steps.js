@@ -76,7 +76,7 @@ export const STEPS = [
     face: "amazed",
     say: "Here's something strange. The slope is how much my answer changes when you nudge my total. Near zero it's steep: moving my total from 0 to 1 lifts my answer by 0.23. Out at 4 to 5, the same nudge lifts it by only 0.01. My tail is already full. Out on either flat end of the S, big changes hardly matter.",
     task: "Turn “It wiggles” all the way up, then give it even more pull, and watch the slope shrink toward zero. Then try the other end: push the total below −4.",
-    note: "Deep inside big networks, flat spots like this can make learning crawl. That's where Toy 8, The Fading Signal, begins.",
+    note: "Deep inside big networks, flat spots like this can make learning crawl. That's where Toy 4.2, The Fading Signal, begins.",
     show: SHOW_ALL,
     set: { clues: [0.8, 0.9, 0.05], pull: [3, 1, -4], mood: 1, activation: "sigmoid" },
   },

@@ -218,13 +218,13 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
             <p>Can you change the sliders so she leaves the bee alone and still gets the other five right? <button class="link-btn" type="button" data-load-thing={SURPRISE.key}>Put the bee in the grass</button></p>
             <details class="deep">
               <summary>What we found</summary>
-              <p>We tried every setting of the sliders, all {found.settings.toLocaleString("en-US")} of them. {found.solutions.toLocaleString("en-US")} get the five right, and not one of those leaves the bee alone. To her three clues, a bee looks like a busy little toy: nothing in them says “stings”. A neuron only knows what its clues can tell it, and five examples can't warn it about a sixth. Toy 9, Too Good to Be True, picks this up.</p>
+              <p>We tried every setting of the sliders, all {found.settings.toLocaleString("en-US")} of them. {found.solutions.toLocaleString("en-US")} get the five right, and not one of those leaves the bee alone. To her three clues, a bee looks like a busy little toy: nothing in them says “stings”. A neuron only knows what its clues can tell it, and five examples can't warn it about a sixth. Toy 5.1, Too Good to Be True, picks this up.</p>
             </details>
           </div>
         </div>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
-          <li>Find two different settings that both solve the challenge. There's more than one right answer, which is a big idea in Toy 2.</li>
+          <li>Find two different settings that both solve the challenge. There's more than one right answer, which is a big idea in Toy 1.2.</li>
           <li>Set every pull to zero. Now what decides whether she pounces?</li>
           <li>Make her pounce on the big dog next door. What did you have to change? Would you trust a kitten with those settings?</li>
           <li>In free play, switch to tanh, then ReLU. What happens to her tail when the total goes below zero?</li>
@@ -238,7 +238,7 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You built an artificial neuron.</h2>
         <p style="margin-top:14px">Siggy took three clues, multiplied each by how hard it pulls her, added her mood, and turned the total into an answer. That is the whole unit. The big networks behind image recognition and chatbots are made of a great many of these, wired together, with each one's answer becoming the next one's clue.</p>
-        <p>When you hunted for pull and mood settings that got all five things right, you were doing by hand what training does by machine: adjusting weights and a bias to make fewer mistakes on the examples. Toy 2 lets the machine do the adjusting. And the bumblebee is why good examples matter: settings that fit five things can still be wrong about a sixth.</p>
+        <p>When you hunted for pull and mood settings that got all five things right, you were doing by hand what training does by machine: adjusting weights and a bias to make fewer mistakes on the examples. Toy 1.2 lets the machine do the adjusting. And the bumblebee is why good examples matter: settings that fit five things can still be wrong about a sixth.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -275,14 +275,14 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
         <details class="deep">
           <summary>The flat ends: saturation</summary>
           <p>The slope of the sigmoid is σ(z)(1 − σ(z)). It's largest, 0.25, at z = 0. By z = 5 it has fallen to about 0.0066, under 3% of the peak. Moving the total from 0 to 1 raises Siggy's answer by 0.231; moving it from 4 to 5 raises it by only 0.011, about twenty times less. Out there the neuron is “saturated”: turning a clue up barely changes the answer. The same thing happens at the bottom end, far below zero.</p>
-          <p>That matters for learning. Deep inside a network, a saturated unit passes back almost no signal about how to change, so learning there can crawl: part of the vanishing-gradient problem, which Toy 8 takes on. (At a network's very last step, the usual way of scoring mistakes, cross-entropy, cancels this flatness out, which is one reason it's used.)</p>
+          <p>That matters for learning. Deep inside a network, a saturated unit passes back almost no signal about how to change, so learning there can crawl: part of the vanishing-gradient problem, which Toy 4.2, The Fading Signal, takes on. (At a network's very last step, the usual way of scoring mistakes, cross-entropy, cancels this flatness out, which is one reason it's used.)</p>
         </details>
         <details class="deep">
           <summary>Real neurons are not like this</summary>
           <p>An artificial neuron borrows one idea from biology: many inputs, some exciting and some inhibiting, combined into one output. Aggarwal's preface puts it plainly: neural networks “have a much simpler and mundane mathematical basis than a complex biological system.” Three differences worth knowing:</p>
           <ul class="refs">
             <li><b>Real neurons speak in spikes.</b> They send brief, all-or-none electrical pulses, typically 1 to 2 milliseconds long. Many neurons send similar-looking spikes, and the timing and frequency of those spikes carry the information. Siggy's smooth answer is closest to a firing rate.</li>
-            <li><b>Their branches compute.</b> Dendrites, the input branches, aren't passive wires into one sum. Researchers recorded unusual electrical responses in the dendrites of human cortical neurons, in tissue removed during surgery. A computer model using those responses could solve a problem that defeats a single straight-line classifier, the kind of problem Toy 3 is about.</li>
+            <li><b>Their branches compute.</b> Dendrites, the input branches, aren't passive wires into one sum. Researchers recorded unusual electrical responses in the dendrites of human cortical neurons, in tissue removed during surgery. A computer model using those responses could solve a problem that defeats a single straight-line classifier, the kind of problem Toy 1.8, The XOR Heartbreak, is about.</li>
             <li><b>Exciting or inhibiting is chemistry, not a slider.</b> Whether a signal encourages or discourages firing depends on both sides of the connection: the chemical messenger the sending cell releases and the receptors of the cell receiving it. Most cortical neurons are excitatory; inhibitory interneurons are a minority (about 10 to 15% in rodents). And some neurons excite some targets while inhibiting others.</li>
           </ul>
         </details>
@@ -331,7 +331,7 @@ const codeLines = neuronSrc.trimEnd().split("\n").length;
           <p class="k"><b>From Rummage's history drawer</b> · 1943</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The first artificial neurons were drawn on paper.</h2>
           <p style="margin-top:8px">In 1943 Warren McCulloch, a neurophysiologist and psychiatrist, and Walter Pitts, a 20-year-old self-taught logician, described neurons as little logic units. Each one was all-or-nothing, like Siggy with the step function: it fired when enough of its exciting inputs were active at once, and a single inhibiting input could veto it outright.</p>
-          <p>There were no pull sliders. Each active exciting connection counted the same (though a cell could get several from one source), the wiring never changed, and there was no rule for learning. The tidy weighted sum you've been playing with is a later idea. A neuron that learned its own weights, Frank Rosenblatt's perceptron, came next: he described it in a 1957 report, and in 1958 it was shown running as a program on an IBM 704 computer. That one's in Toy 2.</p>
+          <p>There were no pull sliders. Each active exciting connection counted the same (though a cell could get several from one source), the wiring never changed, and there was no rule for learning. The tidy weighted sum you've been playing with is a later idea. A neuron that learned its own weights, Frank Rosenblatt's perceptron, came next: he described it in a 1957 report, and in 1958 it was shown running as a program on an IBM 704 computer. That one's in Toy 1.2.</p>
         </div>
       </div>
     </section>
