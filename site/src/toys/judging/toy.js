@@ -130,7 +130,7 @@ function render() {
   drawCalibration(need("#cal"), { bins });
   const top = bins[bins.length - 1];
   need("#cal-note").textContent = top.cats
-    ? `Scores above 0.9: ${count(top.sick)} of ${count(top.cats)} cats really have it (${pct(top.sick, top.cats)}).`
+    ? `Scores above 0.9: they average ${score(top.said)}, and ${count(top.sick)} of those ${count(top.cats)} cats really have it (${pct(top.sick, top.cats)}).`
     : "No cat scores above 0.9.";
   const pr = pairs(levels);
   need("#roc-note").textContent = `Area ${area.toFixed(3)}. Pick a random sick cat and a random healthy one: the sick one scores higher ${pct(Math.round(pr.higher * 1000), 1000)} of the time and they tie ${pct(Math.round(pr.tied * 1000), 1000)}; a tie counts half.`;

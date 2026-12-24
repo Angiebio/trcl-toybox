@@ -213,8 +213,11 @@ describe("the numbers Siggy says, at each step's preset", () => {
     expect(share(there.m.sensitivity)).toBe(share(here.m.sensitivity));
     expect(share(there.m.specificity)).toBe(share(here.m.specificity));
   });
-  it("cal: at the clinic about 9 in 10 of the cats scoring above 0.9 have it; at the cat show 21 of 59", () => {
+  it("cal: the 230 cats scoring above 0.9 average 0.913 and 210 (91.3%) have it, as Siggy says; at the cat show 21 of 59", () => {
     const top = (c) => calibration(clinic(c)).at(-1);
+    expect(top(CLINIC)).toMatchObject({ cats: 230, sick: 210 });
+    expect(score(top(CLINIC).said)).toBe("0.913");
+    for (const bit of ["230 cats", "0.913", "210 of them", pct(210, 230)]) expect(step("cal").say).toContain(bit);
     expect(top(CLINIC).really).toBeGreaterThan(0.85);
     expect(top(CLINIC).really).toBeLessThan(0.95);
     expect(top(SHOW)).toMatchObject({ sick: 21, cats: 59 });
@@ -287,6 +290,15 @@ describe("the three cases", () => {
   });
 });
 
+describe("accuracy at the cutoff where caught and cleared shares are equal (More to try; GPT v2)", () => {
+  it("is 84% at every place, because there sensitivity = specificity = 84%", () => {
+    for (const c of PLACES) expect(judge({ common: c, cut: 7, update: false }).m.accuracy, `${c}%`).toEqual({ n: 840, d: 1000 });
+    const m = judge({ ...START, cut: 7 }).m;
+    expect(share(m.sensitivity)).toBe(0.84);
+    expect(share(m.specificity)).toBe(0.84);
+  });
+});
+
 describe("choosing a cutoff (the science below)", () => {
   const errors = (common, cut) => { const b = judge({ common, cut, update: false }).box; return b.missed + b.falseAlarm; };
   it("sensitivity + specificity − 1 (Youden, Peirce) peaks at the cutoff of 0.60 and up, at every place", () => {
@@ -309,6 +321,8 @@ describe("choosing a cutoff (the science below)", () => {
       expect(errors(c, 0) === min(c), `${c}%`).toBe(c >= 90);
     }
     for (const c of [40, 60]) expect(CUTS.filter((cut) => errors(c, cut) === min(c)), `${c}%`).toHaveLength(2);
+    expect(CUTS.filter((cut) => errors(90, cut) === min(90))).toEqual([0, 1]); // 'flag every cat' ties at 90%
+    expect(CUTS.filter((cut) => errors(95, cut) === min(95))).toEqual([0]);    // and wins outright at 95%
     for (const c of [45, 50, 55]) expect(CUTS.filter((cut) => errors(c, cut) === min(c)), `${c}%`).toEqual([7]);
   });
 });

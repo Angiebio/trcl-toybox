@@ -130,7 +130,9 @@ effectiveness of various roentgenographic and photofluorographic methods. *JAMA*
 
 **F2.5 The terms are older than 1947.** Binney, N., Hyde, C., & Bossuyt, P. M. (2021). On the origin of
 sensitivity and specificity. *Annals of Internal Medicine* 174(3), 401–407.
-DOI [10.7326/M20-5028](https://doi.org/10.7326/M20-5028); PMID 33721534. Affiliations: Erasmus MC Rotterdam;
+DOI [10.7326/M20-5028](https://doi.org/10.7326/M20-5028); PMID 33721534. Authors' full names per the PubMed record
+(checked 23 Dec 2026 after GPT's v2 review caught a wrong first name on the page): Nicholas Binney, Christopher Hyde,
+Patrick M. Bossuyt. Affiliations: Erasmus MC Rotterdam;
 University of Exeter; University of Amsterdam.
 - What I read: the abstract (PubMed). Full text paywalled.
 - Abstract: "Although it is commonly said that the notions of sensitivity and specificity were first defined
@@ -730,6 +732,11 @@ Cambridge University Press. (Chapter 18.)
     them; cite the clinical sources.)
 
 ## Could not verify (do not publish without a further check)
+
+- First names that PubMed gives only as initials (Altman D. G., Bland J. M., Hanley J. A., McNeil B. J.,
+  Ransohoff D. F., Feinstein A. R.; Green, Swets, Bamber; Van Calster B.; Hoffrage's co-authors): the page uses
+  surnames in prose and initials in the references. Verified full names: Anthony J. Alberg, Mariska M. G. Leeflang,
+  Takaya Saito, Marc Rehmsmeier, Nicholas Binney (PubMed records).
 
 - Binney et al. 2021 full text (abstract only): which early-1900s authors first used the terms, and their
   exact account of Yerushalmy's role.
