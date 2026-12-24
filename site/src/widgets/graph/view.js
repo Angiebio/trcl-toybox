@@ -1,5 +1,7 @@
 // view.js · the graph widget's drawing: a calculation as a relay of tiny steps, as an SVG.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (batch 2): a step missing from the blame map shows no number (Toy 2.5's homework covers four steps).
+//   Its siblings: ladder.js (a deep stack's signal, Toys 4.2 and 4.5) and errchart.js (Toy 2.5's valley).
 //
 // Practical: createGraph(svg, opts) draws one graph from graph.js; draw(state) paints numbers.
 //   opts   graph    graph.js steps, in order
@@ -154,7 +156,8 @@ export function createGraph(svg, opts) {
       const N = nodes[n.id];
       const v = run.value[n.id];
       N.val.textContent = fmt(v, Math.abs(v) >= 10 ? 1 : 2);
-      const showB = show.blame && blame && (!revealed || revealed.has(n.id));
+      // a step with no number in the map shows none (Toy 2.5: Siggy did homework on four steps, not all)
+      const showB = show.blame && blame && blame[n.id] != null && (!revealed || revealed.has(n.id));
       N.blame.textContent = showB ? `${blameWord} ${fmtSigned(blame[n.id])}` : "";
       N.g.classList.toggle("picked", picked === n.id);
       N.g.classList.toggle("on-path", onPath.has(n.id));

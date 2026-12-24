@@ -127,3 +127,81 @@ svg.gr[data-shape="narrow"] .note, svg.gr[data-shape="narrow"] .blame { font-siz
 
 html.instructor .gi-head, html.instructor .gi-felt { font-size: 19px; }
 html.instructor .gi-line { font-size: 16px; }
+
+/* =====================================================================================================
+   v0.2 · 23DEC2026 · batch 2 (Toys 2.5, 4.2, 4.5): the homework check, the valley chart, the signal ladder.
+   Everything below uses its own prefix (gc- Toy 2.5's bench, ec- the valley chart, ld- the ladder, fd- and
+   sk- Toys 4.2 and 4.5), so nothing above changes for Toy 2.1.
+   Colours keep the widget's grammar: values purple, slopes and signals green, a nudge orange; digits that
+   cancel go grey, because they carry nothing.
+   ===================================================================================================== */
+
+/* ---------- Toy 2.5: the check panel ---------- */
+.gc-krow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: center; }
+.gc-krow label { font-weight: 650; font-size: 15.5px; color: var(--purple); }
+.gc-krow output { grid-column: 1 / -1; font: 700 14px var(--mono); color: var(--purple); overflow-wrap: anywhere; }
+.gc-krow output span { font-family: var(--sans); font-weight: 600; color: var(--ink-soft); }
+.gc-way span { padding: 6px 10px; font-size: 14px; }
+.gc-out { display: grid; gap: 1px; border-top: 1px dashed var(--hair); padding-top: 6px; }
+.gc-out:empty { display: none; }
+.gc-r { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); gap: 2px 10px; align-items: baseline; }
+.gc-r .k { font: 400 13.5px var(--sans); color: var(--ink); letter-spacing: 0; }
+.gc-r .n { font: 400 14px var(--mono); color: var(--ink-soft); overflow-wrap: anywhere; }
+.gc-r .n b { color: var(--purple); font-weight: 700; }
+.gc-r.gc-meas { border-top: 1px dotted var(--hair); padding-top: 3px; margin-top: 2px; }
+.gc-same { color: rgba(74, 8, 115, 0.38); }
+.gc-agree { color: var(--green-ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--green); }
+.gc-differ { color: var(--orange-lg); font-weight: 700; }
+.gc-verdict { margin-top: 4px; font-size: 15px; color: var(--ink); }
+.gc-verdict b { font-family: var(--mono); color: var(--purple); box-shadow: inset 0 -3px 0 var(--warm); }
+.gc-verdict[data-v="happy"] b { box-shadow: inset 0 -3px 0 var(--green); }
+.gc-say { font-size: 14px; color: var(--ink-soft); line-height: 1.45; }
+.gc-say:empty { display: none; }
+
+/* ---------- the valley chart (errchart.js) ---------- */
+.gc-chartfig { margin: 0 0 4px; }
+.gc-chartbox { width: 100%; }
+svg.ec { display: block; width: 100%; height: auto; background: var(--paper); border: 1px solid var(--hair); }
+svg.ec text { font-family: var(--mono); fill: var(--ink-soft); }
+.ec-bands .b1 { fill: rgba(245, 132, 31, 0.13); }
+.ec-bands .b2 { fill: rgba(245, 132, 31, 0.06); }
+.ec-bands .b3 { fill: rgba(155, 125, 173, 0.08); }
+.ec-bands .b4 { fill: rgba(91, 181, 69, 0.12); }
+.ec-words text { fill: var(--ink); font-weight: 700; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.ec-axis line { stroke: var(--lilac); stroke-width: 1; }
+.ec-cap { font-style: italic; }
+.ec-k { stroke: var(--orange); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.ec-series .ec-path { fill: none; stroke-width: 1.6; opacity: .45; }
+.ec-series.on .ec-path { stroke-width: 3; opacity: 1; }
+.ec-series .ec-dot { opacity: .5; }
+.ec-series.on .ec-dot { opacity: 1; }
+.ec-series.one .ec-path { stroke: var(--orange-lg); stroke-dasharray: 6 4; }
+.ec-series.one .ec-dot { fill: var(--orange-lg); }
+.ec-series.both .ec-path { stroke: var(--purple); }
+.ec-series.both .ec-dot { fill: var(--purple); }
+.ec-dot.now { stroke: #fff; stroke-width: 2; }
+#gc-chart-cap .one { color: var(--orange-lg); font-weight: 700; }
+#gc-chart-cap .both { color: var(--purple); font-weight: 700; }
+
+/* ---------- the homework sheet (a specimen label with grades) ---------- */
+fieldset.gc-sheet { display: grid; gap: 4px; margin: 6px 0 0; min-width: 0; width: 100%; font-family: var(--sans); }
+.gc-sheet legend { font: 400 13px var(--mono); color: var(--purple); padding: 0 6px; }
+.gc-sheet legend b { letter-spacing: .06em; }
+.gc-hw { display: grid; grid-template-columns: 4.6rem 4.8rem minmax(0, 1fr); gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px dashed var(--hair); }
+.gc-hw:last-child { border-bottom: 0; }
+.gc-hw__name { font-size: 15px; text-align: left; }
+.gc-hw__val { font: 700 14px var(--mono); color: var(--green-ink); }
+.gc-hw__v { margin: 0; justify-self: start; }
+.gc-hw__v span { padding: 5px 12px; font-size: 14px; }
+.gc-hint { font-size: 14.5px; color: var(--ink-soft); margin-top: 8px; }
+.gc-goal__list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: auto auto; gap: 2px 14px; font: 400 14px var(--mono); color: var(--ink); }
+.gc-goal__list b { color: var(--green-ink); }
+
+@media (max-width: 560px) {
+  .gc-r { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .gc-r .k { font-size: 13px; color: var(--ink-soft); }
+  .gc-r .n { font-size: 13.5px; margin-bottom: 2px; }
+  .gc-hw { grid-template-columns: 4rem 4.3rem minmax(0, 1fr); gap: 6px; }
+  .gc-hw__v span { padding: 5px 9px; font-size: 13.5px; }
+}
+html.instructor .gc-r .k, html.instructor .gc-r .n { font-size: 18px; }
