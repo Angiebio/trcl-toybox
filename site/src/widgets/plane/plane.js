@@ -1,6 +1,12 @@
 // plane.js · the plane widget: a map of two features where the learner places points and a model
 // learns to split them. Reused by every toy that draws a boundary.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2 (batch 2, Chapter 3): more than two kinds (class 2 is a green triangle); exact region
+//   polygons from model.regions(); maps with no wash at all (model.wash === false, for the
+//   autoencoder); more overlay marks (seg, ring, dot, poly, an optional cls on each); a coloured
+//   boundary (model.edgeClass); unlabeled points (model.unlabeled); a "probe" brush that reads the
+//   map without adding a point; a "grab" event when a drag starts. Everything is opt-in: toys 1.2,
+//   1.3 and 1.8 draw exactly as before (tests/plane.test.js, their play scripts).
 //
 // Practical: markup comes from Plane.astro ([data-plane], the training bar, the summary line).
 // A toy creates one plane and owns the rest of the page:
@@ -11,15 +17,17 @@
 //     model,           // a learner from models.js (its shape is documented there)
 //     hand: false,     // show knobs so the learner can drag the line (straight models only)
 //     marker: true,    // Siggy's face on the point being judged
-//     names: ["not a toy", "a toy"],
+//     names: ["not a toy", "a toy"],   // one name per kind (three for a three-kind map)
 //     onUpdate(evt),   // evt.kind: "points" | "line" | "beat" | "settled" | "play" | "pause" | "reset"
+//                      //   | "grab" (a drag of point evt.index begins) | "probe" (evt.at: the probe brush)
 //   });
 //   plane.draw()                        // repaint from the model and points (call from your render)
 //   plane.points / plane.setPoints(ps)  // the live points (copied in)
 //   plane.model  / plane.setModel(m)
 //   plane.hand = true | false
 //   plane.editable = true | false       // may the learner add, move and erase points right now
-//   plane.brush = "1" | "0" | "erase"   // what a tap on empty map does (add class 1, class 0, erase)
+//   plane.brush = "1" | "0" | "2" | "erase" | "probe"   // what a tap does: add that class, erase,
+//                                       // or just read the map (plane.probe = [x, y], no point added)
 //   plane.speed = "slow" | "medium" | "fast"
 //   plane.step() · plane.play() · plane.pause() · plane.playing
 //
@@ -52,8 +60,8 @@ const pts = (arr) => arr.map((p) => toSvg(p).map((v) => v.toFixed(1)).join(","))
 const lerpLine = (a, b, t) => ({ w: [a.w[0] + (b.w[0] - a.w[0]) * t, a.w[1] + (b.w[1] - a.w[1]) * t], b: a.b + (b.b - a.b) * t });
 const sameLine = (a, b) => a && b && a.w[0] === b.w[0] && a.w[1] === b.w[1] && a.b === b.b;
 
-// The washes: warm where the model says class 1 (toy), lilac where it says class 0.
-const WASH = { 1: [255, 166, 61], 0: [155, 125, 173] };
+// The washes: warm where the model says class 1 (toy), lilac where it says class 0, green for 2.
+const WASH = { 1: [255, 166, 61], 0: [155, 125, 173], 2: [91, 181, 69] };
 const HIT = 20;      // SVG units: how close a tap must be to grab a point or knob
 const KNOB_R = 0.62; // a pinned line's knob rides an arc this far from the origin
 
@@ -95,6 +103,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     drag: null,              // { kind: "point" | "knob", index, moved }
     knobs: null,             // [[x, y], [x, y]] or [[x, y]] (pinned), in data coordinates
     cursor: null,            // keyboard cursor, data coordinates
+    probe: null,             // where the probe brush last read the map, data coordinates
   };
 
   const emit = (kind, extra = {}) => onUpdate({ kind, ...extra });
@@ -102,7 +111,10 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
   // ---------- training ----------
   function beat() {
     const evt = S.model.tick(S.points);
-    if (evt.kind === "nudge" || evt.kind === "check") {
+    if (evt.kind === "nudge-k" || evt.kind === "check-k") {
+      // a judged point with no single line to ghost (the multiclass perceptron)
+      S.judged = { index: evt.index, nudged: evt.kind === "nudge-k" };
+    } else if (evt.kind === "nudge" || evt.kind === "check") {
       S.judged = { index: evt.index, nudged: evt.kind === "nudge" };
       if (evt.kind === "nudge") {
         S.ghost = { w: [...evt.before.w], b: evt.before.b };
@@ -176,6 +188,15 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
   // ---------- drawing ----------
   function drawRegions(line) {
     L.regions.replaceChildren();
+    if (S.model.wash === false) { canvas.hidden = true; return; }
+    if (S.model.regions) {
+      // exact polygons, one per kind's territory (a three-kind softmax, say)
+      canvas.hidden = true;
+      for (const r of S.model.regions()) {
+        if (r.poly.length >= 3) el("polygon", { points: pts(r.poly), class: `wash c${r.c}` }, L.regions);
+      }
+      return;
+    }
     if (line) {
       canvas.hidden = true;
       if (Math.abs(line.w[0]) < 1e-12 && Math.abs(line.w[1]) < 1e-12) {
@@ -208,11 +229,17 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
 
   function drawBoundary(line) {
     L.boundary.replaceChildren();
-    if (line) {
+    if (S.model.wash === false) return;
+    if (S.model.edges) {
+      for (const [a, b] of S.model.edges()) {
+        const [[ax, ay], [bx, by]] = [a, b].map(toSvg);
+        el("line", { x1: ax, y1: ay, x2: bx, y2: by, class: "edge" }, L.boundary);
+      }
+    } else if (line) {
       const seg = clip(line.w, line.b);
       if (seg) {
         const [[ax, ay], [bx, by]] = seg.map(toSvg);
-        el("line", { x1: ax, y1: ay, x2: bx, y2: by, class: "edge" }, L.boundary);
+        el("line", { x1: ax, y1: ay, x2: bx, y2: by, class: `edge${S.model.edgeClass ? " " + S.model.edgeClass : ""}` }, L.boundary);
       }
     } else if (S.model.score) {
       const n = 60;
@@ -237,18 +264,34 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     }
   }
 
+  // Overlay marks, all in data coordinates (an optional `cls` adds CSS classes):
+  //   { kind: "line", w, b, label? }   a whole line across the map (default class "hint")
+  //   { kind: "seg", a, b }            a segment from a to b
+  //   { kind: "ring", at, r }          a circle outline, r in SVG units
+  //   { kind: "dot", at, r }           a filled circle
+  //   { kind: "poly", pts }            a closed outline
   function drawOverlays() {
     L.overlays.replaceChildren();
     if (!S.model.overlays) return;
     for (const o of S.model.overlays()) {
-      if (o.kind !== "line") continue;
-      const seg = clip(o.w, o.b);
-      if (!seg) continue;
-      const [[ax, ay], [bx, by]] = seg.map(toSvg);
-      el("line", { x1: ax, y1: ay, x2: bx, y2: by, class: "hint" }, L.overlays);
-      if (o.label) {
-        const t = el("text", { x: bx + (ax - bx) * 0.08, y: by + (ay - by) * 0.08 - 5, class: "hint-label", "text-anchor": "middle" }, L.overlays);
-        t.textContent = o.label;
+      const cls = (base) => (o.cls ? `${base} ${o.cls}` : base);
+      if (o.kind === "seg") {
+        const [[ax, ay], [bx, by]] = [o.a, o.b].map(toSvg);
+        el("line", { x1: ax, y1: ay, x2: bx, y2: by, class: cls("ov-seg") }, L.overlays);
+      } else if (o.kind === "ring" || o.kind === "dot") {
+        const [x, y] = toSvg(o.at);
+        el("circle", { cx: x, cy: y, r: o.r ?? 6, class: cls(o.kind === "ring" ? "ov-ring" : "ov-dot") }, L.overlays);
+      } else if (o.kind === "poly") {
+        if (o.pts.length >= 2) el("polygon", { points: pts(o.pts), class: cls("ov-poly") }, L.overlays);
+      } else if (o.kind === "line") {
+        const seg = clip(o.w, o.b);
+        if (!seg) continue;
+        const [[ax, ay], [bx, by]] = seg.map(toSvg);
+        el("line", { x1: ax, y1: ay, x2: bx, y2: by, class: cls("hint") }, L.overlays);
+        if (o.label) {
+          const t = el("text", { x: bx + (ax - bx) * 0.08, y: by + (ay - by) * 0.08 - 5, class: cls("hint-label"), "text-anchor": "middle" }, L.overlays);
+          t.textContent = o.label;
+        }
       }
     }
   }
@@ -312,16 +355,20 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
 
   function drawPoints() {
     L.points.replaceChildren();
+    const plain = Boolean(S.model.unlabeled); // no kinds at all (the autoencoder's map)
     S.points.forEach((p, i) => {
       const [x, y] = toSvg(p.x);
-      const wrong = S.showModel && (S.model.predict(p.x) !== p.c || onLine(p));
-      const g = el("g", { class: `pt-g c${p.c}${wrong ? " wrong" : ""}`, "data-i": i, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` }, L.points);
+      const wrong = S.showModel && !plain && (S.model.isWrong ? S.model.isWrong(p) : (S.model.predict(p.x) !== p.c || onLine(p)));
+      const g = el("g", { class: `pt-g c${plain ? "n" : p.c}${wrong ? " wrong" : ""}${p.cls ? " " + p.cls : ""}`, "data-i": i, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` }, L.points);
       if (p.key) {
         // a named thing: its picture in a frame of its class's shape
-        if (p.c === 1) el("circle", { r: 21, class: "frame" }, g);
+        if (plain || p.c === 1) el("circle", { r: 21, class: "frame" }, g);
+        else if (p.c === 2) el("polygon", { points: "0,-25 23,16 -23,16", class: "frame" }, g);
         else el("rect", { x: -20, y: -20, width: 40, height: 40, class: "frame" }, g);
-        el("image", { href: `/art/thing-${p.key}.webp`, x: -16, y: -16, width: 32, height: 32 }, g);
-      } else if (p.c === 1) el("circle", { r: 9, class: "pt pos" }, g);
+        el("image", { href: `/art/thing-${p.key}.webp`, x: -16, y: p.c === 2 && !plain ? -12 : -16, width: 32, height: 32 }, g);
+      } else if (plain) el("circle", { r: 8, class: "pt neu" }, g);
+      else if (p.c === 1) el("circle", { r: 9, class: "pt pos" }, g);
+      else if (p.c === 2) el("polygon", { points: "0,-11 10,7.5 -10,7.5", class: "pt k2" }, g);
       else el("rect", { x: -8, y: -8, width: 16, height: 16, class: "pt neg" }, g);
       if (wrong) el("circle", { r: p.key ? 27 : 15, class: "wrong-ring" }, g);
     });
@@ -349,6 +396,14 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
 
   function drawCursor() {
     L.cursor.replaceChildren();
+    if (S.probe && S.brush === "probe") {
+      const [x, y] = toSvg(S.probe);
+      el("circle", { cx: x, cy: y, r: 9, class: "probe" }, L.cursor);
+      el("line", { x1: x - 16, x2: x - 5, y1: y, y2: y, class: "probe" }, L.cursor);
+      el("line", { x1: x + 5, x2: x + 16, y1: y, y2: y, class: "probe" }, L.cursor);
+      el("line", { x1: x, x2: x, y1: y - 16, y2: y - 5, class: "probe" }, L.cursor);
+      el("line", { x1: x, x2: x, y1: y + 5, y2: y + 16, class: "probe" }, L.cursor);
+    }
     if (!S.cursor || document.activeElement !== svg) return;
     const [x, y] = toSvg(S.cursor);
     el("circle", { cx: x, cy: y, r: 12, class: "kcursor" }, L.cursor);
@@ -374,16 +429,27 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     drawCursor();
     // the screen-reader summary waits while training plays, so it doesn't chatter every beat
     if (summary && !S.playing) {
-      const n1 = S.points.filter((p) => p.c === 1).length;
-      const wrong = S.model.mistakes(S.points);
-      const verdict = !S.showModel ? "" : wrong === 0 ? " Every point is on its own side." : ` ${wrong} on the wrong side.`;
-      summary.textContent = `${S.points.length} points: ${n1} ${names[1]}, ${S.points.length - n1} ${names[0]}.${verdict}`;
+      if (S.model.unlabeled) {
+        summary.textContent = `${S.points.length} points.${S.model.summary ? " " + S.model.summary(S.points) : ""}`;
+      } else {
+        const wrong = S.model.mistakes(S.points);
+        const verdict = !S.showModel ? "" : wrong === 0 ? " Every point is on its own side." : ` ${wrong} on the wrong side.`;
+        if (names.length > 2) {
+          const counts = names.map((nm, k) => `${S.points.filter((p) => p.c === k).length} ${nm}`);
+          summary.textContent = `${S.points.length} points: ${counts.join(", ")}.${verdict}`;
+        } else {
+          const n1 = S.points.filter((p) => p.c === 1).length;
+          summary.textContent = `${S.points.length} points: ${n1} ${names[1]}, ${S.points.length - n1} ${names[0]}.${verdict}`;
+        }
+      }
     }
     // keep animating the flinch even while paused (a Step)
     if (S.anim && !S.playing) requestAnimationFrame(() => emit("frame"));
   }
 
   // ---------- pointer input ----------
+  // the class a tap adds: "1" → 1, "2" → 2, anything else → 0 (as in v0.1)
+  const brushClass = () => (S.brush === "1" ? 1 : S.brush === "2" ? 2 : 0);
   function svgPoint(e) {
     const m = svg.getScreenCTM();
     if (!m) return [0, 0];
@@ -438,6 +504,12 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     const k = S.hand && S.knobs ? nearestKnob(s) : -1;
     if (k >= 0) {
       S.drag = { kind: "knob", index: k, moved: false };
+    } else if (S.brush === "probe") {
+      // the probe reads the map: no point is added, and it works even when the map is locked
+      if (at[0] < -0.03 || at[0] > 1.03 || at[1] < -0.03 || at[1] > 1.03) return;
+      S.probe = clampPt(at);
+      S.drag = { kind: "probe", moved: true };
+      emit("probe", { at: S.probe });
     } else {
       if (!S.editable) return;
       const i = nearestPoint(s);
@@ -448,9 +520,9 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
         emit("points", { change: "remove" });
         return;
       }
-      if (i >= 0) S.drag = { kind: "point", index: i, moved: false };
+      if (i >= 0) { S.drag = { kind: "point", index: i, moved: false }; emit("grab", { index: i }); }
       else if (S.brush !== "erase" && at[0] >= -0.03 && at[0] <= 1.03 && at[1] >= -0.03 && at[1] <= 1.03) {
-        S.points.push({ x: clampPt(at), c: S.brush === "1" ? 1 : 0, mine: true });
+        S.points.push({ x: clampPt(at), c: brushClass(), mine: true });
         S.drag = { kind: "point", index: S.points.length - 1, moved: true };
         S.model.onPoints?.(S.points);
         emit("points", { change: "add" });
@@ -462,7 +534,10 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
   svg.addEventListener("pointermove", (e) => {
     if (!S.drag) return;
     const at = fromSvg(svgPoint(e));
-    if (S.drag.kind === "point") {
+    if (S.drag.kind === "probe") {
+      S.probe = clampPt(at);
+      emit("probe", { at: S.probe });
+    } else if (S.drag.kind === "point") {
       const p = S.points[S.drag.index];
       if (!p) return;
       p.x = clampPt(at);
@@ -482,6 +557,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     S.drag = null;
     svg.releasePointerCapture?.(e.pointerId);
     if (d.kind === "knob" && d.moved) emit("line", { by: "hand", done: true });
+    else if (d.kind === "probe") emit("probe", { at: S.probe, done: true });
     else emit("points", { change: "drop" });
   };
   svg.addEventListener("pointerup", endDrag);
@@ -499,12 +575,15 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
       e.preventDefault(); emit("frame"); return;
     }
     const nearCursor = () => nearestPoint(toSvg(c), HIT * 1.5);
+    if (S.brush === "probe" && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault(); S.probe = clampPt(c); emit("probe", { at: S.probe, done: true }); return;
+    }
     if (!S.editable && ["Enter", " ", "Delete", "Backspace"].includes(e.key)) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       const i = nearCursor();
       if (S.brush === "erase") { if (i >= 0) { S.points.splice(i, 1); S.model.onPoints?.(S.points); emit("points", { change: "remove" }); } return; }
-      S.points.push({ x: clampPt(c), c: S.brush === "1" ? 1 : 0, mine: true });
+      S.points.push({ x: clampPt(c), c: brushClass(), mine: true });
       S.model.onPoints?.(S.points);
       emit("points", { change: "add" });
       return;
@@ -580,6 +659,8 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     set speed(v) { if (S.model.speeds[v]) { S.speed = v; syncBar(); } },
     get playing() { return S.playing; },
     get judged() { return S.judged; },
+    get probe() { return S.probe; },
+    set probe(v) { S.probe = v ? clampPt(v) : null; },
     step, play, pause, draw,
     /** Forget the faint "before" line and Siggy's marker (after a preset, say). */
     clearMarks() { S.ghost = null; S.anim = null; S.judged = null; },

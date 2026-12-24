@@ -1,5 +1,7 @@
 // geometry.js · where the plane widget's map sits in its SVG, shared by Plane.astro and plane.js.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2: clipPoly (any convex polygon cut by a half-plane, for the softmax's exact territories),
+//   hull and insideHull (the rubber band around a kind, and whether a point sits inside it).
 //
 // Practical: the map's data live in [0,1]²; the plot is a square BOX.size wide inside a
 // BOX.view-wide viewBox (BOX.extra more at the bottom for the axis words). Up is up: y is flipped.
@@ -74,4 +76,53 @@ export function contour(field, n) {
     }
   }
   return segs;
+}
+
+/**
+ * Keep the part of a convex polygon where w·x + b ≥ 0 (Sutherland–Hodgman against one edge).
+ * halfPlane() above is this, applied to the whole map.
+ */
+export function clipPoly(poly, w, b) {
+  const f = (p) => w[0] * p[0] + w[1] * p[1] + b;
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length];
+    const fp = f(p), fq = f(q);
+    if (fp >= 0) out.push(p);
+    if ((fp >= 0) !== (fq >= 0)) {
+      const t = fp / (fp - fq);
+      out.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+    }
+  }
+  return out;
+}
+
+/** The convex hull of some points (Andrew's monotone chain), counter-clockwise, no repeats. */
+export function hull(xs) {
+  const p = [...xs].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [], upper = [];
+  for (const q of p) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop();
+    lower.push(q);
+  }
+  for (const q of [...p].reverse()) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop();
+    upper.push(q);
+  }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+}
+
+/**
+ * Is x strictly inside the convex hull `h` (counter-clockwise, at least 3 corners)? On the rubber
+ * band itself counts as outside, so "inside" is never a rounding accident.
+ */
+export function insideHull(h, x, eps = 1e-9) {
+  if (h.length < 3) return false;
+  for (let i = 0; i < h.length; i++) {
+    const a = h[i], b = h[(i + 1) % h.length];
+    if ((b[0] - a[0]) * (x[1] - a[1]) - (b[1] - a[1]) * (x[0] - a[0]) <= eps) return false;
+  }
+  return true;
 }

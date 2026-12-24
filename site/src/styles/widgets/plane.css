@@ -1,5 +1,7 @@
 /* src/styles/widgets/plane.css · the plane widget: a two-feature map on the bench.
-   v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+   v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+   v0.2 (Chapter 3, at the end of this file): a third kind (green triangles), unlabeled points,
+   the four teachers' lines, the SVM's street, tug halos, the autoencoder's rebuilds, the probe.
 
    Practical: imported by every page that uses src/widgets/plane/ (Plane.astro). The map is an SVG
    (viewBox 400 × 410, the plot a 348-unit square at 44, 30: geometry.js) over a small canvas that
@@ -141,4 +143,74 @@ html.instructor .train-bar .btn { font-size: 19px; padding: 10px 18px; }
 html.instructor .pl-axes text { font-size: 15px; }
 @media (prefers-reduced-motion: reduce) {
   .plane-svg * { transition: none !important; }
+}
+
+/* ---------- v0.2: Chapter 3 ---------- */
+/* a third kind: green triangles, a green wash */
+.pt.k2 { fill: var(--green); stroke: var(--night); stroke-width: 1.5; }
+.pt-g.c2 .frame { stroke: var(--green-ink); }
+.wash.c2 { fill: rgba(91, 181, 69, 0.2); }
+.sw.k2 { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 12px solid var(--green); background: none; }
+/* unlabeled points (the autoencoder's map): neutral ink dots */
+.pt.neu { fill: var(--paper); stroke: var(--purple); stroke-width: 2.5; }
+.pt-g.cn .frame { stroke: var(--purple); }
+.sw.neu { background: var(--paper); border: 2.5px solid var(--purple); border-radius: 50%; }
+.pt-g.mine-odd .frame, .pt-g.mine-odd .pt { stroke: var(--orange-lg); }
+
+/* Toy 3.1's four teachers: colour AND dash, so the lines part even without colour */
+.t-perceptron { --t: var(--purple); --dash: none; }
+.t-squares { --t: var(--orange-lg); --dash: 11 6; }
+.t-svm { --t: var(--green-ink); --dash: none; }
+.t-logistic { --t: #8a6406; --dash: 2 4 9 4; }
+.hint.teacher { stroke: var(--t); stroke-dasharray: var(--dash); stroke-width: 2.25; opacity: .9; }
+.hint-label.teacher { fill: var(--t); font-size: 12.5px; }
+.edge.t-perceptron, .edge.t-squares, .edge.t-svm, .edge.t-logistic { stroke: var(--t); stroke-dasharray: var(--dash); }
+.edge.t-squares, .edge.t-logistic { stroke-linecap: butt; }
+.hint.street { stroke: var(--green-ink); stroke-dasharray: 1.5 5; stroke-linecap: round; stroke-width: 2.25; opacity: .9; }
+/* a tug halo: as big as the point's pull on the focused teacher's line */
+.ov-dot.tug { fill: var(--t); opacity: .2; }
+.ov-dot.tug.pull { opacity: .28; stroke: var(--t); stroke-width: 2; stroke-dasharray: 3 3; }
+/* the key's line samples */
+.sw-line { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--t); margin-right: 4px; vertical-align: 3px; }
+.sw-line.t-squares { border-top-style: dashed; }
+.sw-line.t-logistic { border-top-style: dotted; }
+.sw-line.street { --t: var(--green-ink); border-top: 3px dotted var(--green-ink); }
+.sw-halo { display: inline-block; width: 13px; height: 13px; border-radius: 50%; background: rgba(74, 8, 115, 0.22); margin-right: 4px; vertical-align: -1px; }
+
+/* Toy 3.3's squeeze: the line every rebuild lands on, and each point's gap to its rebuild */
+.hint.squeeze { stroke: var(--purple); stroke-dasharray: none; stroke-width: 3; opacity: 1; }
+.hint.pca { stroke: var(--green-ink); stroke-dasharray: 8 6; stroke-width: 2.25; opacity: .95; }
+.hint-label.pca { fill: var(--green-ink); }
+.ov-seg.rebuild-gap { stroke: var(--orange-lg); stroke-width: 2; opacity: .85; }
+.ov-dot.rebuild { fill: #fff; stroke: var(--orange-lg); stroke-width: 2; }
+.ov-ring.odd { fill: none; stroke: var(--orange-lg); stroke-width: 3; }
+.sw-gap { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--orange-lg); margin-right: 2px; vertical-align: 3px; }
+.sw-rebuild { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--orange-lg); background: #fff; margin-right: 4px; vertical-align: -1px; }
+
+/* Toy 3.2's probe: reads the map where you tap, adds nothing */
+.probe { fill: none; stroke: var(--night); stroke-width: 2.25; }
+.plane-svg.probing { cursor: cell; }
+/* a share bar row (Toy 3.2's read-out, the same idea as Toy 1.5's bars) */
+.shares { display: grid; gap: 6px; margin-top: 6px; }
+.share { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 4.2em; gap: 8px; align-items: center; font-size: 15px; }
+.share .bar { height: 14px; background: var(--lilac-pale); border: 1px solid var(--hair); position: relative; }
+.share .bar i { position: absolute; inset: 0 auto 0 0; background: var(--k); }
+.share output { font: 700 15px var(--mono); color: var(--purple); text-align: right; }
+.share.k0 { --k: var(--purple); }
+.share.k1 { --k: var(--orange); }
+.share.k2 { --k: var(--green); }
+
+/* a small comparison table beside the map (Toy 3.1: each teacher's mistakes and how far it moved) */
+.tally { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 4px; }
+.tally th, .tally td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--hair); }
+.tally th { font: 700 12px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--purple); border-bottom: 2px solid var(--purple); }
+.tally td.n { font: 700 15px var(--mono); color: var(--purple); text-align: right; white-space: nowrap; }
+.tally th.n { text-align: right; }
+.tally tr.focus td { background: var(--lilac-pale); }
+.tally .nm { display: flex; align-items: center; gap: 6px; }
+.teacher-pick .acts span { padding: 6px 10px; }
+@media (max-width: 560px) {
+  .tally { font-size: 14px; }
+  .tally td.n { font-size: 14px; }
+  .share { grid-template-columns: 6.4em minmax(0, 1fr) 3.8em; font-size: 14px; }
 }
