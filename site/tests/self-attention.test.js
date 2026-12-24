@@ -107,6 +107,25 @@ describe("the tour's words, at their presets", () => {
     }
     expect(f.startJobs).toEqual([]);
   });
+  it("step 2's note: with the meaning dial at −1, each word looks most at the word least like it", () => {
+    const ws = SENTENCES[0].words;
+    const rows = run("a", { dials: [{ ...START_DIALS, meaning: -1 }], places: false, scaled: true }).heads[0].rows;
+    rows.forEach((r, t) => {
+      const dots = ws.map((w) => MEANING[w][0] * MEANING[ws[t]][0] + MEANING[w][1] * MEANING[ws[t]][1]);
+      expect(r.shares.indexOf(Math.max(...r.shares))).toBe(dots.indexOf(Math.min(...dots)));
+    });
+    expect(STEPS.find((s) => s.id === "recipe").note).toMatch(/least like it/);
+  });
+  it("step 5's flip: with places (meaning 0, place 4), 'chased' gives 'mouse' a different share in each sentence", () => {
+    const d = { dials: [{ meaning: 0, place: 4, turn: 0 }], places: true, scaled: true };
+    const a = run("a", d).heads[0].rows[1].shares[3]; // chased is word 2, mouse word 4
+    const b = run("b", d).heads[0].rows[2].shares[1]; // chased is word 3, mouse word 2
+    expect(shown([a, 1 - a])[0]).toBeCloseTo(0.03, 2);
+    expect(shown([b, 1 - b])[0]).toBeCloseTo(0.21, 2);
+  });
+  it("the steps run: everyone, recipe, √d, flip, places, heads (√d before places, so places lead into the challenge)", () => {
+    expect(STEPS.map((s) => s.id)).toEqual(["all", "recipe", "sqrt", "flip", "places", "heads"]);
+  });
   it("step 2: turning the meaning dial to −1 changes every row at once", () => {
     const a = run("a", { dials: [START_DIALS], places: false, scaled: true }).heads[0].rows;
     const b = run("a", { dials: [{ ...START_DIALS, meaning: -1 }], places: false, scaled: true }).heads[0].rows;

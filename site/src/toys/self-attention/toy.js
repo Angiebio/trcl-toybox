@@ -16,6 +16,7 @@ import { createTour } from "../../lib/tour.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { queryRecipe, clockHand, wordNumbers } from "./heads.js";
 import { SENTENCES, DIALS, TURN_WORDS, JOBS, DIMS, START_DRAW, meaningsOf, run, jobsNow, spread } from "./world.js";
+import { softmax } from "../../widgets/bars/softmax.js";
 
 const KEY = "trcl-toys:self-attention";
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -72,7 +73,7 @@ function render() {
   const out = run(state.sentence, opts());
 
   // the grids, and the picked word's row on the sentence chips
-  out.heads.forEach((h, k) => grids[k].draw({ words: ws, rows: h.rows.map((r) => r.shares), picked: pi, rowLabels: k === 0, title: twoHeads() > 1 ? `Head ${k + 1}` : "" }));
+  out.heads.forEach((h, k) => grids[k].draw({ words: ws, rows: h.rows.map((r) => r.shares), picked: pi, rowLabels: true, title: twoHeads() > 1 ? `Head ${k + 1}` : "" }));
   need("#sa-grid2").hidden = twoHeads() < 2;
   sentence.draw({ words: ws, shares: out.heads[0].rows[pi].shares, looker: pi, picked: pi });
   need("#sa-row-name").textContent = `\u201c${ws[pi]}\u201d`;
@@ -102,6 +103,9 @@ function render() {
     }
   });
   need("#places").checked = state.places;
+  // place and turn do nothing until words have places: say so, rather than leave dead sliders
+  $$("[data-needs-places]").forEach((el) => { el.dataset.inactive = String(!state.places); });
+  need("#places-note").hidden = state.places;
   need("#scaled").checked = state.scaled;
   $$('input[name="sentence"]').forEach((i) => { i.checked = i.value === state.sentence; });
 
@@ -113,10 +117,10 @@ function render() {
     ["head 1 query", vec(h1.Q[pi])],
     ["its key", vec(h1.K[pi])],
     ["its value (meaning)", vec(h1.V[pi])],
-    ["head 1 hands it", vec(h1.rows[pi].mix)],
+    ["head 1's blend of values", vec(h1.rows[pi].mix)],
   ];
   if (twoHeads() > 1) {
-    rows.push(["head 2 query", vec(out.heads[1].Q[pi])], ["head 2 hands it", vec(out.heads[1].rows[pi].mix)], ["joined, both heads", vec(out.joined[pi])]);
+    rows.push(["head 2 query", vec(out.heads[1].Q[pi])], ["head 2's blend of values", vec(out.heads[1].rows[pi].mix)], ["both blends, joined", vec(out.joined[pi])]);
   }
   need("#sa-qkv").replaceChildren(...rows.map(([a, b]) => { const tr = document.createElement("tr"); tr.innerHTML = `<th scope="row">${a}</th><td>${b}</td>`; return tr; }));
   const R = queryRecipe(state.heads[0]);
@@ -143,7 +147,9 @@ function render() {
   need("#sq-root").textContent = f2(Math.sqrt(d));
   // Near 1 the computer stores the top share as exactly 1; softmax itself never gets there.
   need("#sq-top").textContent = sp.shares[sp.top] >= 0.9995 ? "1.000 when rounded (softmax never quite reaches 1)" : sp.shares[sp.top].toFixed(3);
-  need("#sq-slope").textContent = sp.slope < 0.0001 ? "under 0.0001 (almost nothing)" : sp.slope.toFixed(4);
+  // the real change for a small nudge (GPT's review: p(1 − p) is a rate, not a change)
+  const nudged = softmax(sp.scores.map((s, i) => (i === sp.top ? s + 0.01 : s)))[sp.top] - sp.shares[sp.top];
+  need("#sq-slope").textContent = nudged < 0.000001 ? "less than 0.000001 (almost nothing)" : nudged < 0.001 ? nudged.toPrecision(2) : nudged.toFixed(4);
 
   // the jobs
   const now = jobsNow(opts());
@@ -180,6 +186,10 @@ function card({ mode, step }) {
   if (state.event && said[state.event]) {
     const done = state.found.size === JOBS.length;
     return { face: "amazed", say: `${said[state.event]} ${done ? "That's all three!" : `${state.found.size} of ${JOBS.length}.`}` };
+  }
+  if (mode !== "free" && step.id === "all") {
+    const ws = words(), pi = ws.indexOf(state.picked), r = run(state.sentence, opts()).heads[0].rows[pi], p = printShares(r.shares);
+    return { note: `So \u201c${state.picked}\u201d blends ${ws.map((w, i) => `${p[i]} of ${w === state.picked ? "its own value" : `\u201c${w}\u201d's`}`).join(", ")}: that blend, ${vec(r.mix)}, is what it carries away.` };
   }
   if (mode !== "free" && step.id === "flip") {
     const ws = words(), pi = ws.indexOf(state.picked);

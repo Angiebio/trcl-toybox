@@ -38,22 +38,26 @@ with sync_playwright() as p:
     for i in range(6):
         titles.append(pg.inner_text("#tour-title"))
         if i == 0:
-            print("step 1 chased row:", row(pg), "| picked:", pg.inner_text("#sa-row-name"))
+            print("step 1 chased row:", row(pg), "| picked:", pg.inner_text("#sa-row-name"), "| note:", pg.inner_text("#tour-note"))
             pg.click("#sa-sentence [data-word-i='0']"); pg.wait_for_timeout(50)
             print("  tap Siggy ->", pg.inner_text("#sa-row-name"), "|", pg.inner_text("#sa-qkv").replace("\n", " ")[:90])
         if i == 1:
             setv(pg, "#h1-meaning", -1)
             print("step 2 meaning -1, chased row:", row(pg))
-        if i == 2:
+        if i == 3:
             before = row(pg)
             pg.check('input[name="sentence"][value="b"]'); pg.wait_for_timeout(60)
-            print("step 3 chased, a:", before, "| b:", row(pg), "| note:", pg.inner_text("#tour-note"))
-        if i == 3:
-            pg.check("#places"); head(pg, 1, 0, 4, 0)
-            print("step 4 places on, own place:", [row(pg, r=r) for r in range(4)], "| clocks:", pg.locator(".sa-clock").count())
+            print("step 4 chased, a:", before, "| b:", row(pg), "| note:", pg.inner_text("#tour-note"))
         if i == 4:
+            print("step 5 before places: place row inactive:", pg.get_attribute('[data-needs-places]', "data-inactive"), "| note shown:", pg.is_visible("#places-note"))
+            pg.check("#places"); head(pg, 1, 0, 4, 0)
+            print("  places on, own place:", [row(pg, r=r) for r in range(4)], "| clocks:", pg.locator(".sa-clock").count())
+            setv(pg, "#h1-turn", -1); print("  turn back one tick:", [row(pg, r=r) for r in range(4)])
+            setv(pg, "#h1-turn", 0); pg.check('input[name="sentence"][value="b"]'); pg.wait_for_timeout(40)
+            print("  flipped, chased:", row(pg), "| note:", pg.inner_text("#tour-note")[:60])
+        if i == 2:
             setv(pg, "#sq-dim", 4)
-            print("step 5 d=512 raw: top", pg.inner_text("#sq-top"), "| slope", pg.inner_text("#sq-slope"), "| rms", pg.inner_text("#sq-rms"), "vs", pg.inner_text("#sq-root"))
+            print("step 3 d=512 raw: top", pg.inner_text("#sq-top"), "| slope", pg.inner_text("#sq-slope"), "| rms", pg.inner_text("#sq-rms"), "vs", pg.inner_text("#sq-root"))
             pg.check("#sq-scaled"); pg.wait_for_timeout(40)
             print("  divided: top", pg.inner_text("#sq-top"), "| slope", pg.inner_text("#sq-slope"), "| rms", pg.inner_text("#sq-rms"))
             pg.click("#sq-new"); pg.wait_for_timeout(40); print("  new draw no.", pg.inner_text("#sq-draw-no"), "top", pg.inner_text("#sq-top"))

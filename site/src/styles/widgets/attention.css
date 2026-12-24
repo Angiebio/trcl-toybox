@@ -152,6 +152,7 @@ html.instructor .att-compass-box { width: min(100%, 560px); }
 .sa-goal-grids svg { width: 56px; height: 56px; }
 .sa-goal-grids .on { fill: var(--purple); }
 .sa-goal-grids .off { fill: var(--lilac-pale); }
+.sa-goal-grids .skip { fill: var(--lilac); } /* a first (or last) word has no neighbour that way; it looks mostly at itself */
 @media (max-width: 960px) {
   .sa-stage { display: block; padding: 6px 6px 6px; }
   .sa-row-k { margin-bottom: 2px; font-size: 12.5px; }
@@ -175,3 +176,12 @@ html.instructor .att-compass-box { width: min(100%, 560px); }
 /* the goal card: a small picture beside the words */
 .goal-with-pic { display: flex; align-items: center; gap: 10px; }
 .goal-with-pic img { width: 56px; height: 56px; flex: none; }
+
+/* place and turn before places are on: dimmed, with a note saying why (GPT's review) */
+.row[data-inactive="true"] input { opacity: 0.4; } /* the slider dims; its label keeps full contrast */
+.sa-inactive-note[hidden] { display: none; }
+.sa-inactive-note { font-size: 14px; color: var(--ink-soft); margin: 0 0 4px; }
+@media (max-width: 560px) {
+  /* side by side on a phone, head 2 keeps its row labels for screen readers only */
+  .sa-grid + .sa-grid tbody th, .sa-grid + .sa-grid .att-heat__corner { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
