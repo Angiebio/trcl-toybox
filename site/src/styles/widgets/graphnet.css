@@ -1,0 +1,128 @@
+/* styles/widgets/graphnet.css · the graphnet widget (a friendship map), and Toys 10.1 and 10.2 on it
+   v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+
+   Practical: the widget part (.gn*) is generic: a paper box, friendships as purple lines, members
+   as cat heads or dots with a number inside, a fill that rises with the number (or a signed tint),
+   an orange ring for "within reach", a small tag for friendships away, and an orange focus ring for
+   the keyboard. Numbers inside members are dark with a white halo, so they read over any fill.
+   Below the widget: Toy 10.1's stage and panels (mp-*), then Toy 10.2's (gc-*).
+
+   Philosophical: purple ink for what a member holds, warm orange for what has reached it. The
+   colors are never the only clue: rings, tags and printed numbers say the same thing in words. */
+
+/* ---------- the widget ---------- */
+.gn { position: relative; width: 100%; }
+.gn__svg { display: block; width: 100%; height: auto; overflow: visible; background: var(--paper); border: 1px solid var(--hair); -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.gn-edge { stroke: rgba(74, 8, 115, 0.42); stroke-width: 2.2; stroke-linecap: round; }
+.gn-edge.is-new { stroke: var(--green-ink); stroke-width: 3; stroke-dasharray: 6 4; }
+.gn-node { cursor: pointer; outline: none; }
+.gn-hit { fill: transparent; }
+.gn-bg { fill: #fff; }
+.gn-level { fill: rgba(74, 8, 115, 0.36); transition: y .3s ease, height .3s ease; }
+.gn-tint { fill: transparent; transition: opacity .25s; }
+.gn-tint.side-a { fill: var(--purple); }
+.gn-tint.side-b { fill: var(--orange); }
+.gn-line { fill: none; stroke: var(--purple); stroke-width: 1.6; }
+.gn-ring { fill: none; stroke: var(--orange); stroke-width: 2.6; opacity: 0; transition: opacity .25s; }
+.gn-node.is-ringed .gn-ring { opacity: 1; }
+.gn-focus { fill: none; stroke: var(--orange-lg); stroke-width: 3; stroke-dasharray: 5 3; opacity: 0; }
+.gn-node:focus-visible .gn-focus { opacity: 1; }
+.gn-node.is-picked .gn-line { stroke: var(--night); stroke-width: 3; }
+.gn-node.is-selected .gn-line { stroke: var(--orange-lg); stroke-width: 3.6; stroke-dasharray: 4 3; }
+.gn-node.is-source .gn-line { stroke: var(--green-ink); stroke-width: 3.4; }
+.gn-node.is-dashed .gn-line { stroke-dasharray: 3 3; }
+.gn-num { font: 700 10.5px var(--mono); fill: var(--night); paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.gn-num.on-pill { stroke: none; }
+.gn-numbg { fill: #fff; stroke: rgba(74, 8, 115, 0.25); stroke-width: 0.8; }
+.gn-name { font: 700 12.5px var(--sans); fill: var(--purple); paint-order: stroke; stroke: var(--paper); stroke-width: 3.5px; stroke-linejoin: round; }
+.gn-name.is-picked { text-decoration: underline; }
+.gn-badge circle { fill: #fff; stroke: var(--purple); stroke-width: 1.3; }
+.gn-badge text { font: 700 10.5px var(--mono); fill: var(--purple); }
+.gn-msg { fill: var(--orange); stroke: #fff; stroke-width: 1; }
+.gn__labels, .gn__edges, .gn__pulse { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .gn * { transition: none !important; } }
+
+/* a legend's little markers */
+.gn-key { display: inline-flex; align-items: center; gap: 5px; }
+.gn-key svg { width: 18px; height: 18px; flex: none; }
+.gn-key .k-fill { fill: rgba(74, 8, 115, 0.36); stroke: var(--purple); stroke-width: 1.4; }
+.gn-key .k-ring { fill: none; stroke: var(--orange); stroke-width: 2.4; }
+.gn-key .k-dot { fill: #fff; stroke: var(--purple); stroke-width: 1.4; }
+.gn-key .k-tag { fill: #fff; stroke: var(--purple); stroke-width: 1.3; }
+.gn-key .k-src { fill: #fff; stroke: var(--green-ink); stroke-width: 3; }
+.gn-key text { font: 700 10px var(--mono); fill: var(--purple); }
+
+/* ---------- Toy 10.1: the stage ---------- */
+.mp-stage { padding: 14px 14px 12px; }
+.mp-map { max-width: 560px; margin: 0 auto; }
+.mp-read { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-top: 8px; font: 400 14px var(--mono); color: var(--ink); }
+.mp-read b { color: var(--purple); font-size: 15px; }
+.mp-transport { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
+.mp-transport .btn { padding: 9px 14px; font-size: 15px; }
+.mp-transport .link-btn { font-size: 14.5px; margin-left: 4px; }
+.mp-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font: 400 12.5px var(--mono); color: var(--ink); border-top: 1px dashed var(--hair); padding-top: 8px; }
+.mp-legend [hidden] { display: none; }
+.mp-tracker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.mp-tracker .k { font-weight: 700; color: var(--purple); margin-right: 4px; }
+.mp-tracker[hidden] { display: none; }
+.mp-badge { position: relative; display: inline-block; font: 700 13px var(--mono); color: var(--purple); border: 1.5px solid var(--purple); background: #fff; padding: 4px 22px 4px 8px; }
+.mp-badge small { font-weight: 400; color: var(--ink-soft); }
+.mp-badge i { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--ink-soft); }
+.mp-badge[data-now="true"] { background: var(--lilac-pale); }
+.mp-badge[data-found="true"] { border-color: var(--green-lg); color: var(--green-ink); }
+.mp-badge[data-found="true"] i { border-color: var(--green-lg); background: var(--green-lg); }
+#mp-job-count, #gc-job-count { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
+
+/* ---------- Toy 10.1: the panels ---------- */
+.mp-p { font-size: 15.5px; line-height: 1.5; margin-top: 8px; color: var(--ink); }
+.mp-p b { color: var(--purple); }
+.mp-sum { font: 400 15px/1.5 var(--mono); color: var(--night); background: #fff; border: 1px solid var(--hair); padding: 6px 10px; margin-top: 4px; overflow-wrap: anywhere; }
+.mp-table { border-collapse: collapse; margin-top: 8px; width: 100%; max-width: 420px; font-size: 15px; }
+.mp-table th, .mp-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--hair); }
+.mp-table thead th { font: 700 12px var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--purple); border-bottom: 2px solid var(--purple); }
+.mp-table tbody th { font-weight: 650; color: var(--purple); }
+.mp-table td { font-family: var(--mono); color: var(--purple); }
+.mp-btns { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 10px; }
+.mp-btns .btn { padding: 8px 14px; font-size: 14.5px; }
+.mp-switch { margin-top: 8px; font-weight: 650; color: var(--purple); }
+.mp-switch input { width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px; accent-color: var(--purple); }
+.mp-spread { width: 100%; max-width: 320px; height: auto; background: var(--paper); border: 1px solid var(--hair); margin-top: 6px; display: block; }
+.mp-spread .axis { stroke: var(--lilac); stroke-width: 1; }
+.mp-spread .curve { fill: none; stroke: var(--purple); stroke-width: 2.4; stroke-linejoin: round; }
+.mp-words { margin: 6px 0 0; padding-left: 1.2em; font-size: 15px; }
+.mp-words li + li { margin-top: 2px; }
+details.mp-more { margin-top: 8px; }
+details.mp-more summary { cursor: pointer; font-weight: 700; color: var(--purple); }
+
+/* the goal card's little pictures */
+.mp-goal-svgs { display: flex; gap: 8px; margin-top: 6px; align-items: flex-end; }
+.mp-goal-svgs figure { margin: 0; text-align: center; }
+.mp-goal-svgs svg { width: 74px; height: auto; display: block; }
+.mp-goal-svgs figcaption { font: 400 11.5px var(--mono); color: var(--ink-soft); }
+.mp-goal-svgs line { stroke: rgba(74, 8, 115, 0.5); stroke-width: 2; }
+.mp-goal-svgs .new { stroke: var(--green-ink); stroke-dasharray: 4 3; stroke-width: 2.4; fill: none; }
+.mp-goal-svgs circle { fill: #fff; stroke: var(--purple); stroke-width: 1.5; }
+.mp-goal-svgs circle.on { fill: rgba(74, 8, 115, 0.45); }
+.mp-goal-svgs circle.ring { fill: none; stroke: var(--orange); stroke-width: 2; }
+
+@media (max-width: 960px) {
+  .mp-stage { display: block; padding: 6px 8px; }
+  .mp-map { width: min(100%, 52vh); }
+  .mp-read { margin-top: 4px; font-size: 13px; justify-content: center; }
+  .mp-transport { margin-top: 4px; gap: 6px; justify-content: center; }
+  .mp-transport .btn { padding: 7px 10px; font-size: 14px; }
+  .mp-legend, .mp-stage figcaption { display: none; }
+  .mp-tracker { margin-top: 6px; padding-top: 4px; }
+}
+@media (max-width: 560px) {
+  .mp-transport { flex-wrap: nowrap; gap: 4px; }
+  .mp-transport .btn { padding: 6px 8px; font-size: 13.5px; white-space: nowrap; }
+  .mp-transport .link-btn { font-size: 13px; white-space: nowrap; }
+  .mp-badge { font-size: 12px; padding: 3px 20px 3px 6px; }
+  .mp-badge small { display: none; }
+  .mp-wide { display: none; }
+}
+html.instructor .mp-map { max-width: 760px; }
+
+/* the challenge rows: a numbered square where other toys put a picture */
+.mp-n { width: 44px; height: 44px; display: grid; place-items: center; font: 900 20px var(--mono); color: var(--purple); border: 1.5px solid var(--purple); background: #fff; }

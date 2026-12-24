@@ -1,0 +1,53 @@
+// widgets/graphnet/format.js · numbers as the graph toys print them.
+// v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+//
+// Practical: inside a member there's room for four characters, so small() keeps a value short
+// without ever printing a non-zero value as 0 ("<.01" instead). num() is the panels' two decimals,
+// with the same rule. percents() turns shares that add up to 1 into whole percents that add up to
+// exactly 100 (largest remainder), and marks a share too small to show as "a trace" rather than 0.
+// big() names huge numbers the way a person says them ("2.3 million").
+//
+// Philosophical: the batch-1 reviewers caught a 0.99 that should have been 1.00 and a 0.00 that
+// wasn't zero. A number on screen is a small promise; these keep it.
+
+const minus = (v) => (v < 0 ? "\u2212" : "");
+
+/** At most four characters: 100, 25.0, 4.60, 0.46, <.01 (never "0" unless it is 0). */
+export function small(v) {
+  if (v === 0) return "0";
+  const a = Math.abs(v), m = minus(v);
+  if (a < 0.01) return `${m}<.01`;
+  if (a >= 99.95) return `${m}${Math.round(a)}`;
+  if (a >= 9.995) return `${m}${a.toFixed(1)}`;   // 9.995 would round up to a five-character 10.00
+  return `${m}${a.toFixed(2)}`;
+}
+
+/** Two decimals; a non-zero value under 0.005 prints with two significant figures instead. */
+export function num(v, d = 2) {
+  if (v === 0) return (0).toFixed(d);
+  const a = Math.abs(v);
+  if (a < 0.5 * 10 ** -d) return `${minus(v)}${a.toPrecision(2)}`;
+  return `${minus(v)}${a.toFixed(d)}`;
+}
+
+/** Shares (adding up to 1) as whole percents adding up to exactly 100. A positive share that
+ *  rounds to 0 prints "a trace", so it can't pass for nothing. */
+export function percents(shares) {
+  const total = shares.reduce((a, b) => a + b, 0);
+  if (Math.abs(total - 1) > 1e-9) throw new Error(`format.js: shares must add up to 1 (got ${total})`);
+  const raw = shares.map((s) => s * 100);
+  const units = raw.map((r) => Math.floor(r + 1e-9));
+  const left = 100 - units.reduce((a, b) => a + b, 0);
+  // the biggest leftovers first; ties go to the earlier member, so the same shares always print the same
+  const order = raw.map((r, i) => [r - units[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (let k = 0; k < left; k++) units[order[k][1]]++;
+  return units.map((u, i) => (u === 0 && shares[i] > 0 ? "a trace" : `${u}%`));
+}
+
+/** Big numbers in words: 1,234 · 56.7 thousand · 2.3 million · 4.1 billion. */
+export function big(v) {
+  const a = Math.abs(v), m = minus(v);
+  for (const [n, word] of [[1e12, "trillion"], [1e9, "billion"], [1e6, "million"]]) if (a >= n) return `${m}${(a / n).toPrecision(3)} ${word}`;
+  if (a >= 1e4) return `${m}${(a / 1e3).toPrecision(3)} thousand`;
+  return num(v);
+}
