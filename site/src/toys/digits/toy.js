@@ -1,5 +1,9 @@
 // toy.js · the bench for "Draw a Digit": a pad in, a reader's ten shares out.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (outside reviews): a digit is always picked (the first without a tick), so the first
+//   drawing can already earn one; the pad says what to draw; its 4-by-4 lines show only when
+//   they're the blocks really counted; switching sizing re-judges your drawing; pinning
+//   mistakes is for the challenge and free play, not for the tour's deliberate edits.
 //
 // Practical: the pad (widgets/pixels/pad.js) holds the drawing; every change runs eye.js (size,
 // centre, squint to 64 counts) and reader.js (the network), the same two files the page shows,
@@ -21,7 +25,8 @@ import { read } from "./reader.js";
 import weights from "./reader-weights.json";
 import { see, PEN, ERASER } from "./eye.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
-import { DIGITS, MISREADS, MISTAKES_GOAL, examplesOf, newProgress, judge, pin, ownDrawing, solvedCount } from "./world.js";
+import { DIGITS, MISREADS, MISTAKES_GOAL, MIN_INK, examplesOf, newProgress, judge, pin, ownDrawing, solvedCount, nextUnsolved } from "./world.js";
+import { inkTotal } from "../../widgets/pixels/grid.js";
 
 const KEY = "trcl-toys:digits";
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -35,7 +40,7 @@ const share = (x) => (x >= 0.995 ? ">99%" : x < 0.005 ? "<1%" : `${Math.round(x 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const state = {
-  target: null,       // the digit the learner is aiming for (null until they pick one)
+  target: 0,          // the digit the learner is aiming for: always one, the first without a tick
   fit: true,          // size and centre the drawing before the reader looks
   shown: null,        // { kind: "example" | "misread", item } when a stranger's digit is on the pad
   misread: -1,        // which misread was shown last
@@ -85,13 +90,25 @@ function render() {
   paintGrid(eyeMini, eye, { max: 16, cell: 12 });
   paintGrid(eyeBig, eye, { max: 16, cell: 30, numbers: true });
   paintGrid(sizedView, sized, { cell: 8, major: 4 });
-  pad.box(show.includes("fit") && state.fit && !pad.base && !blank ? bbox(pad.grid) : null);
+  // The pad's 4-by-4 lines are drawn only when they're the blocks the reader really counts:
+  // sizing off, or a stranger's digit (already sized) on the pad. Otherwise the tidied copy in
+  // Fig. 1 is what's counted, and the dashed box marks the part of the pad that gets stretched.
+  const direct = !state.fit || Boolean(pad.base);
+  pad.major = direct ? 4 : 0;
+  pad.box((show.includes("eye") || show.includes("fit")) && !direct && !blank ? bbox(pad.grid) : null);
+  need("#pad-hint").hidden = !blank;
+  need("#hint-digit").textContent = String(state.target);
   need("#fit").checked = state.fit;
   need("#fit-state").textContent = pad.base
     ? "A stranger's digit was already sized by NIST's programs, so it goes straight to the reader."
     : state.fit
-      ? "On: your drawing is redrawn with a standard pen, stretched to fill a 20-by-32 box, and centered."
-      : "Off: the reader gets your drawing exactly as it sits on the pad.";
+      ? "On: your strokes are redrawn with the same pen at one standard height, stretched to fill a box 32 squares tall and up to 20 wide (a thin digit like a 1 isn't widened more than twice as much as it's lengthened), centered, and their lines thinned or thickened to match the forms."
+      : "Off: the reader counts the pad's own 4-by-4 blocks, the darker lines, exactly as your drawing sits.";
+  need("#eye-from").textContent = pad.base
+    ? "Left: a stranger's digit, as NIST's programs tidied it; nothing more is done to it."
+    : state.fit
+      ? "Left: the tidied copy of your drawing, which is what gets counted, with its 4-by-4 blocks marked."
+      : "Left: your drawing exactly as it sits on the pad, with its 4-by-4 blocks marked.";
   $$("[data-tool]").forEach((el) => { el.checked = el.value === pad.mode; });
 
   // the reading, in words (the text a screen reader hears) and as bars
@@ -104,8 +121,12 @@ function render() {
     const it = state.shown.item;
     const yours = state.shown.changed ? ", with your changes" : "";
     note = `A real ${it.digit} by someone it never met${yours}${r.guess === it.digit ? "." : ". It reads it wrong."}`;
-  } else if (r && t !== null) {
-    note = r.guess === t ? `That's your ${t}.` : `You picked ${t}.`;
+  } else if (r && own) {
+    note = state.result === "solved" && r.guess === t ? `Tick! That's your ${t}.`
+      : r.guess === t ? `That's your ${t}.`
+      : `Drawing a ${t}? It reads ${r.guess}.`;
+  } else if (r && pad.strokes.some((s) => !s.erase) && inkTotal(pad.grid) < MIN_INK) {
+    note = "Keep going: too little ink to count yet.";
   }
   need("#guess-note").textContent = note;
   if (r) bars.update(r.shares, { target: t ?? undefined }); else bars.clear();
@@ -127,7 +148,7 @@ function render() {
     const d = +b.dataset.pick;
     b.setAttribute("aria-pressed", String(d === t));
     b.dataset.solved = String(p.solved[d]);
-    b.setAttribute("aria-label", `${d}${p.solved[d] ? ", read right" : ""}${d === t ? ", your digit now" : ""}`);
+    b.setAttribute("aria-label", `${d}${p.solved[d] ? ", read right" : ""}${d === t ? ", the digit to draw now" : ""}`);
   });
   const n = solvedCount(p);
   need("#goal-count").textContent = `${n} of 10`;
@@ -147,10 +168,11 @@ function render() {
 
   // after a stroke: the next step to offer
   const pinBtn = need("#pin"), nextBtn = need("#next-digit");
-  const canPin = Boolean(r && own && t !== null && r.guess !== t);
+  const playing = tour.mode === "free" || tour.step.id === "challenge";
+  const canPin = Boolean(playing && r && own && r.guess !== t);
   pinBtn.hidden = !canPin;
   if (canPin) pinBtn.textContent = `Pin this mistake: your ${t} read as ${r.guess}`;
-  nextBtn.hidden = !(r && own && t !== null && r.guess === t && p.solved[t] && !all);
+  nextBtn.hidden = !(r && own && r.guess === t && p.solved[t] && !all);
 
   // the mistakes found
   need("#mistake-count").textContent = `${Math.min(p.mistakes.length, MISTAKES_GOAL)} of ${MISTAKES_GOAL}`;
@@ -186,17 +208,22 @@ function onPad(e) {
   if (e.type === "clear") state.shown = null;
   if ((e.type === "start" || e.type === "draw") && state.shown) state.shown.changed = true;
   if (e.type === "end" || e.type === "draw") {
-    const blank = isBlank(pad.grid);
-    const r = blank ? null : read(see(pad, state.fit).counts);
-    state.result = r ? judge(state.progress, pad, state.target, r.guess) : null;
-    if (r && ownDrawing(pad) && state.target !== null) state.last[state.target] = { guess: r.guess, share: r.shares[r.guess] };
-    if (state.result === "solved") saveProgress();
-    if (r) need("#announce").textContent = `The reader reads it as ${r.guess}, a ${share(r.shares[r.guess])} share.${state.result === "solved" ? ` Your ${state.target} is ticked.` : ""}`;
+    judgeNow();
   } else if (e.type === "clear") {
     state.result = null;
     need("#announce").textContent = "The pad is clear.";
   }
   tour.draw();
+}
+
+// Judge the learner's drawing as it stands: after a stroke, or after the sizing switch changes
+// what the reader sees of the same drawing (it's still their drawing, so a tick is fair).
+function judgeNow() {
+  const r = isBlank(pad.grid) ? null : read(see(pad, state.fit).counts);
+  state.result = r ? judge(state.progress, pad, state.target, r.guess) : null;
+  if (r && ownDrawing(pad)) state.last[state.target] = { guess: r.guess, share: r.shares[r.guess] };
+  if (state.result === "solved") saveProgress();
+  if (r) need("#announce").textContent = `The reader reads it as ${r.guess}, a ${share(r.shares[r.guess])} share.${state.result === "solved" ? ` Your ${state.target} is ticked.` : ""}`;
 }
 
 // ---------- a tour step's presets ----------
@@ -211,7 +238,7 @@ function apply(step) {
     pad.load(item.grid);
   }
   if (set.fit !== undefined) state.fit = set.fit;
-  if (set.target !== undefined) state.target = set.target;
+  if (set.target !== undefined) state.target = set.target === "next" ? nextUnsolved(state.progress) : set.target;
   state.result = null;
   quiet = false;
 }
@@ -220,7 +247,7 @@ function apply(step) {
 $$("[data-tool]").forEach((el) => el.addEventListener("change", () => { pad.mode = el.value; tour.draw(); }));
 need("#undo").addEventListener("click", () => pad.undo());
 need("#clear").addEventListener("click", () => pad.clear());
-need("#fit").addEventListener("change", (e) => { state.fit = e.target.checked; state.result = null; tour.draw(); });
+need("#fit").addEventListener("change", (e) => { state.fit = e.target.checked; judgeNow(); tour.draw(); });
 $$("[data-pick]").forEach((b) => b.addEventListener("click", () => { state.target = +b.dataset.pick; state.result = null; tour.draw(); }));
 $$("[data-example]").forEach((b) => b.addEventListener("click", () => {
   const list = examplesOf(+b.dataset.example);
@@ -249,8 +276,7 @@ need("#pin").addEventListener("click", () => {
 });
 need("#next-digit").addEventListener("click", () => {
   const p = state.progress;
-  const next = DIGITS.map((k) => (state.target + 1 + k) % 10).find((d) => !p.solved[d]);
-  state.target = next ?? state.target;
+  state.target = nextUnsolved(p, state.target);
   pad.clear();
   need("#pad").focus({ preventScroll: true });
 });
@@ -266,4 +292,5 @@ const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
 const saved = tour.load();
 if (Array.isArray(saved.digits) && saved.digits.length === 10) state.progress.solved = saved.digits.map(Boolean);
 if (Array.isArray(saved.mistakes)) state.progress.mistakes = saved.mistakes.filter((m) => Number.isInteger(m?.drawn) && Number.isInteger(m?.read));
+state.target = nextUnsolved(state.progress);
 tour.start();

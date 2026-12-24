@@ -56,4 +56,13 @@ export function pin(progress, pad, target, guess) {
 }
 
 export const solvedCount = (progress) => progress.solved.filter(Boolean).length;
+
+/** The next digit without a tick, counting on from `after` (wrapping round), or `after` if all ten are done. */
+export function nextUnsolved(progress, after = -1) {
+  for (let k = 1; k <= 10; k++) {
+    const d = (((after + k) % 10) + 10) % 10;
+    if (!progress.solved[d]) return d;
+  }
+  return after < 0 ? 0 : after;
+}
 export const pct = (right, n) => Math.round((1000 * right) / n) / 10; // one decimal place

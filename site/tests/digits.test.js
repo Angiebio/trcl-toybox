@@ -1,5 +1,5 @@
 // tests/digits.test.js · the reader and every promise the "Draw a Digit" page makes.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson (v0.2: each step's digit matches its task; the quiet neuron's two bounds; nextUnsolved)
 // Practical: the browser's forward pass against Python's answers on held-out digits; the eye
 // against UCI's own counts; the challenge rules (no tour preset ever earns a tick); and each
 // number or claim on the page ("about 97 in 100", "nearly all read as 5", "the quiet neuron").
@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { read, softmax } from "../src/toys/digits/reader.js";
 import { see, PEN, ERASER } from "../src/toys/digits/eye.js";
 import { STEPS, SHOW_ALL } from "../src/toys/digits/steps.js";
-import { DIGITS, EXAMPLES, MISREADS, FACTS, MIN_INK, examplesOf, ownDrawing, judge, pin, newProgress, solvedCount, pct } from "../src/toys/digits/world.js";
+import { DIGITS, EXAMPLES, MISREADS, FACTS, MIN_INK, examplesOf, ownDrawing, judge, pin, newProgress, solvedCount, nextUnsolved, pct } from "../src/toys/digits/world.js";
 import { digitsGuide } from "../src/toys/digits/guide.js";
 import { agentsMd } from "../src/lib/agents.js";
 import weights from "../src/toys/digits/reader-weights.json";
@@ -57,10 +57,22 @@ describe("the reader (reader.js)", () => {
     expect(() => read([1, 2, 3])).toThrow(/64/);
   });
   it("has exactly one quiet neuron that no drawing can light (the science section's claim)", () => {
+    // Inputs are counts / 16, so each is in [0, 1]. The largest total any input can give a neuron
+    // is its bias plus its positive pulls (full ink there, none where pulls are negative).
     const [h] = weights.layers;
     const best = h.W.map((w, j) => h.b[j] + w.reduce((s, x) => s + Math.max(0, x), 0));
     const quiet = best.flatMap((b, j) => (b < 0 ? [j] : []));
-    expect(quiet).toEqual([7]); // the last square in the top row of Fig. 3
+    expect(quiet).toEqual([7]); // the last tile in the top row of Fig. 2
+    // the page's simpler bound: 64 pulls, none bigger than max|w|, can't make up the bias
+    const maxPull = Math.max(...h.W[7].map(Math.abs));
+    expect(64 * maxPull).toBeLessThan(-h.b[7]);
+    // and the exact best case really is the best: no random input in [0, 1] beats it
+    let seed = 3;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let t = 0; t < 2000; t++) {
+      const x = Array.from({ length: 64 }, rnd);
+      expect(h.b[7] + h.W[7].reduce((s, w, i) => s + w * x[i], 0)).toBeLessThanOrEqual(best[7] + 1e-12);
+    }
     for (const c of heldout.cases) expect(read(c.counts).hidden[7]).toBe(0);
   });
 });
@@ -169,14 +181,25 @@ describe("the challenge (world.js)", () => {
     expect(pin(p, padOf([], examplesOf(7)[0].grid), 7, 1)).toBe(false);
     expect(p.mistakes).toEqual([{ drawn: 7, read: 1 }]);
   });
+  it("nextUnsolved picks the first digit without a tick, counting on and wrapping round", () => {
+    const p = newProgress();
+    expect(nextUnsolved(p)).toBe(0);
+    p.solved[0] = p.solved[1] = true;
+    expect(nextUnsolved(p)).toBe(2);
+    expect(nextUnsolved(p, 5)).toBe(6);
+    p.solved[6] = p.solved[7] = p.solved[8] = p.solved[9] = true;
+    expect(nextUnsolved(p, 5)).toBe(2);
+    p.solved.fill(true);
+    expect(nextUnsolved(p, 4)).toBe(4);
+  });
   it("no tour step's presets can earn a tick, whatever digit is picked", () => {
     let pad = padOf([]);
-    let target = null;
+    let target = 0;
     for (const st of STEPS) {
       const set = st.set || {};
       if (set.clear) pad = padOf([]);
       if (set.example) { const e = examplesOf(set.example[0])[set.example[1]]; pad = { grid: e.grid, strokes: [], base: e.grid }; }
-      if (set.target !== undefined) target = set.target;
+      if (set.target !== undefined) target = set.target === "next" ? nextUnsolved(newProgress()) : set.target;
       expect(ownDrawing(pad), st.id).toBe(false);
       for (const t of [target, ...DIGITS]) expect(judge(newProgress(), pad, t, read(see(pad).counts).guess), st.id).toBe(null);
     }
@@ -192,9 +215,19 @@ describe("the tour and the page's words", () => {
       for (const g of st.show) expect(SHOW_ALL).toContain(g);
       if (st.focus) expect(st.show, st.id).toContain(st.focus);
       for (const k of Object.keys(st.set || {})) expect(["clear", "example", "fit", "target"]).toContain(k);
+      if (st.set?.target !== undefined) expect(st.set.target === "next" || DIGITS.includes(st.set.target), st.id).toBe(true);
       if (st.set?.example) expect(examplesOf(st.set.example[0])[st.set.example[1]]).toBeTruthy();
     }
     expect(STEPS.at(-1).id).toBe("challenge");
+  });
+  it("the first move is the goal's first step, and each step's picked digit is the one its task asks for", () => {
+    expect(STEPS[0].set.target).toBe(0);
+    expect(STEPS[0].task).toMatch(/Draw a big 0/);
+    for (const st of STEPS) {
+      const t = st.set?.target;
+      if (Number.isInteger(t)) expect(st.task, st.id).toMatch(new RegExp(`\\b(a|big|small) ${t}\\b`));
+    }
+    expect(STEPS.at(-1).set.target).toBe("next");
   });
   it("Siggy's numbers match the reader: 30 writers, about 97 of every 100 strangers' digits", () => {
     const st = STEPS.find((s) => s.id === "strangers");

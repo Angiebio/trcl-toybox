@@ -8,14 +8,15 @@
 //   pad.base          the picture loaded underneath the strokes (pad.load), or null
 //   pad.mode          "pen" or "eraser"
 //   pad.clear() · pad.undo() · pad.load(grid) · pad.drawStrokes(strokes) · pad.box(b | null)
+//   pad.major         heavier grid lines every n cells (0 for none)
 //   onInput({ type })  "start", "move" (at most once a frame), "end", "clear", "undo", "load", "draw"
 // Pointer events cover fingers, mice and pens alike; the canvas needs `touch-action: none` (in
 // pixels.css) so drawing doesn't scroll the page on a phone. The keyboard path: Tab to the pad,
 // arrow keys move a cursor square (Shift moves four), Space or Enter puts the pen down or lifts
 // it, Escape lifts it. Give the canvas an accessible name and point aria-describedby at those
 // instructions on the page.
-// The pad draws heavier lines every `major` cells; for Toy 1.9 that's the 4 × 4 blocks the
-// reader counts, so the learner can see the coarse grid hiding inside the fine one.
+// The pad draws heavier lines every `major` cells (pad.major = n changes it, 0 hides them); Toy
+// 1.9 shows the 4 × 4 blocks only when those are the blocks the reader really counts.
 //
 // Philosophical: drawing is the most human input a toy can ask for, so the pad tries hard to
 // stay out of the way: no lag, no gaps in a quick stroke, an undo, and a way in for someone who
@@ -34,7 +35,7 @@ export function createPad(canvas, {
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error("pad.js: createPad needs a <canvas>");
   const grid = createGrid(cols, rows);
   const strokes = [];
-  let base = null, mode = "pen", active = null, inkBox = null;
+  let base = null, mode = "pen", active = null, inkBox = null, majorEvery = major;
   const cursor = { c: Math.floor(cols / 2), r: Math.floor(rows / 2), down: false, shown: false };
   if (!canvas.hasAttribute("tabindex")) canvas.tabIndex = 0;
 
@@ -89,7 +90,7 @@ export function createPad(canvas, {
     }
     ctx.lineWidth = Math.max(1, Math.round(dpr));
     for (let i = 1; i < Math.max(cols, rows); i++) {
-      const strong = major && i % major === 0;
+      const strong = majorEvery && i % majorEvery === 0;
       ctx.strokeStyle = strong ? "rgba(74,8,115,0.30)" : "rgba(155,125,173,0.16)";
       if (i < cols) { ctx.beginPath(); ctx.moveTo(X(i) + 0.5, 0); ctx.lineTo(X(i) + 0.5, H); ctx.stroke(); }
       if (i < rows) { ctx.beginPath(); ctx.moveTo(0, Y(i) + 0.5); ctx.lineTo(W, Y(i) + 0.5); ctx.stroke(); }
@@ -190,6 +191,8 @@ export function createPad(canvas, {
       mode = m;
     },
     get drawing() { return Boolean(active || cursor.down); },
+    get major() { return majorEvery; },
+    set major(n) { if (n !== majorEvery) { majorEvery = n; schedule(); } },
     clear() { strokes.length = 0; base = null; lift(); rebuild(); schedule(); onInput({ type: "clear" }); },
     undo() {
       if (!strokes.length) return false;

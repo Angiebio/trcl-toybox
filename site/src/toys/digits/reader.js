@@ -29,7 +29,8 @@ export function read(counts, net = weights) {
   // a weighted sum of every square, plus a bias, then ReLU.
   const h = hidden.W.map((w, j) => relu(dot(w, x) + hidden.b[j]));
 
-  // One score per digit: a weighted sum of the 32 hidden answers.
+  // One score per digit: a weighted sum of the 32 hidden
+  // answers, plus that digit's own bias.
   const scores = out.W.map((w, k) => dot(w, h) + out.b[k]);
 
   const shares = softmax(scores);

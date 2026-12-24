@@ -1,5 +1,5 @@
 # tests/e2e/play_digits.py · play Toy 1.9 end to end in Chromium, drawing digits the way a learner would.
-# v0.1 · 23DEC2026 · Flame Johnson
+# v0.2 · 23DEC2026 · Flame Johnson (v0.2: the first move earns a tick; the pad's hint; sizing re-judges; no pinning mid-tour)
 # Run: pnpm build, serve dist/ (python -m http.server 4404 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_digits.py [base-url]
 # It draws with the mouse from tests/fixtures/digit-strokes.json, draws with a finger through
@@ -49,11 +49,15 @@ with sync_playwright() as p:
 
     pg.click("#reset"); pg.wait_for_timeout(150)
     check(pg.is_hidden('[data-group="eye"]') and pg.is_hidden('[data-group="shares"]'), "step 1 shows only the pad")
-    draw(pg, "3")
-    check(guess(pg) == "3", f"step 1: a drawn 3 reads as {guess(pg)}")
+    check(pg.is_visible("#pad-hint") and pg.inner_text("#pad-hint").replace("\n", " ") == "Draw a 0 here", f"the pad says what to draw: {pg.inner_text('#pad-hint')!r}")
+    check(pg.get_attribute('[data-pick="0"]', "aria-pressed") == "true", "step 1 picks 0, the goal's first digit")
+    draw(pg, "0")
+    check(guess(pg) == "0" and pg.is_hidden("#pad-hint"), f"step 1: a drawn 0 reads as {guess(pg)}, and the hint steps aside")
+    check(pg.inner_text("#goal-count") == "1 of 10" and pg.inner_text("#guess-note").startswith("Tick!"), f"the first drawing earns the first tick: {pg.inner_text('#goal-count')}, {pg.inner_text('#guess-note')}")
     pg.click("#tour-next"); pg.wait_for_timeout(100)
     check(pg.is_visible('[data-group="eye"]') and pg.is_visible(".dg-mini"), "step 2 shows what it sees")
-    check(pg.inner_text("#guess") == "3", "step 2 keeps the drawing")
+    check(pg.inner_text("#guess") == "0", "step 2 keeps the drawing")
+    check("tidied copy" in pg.inner_text("#eye-from"), f"Fig. 1 says the tidied copy is what's counted: {pg.inner_text('#eye-from')}")
     pg.click("#tour-next"); pg.wait_for_timeout(100)
     check(guess(pg) == "?", "step 3 clears the pad")
     draw(pg, "3"); g1 = guess(pg)
@@ -62,10 +66,13 @@ with sync_playwright() as p:
     check(g1 == "3" and guess(pg) == "8", f"step 3: a 3 ({g1}) becomes an 8 ({guess(pg)}) when its left side is closed")
     tops = pg.eval_on_selector_all(".px-bars li[data-top='true']", "els => els.map(e => e.dataset.k)")
     check(tops == ["8"], f"the orange bar is the 8 ({tops})")
+    check(pg.is_hidden("#pin") and "Drawing a 3?" in pg.inner_text("#guess-note"), f"no pinning a deliberate 8 mid-tour: {pg.inner_text('#guess-note')}")
 
+    ticks = pg.inner_text("#goal-count")
     pg.click("#tour-next"); pg.wait_for_timeout(150)
     check(guess(pg) == "7" and "never met" in pg.inner_text("#guess-note"), f"step 4 puts a stranger's 7 on the pad: {pg.inner_text('#guess-note')}")
-    check(pg.inner_text("#goal-count") == "0 of 10", "a stranger's digit earns no tick")
+    pg.click('[data-pick="7"]'); pg.wait_for_timeout(80)
+    check(pg.inner_text("#goal-count") == ticks and pg.get_attribute('[data-pick="7"]', "data-solved") == "false", f"a stranger's 7 earns no tick ({ticks})")
     pg.click("#misread"); pg.wait_for_timeout(120)
     check("reads it wrong" in pg.inner_text("#guess-note"), f"one it gets wrong: {pg.inner_text('#guess-note')}")
     pg.click('[data-example="0"]'); pg.wait_for_timeout(100)
@@ -73,10 +80,13 @@ with sync_playwright() as p:
 
     pg.click("#tour-next"); pg.wait_for_timeout(150)
     check(not pg.is_checked("#fit"), "step 5 turns sizing off")
+    check("as it sits" in pg.inner_text("#eye-from") and "darker lines" in pg.inner_text("#fit-state"), "with sizing off, the pad's own blocks are what's counted")
+    before = pg.inner_text("#goal-count")
     draw(pg, "4", k=0.5, dx=-7, dy=-7); off = guess(pg)
     pg.click("#fit"); pg.wait_for_timeout(120); on = guess(pg)
     check(off != "4" and on == "4", f"a small 4 in a corner: {off} with sizing off, {on} with it on")
-    check("20-by-32" in pg.inner_text("#fit-state"), "the sizing caption says what it does")
+    check(pg.inner_text("#goal-count") != before, f"switching sizing back on re-judges your own 4: {before} -> {pg.inner_text('#goal-count')}")
+    check("20 wide" in pg.inner_text("#fit-state"), "the sizing caption says what it does")
 
     pg.click("#tour-next"); pg.wait_for_timeout(150)
     draw(pg, "0")
@@ -85,7 +95,8 @@ with sync_playwright() as p:
     check("hidden neurons are lit" in lit and quiet == "false", f"step 6: {lit} The quiet neuron is dark: {quiet == 'false'}")
 
     pg.click("#tour-next"); pg.wait_for_timeout(150)
-    check(pg.inner_text("#tour-title") == "Your turn" and pg.get_attribute('[data-pick="0"]', "aria-pressed") == "true", "the challenge step picks 0")
+    picked = pg.eval_on_selector_all('[data-pick][aria-pressed="true"]', "els => els.map(e => e.dataset.pick)")
+    check(pg.inner_text("#tour-title") == "Your turn" and picked == ["1"], f"the challenge step picks the first digit without a tick ({picked})")
     print("challenge")
     for d in range(10):
         pg.click(f'[data-pick="{d}"]'); pg.click("#clear"); pg.wait_for_timeout(60)

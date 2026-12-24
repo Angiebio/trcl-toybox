@@ -1,5 +1,5 @@
 /* toybox.therealcat.ai · src/styles/widgets/pixels.css
-   v0.1 · 23DEC2026 · Flame Johnson
+   v0.2 · 23DEC2026 · Flame Johnson (v0.2: the pad's hint, Fig. 1's pair, the tracker's label)
 
    Practical: two layers. The first (.px-*) is the pixel widget itself, for every toy that draws:
    the pad, a painted grid view, the score bars. The second (.dg-*) is Toy 1.9's bench around it.
@@ -26,14 +26,16 @@
 .dg-goal { max-width: 360px; }
 .dg-goal-pics { display: grid; grid-template-columns: repeat(5, 44px); gap: 8px 10px; margin-top: 8px; }
 .dg-goal-pics figure { margin: 0; text-align: center; }
-.dg-goal-pics svg { width: 44px; height: 44px; display: block; background: var(--paper); border: 1px solid var(--hair); }
+.dg-goal-pics svg { width: 44px; height: 44px; display: block; }
 .dg-goal-pics path { fill: var(--purple); }
 .dg-goal-pics figcaption { font: 700 12px var(--mono); color: var(--ink-soft); margin-top: 2px; }
 .dg-goal-note { margin-top: 6px; font: 400 13px/1.45 var(--mono); color: var(--ink-soft); }
 
 /* ---------- Toy 1.9: the stage (pad, what it reads, tools, tracker) ---------- */
 .dg-stage { display: grid; grid-template-columns: minmax(0, 1fr) 150px; grid-template-areas: "pad side" "tools tools" "foot foot"; gap: 14px 16px; align-items: start; }
-.dg-padwrap { grid-area: pad; width: 100%; max-width: 440px; aspect-ratio: 1; justify-self: center; }
+.dg-padwrap { grid-area: pad; position: relative; width: 100%; max-width: 440px; aspect-ratio: 1; justify-self: center; }
+.dg-hint { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; margin: 0; pointer-events: none; font: 700 clamp(17px, 2.2vw, 24px) var(--mono); color: var(--ink-soft); text-align: center; }
+.dg-hint b { display: block; font: 900 clamp(64px, 9vw, 120px)/1 var(--sans); color: rgba(74, 8, 115, 0.14); letter-spacing: -0.03em; }
 .dg-side { grid-area: side; display: grid; gap: 10px; align-content: start; }
 .dg-mini { display: grid; gap: 4px; }
 .dg-mini canvas { width: 100%; max-width: 132px; image-rendering: pixelated; }
@@ -62,8 +64,12 @@
 
 /* ---------- Toy 1.9: the panel ---------- */
 .dg-fig figcaption span { font: inherit; color: inherit; }
-.dg-eye-big { max-width: 260px; }
-.dg-sized canvas { max-width: 220px; image-rendering: pixelated; }
+.dg-eyepair { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dg-eyepair canvas { width: min(210px, calc(50% - 22px)); }
+.dg-arrow { font: 700 22px var(--sans); color: var(--ink-soft); }
+.dg-sized { image-rendering: pixelated; }
+.dg-fit-state { font-size: 15px; line-height: 1.5; max-width: 34rem; }
+.short-label { display: none; }
 .dg-bars { margin-top: 6px; max-width: 460px; }
 .dg-ex-lead { font-size: 15px; margin-top: 2px; }
 .dg-ex { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
@@ -103,8 +109,11 @@
   .dg-tools { gap: 6px; }
   .dg-acts span, .btn.dg-btn { padding: 5px 10px; font-size: 14px; }
   .dg-foot { padding-top: 6px; gap: 4px; }
-  .dg-pickrow { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-  .dg-pickrow > .k { display: none; }
+  .dg-pickrow { gap: 6px; }
+  .dg-pickrow > .k { font-size: 12.5px; }
+  .wide-label { display: none; }
+  .short-label { display: inline; }
+  .dg-pickrow { grid-template-columns: auto minmax(0, 1fr) auto; }
   .dg-chip { height: 30px; font-size: 14px; }
   .dg-goal { max-width: none; }
 }
