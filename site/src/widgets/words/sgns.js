@@ -65,7 +65,9 @@ export function draw(table, rand) {
 // step downhill on their total log loss (as in logistic regression)
 // aims the real pair's score toward 1 and each random pair's toward
 // 0, all at once; a pull and a push can fight, so now and then one
-// score moves the wrong way. Returns how far word w's arrow moved.
+// score moves the wrong way. As in the original word2vec code, each
+// company arrow moves as it's visited and word w's arrow moves once,
+// at the end. Returns how far word w's arrow moved.
 export function nudge(m, w, c, randoms, rate) {
   const me = m.word[w];
   const move = [0, 0];
@@ -84,8 +86,9 @@ export function nudge(m, w, c, randoms, rate) {
   return move;
 }
 
-// One pass: every pair once, in a shuffled order, each with k
-// random words (a draw that hits the real neighbour is skipped).
+// One pass: every pair once, in a shuffled order, each with up to
+// k random words: a draw that hits the real neighbour is skipped,
+// and a draw can even be another word that really is a neighbour.
 export function pass(m, list, { k, rate, table, rand }) {
   for (const i of shuffle(list.length, rand)) {
     const [w, c] = list[i];

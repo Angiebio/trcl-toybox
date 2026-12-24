@@ -98,7 +98,6 @@
 .w2v-mylines li { font: 400 14.5px var(--mono); color: var(--night); background: #fff; border: 1px solid var(--hair); padding: 4px 8px; display: flex; justify-content: space-between; gap: 8px; }
 .w2v-mylines .link-btn { font-size: 13.5px; }
 .w2v-diary { margin: 6px 0 0; padding-left: 3em; max-height: 220px; overflow-y: auto; font: 400 14px/1.6 var(--mono); color: var(--night); border: 1px solid var(--hair); background: #fff; }
-.w2v-diary li span + span { margin-left: 0.5em; }
 .w2v-diary .little { color: rgba(74, 8, 115, 0.6); }
 .w2v-diary li[data-lit="true"] { background: var(--lilac-pale); font-weight: 700; }
 .w2v-diary--mine { max-height: none; margin-top: 4px; border-top: 0; }

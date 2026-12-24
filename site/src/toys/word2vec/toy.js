@@ -212,7 +212,7 @@ function render({ quiet = false } = {}) {
   const solved = state.found.size === JOBS.length;
   need("#job-count").textContent = `${state.found.size} of ${JOBS.length}`;
   need("#job-status").textContent = solved
-    ? "All three. Same word, three meanings, and the only thing you changed was its company."
+    ? "All three. Same word, three places on the map, and the only thing you changed was its company."
     : `${state.found.size} of ${JOBS.length} jobs done so far.`;
   need("[data-bench]").dataset.solved = String(solved);
   if (solved && !tour.load().solved) tour.save({ solved: true, found: [...state.found] });
@@ -221,9 +221,9 @@ function render({ quiet = false } = {}) {
 // What Siggy says beyond the step's words.
 function card({ mode, step }) {
   const said = {
-    meal: "Blorp is a meal word now! Nobody told the map it's food. It just keeps meal company.",
-    play: "Blorp is a play word! Same word, new company, new neighbours.",
-    nap: "Blorp is a nap word. Cozy.",
+    meal: "Blorp sits with the meal words now! Nobody told the map what blorp is. It just keeps meal company.",
+    play: "Blorp sits with the play words! Same word, new company, new neighbours.",
+    nap: "Blorp sits with the nap words. Cozy.",
   };
   if (state.event && said[state.event]) {
     const done = state.found.size === JOBS.length;

@@ -1,7 +1,12 @@
 ---
 // word2vec.astro · Toy 3.5, "Words Near Words": word2vec's skip-gram with negative sampling, trained
 // on Siggy's diary, with two numbers per word so every word can sit on a map.
-// v0.1 · 24DEC2026 · Flame Johnson (attention builder; fact desk: research/toy-3.5-12.1-12.2-facts.md)
+// v0.2 · 24DEC2026 · Flame Johnson (attention builder; fact desk: research/toy-3.5-12.1-12.2-facts.md)
+//   v0.2 (reviews/word2vec-v1/, GPT and Gemini, Flame's verdicts): "company", not "meaning", in the
+//   goal and challenge; the company arrows are part of the model; the score is diary pair versus
+//   random draw; neighbours either way round; the update order and the random draws said exactly;
+//   the diary's construction disclosed; Levy and Goldberg's assumptions; no promised 1.000s; the
+//   challenge's buttons under Siggy's card; diary words carry real spaces (screen readers).
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the words widget (src/widgets/words/).
 // toy.js wires the bench; this file lays it out. Every number the copy states (how many words find
@@ -42,7 +47,7 @@ const before = mini(0), after = mini(200);
 const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
 ---
 <ToyShell slug="word2vec"
-  together="Playing together? One of you writes blorp's lines and guesses where it'll land; the other presses Play."
+  together="Playing together? One of you picks blorp's next line; the other predicts where it will land, and why. Press Play, then swap."
   goal={GOAL}
   lead="Underneath is word2vec, a 2013 way of turning each word into a list of numbers, learned only from which words keep it company. Here every word gets two numbers, so it can sit on a map you can watch."
   description="A free toy about word2vec (skip-gram with negative sampling): train a map of the words in a kitten's diary, watch words that keep the same company drift together, and give a made-up word a meaning by the company it keeps.">
@@ -84,7 +89,7 @@ const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
             {JOBS.map((j) => <span class="w2v-badge" data-job-key={j.key} data-found="false" role="img" aria-label={`${j.name}: not yet`}>{GROUPS[j.key].label}<i aria-hidden="true"></i></span>)}
             <b id="job-count">0 of 3</b>
           </div>
-          <figcaption><b>Fig. 1.</b> Siggy's word map. Each word sits at the tip of an arrow from the middle (the arrows show for the word you pick). Words get nudged by the company they keep in her diary; similar words end up pointing the same way.</figcaption>
+          <figcaption><b>Fig. 1.</b> Siggy's word map. Each word sits at the tip of an arrow from the middle (the arrows show for the word you pick). Words get nudged by the company they keep in her diary; words that keep the same company end up pointing the same way.</figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
       </div>
@@ -93,6 +98,19 @@ const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
         <TourCard steps={STEPS} />
 
         <div class="controls">
+          <fieldset class="group" data-group="blorp">
+            <legend>Blorp's lines <span>· the only company it gets</span></legend>
+            <p class="w2v-read w2v-how">Add a line, guess where blorp will go, then press Play under the map. Between groups, clear its lines; ticks stay.</p>
+            {KINDS.map((k) => (
+              <p class="w2v-add"><span class={`w2v-add__k g-${k}`}>{GROUPS[k].label}</span>
+                {BLORP_LINES.filter((l) => l.kind === k).map((l) => <button class="btn w2v-line-btn" type="button" data-add={l.key} aria-label={`Add the line: ${l.text}`}>{l.text.replace("I ", "").replace(" the blorp", "")}</button>)}
+              </p>
+            ))}
+            <ul class="w2v-mylines" id="blorp-list"></ul>
+            <p class="w2v-read" id="blorp-empty">No lines yet. Each button adds a line like “I ate the blorp” (up to six).</p>
+            <p class="w2v-read" id="blorp-near"></p>
+            <p><button class="link-btn" id="blorp-clear" type="button">Clear blorp's lines</button></p>
+          </fieldset>
           <fieldset class="group" data-group="word">
             <legend>A word <span>· its company and its neighbours</span></legend>
             <div class="w2v-pick"><label for="pick">Pick a word</label>
@@ -119,22 +137,10 @@ const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
             </table>
             <p class="w2v-read" id="nudge-move"></p>
           </fieldset>
-          <fieldset class="group" data-group="blorp">
-            <legend>Blorp's lines <span>· the only company it gets</span></legend>
-            {KINDS.map((k) => (
-              <p class="w2v-add"><span class={`w2v-add__k g-${k}`}>{GROUPS[k].label}</span>
-                {BLORP_LINES.filter((l) => l.kind === k).map((l) => <button class="btn w2v-line-btn" type="button" data-add={l.key} aria-label={`Add the line: ${l.text}`}>{l.text.replace("I ", "").replace(" the blorp", "")}</button>)}
-              </p>
-            ))}
-            <ul class="w2v-mylines" id="blorp-list"></ul>
-            <p class="w2v-read" id="blorp-empty">No lines yet. Each button adds a line like “I ate the blorp” (up to six).</p>
-            <p class="w2v-read" id="blorp-near"></p>
-            <p><button class="link-btn" id="blorp-clear" type="button">Clear blorp's lines</button></p>
-          </fieldset>
           <fieldset class="group" data-group="diary">
             <legend>Siggy's diary <span>· {DIARY.length} lines; grey words are left out</span></legend>
             <ol class="w2v-diary" id="diary">
-              {DIARY.map((line) => <li data-line data-words={content(line)}>{tokens(line).map((t) => t.little ? <span class="little">{t.w}</span> : <span>{t.w}</span>)}</li>)}
+              {DIARY.map((line) => <li data-line data-words={content(line)}>{tokens(line).map((t, k) => <Fragment>{k > 0 ? " " : ""}{t.little ? <span class="little">{t.w}</span> : <span>{t.w}</span>}</Fragment>)}</li>)}
             </ol>
             <ol class="w2v-diary w2v-diary--mine" id="diary-blorp" aria-label="Blorp's lines"></ol>
           </fieldset>
@@ -148,8 +154,8 @@ const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
     <section class="band alt" id="try" aria-labelledby="try-h">
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
-        <h2 class="h2" id="try-h" style="margin-top:6px">Give blorp <em>three meanings.</em></h2>
-        <p class="lead">Blorp is a made-up word, so the only thing it can mean is the company you give it. Add lines for it (the buttons beside the map), train, and land it among the meal words, the play words and the nap words. A job counts when blorp's three nearest neighbours all come from that group and it has a line of that kind. The tour is practice; jobs count from its last step on, or in free play, and stay ticked.</p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Move blorp <em>into every group.</em></h2>
+        <p class="lead">Blorp is a made-up word with no meaning at all: the only thing the map can know about it is the company you give it. Add lines for it (the buttons just under Siggy's card), train, and land it among the meal words, then the play words, then the nap words, clearing its lines between groups. A group counts when blorp's three nearest neighbours all come from it and blorp has a line of that kind. The tour is practice; groups count from its last step on, or in free play, and stay ticked.</p>
         <div class="challenge" role="list">
           {JOBS.map((j) => (
             <div class="trow w2v-row" role="listitem" data-job-row={j.key}>
@@ -169,7 +175,7 @@ const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
           <li>Give blorp one meal line and one nap line. Where does it land? With only two numbers per word there isn't much room between groups, so a word with two kinds of company can end up somewhere surprising.</li>
           <li>Real words have more than one sense: a "mouse" can be a toy or a snack. word2vec gives each word one arrow, so all its senses share it. What would that do to a word's neighbours?</li>
           <li>Press "New random start" three times, training each time. Which groups always form? Does blorp land with the same words each time?</li>
-          <li>Pick "napped" after training. Its arrow is much shorter than "ate". Does that change how alike it is to the other nap words?</li>
+          <li>After training, compare the length of "napped"'s arrow with "ate"'s. If you doubled an arrow's length without turning it, would its cosine with any word change?</li>
           <li>Playing together: one of you hides the map, the other reads out blorp's lines. Guess its three nearest neighbours before you look.</li>
         </ul>
       </div>
@@ -180,7 +186,7 @@ const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You trained <em>word vectors.</em></h2>
         <p style="margin-top:14px">Every word started at a random spot. Training then took real pairs from the diary (two words at most two places apart), one at a time, and nudged each toward a higher score, along with a few randomly drawn words toward lower ones. Words used in the same kind of line kept getting pulled the same way, so they ended up pointing the same way: on the first random start, all {DIARY_WORDS} words had a nearest neighbour from their own group by pass {f.allBy}, and {f.full} of the first {f.seeds} random starts got there within 200 passes.</p>
-        <p>Then you gave a word with no meaning at all a place on the map, just by writing it into lines. That is the whole idea: the map knows which words keep the same company, and nothing else. It doesn't know tuna is food. It knows tuna turns up after "ate" and "licked", like salmon and chicken do. Real word2vec learns from billions of words with hundreds of numbers per word, so it catches far more patterns, including the stereotypes in the text it reads. It's still company, not understanding.</p>
+        <p>We wrote the diary so the three kinds of line never mix, which is why the map could sort them so cleanly; real text is far messier. Then you moved a word with no meaning at all around the map, just by writing it into lines. That is the whole idea: the map knows which words keep the same company, and nothing else. It doesn't know tuna is food. It knows tuna turns up near "ate" and "licked", like salmon and chicken do. Real word2vec learns from billions of words with hundreds of numbers per word, so it catches far more patterns, including the stereotypes in the text it reads. It's still company, not understanding.</p>
         <table class="map w2v-map-table">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -205,14 +211,14 @@ const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
           <summary>The formula</summary>
           <p>Each word w has a word vector v<sub>w</sub> and a context vector v′<sub>w</sub>. For one real pair (w, c) and k words n₁ … n<sub>k</sub> drawn at random, training nudges the vectors to make this bigger:</p>
           <p class="math">log σ(v′<sub>c</sub> · v<sub>w</sub>) + log σ(−v′<sub>n₁</sub> · v<sub>w</sub>) + … + log σ(−v′<sub>n<sub>k</sub></sub> · v<sub>w</sub>)</p>
-          <p>σ is the sigmoid from Toy 1.1. The first term wants the real pair's score near 1; the others want each random pair's score near 0. It's a logistic regression that tells real neighbours from random words, which is why the 2013 paper describes it as distinguishing the target word from noise. The step this toy takes is the gradient of that, times a step size of {SETTINGS.rate}: the code below, line for line.</p>
-          <p>The random words are drawn with chances proportional to each word's count raised to the power 3/4, which Tomas Mikolov and colleagues found "outperformed significantly" plain counts and equal chances. They found k from 5 to 20 useful for small datasets; this toy uses {SETTINGS.k}.</p>
+          <p>σ is the sigmoid from Toy 1.1. The first term wants the real pair's score near 1; the others want each random pair's score near 0. It's a logistic regression that tells real neighbours from random draws, which is why the 2013 paper describes it as distinguishing the target word from noise. So a score says how much a pair looks like a diary pair rather than a random draw; it isn't the chance that the two words appear together.</p>
+          <p>For each pair, the code takes one small step down that slope, with a step size of {SETTINGS.rate}. As in the original word2vec code, each company arrow moves as it's visited, and the word arrow moves once, at the end. The random words are up to {SETTINGS.k} draws, with chances proportional to each word's count raised to the power 3/4, which Tomas Mikolov and colleagues found "outperformed significantly" plain counts and equal chances. A draw that hits the real neighbour is skipped, and a draw can even be another word that really is a neighbour: random means random, not wrong. They found 5 to 20 random words useful for small datasets.</p>
         </details>
         <details class="deep">
           <summary>Two papers, two ideas</summary>
           <p>The name word2vec belongs to a toolkit Google released in 2013, built on two papers. The first (Mikolov, Chen, Corrado and Dean, posted in January 2013) introduced two ways to learn word vectors: CBOW, which guesses a word from its neighbours, and skip-gram, which guesses the neighbours from the word. It used a different trick to keep training fast (a hierarchical softmax) and never mentions negative sampling.</p>
-          <p>Negative sampling came in the second paper (Mikolov, Sutskever, Chen, Corrado and Dean, NIPS 2013): "a simplified variant of Noise Contrastive Estimation". The full alternative, a softmax over every word in the vocabulary, costs time "proportional to W, which is often large (10⁵–10⁷ terms)"; a handful of random words per pair is far cheaper. In 2014 Omer Levy and Yoav Goldberg showed that skip-gram with negative sampling is quietly factorizing a table of how much more often word pairs appear together than chance would predict, shifted by log k. Aggarwal's §3.6.3 is about exactly that.</p>
-          <p>word2vec is a shallow network: no hidden layer with a bend in it, just a lookup table of vectors feeding a logistic score. Aggarwal puts it in his chapter on shallow neural networks.</p>
+          <p>Negative sampling came in the second paper (Mikolov, Sutskever, Chen, Corrado and Dean, NIPS 2013): "a simplified variant of Noise Contrastive Estimation". The full alternative, a softmax over every word in the vocabulary, costs time "proportional to W, which is often large (10⁵–10⁷ terms)"; a handful of random words per pair is far cheaper. In 2014 Omer Levy and Yoav Goldberg showed that, under simplifying assumptions (plain counts for the random draws, and enough numbers per word to fit exactly), skip-gram with negative sampling is quietly factorizing a table of how much more often word pairs appear together than chance would predict (the log of that ratio), shifted by log k. A tiny model like this one, with two numbers per word and the 3/4 rule, only approximates that. Aggarwal's §3.6.3 is about this connection.</p>
+          <p>word2vec is a shallow network. Its middle layer is just a lookup table of word vectors, with no bend (no activation function) before the logistic score; Mikolov and colleagues described their models as having no non-linear hidden layer. Aggarwal puts it in his chapter on shallow neural networks.</p>
         </details>
         <details class="deep">
           <summary>Company, not meaning</summary>
@@ -222,13 +228,13 @@ const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
         </details>
         <details class="deep">
           <summary>Why two numbers, and why so small</summary>
-          <p>Real word vectors are long. The vectors Google released with word2vec have 300 numbers each, for 3 million words and phrases, trained on about 100 billion words of news. Pictures of them squash those 300 numbers down to 2, which loses a lot. This toy trains just 2 numbers per word, so nothing is squashed: the map is the whole model.</p>
-          <p>Two numbers leave little room. Here the three groups end up as three spokes in a fan, and every word in a spoke points almost exactly the same way (a cosine that prints as 1.000). With hundreds of numbers, a word can be like one set of words in some ways and like another in others.</p>
+          <p>Real word vectors are long. The vectors Google released with word2vec have 300 numbers each, for 3 million words and phrases, trained on about 100 billion words of news. Pictures of them squash those 300 numbers down to 2, which loses a lot. This toy gives every word two arrows of just two numbers each, so nothing is squashed: the map shows every solid arrow exactly, and the nudge step shows the hollow company arrows.</p>
+          <p>Two numbers leave little room. Here the three groups end up as three spokes in a fan, the words in a spoke point nearly the same way (cosines near 1), and the middle spoke points fairly close to both of the others even though their words never share a line. With hundreds of numbers, a word can be like one set of words in some ways and like another in others.</p>
           <p>Thirty lines is tiny too. On small corpora, nearest neighbours are known to be unstable and to depend on the random starting point (Maria Antoniak and David Mimno, 2018). Here {f.full} of the first {f.seeds} random starts sort all 21 words within 200 passes; the rest got close but hadn't finished in that time.</p>
         </details>
         <details class="deep">
           <summary>The directions mean nothing</summary>
-          <p>Training only ever multiplies a word vector by a context vector (a dot product). Turn every arrow on the map by the same angle, or flip them all in a mirror, and every one of those products stays the same, so the training scores the turned map exactly as well. That's why a new random start gives the same groups pointing new ways: of the first {f.seeds} random starts, some come out as mirror images of others. "Up" on this map, or "dimension 1" in a real word2vec, has no meaning of its own; who sits near whom does.</p>
+          <p>Training only ever multiplies a word vector by a context vector (a dot product). Turn every word arrow and every company arrow by the same angle, or flip them all in a mirror, and every one of those products stays the same, so the training scores the turned map exactly as well. That's why a new random start gives the same groups pointing new ways: of the first {f.seeds} random starts, some come out as mirror images of others. "Up" on this map, or "dimension 1" in a real word2vec, has no meaning of its own; who sits near whom does.</p>
         </details>
         <details class="deep">
           <summary>King − man + woman</summary>
@@ -270,7 +276,7 @@ const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
         <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
         <div class="label">
           <p class="k"><b>From Rummage's history drawer</b> · 2013 and 2023</p>
-          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">Turned away, then honored ten years on.</h2>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">One paper turned away; its sequel honored ten years on.</h2>
           <p style="margin-top:8px">The first word2vec paper went to the very first ICLR conference, in 2013, and appeared there in the workshop track, not the main conference. Tomas Mikolov later wrote, in a post after the award below, that the paper "was rejected at the first ICLR conference", and that it made him think "how difficult it is for reviewers to predict future impact of research papers."</p>
           <p>The follow-up paper, the one that added negative sampling, went to NIPS that December. Ten years later, in 2023, NeurIPS gave it the Test of Time Award, noting it had been cited over 40,000 times. Mikolov wrote that it felt like the first "best paper" type of award he'd ever received.</p>
         </div>

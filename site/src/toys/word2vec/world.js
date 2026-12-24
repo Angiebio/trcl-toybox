@@ -71,9 +71,9 @@ export const BLORP_LINES = [
 export const MAX_BLORP_LINES = 6;
 
 export const JOBS = [
-  { key: "meal", name: "A meal word", want: "blorp's three nearest neighbours are all meal words, and it has a meal line" },
-  { key: "play", name: "A play word", want: "blorp's three nearest neighbours are all play words, and it has a play line" },
-  { key: "nap", name: "A nap word", want: "blorp's three nearest neighbours are all nap words, and it has a nap line" },
+  { key: "meal", name: "Among the meals", want: "blorp's three nearest neighbours are all meal words, and it has a meal line" },
+  { key: "play", name: "Among the play words", want: "blorp's three nearest neighbours are all play words, and it has a play line" },
+  { key: "nap", name: "Among the naps", want: "blorp's three nearest neighbours are all nap words, and it has a nap line" },
 ];
 
 export function newSession(seed = SETTINGS.seed, extra = []) {

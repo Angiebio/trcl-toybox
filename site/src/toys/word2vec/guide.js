@@ -12,7 +12,7 @@ import { STEPS } from "./steps.js";
 import { DIARY, GROUPS, KINDS, VOCAB, DIARY_WORDS, SETTINGS, JOBS, BLORP_LINES, newSession, sameGroupCount } from "./world.js";
 import { cosine } from "../../widgets/words/sgns.js";
 
-export const GOAL = "train a map of the words in Siggy's diary, then give a made-up word, \u201cblorp\u201d, a meaning just by choosing the company it keeps.";
+export const GOAL = "train a map of the words in Siggy's diary, then move a made-up word, \u201cblorp\u201d, into each of its three groups just by changing the company it keeps.";
 export const SEEDS = 20;
 export const NUDGES = 200; // single nudges sampled at the nudge step's preset
 
@@ -67,11 +67,12 @@ export function word2vecGuide(code) {
     goal: `${GOAL[0].toUpperCase()}${GOAL.slice(1)} The map is word2vec's skip-gram with negative sampling, trained in the browser on ${DIARY.length} short diary lines, with two numbers per word so the vectors can be drawn directly. The challenge: give blorp lines (\u201cI ate the blorp\u201d, \u201cI chased the blorp\u201d, \u201cI napped in the blorp\u201d and so on), train, and make it ${JOBS.map((j) => j.name.toLowerCase()).join(", then ")}.`,
     tutoring: [
       "Ask before telling: \"which words keep blorp company now? which words keep tuna company?\"",
-      "Don't hand over a recipe for the jobs unless they ask outright. Each job needs blorp's three nearest neighbours (by cosine, among the 21 diary words) to all come from one group, and at least one blorp line of that kind. Blorp starts at the very middle with no direction, so nothing counts until a training pass has moved it. Jobs count only in the tour's last step or free play, from the learner's own lines.",
+      "Don't hand over a recipe for the jobs unless they ask outright. Each job needs blorp's three nearest neighbours (by cosine, among the 21 diary words) to all come from one group, and at least one blorp line of that kind. Lines add up, so mixing kinds can land blorp between groups: clearing its lines between groups is the easy way. Blorp is parked at the very middle with no direction (our choice: real word2vec has no vector at all for an unseen word), so nothing counts until a training pass has moved it. Jobs count only in the tour's last step or free play, from the learner's own lines.",
       "Keep the word \"meaning\" careful. The map learns only which words keep the same company in 30 lines. It doesn't know tuna is food. Real word2vec learns from billions of words, and picks up whatever the text holds, stereotypes included (Bolukbasi et al. 2016; Caliskan et al. 2017, who measured GloVe vectors).",
       "Similarity here is the cosine of the angle between two arrows from the middle, as word2vec's own tools use; tip distance is shown too, and isn't the same thing. Within a group every cosine prints about 1.000; between groups it's lower.",
       "The directions on the map mean nothing by themselves: the training only compares arrows by dot products, so a turned or mirrored map scores the same. A new random start usually gives the same groups pointing new ways.",
-      "Every word has two arrows: the solid one drawn on the map (the input vector) and a hollow company arrow (the context, or output, vector), shown during the nudge step. The score for a pair is sigmoid(word · company): a score, not a promise. One nudge is one gradient step on the real pair and its random words together, so it usually raises the real pair's score and lowers the random ones', but not every time.",
+      "The diary was written so the three kinds of line never mix (all 84 training pairs stay inside a group); that's why the map sorts them so cleanly. Neighbours are counted after the little words are removed, either way round, so word order inside the window is invisible.",
+      "Every word has two arrows: the solid one drawn on the map (the input vector) and a hollow company arrow (the context, or output, vector), shown during the nudge step. The score for a pair is sigmoid(word · company): how much the pair looks like a diary pair rather than a random draw, not the chance the words co-occur. A score, not a promise. One nudge is one gradient step on the real pair and its random words together, so it usually raises the real pair's score and lowers the random ones', but not every time.",
       "The learners are often outside computer science (nursing, pharmacy, law, policy, business, teens). Keep the math optional.",
     ],
     steps: STEPS,
@@ -80,7 +81,8 @@ export function word2vecGuide(code) {
     science: [
       "Skip-gram (Mikolov, Chen, Corrado & Dean 2013a, arXiv:1301.3781, with CBOW) predicts the words around each word. Negative sampling came in a second paper (Mikolov, Sutskever, Chen, Corrado & Dean 2013b, NIPS 26), as a simplified variant of noise contrastive estimation; that paper also added subsampling of frequent words and phrases, and won the NeurIPS 2023 Test of Time Award. 2013a used a hierarchical softmax and doesn't mention negative sampling.",
       "The objective for one real pair: log σ(v'_c · v_w) + Σ over k random words of log σ(−v'_n · v_w). The 2013b paper found k = 5–20 useful for small datasets and drew random words by count^(3/4).",
-      "Levy & Goldberg (2014) showed SGNS implicitly factorizes a word–context matrix of PMI shifted by log k (given enough dimensions); Aggarwal §3.6.3 is titled \"Word2vec (SGNS) is Logistic Matrix Factorization\".",
+      "Levy & Goldberg (2014) showed SGNS implicitly factorizes a word–context matrix of PMI shifted by log k, assuming plain unigram noise and enough dimensions for exact reconstruction; this toy (2D, count^(3/4), skipped collisions) only approximates that. Aggarwal §3.6.3 is titled \"Word2vec (SGNS) is Logistic Matrix Factorization\".",
+      "Each nudge updates each company vector as it is visited and the word vector once at the end, as the original word2vec C code does; up to k draws, skipping one that hits the true context.",
       "Rotating (or reflecting) every word and company vector leaves every dot product, so the loss, unchanged: axes carry no fixed meaning (cf. Hamilton, Leskovec & Jurafsky 2016, who align separate runs by orthogonal Procrustes).",
       "Real vectors are big: Google's released word2vec vectors are 300-dimensional for 3 million words and phrases, trained on about 100 billion words of Google News. Pictures of them are 2D projections; this toy trains 2D vectors directly so nothing is projected.",
       "The idea is older than the code: Harris (1954) wrote that \"difference of meaning correlates with difference of distribution\"; Firth (1957, p. 11): \"You shall know a word by the company it keeps!\"",

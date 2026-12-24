@@ -80,6 +80,22 @@ describe("what training does (the numbers the page states)", () => {
   });
 });
 
+describe("the tour's words, at their presets", () => {
+  it("step 4's note: the nap spoke sits between the other two (so it points fairly close to both)", () => {
+    const m = trained(200).m;
+    const ang = (g) => { const [x, y] = GROUPS[g].words.reduce(([a, b], w) => { const v = m.word[VOCAB.indexOf(w)], l = Math.hypot(v[0], v[1]); return [a + v[0] / l, b + v[1] / l]; }, [0, 0]); return Math.atan2(y, x); };
+    const gap = (a, b) => { let d = Math.abs(a - b) % (2 * Math.PI); return d > Math.PI ? 2 * Math.PI - d : d; };
+    const [meal, play, nap] = ["meal", "play", "nap"].map(ang);
+    expect(gap(meal, nap) + gap(nap, play)).toBeCloseTo(gap(meal, play), 6); // nap is between
+    expect(STEPS.find((s) => s.id === "near").note).toMatch(/between the other two/);
+  });
+  it("the diary keeps the three kinds of line apart: every training pair stays inside a group (the page says so)", () => {
+    const s = newSession(1);
+    for (const [a, b] of s.corpus.pairs) expect(groupOf(a)).toBe(groupOf(b));
+    expect(STEPS[0].say).toMatch(/never share a line/);
+  });
+});
+
 describe("the tour", () => {
   it("has five to eight steps, each with a try-it, using only known parts of the bench", () => {
     expect(STEPS.length).toBeGreaterThanOrEqual(5);
