@@ -83,6 +83,7 @@ with sync_playwright() as p:
             head(pg, 2, 0, 6, 1)
             print("  head 2 ahead:", pg.inner_text("#sa-job-count"), "| say:", pg.inner_text("#tour-say")[:60])
             print("  head 1 rows:", [row(pg, r=r) for r in range(4)])
+            pg.wait_for_selector("#win-banner", state="visible", timeout=3000)  # it shows a beat after the last find
             print("status:", pg.inner_text("#challenge-status"), "| banner:", pg.is_visible("#win-banner"))
             assert pg.is_visible("#win-banner")
         pg.click("#tour-next"); pg.wait_for_timeout(80)

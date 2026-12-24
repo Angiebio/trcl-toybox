@@ -193,7 +193,7 @@ function verdict() {
   const todo = JOBS.filter((j) => !state.found.has(j.key)).map((j) => j.key);
   const next = todo.length ? ` Next: ${NEXT[todo[0]]}.` : "";
   if (state.event) return `\u2713 ${JOBS.find((j) => j.key === state.event).name}, in both sentences! ${done}${next}`;
-  if (!state.places) return `Not yet: places are off, so Place and Turn do nothing. Switch places on. ${done}`;
+  if (!state.places) return "Not yet: places are off, so Place and Turn do nothing. Switch places on.";
   const hs = state.heads.slice(0, twoHeads());
   const aims = hs.map((d) => (d.place === 0 ? null : d.turn === -1 ? "back" : d.turn === 1 ? "ahead" : null));
   if (hs.every((d) => d.place === 0)) return `Not yet: Place is at 0, so places don't count. Turn Place up. ${done}`;
