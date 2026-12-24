@@ -183,7 +183,9 @@ export function createMix(root, { range = 2, ariaLabel = "The values and their m
     const s = 11, pts = [];
     for (let k = 0; k < 10; k++) { const r = k % 2 ? s * 0.45 : s, a = -Math.PI / 2 + (k * Math.PI) / 5; pts.push(`${f1(mx + r * Math.cos(a))},${f1(my + r * Math.sin(a))}`); }
     el("polygon", { points: pts.join(" "), class: "star" }, g);
-    const t = el("text", { x: f1(Math.min(C - 70, mx + 14)), y: f1(Math.min(C - 6, my + 22)), class: "mlab" }, g);
+    // the star's label sits to its right, or to its left when it would run off the edge
+    const lw = mixLabel.length * 7.6, right = mx + 14 + lw <= C - 4;
+    const t = el("text", { x: f1(right ? mx + 14 : mx - 14), y: f1(Math.min(C - 6, my + 22)), "text-anchor": right ? "start" : "end", class: "mlab" }, g);
     t.textContent = mixLabel;
   }
   return { draw };
