@@ -81,13 +81,13 @@ export const TOYS = [
     blurb: "Start every weight the same and the hidden neurons never learn to differ." },
 
   // ---- Chapter 3 ----
-  { n: "3.1", chapter: 3, slug: "four-lines", status: "planned", widget: "plane", book: "§3.2",
+  { n: "3.1", chapter: 3, slug: "four-lines", status: "live", widget: "plane", minutes: 12, book: "§3.2",
     title: "Four Ways to Draw a Line", em: "to Draw a Line",
     blurb: "Perceptron, least squares, SVM and logistic regression on the same dots, and an outlier that tests them." },
-  { n: "3.2", chapter: 3, slug: "multiclass", status: "planned", widget: "plane", book: "§3.3",
+  { n: "3.2", chapter: 3, slug: "multiclass", status: "live", widget: "plane", minutes: 12, book: "§3.3",
     title: "More Than Two Kinds", em: "Two Kinds",
-    blurb: "Mice, feathers and lasers: a softmax classifier carves the map into regions." },
-  { n: "3.3", chapter: 3, slug: "autoencoder", status: "planned", widget: "plane", book: "§3.4",
+    blurb: "Chase it, nap on it or run away: a softmax classifier carves the map into territories with straight borders." },
+  { n: "3.3", chapter: 3, slug: "autoencoder", status: "live", widget: "plane", minutes: 12, book: "§3.4",
     title: "Squeeze and Rebuild", em: "and Rebuild",
     blurb: "An autoencoder squeezes data through a narrow gap; what it can't rebuild is often the odd one out." },
   { n: "3.4", chapter: 3, slug: "recommend", status: "planned", widget: "matrix", book: "§3.5",
