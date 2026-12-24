@@ -16,6 +16,9 @@ def check(ok, what):
     if not ok: fails.append(what)
 
 def screen(pg, x, y):
+    # Playwright scrolls buttons into view before clicking them, which can push the map off screen
+    pg.evaluate("""() => { const s = document.querySelector('.plane-svg').getBoundingClientRect();
+      if (s.top < 0 || s.bottom > innerHeight) document.querySelector('.plane-svg').scrollIntoView({ block: 'center' }); }""")
     """Map point (data coords) to a screen point, through the SVG's own transform."""
     sx, sy = BOX["left"] + x * BOX["size"], BOX["top"] + (1 - y) * BOX["size"]
     return pg.evaluate("""([sx, sy]) => { const s = document.querySelector('.plane-svg');

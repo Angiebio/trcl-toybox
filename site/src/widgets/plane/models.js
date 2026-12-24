@@ -58,7 +58,9 @@ export function perceptronModel({ start, bias = true, rate = 0.5 }) {
     },
     get bias() { return m.state.bias; },
     reset() {
-      m.state = copyLine(m.line0);
+      // back to the starting line, keeping the mood switch where the learner left it
+      const bias = m.state ? m.state.bias : m.line0.bias;
+      m.state = { w: [...m.line0.w], b: bias ? m.line0.b : 0, bias };
       m.cursor = 0; m.streak = 0; m.checks = 0; m.nudges = 0; m.passes = 0; m.focus = -1;
     },
     predict: (x) => (P.score(m.state, x) > 0 ? 1 : 0),
