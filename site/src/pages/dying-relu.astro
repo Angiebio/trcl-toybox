@@ -27,7 +27,8 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="dying-relu"
   goal="knock Siggy's purr helper off its ramp with one giant step, see why more practice can't bring it back, then get it back on the ramp two different ways."
-  lead="Her helper is a ReLU, a neuron that answers 0 for any total below zero and passes no learning signal back from there. If every example lands below zero, the helper stops learning: a “dying ReLU”. You'll see how that happens, why more training doesn't fix it, and what does."
+  lead="Siggy's purr helper answers 0 for any total below zero, and down there nothing gets back to teach it. If every example lands below zero, the helper stops learning. You'll see how that happens, why more practice doesn't fix it, and what does."
+  bookWords="ReLU · the “dying ReLU” · leaky ReLU"
   together="Playing together? One of you picks the giant learning rate; the other predicts how many laps it will knock off the ramp."
   description="A free toy about dying ReLUs: knock a ReLU neuron off its ramp with one giant step, see why its learning stops, and wake it with a new example or a leaky ReLU. With Siggy the lab kitten.">
   <div slot="goal" class="goal-card label relu-goal" aria-label="The goal: keep the helper's examples on its ramp so it keeps learning; if they all fall onto the flat side, wake it two ways.">

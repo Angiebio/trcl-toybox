@@ -42,7 +42,8 @@ const mini = (dir: number) => [0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((col) => 
 <ToyShell slug="self-attention"
   together="Playing together? One of you sets head 1, the other head 2; then say out loud what each word ends up carrying."
   goal={GOAL}
-  lead="Underneath is self-attention, the heart of the transformer (2017): every word makes a query, a key and a value from its own numbers, using the same three recipes as every other word. You'll see why word order is invisible without positions, why scores get divided by √d, and why transformers run more than one head."
+  lead="Every word in “Siggy chased the mouse” looks at the others, and every word uses the same three recipes: one to ask, one to be found, one to hand over. Swap the words around: can it still tell who chased whom? Find out what word order needs, and what a second head adds."
+  bookWords="self-attention, the heart of the transformer (2017) · queries, keys and values · positions · scaling by √d · multi-head attention"
   description="A free toy about self-attention: every word makes a query, key and value; find out why word order is invisible without positions, why scores are divided by the square root of d, and what two heads can do that one can't.">
   <div slot="goal" class="goal-card label" aria-label="The goal: in Siggy chased the mouse and its flip, make every word look at the word just before it, then just after it, then both at once with two heads.">
     <div class="goal-group"><b>ONE SENTENCE, BOTH WAYS</b>

@@ -47,7 +47,8 @@ const codeLines = code.trimEnd().split("\n").length;
 <ToyShell slug="ensembles"
   together="Playing together? Before each new world, one of you bets on the lone kitten and the other on the litter."
   goal={GOAL}
-  lead="Siggy has forty notes on which things are toys, judged by how much they wiggle and how big they are, and a few of the notes are wrong. The trick is called bagging: give every kitten its own random handful of the notes, let each learn, then take a vote. It often beats one careful learner on new things. Not always, and you'll find out when it doesn't."
+  lead="Siggy has forty notes on which things are toys, judged by how much they wiggle and how big they are, and a few of the notes are wrong. The trick: give every kitten its own random handful of the notes, let each learn, then take a vote. It often beats one careful learner on new things. Not always, and you'll find out when it doesn't."
+  bookWords="bagging · bootstrap samples"
   description="A free toy about bagging and ensembles: one kitten overfits forty noisy notes; a litter of kittens, each taught from its own bootstrap handful, votes. See when the litter wins on new things, and when it doesn't.">
   <div slot="goal" class="goal-card label en-goal" aria-label={`The goal: one kitten, or a litter of ${MAX_LITTER} voting, sorting ${N_NEW} new things. Who makes fewer mistakes?`}>
     <div class="goal-group"><b>ONE KITTEN</b>

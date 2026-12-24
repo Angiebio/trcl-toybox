@@ -32,7 +32,8 @@ const noLeash = F.l2[0].hidden;
 ---
 <ToyShell slug="shrink"
   goal={GOAL}
-  lead="On the way you'll meet regularization: a price on big weights that calms a model down. L2 (ridge) shrinks the weights as a group, usually keeping every term; L1 (the lasso), once it's strong enough, sets some weights to exactly zero, and you'll see why."
+  lead="A leash puts a price on big weights, the numbers that shape Siggy's curve, and calms it down. One leash shrinks them as a group, usually keeping every one; the other, once it's strong enough, sets some to exactly zero, and you'll see why."
+  bookWords="regularization · L2 (ridge) · L1 (the lasso)"
   together="Playing together? One of you sets the leash; the other guesses how many terms L1 will keep."
   description="A free toy about regularization: put an L2 or L1 leash on the weights of Siggy the lab kitten's wild curve, watch it calm down, and see why L1 sets some weights to exactly zero.">
   <div slot="goal" class="goal-fit label" aria-label="The goal: keep the wiggle, leash the weights, and guess the hollow quiz dots well.">

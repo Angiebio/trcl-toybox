@@ -49,7 +49,8 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
 ---
 <ToyShell slug="too-good"
   goal={GOAL}
-  lead="Siggy is studying her own zoomies. On the way you'll meet overfitting, when a model memorizes its practice examples instead of learning the pattern, and the two ways a model goes wrong: bias and variance."
+  lead="Siggy is studying her own zoomies. A curve can memorize its practice dots instead of learning the pattern, and it can go wrong two ways: missing the shape on average, or swinging from day to day."
+  bookWords="overfitting · bias and variance"
   together="Playing together? One of you sets the wiggle; the other guesses the hidden miss before you look."
   description="A free toy about overfitting: fit a curve to Siggy the lab kitten's busy day, watch a perfect practice score fail on hidden checks, and see bias and variance by refitting on fresh days.">
   <div slot="goal" class="goal-fit label" aria-label="The goal: a curve that guesses the hollow hidden dots well, not just the filled practice dots. A wild orange curve passes through every filled dot but swoops away from the hollow ones; a calmer green dashed curve follows both.">

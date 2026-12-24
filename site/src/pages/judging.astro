@@ -65,7 +65,8 @@ const codeLines = code.trimEnd().split("\n").length;
 <ToyShell slug="judging"
   together="Playing together? Once you reach free play, one of you picks a place and a cutoff; the other guesses how many flagged cats are truly sick before looking."
   goal="slide the cutoff on a vet's quick test for 1,000 cats, and find out how often a positive result really means a sick cat, at Siggy's clinic and at a cat show. Then crack three cases."
-  lead="These are the same questions doctors, nurses and pharmacists ask of any medical test, and machine learners ask of any model that says yes or no. You'll meet their textbook names (sensitivity, predictive value, the ROC curve, calibration) one at a time on Siggy's tour. The illness and the cats are synthetic: invented, with exact numbers, no real patients and no medical advice."
+  lead="These are the same questions doctors, nurses and pharmacists ask of any medical test, and machine learners ask of any model that says yes or no. Siggy's tour takes them one at a time. The illness and the cats are synthetic: invented, with exact numbers, no real patients and no medical advice."
+  bookWords="sensitivity · predictive value · the ROC curve · calibration"
   description="A free toy about judging a test or a classifier: slide the cutoff on a synthetic screening test for 1,000 cats and see sensitivity, specificity, predictive values, accuracy, the ROC curve and calibration, and why a positive means less where an illness is rare.">
   <div slot="goal" class="goal-card label jd-goal" aria-label={`The goal: one quick test at two places, Siggy's clinic (${f(CATS * CLINIC / 100)} of ${f(CATS)} cats have whisker wilt) and a cat show (${f(CATS * SHOW / 100)} of ${f(CATS)}), and three cases to crack.`}>
     <div class="goal-group"><b>ONE TEST, TWO PLACES</b>

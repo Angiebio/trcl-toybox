@@ -56,7 +56,8 @@ if (!good.ok || !fence.ok) throw new Error("WIRING FAILURE: interpolate's goal p
 ---
 <ToyShell slug="interpolate"
   goal={GOAL}
-  lead="Start by widening the little hills until the gaps between the dots fill in. On the way you'll meet radial basis functions (the bumps), exact interpolation, ill-conditioning (sums too shaky to trust) and smoothing."
+  lead="Start by widening the little hills until the gaps between the dots fill in. Too wide, and the sums get too shaky to trust. Then, on a wobbly day, you'll find something better than hitting every dot."
+  bookWords="radial basis functions · exact interpolation · ill-conditioning · smoothing"
   together="Playing together? Before each move of the width slider, one of you guesses whether the gaps between dots will fill in, the other whether the weights will get shakier. Then move it, and swap."
   description="A free toy about radial basis function interpolation: build a curve through Siggy the lab kitten's dots out of bumps, see narrow bumps make a picket fence and wide ones make shaky sums, and smooth a wobbly day.">
   <div slot="goal" class="goal-fit label" aria-label="The goal: a smooth orange curve through every dot, built from thin purple hills, one on each dot. A faint line shows what too-narrow hills do: a picket fence that slumps between the dots.">

@@ -48,7 +48,8 @@ const line = (key: "practice" | "quiz") => F.curve.map((h, i) => `${i ? "L" : "M
 ---
 <ToyShell slug="early-stop"
   goal={GOAL}
-  lead="Press Start, then Play, and watch two misses: how far Siggy's curve is from the dots it practices on, and from a quiz it never practices on (in liveliness points; lower is better). On the way you'll meet overfitting during training, early stopping, patience, and why the quiz that picked the moment can't also be the judge."
+  lead="Press Start, then Play, and watch two misses: how far Siggy's curve is from the dots it practices on, and from a quiz it never practices on (lower is better). When should you stop, how long should you wait for better, and why can't the quiz that picked the moment also be the judge?"
+  bookWords="overfitting during training · early stopping · patience"
   together="Playing together? Turn off stopping by patience. One of you watches the curve and Fig. 2 and shouts “stop!”; the other presses Stop here, then Keep training to check the call."
   description="A free toy about early stopping: train a small network on Siggy the lab kitten's day, watch the practice miss and the quiz miss part ways, stop with patience, keep the best curve, and score it fairly on a sealed envelope.">
   <div slot="goal" class="goal-fit label" aria-label="The goal: keep the curve with the lowest quiz miss so far (orange line), not the lowest practice miss (purple), and decide how long to wait for a better one. The practice line keeps falling; the quiz line falls, then climbs.">

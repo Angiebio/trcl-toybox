@@ -1,6 +1,9 @@
 ---
 // ToyShell.astro · the frame every toy page shares: where you are in the book, the goal first, the
 // toy itself (the slot), a guide for your AI helper, and the way to the next toy.
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: `bookWords`, the textbook's names for what the toy shows,
+//   on a quiet line under Start, so the lead can stay a plain story; first-time readers named every
+//   goal right but braced at jargon in the lead)
 // v0.1 · 23DEC2026 · Flame Johnson
 //
 // Practical: a toy page passes its slug, its goal (one sentence a newcomer can act on) and a lead,
@@ -13,8 +16,8 @@ import { SITE, sourceUrl } from "../lib/agents.js";
 
 // `together` is the line for people playing in pairs; each toy can say it its own way (a drawing
 // toy has no slider). The pixels builder spotted that, 23 Dec.
-interface Props { slug: string; goal: string; lead: string; description: string; together?: string }
-const { slug, goal, lead, description,
+interface Props { slug: string; goal: string; lead: string; description: string; together?: string; bookWords?: string }
+const { slug, goal, lead, description, bookWords,
   together = "Playing together? One of you predicts what Siggy will do; the other moves the slider." } = Astro.props;
 const toy = TOYS.find((t) => t.slug === slug);
 if (!toy) throw new Error(`WIRING FAILURE: no toy "${slug}" in registry.js`);
@@ -34,6 +37,7 @@ const [before, after] = toy.em && toy.title.includes(toy.em) ? toy.title.split(t
         <p class="lead">{lead}</p>
         <p style="margin-top:16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap"><a class="btn orange" href="#play">Start</a>
           <span class="together">{together}</span></p>
+        {bookWords && <p class="book-words"><b>In the textbook:</b> {bookWords}</p>}
       </div>
       <slot name="goal" />
     </div>

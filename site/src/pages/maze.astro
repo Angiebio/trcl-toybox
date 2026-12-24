@@ -50,7 +50,8 @@ const minus = (v: number) => (v < 0 ? `\u2212${Math.abs(v)}` : `+${v}`);
 <ToyShell slug="maze"
   together="Playing together? Take turns: one of you sets the dials, the other predicts where the green route will end. Fast-forward 100 trips, then swap."
   goal="help Siggy learn her way to the big bowl of treats just by trying: she starts knowing nothing. Press Start, then Step."
-  lead="This is Q-learning, a way of learning by trial and error that Chris Watkins introduced in 1989: no map and no one showing her the way, only treats and scares. On Siggy's tour you'll meet the three dials every learner like her has: how much to explore, how patient to be, and how much one experience should change her mind."
+  lead="Siggy learns by trial and error, with no map and no one showing her the way, only treats and scares. On her tour you'll meet the three dials every learner like her has: how much to explore, how patient to be, and how much one experience should change her mind."
+  bookWords="Q-learning (Chris Watkins, 1989) · exploration · discount · learning rate"
   description="A free toy about Q-learning: watch Siggy the lab kitten learn a small maze by trial and error, with her guesses drawn on every square, and dials for exploring, patience (discount) and learning rate.">
   <div slot="goal" class="goal-card label rl-goal" aria-label={`The goal: find the bowl of treats, worth ${PAYS.B}. Also in the room: a single treat by the door, worth ${PAYS.t}, and the robot vacuum, worth ${PAYS.V}. Siggy starts knowing none of this.`}>
     <div class="goal-group"><b>WHAT'S IN THE ROOM</b>

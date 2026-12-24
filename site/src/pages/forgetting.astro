@@ -37,9 +37,10 @@ const codeLines = rnnSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="forgetting"
   goal={GOAL}
-  lead="On the way you'll meet the vanishing and exploding gradient problems in recurrent networks, and the trade-off at their heart: a memory that holds on tight passes almost nothing back to where it started. A six-step tour with Siggy, then four missions."
+  lead="Siggy hears one squeak, then a long quiet, and her memory has to carry it to the end. To learn from a mistake there, training sends a signal back along the tape to step 1. Does it fade, hold, or blow up? A memory that holds on tight turns out to pass almost nothing back. A six-step tour with Siggy, then four missions."
+  bookWords="the vanishing and exploding gradient problems in recurrent networks · backpropagation through time"
   together="Playing together? One of you predicts how much signal reaches step 1; the other drags the length slider on the bench to check."
-  description="A free toy about the forgetting problem in recurrent networks: stretch a tape of sounds and watch how much the first step still matters, fade, hold or blow up.">
+  description="A free toy about the forgetting problem in recurrent networks: stretch a tape of sounds and watch how much signal from the first step still reaches the end, fading, holding or blowing up.">
   <div slot="goal" class="goal-card label" aria-label={`The goal: one squeak, then quiet. After 10 steps, a tiny nudge at step 1 still moves the end ${sizeWords(t10.first)} times as much. How much after 30 steps, or 60? Keep that signal from fading away or blowing up.`}>
     <div class="goal-group"><b>ONE SQUEAK, THEN QUIET</b>
       <div class="tp-goal"><img src="/art/thing-mouse.webp" width="220" height="220" alt="" /><span class="q"></span><span class="q"></span><span class="q"></span><span class="q"></span><span class="q"></span><span class="q"></span></div>

@@ -47,7 +47,8 @@ if (safe.join() !== "0.05,0.1" || lucky.length < 2) throw new Error(`WIRING FAIL
 ---
 <ToyShell slug="cliffs"
   goal={`get Siggy from the paw print on the high ground, down past a cliff, to her cushion in ${RULES.steps} steps or fewer, by choosing how strongly she follows the slope and how long a leash she wears.`}
-  lead="Near a cliff the ground is so steep that one ordinary step flings her off the map. On the way you'll meet the giant steps an exploding slope makes, and gradient clipping: a leash that keeps the slope's direction but trims how steep she takes it to be, so no step can be longer than learning rate × leash."
+  lead="Near a cliff the ground is so steep that one ordinary step flings her off the map. A leash keeps the slope's direction but trims how steep she takes it to be, so no step can be longer than her learning rate times the leash."
+  bookWords="exploding gradients · gradient clipping"
   together="Playing together? One of you sets the learning rate; the other picks a leash and calls whether she'll be flung before you press Walk."
   description="A free toy about cliffs in loss landscapes and gradient clipping: help Siggy the lab kitten get past a cliff without being flung off the map, and find a leash that's not too long and not too short.">
   <div slot="goal" class="goal-hill label" aria-label={`The goal: from the paw print, past the cliff, to the cushion ring in ${RULES.steps} steps or fewer`}>

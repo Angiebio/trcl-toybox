@@ -34,7 +34,8 @@ const n = (v: number) => v.toLocaleString("en-US");
 ---
 <ToyShell slug="dropout"
   goal="help Siggy predict how far a toy mouse slides when she bats it, on slides she's never seen, by switching her whiskers off at random while she practices."
-  lead="Her whiskers are the helper neurons in a small network. Switching them off at random during practice is called dropout. You'll see it make her worse at practice and, often, better on new slides; you'll see why; and you'll find where it doesn't help."
+  lead="Her whiskers are the helpers in a small network. Switching them off at random during practice makes her worse at practice and, often, better on new slides. You'll see why, and find where it doesn't help."
+  bookWords="dropout · hidden neurons"
   together="Playing together? One of you picks a keep probability and predicts whether dropout will win on the new slides; the other presses Practice."
   description="A free toy about dropout: switch a small network's helper neurons off at random while it practices, and compare it with one that didn't, on examples neither has seen. With Siggy the lab kitten.">
   <div slot="goal" class="goal-card label drop-goal" aria-label="The goal: a low ouch on forty new slides, not just on the eight practice slides.">

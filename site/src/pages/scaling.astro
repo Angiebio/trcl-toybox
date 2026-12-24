@@ -55,7 +55,8 @@ const DESC: Record<string, string> = {
 ---
 <ToyShell slug="scaling"
   goal={`get Siggy from the paw print to her cushion in ${RULES.steps} steps or fewer. On the hill as it comes, that's impossible, so first change how you measure age.`}
-  lead="We're fitting a straight line to four kittens' weekly weigh-ins, and every spot on the map is one possible line. Same kittens, same best line, but the hill's shape depends on the ruler you measure age with. On the way you'll meet feature scaling: why data scientists often standardize their inputs before training."
+  lead="We're fitting a straight line to four kittens' weekly weigh-ins, and every spot on the map is one possible line. Same kittens, same best line, but the hill's shape depends on the ruler you measure age with. That's why data scientists often rescale their data before training."
+  bookWords="feature scaling · standardizing inputs"
   together="Playing together? One of you flips a ruler switch; the other predicts the hill's new shape before looking."
   description="A free toy about feature scaling: change how age is measured and watch a long thin valley become a round bowl that Siggy the lab kitten can walk down in one step.">
   <div slot="goal" class="goal-hill goal-squash label" aria-label={`The goal: reach the cushion in ${RULES.steps} steps or fewer, by squashing the long thin valley into a round bowl`}>

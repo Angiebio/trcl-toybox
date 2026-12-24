@@ -57,7 +57,8 @@ const keys = FIRST_BATCH.map((i) => POOL[i].key);
 <ToyShell slug="batchnorm"
   together="Playing together? One of you presses “The layers before her learn”; the other predicts how many different answers Siggy will give."
   goal={GOAL}
-  lead="The fix is called batch normalization: a simple re-centering trick that works remarkably well, though researchers still argue about why."
+  lead="The fix is a simple re-centering trick that works remarkably well, though researchers still argue about why."
+  bookWords="batch normalization"
   description="A free toy about batch normalization: a neuron's numbers drift as the layers before it learn; re-center and re-scale each batch so its S-curve still gives clearly different answers, then see training versus use.">
   <div slot="goal" class="goal-card label bn-goal" aria-label="The goal: not this, six things piled up on the flat top of Siggy's S-curve where they all get the same answer; this, six things spread along its steep middle where each gets a different answer.">
     {[["NOT THIS", "piled up on a flat end", pTot], ["THIS", "spread along the steep middle", steadyPic]].map(([head, cap, vals]) => (

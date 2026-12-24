@@ -37,7 +37,8 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="fading"
   goal="send a learning signal down a tall stack of layers, see how much of it reaches the bottom, and find settings that keep it from fading away or blowing up."
-  lead="On the way you'll meet the vanishing and exploding gradient problems, two of the reasons deep networks were hard to train, and two partial fixes. A seven-step tour with Siggy, then four missions."
+  lead="Each layer multiplies the signal, so a tall stack can fade it away or blow it up, two reasons deep networks were hard to train. You'll try two partial fixes. A seven-step tour with Siggy, then four missions."
+  bookWords="the vanishing and exploding gradient problems"
   together="Playing together? One of you predicts how much signal reaches the bottom; the other drags the layers slider to check."
   description="A free toy about vanishing and exploding gradients: pass a learning signal down a tall stack of Siggy's neurons and watch it fade, or explode.">
   <div slot="goal" class="goal-card label fd-goal" aria-label={`The goal: the signal starts at 1 at the top of a stack of S layers. Through 3 layers, ${sizeWords(d3.bottom)} reaches the bottom. How much gets through 10 layers, or 30? Keep it alive.`}>

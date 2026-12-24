@@ -38,7 +38,8 @@ const goalTape = ["squeak", "quiet", "quiet", "woof", "quiet", "quiet", "quiet"]
 ---
 <ToyShell slug="rnn"
   goal={GOAL}
-  lead="She hears one sound at a time and keeps a single number as her memory. Can you find one setting of her two knobs that gets five tapes right? On the way you'll meet a recurrent neural network: one small unit that feeds its memory into the next step, with the same knobs every time. A seven-step tour with Siggy, then the tapes, then she learns the knobs herself."
+  lead="She hears one sound at a time and keeps a single number as her memory, passing it to the next step with the same two knobs every time. Can you find one setting of those knobs that gets five tapes right? A seven-step tour with Siggy, then the tapes, then she learns the knobs herself."
+  bookWords="recurrent neural network"
   together="Playing together? One of you presses for the next sound; the other predicts whether Siggy's memory bar will jump, flip or fade."
   description="A free toy about recurrent neural networks: help Siggy the lab kitten remember the last squeak or woof, one sound at a time, with one unit reused at every step.">
   <div slot="goal" class="goal-card label" aria-label="The goal: Siggy hears a squeak, some quiet, a woof, more quiet. At the end, which was the last noise, the squeak or the woof?">

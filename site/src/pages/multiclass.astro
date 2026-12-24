@@ -39,7 +39,8 @@ const GROUPS = [
 <ToyShell slug="multiclass"
   together="Playing together? After training, one of you points near a border and guesses which kind wins there, and by how much; the other taps the spot to check. Then swap."
   goal={GOAL}
-  lead="On the way you'll meet the softmax classifier: one straight-line score for each kind, the biggest wins, and the map splits into territories with straight borders."
+  lead="Siggy gives each kind its own straight-line score, and the biggest wins, so the map splits into territories with straight borders."
+  bookWords="the softmax classifier (multinomial logistic regression)"
   description="A free toy about sorting into more than two kinds: a softmax classifier (multinomial logistic regression) carves the map into territories, and the multiclass perceptron does it its own way.">
   <div slot="goal" class="goal-card label" aria-label="The goal: sort things into chase it (the laser pointer, the toy mouse), nap on it (a box, a cushion) and run away (the robot vacuum, a bee)">
     {GROUPS.map((g) => (

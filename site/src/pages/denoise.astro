@@ -56,7 +56,8 @@ const rows = [["specks", "Specks (salt and pepper)"], ["rubout", "Rubbed-out str
 ---
 <ToyShell slug="denoise"
   goal="smudge a handwritten digit, and see if the cleaner can get it back."
-  lead="The cleaner is a denoising autoencoder: a small network that learned what clean handwriting looks like by fixing thousands of smudged digits. Press Start and smudge the digit. A second network, a digit reader, then guesses what each picture shows. Can the cleaner help it get the digit right? And can you catch the cleaner changing the handwriting along the way?"
+  lead="The cleaner is a small network that learned what clean handwriting looks like by fixing thousands of smudged digits. Press Start and smudge the digit. A second network, a digit reader, then guesses what each picture shows. Can the cleaner help it get the digit right? And can you catch the cleaner changing the handwriting along the way?"
+  bookWords="denoising autoencoder"
   together="Playing together? One of you smudges; the other guesses what the cleaner will make of it, and what the digit reader will say. Then swap."
   description="A free toy about denoising autoencoders: smudge real handwritten digits and watch a small network clean them, rescue some, get some wrong, and pull doodles toward digits.">
   <div slot="goal" class="goal-card label mm-goal" aria-label={`The goal: smudge a handwritten digit and see if the cleaner can clean it. Pictured: a stranger's real 3, smudged, and the cleaner's version.`}>

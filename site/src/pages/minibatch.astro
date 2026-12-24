@@ -51,7 +51,8 @@ const CHECKS = [
 ---
 <ToyShell slug="minibatch"
   goal={`keep Siggy on her cushion at every step from step ${RULES.by} to step ${RULES.through}, while she checks only ${RULES.maxBatch} or fewer of her litter's weigh-ins per step.`}
-  lead="Each step, she feels which way is downhill from a small random handful of the 36 weigh-ins instead of all of them. Cheaper steps, but wobblier. On the way you'll meet mini-batches and the trick that calms them down: turning the learning rate down as she goes."
+  lead="Each step, she feels which way is downhill from a small random handful of the 36 weigh-ins instead of all of them. Cheaper steps, but wobblier. One trick calms them down: turning the learning rate down as she goes."
+  bookWords="mini-batches · learning-rate decay"
   together="Playing together? One of you picks the settings; the other bets on whether she'll still be on her cushion at step 80."
   description="A free toy about mini-batch gradient descent: help Siggy the lab kitten settle onto her cushion while looking at only a few data points per step, and find out why turning the learning rate down helps.">
   <div slot="goal" class="goal-hill label" aria-label={`The goal: ${RULES.maxBatch} or fewer weigh-ins a step, on the cushion at step ${RULES.by}, and still there every step through ${RULES.through}`}>

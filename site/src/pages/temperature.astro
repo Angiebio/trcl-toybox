@@ -42,7 +42,8 @@ if (!moonSeed) throw new Error("WIRING FAILURE: no dice seed writes the moon sen
 <ToyShell slug="temperature"
   together="Playing together? Once Siggy rolls the dice, one of you sets the temperature; the other predicts the next word."
   goal={GOAL}
-  lead="Underneath is how a language model picks each next word from a list of scores: always the top choice, or a roll of the dice weighted by each word's share (softmax turns scores into shares, as in Toy 1.5). Then a temperature dial, and cuts that trim the unlikely tail. Siggy's word table is tiny and made up; the decisions are the real ones."
+  lead="This is how a language model picks each next word from a list of scores: always the top choice, or a roll of the dice weighted by each word's share. Then a temperature dial, and cuts that trim the unlikely tail. Siggy's word table is tiny and made up; the decisions are the real ones."
+  bookWords="softmax, as in Toy 1.5 · greedy versus sampling · top-k and nucleus cuts"
   description="A free toy about how a language model picks its next word: greedy versus sampling, the temperature dial, top-k and nucleus cuts, and seeded dice you can replay, with a tiny made-up word table.">
   <div slot="goal" class="goal-card label nw-goal" aria-label={`The goal: not stuck, like "${stuck}"; not wild, like "${wild}"; just right, like "${right}"`}>
     <div class="goal-group"><b>NOT STUCK</b><p class="nw-goal-s">{stuck}</p></div>

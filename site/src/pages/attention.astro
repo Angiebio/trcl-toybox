@@ -43,7 +43,8 @@ const fmt = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1);
 <ToyShell slug="attention"
   together="Playing together? One of you reads an ending aloud and says who “it” is; the other aims the arrow."
   goal={GOAL}
-  lead="Underneath is attention: how a network reading a sentence decides how much each word should look at every word, itself included, and what to take from each. You aim one word's arrow; the same softmax as Toy 1.5 does the sharing."
+  lead="When a network reads a sentence, each word decides how much to look at every word, itself included, and what to take from each. You aim one word's arrow; the same sharing-out as Toy 1.5 does the rest."
+  bookWords="attention · softmax (Toy 1.5)"
   description="A free toy about attention: aim the word “it”'s query so it looks at the word it means, watch dot-product scores become softmax shares, and see what it takes away: a weighted mix of the values.">
   <div slot="goal" class="goal-card label" aria-label="The goal: in three versions of one sentence, make the word it pay attention to the mouse, to Siggy, or to both.">
     <div class="goal-group"><b>ONE SENTENCE</b>

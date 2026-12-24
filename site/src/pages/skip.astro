@@ -31,7 +31,8 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="skip"
   goal="give every layer of a tall stack a shortcut around it, and see how much more of the learning signal reaches the bottom. Then find out exactly why, and when it still fails."
-  lead="On the way you'll meet skip connections, the idea behind residual networks (ResNets), and the +1 that makes them work. A seven-step tour with Siggy, then four missions."
+  lead="A shortcut gives the signal a road around each layer, and you'll find the +1 that makes it work. A seven-step tour with Siggy, then four missions."
+  bookWords="skip connections · residual networks (ResNets)"
   together="Playing together? One of you predicts what the skip stack will pass back; the other changes the pull to try to break it."
   description="A free toy about skip connections: give each layer of Siggy's tall stack a shortcut and watch the learning signal survive depth, then find out why, and how it can still fail.">
   <div slot="goal" class="goal-card label fd-goal" aria-label={`The goal: through ten plain layers, ${sizeWords(w10.plainBottom)} of the signal reaches the bottom. Add a skip around each layer: how much gets through now?`}>

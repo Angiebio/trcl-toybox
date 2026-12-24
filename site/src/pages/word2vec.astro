@@ -49,7 +49,8 @@ const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
 <ToyShell slug="word2vec"
   together="Playing together? One of you picks blorp's next line; the other predicts where it will land, and why. Press Play, then swap."
   goal={GOAL}
-  lead="Underneath is word2vec, a 2013 way of turning each word into a list of numbers, learned only from which words keep it company. Here every word gets two numbers, so it can sit on a map you can watch."
+  lead="Each word becomes a list of numbers, learned only from which words keep it company. Here every word gets two numbers, so it can sit on a map you can watch."
+  bookWords="word2vec (2013)"
   description="A free toy about word2vec (skip-gram with negative sampling): train a map of the words in a kitten's diary, watch words that keep the same company drift together, and give a made-up word a meaning by the company it keeps.">
   <div slot="goal" class="goal-card label" aria-label={`The goal: Siggy's diary of ${DIARY.length} lines becomes a map where words that keep the same company end up together, then a made-up word, blorp, gets placed by its company.`}>
     <div class="goal-group"><b>HER DIARY</b>
