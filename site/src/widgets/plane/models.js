@@ -1,4 +1,8 @@
 // models.js · learners the plane widget can train, each wrapped in the same small shape.
+// v0.3 · 24DEC2026 · Flame Johnson (bumps builder)
+//   v0.3 (Toy 6.1): rbfModel, a radial basis function network: up to two bumps (draggable handles,
+//   rings at one and two widths) and a straight line in bump space read from another map's
+//   perceptron. Uses the v0.3 handles() / moveHandle() shape (plane.js).
 // v0.2 · 23DEC2026 · Flame Johnson (plane builder)
 //   v0.2 (batch 2, Chapter 3): fourLinesModel (perceptron, least squares, SVM and logistic
 //   regression on one map, one of them in focus), softmaxModel and mcPerceptronModel (three kinds,
@@ -32,6 +36,9 @@
 //   wash                  false: no territories or border at all (an unsupervised map)
 //   unlabeled             true: points have no kinds (drawn neutral, never "wrong")
 //   summary(points)       a sentence for the screen reader when the map is unlabeled
+//   v0.3 additions, optional (plane.js v0.3 reads them):
+//   handles()             [{ at, label, cls }]: things the learner drags that aren't points
+//   moveHandle(i, at)     a handle was dragged to `at`
 //
 // Later toys add adapters here, not new widgets: least squares and logistic regression (a
 // line() plus a step), a linear SVM (line() plus overlays() for the margins), softmax (predict
@@ -45,6 +52,8 @@ import * as N from "./mlp.js";
 import * as Lin from "./linear.js";
 import * as SM from "./softmax.js";
 import * as AE from "./autoencoder.js";
+import * as R from "./rbf.js";
+import { BOX } from "./geometry.js";
 import { clipPoly } from "./geometry.js";
 import { clip } from "./lines.js";
 
@@ -463,5 +472,58 @@ export function autoencoderModel({ start, rate = 0.3, cap = 6000 }) {
     numbers: () => [],
   };
   m.reset();
+  return m;
+}
+
+
+// ---------- v0.3: Chapter 6 ----------
+
+/**
+ * A radial basis function network on the map (Toy 6.1). bumps: [A, B], each [x, y] or null (no bump
+ * there); width: every bump's width, in map units; cut(): the straight line in bump space,
+ * { w: [wA, wB], b }, usually read from a perceptron on a second map that shows bump space. The
+ * border here is that cut pulled back onto the map: a circle for one bump, a curve for two.
+ * (It is called `cut`, not `line`, on purpose: plane.js draws any model's line() as a straight
+ * border on its own map, and this model's border isn't straight. The play-through caught that.)
+ * Mistakes use the perceptron's rule (on the border counts as wrong), through the very same score,
+ * so the two maps always agree. marks: [{ at, href, size, cls }] landmark pictures from the toy.
+ */
+export function rbfModel({ bumps, width = 0.13, cut }) {
+  if (typeof cut !== "function") throw new Error("rbfModel: cut must be a function returning { w, b }");
+  const LABELS = ["A", "B"];
+  const m = {
+    id: "rbf",
+    bumps, width, cut,
+    marks: [],
+    focus: -1,
+    speeds: { slow: 1, medium: 1, fast: 1 },
+    score: (x) => R.score(x, m.bumps, m.width, m.cut()),
+    predict: (x) => (m.score(x) > 0 ? 1 : 0),
+    sure: (x) => {
+      const l = m.cut();
+      return Math.min(1, Math.abs(m.score(x)) / (0.25 * Math.max(0.5, Math.hypot(l.w[0], l.w[1]))));
+    },
+    isWrong: (p) => (p.c === 1 ? 1 : -1) * m.score(p.x) <= 0,
+    mistakes: (points) => points.filter((p) => m.isWrong(p)).length,
+    overlays() {
+      const out = m.marks.map((k) => ({ kind: "image", at: k.at, href: k.href, size: k.size, cls: k.cls }));
+      m.bumps.forEach((c) => {
+        if (!c) return;
+        out.push({ kind: "ring", at: c, r: m.width * BOX.size, cls: "bump" });
+        out.push({ kind: "ring", at: c, r: 2 * m.width * BOX.size, cls: "bump far" });
+      });
+      return out;
+    },
+    handles: () => m.bumps.map((c, k) => (c ? { at: [...c], label: LABELS[k] } : null)).filter(Boolean),
+    moveHandle(i, at) {
+      const live = m.bumps.map((c, k) => (c ? k : -1)).filter((k) => k >= 0);
+      if (live[i] === undefined) return;
+      m.bumps[live[i]] = [...at];
+    },
+    tick: () => ({ kind: "idle" }),
+    done: () => true,
+    reset() {},
+    numbers: () => [],
+  };
   return m;
 }

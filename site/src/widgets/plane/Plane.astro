@@ -1,5 +1,10 @@
 ---
 // Plane.astro · the plane widget's markup: a map of two features, its training bar and its caption.
+// v0.3 · 24DEC2026 · Flame Johnson (bumps builder)
+//   v0.3 (Toy 6.1): `uid` (default "plane") prefixes the summary and keyboard-help ids, so two maps
+//   can share a page; `bar={false}` leaves out the training bar; a "handles" layer for things the
+//   learner drags that aren't points (bump centres); data-axis names on the axis words (a toy that
+//   swaps maps can relabel them). Pages that pass neither render exactly as before.
 // v0.2 · 23DEC2026 · Flame Johnson (plane builder)
 //   v0.2: three kinds (a green triangle for kind 2), unlabeled maps (no kinds, no mistakes, for the
 //   autoencoder), a "legend" slot for a toy's own marks. Two-kind maps render exactly as in v0.1.
@@ -22,8 +27,11 @@ interface Props {
   names: string[];         // [class 0, class 1, (class 2)], e.g. ["not a toy", "a toy"]; one name for an unlabeled map
   hand?: boolean;          // show the hand-line buttons (flip, bring back)
   unlabeled?: boolean;     // points have no kinds (drawn neutral; no "mistake" in the key)
+  uid?: string;            // v0.3: id prefix for this map's summary and keyboard help (two maps on one page)
+  bar?: boolean;           // v0.3: false leaves out the Step / Play / Reset bar
+  keys?: string;           // v0.3: more keyboard help for this map (e.g. how to carry a bump)
 }
-const { x, y, points, fig, caption, names, hand = false, unlabeled = false } = Astro.props;
+const { x, y, points, fig, caption, names, hand = false, unlabeled = false, uid = "plane", bar = true, keys = "" } = Astro.props;
 const tri = (cx: number, cy: number) => `${cx},${cy - 11} ${cx + 10},${cy + 7.5} ${cx - 10},${cy + 7.5}`;
 const X = (v: number) => BOX.left + v * BOX.size;
 const Y = (v: number) => BOX.top + (1 - v) * BOX.size;
@@ -34,7 +42,7 @@ const grid = Array.from({ length: 11 }, (_, i) => i / 10);
     <canvas class="plane-wash" width="96" height="96" aria-hidden="true"></canvas>
     <svg class="plane-svg" viewBox={`0 0 ${BOX.view} ${BOX.view + BOX.extra}`} tabindex="0" role="group"
       aria-label={`The map. Across: ${x.label}. Up: ${y.label}. Tap to add a point, drag a point to move it.`}
-      aria-describedby="plane-summary plane-keys">
+      aria-describedby={`${uid}-summary ${uid}-keys`}>
       <g class="pl-regions" data-layer="regions"></g>
       <g class="pl-grid" aria-hidden="true">
         {grid.map((g) => <line x1={X(g)} x2={X(g)} y1={Y(0)} y2={Y(1)} class={g === 0.5 ? "mid" : ""} />)}
@@ -44,12 +52,12 @@ const grid = Array.from({ length: 11 }, (_, i) => i / 10);
         <line x1={X(0)} x2={X(1)} y1={Y(0)} y2={Y(0)} />
         <line x1={X(0)} x2={X(0)} y1={Y(0)} y2={Y(1)} />
         <text x={X(0) - 6} y={Y(0) + 16} text-anchor="end" class="zero">0</text>
-        <text x={X(0)} y={Y(0) + 22}>{x.low}</text>
-        <text x={X(1)} y={Y(0) + 22} text-anchor="end">{x.high}</text>
-        <text x={(X(0) + X(1)) / 2} y={Y(0) + 22} text-anchor="middle" class="title">{x.label} →</text>
-        <text x={X(0) - 6} y={Y(0) - 4} text-anchor="end">{y.low}</text>
-        <text x={X(0) - 6} y={Y(1) + 12} text-anchor="end">{y.high}</text>
-        <text x={X(0)} y={Y(1) - 10} class="title">↑ {y.label}</text>
+        <text x={X(0)} y={Y(0) + 22} data-axis="x-low">{x.low}</text>
+        <text x={X(1)} y={Y(0) + 22} text-anchor="end" data-axis="x-high">{x.high}</text>
+        <text x={(X(0) + X(1)) / 2} y={Y(0) + 22} text-anchor="middle" class="title" data-axis="x-title">{x.label} →</text>
+        <text x={X(0) - 6} y={Y(0) - 4} text-anchor="end" data-axis="y-low">{y.low}</text>
+        <text x={X(0) - 6} y={Y(1) + 12} text-anchor="end" data-axis="y-high">{y.high}</text>
+        <text x={X(0)} y={Y(1) - 10} class="title" data-axis="y-title">↑ {y.label}</text>
       </g>
       <g data-layer="overlays"></g>
       <g data-layer="ghost"></g>
@@ -64,11 +72,12 @@ const grid = Array.from({ length: 11 }, (_, i) => i / 10);
           ? <polygon class="pt k2" points={tri(X(p.x[0]), Y(p.x[1]))} />
           : <rect class="pt neg" x={X(p.x[0]) - 8} y={Y(p.x[1]) - 8} width="16" height="16" />)}
       </g>
+      <g data-layer="handles"></g>
       <g data-layer="marker"></g>
       <g data-layer="cursor"></g>
     </svg>
   </div>
-  <div class="train-bar" data-group="train">
+  {bar && <div class="train-bar" data-group="train">
     <button class="btn" type="button" data-plane-step>Step</button>
     <button class="btn orange" type="button" data-plane-play aria-pressed="false">Play</button>
     <button class="btn ghosty" type="button" data-plane-reset>Reset</button>
@@ -79,7 +88,7 @@ const grid = Array.from({ length: 11 }, (_, i) => i / 10);
         <option value="fast">Fast</option>
       </select>
     </label>
-  </div>
+  </div>}
   {hand && (
     <p class="hand-bar" data-group="hand">
       <span class="k">Drag a round knob to move the line yourself.</span>
@@ -96,6 +105,6 @@ const grid = Array.from({ length: 11 }, (_, i) => i / 10);
       ? <>{names.map((nm, k) => <><span class={`sw ${k === 1 ? "pos" : k === 2 ? "k2" : "neg"}`} aria-hidden="true"></span>{nm} </>)}<span class="sw wrong" aria-hidden="true"></span>a mistake</>
       : <><span class="sw pos" aria-hidden="true"></span>{names[1]} <span class="sw neg" aria-hidden="true"></span>{names[0]} <span class="sw wrong" aria-hidden="true"></span>a mistake (wrong side, or right on the line)</>}<slot name="legend" /></span>
   </figcaption>
-  <p class="sr" id="plane-keys">Keyboard: arrow keys move a cursor (hold Shift for small moves); Enter adds a point there, or removes one when the eraser is on; Delete removes the nearest point; G picks up the point nearest the cursor, the arrow keys carry it, and G or Enter puts it down.{hand && " When the line shows round knobs, comma and period turn it, and minus and equals slide it (unless it's stuck at the corner)."}</p>
-  <p class="sr" id="plane-summary" aria-live="polite"></p>
+  <p class="sr" id={`${uid}-keys`}>Keyboard: arrow keys move a cursor (hold Shift for small moves); Enter adds a point there, or removes one when the eraser is on; Delete removes the nearest point; G picks up the point nearest the cursor, the arrow keys carry it, and G or Enter puts it down.{hand && " When the line shows round knobs, comma and period turn it, and minus and equals slide it (unless it's stuck at the corner)."}{keys && ` ${keys}`}</p>
+  <p class="sr" id={`${uid}-summary`} data-plane-summary aria-live="polite"></p>
 </figure>
