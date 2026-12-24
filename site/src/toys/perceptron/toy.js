@@ -1,4 +1,10 @@
 // toy.js · the bench for Toy 1.2, "Siggy's Perceptron": a map, a line, and Rosenblatt's rule.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+//   v0.3 (Angie's 14-year-old on Toy 1.1: "I can't tell when I've won"): every attempt gets a plain
+//   answer in #challenge-status, which tour.js mirrors into the pinned stage: what's still wrong and
+//   the number to beat ("Not yet: the street is 0.19 wide. Squeeze it to 0.14 or less."), or which
+//   part just ticked and what's next. Ticks are judged only with the map at rest (plane.dragging),
+//   so none is earned halfway through a drag.
 // v0.2 · 23DEC2026 · Flame Johnson (plane builder)
 //   v0.2 (outside reviews): the map is locked when a step needs the original points; "squeeze"
 //   now means halving the widest empty street (what the theorem is about), with the street and
@@ -43,6 +49,7 @@ const state = {
   trained: false,      // the learner has pressed Step or Play since the last preset
   breakAt: null,       // model.passes when the points last became unsplittable (by the learner)
   lastNudge: null,     // { point, before, after }
+  news: null,          // the part that just ticked, said until the learner's next move
   done: { zero: false, squeeze: false, broken: false },
 };
 
@@ -68,6 +75,9 @@ const plane = createPlane({
 });
 
 function onUpdate(evt) {
+  // a new move by the learner ends the "✓ just ticked" line (beats during Play don't: a tick can land mid-Play)
+  if (evt.kind === "grab" || evt.kind === "reset" || evt.kind === "play" || (evt.kind === "beat" && evt.by === "step")
+    || (evt.kind === "points" && (evt.change === "add" || evt.change === "remove"))) state.news = null;
   if (evt.kind === "points") {
     state.touched = true;
     const f = facts(plane.points);
@@ -121,11 +131,14 @@ function render() {
   const offMap = !clip(line.w, line.b);
   need("#st-more").textContent = !plane.showModel ? "" : settled ? `settled after ${model.nudges} nudges` : offMap ? "her line is off the map, so everything's on one side" : `${model.nudges} nudges · ${model.passes} rounds`;
 
-  // the challenge (ticks are kept once earned)
-  const d = state.done;
-  if (state.trained && settled && f.split) d.zero = true;
-  if (state.trained && settled && f.split && state.touched && f.gap !== null && f.gap <= target) d.squeeze = true;
-  if (state.touched && !f.split && state.breakAt !== null && model.passes - state.breakAt >= BREAK_ROUNDS) d.broken = true;
+  // the challenge (ticks are kept once earned). Judged only with the map at rest: a drag that passes
+  // through a right answer and ends somewhere else hasn't earned it (the 24 Dec audit's catch).
+  const d = state.done, before = { ...d };
+  const rest = !plane.dragging;
+  if (rest && state.trained && settled && f.split) d.zero = true;
+  if (rest && state.trained && settled && f.split && state.touched && f.gap !== null && f.gap <= target) d.squeeze = true;
+  if (rest && state.touched && !f.split && state.breakAt !== null && model.passes - state.breakAt >= BREAK_ROUNDS) d.broken = true;
+  for (const k of Object.keys(d)) if (d[k] && !before[k]) state.news = k;
   const n = Object.values(d).filter(Boolean).length;
   for (const k of Object.keys(d)) {
     $$(`[data-tick="${k}"]`).forEach((t) => { t.dataset.done = String(d[k]); });
@@ -139,10 +152,50 @@ function render() {
   need("#tracker-count").textContent = `${n} of 3`;
   need("#challenge-status").textContent = n === 3
     ? "All three. You trained a perceptron, made it work hard, and found where it breaks."
-    : `${n} of 3 done.`;
+    : verdict({ d, n, f, wrong, settled, target, pts });
   const saved = tour.load();
   if (JSON.stringify(saved.done || {}) !== JSON.stringify(d) || (n === 3 && !saved.solved)) tour.save({ done: { ...d }, ...(n === 3 ? { solved: true } : {}) });
   cardNow = { split: f.split, settled, wrong, playing: plane.playing, n };
+}
+
+// Right or not, in words (24 Dec). The sentence the stage shows after every move: a part that just
+// ticked and what's next, or what's still missing for the first part not done, with the number to
+// beat. Short on purpose: on a phone it sits in two lines under the map. Every number is the toy's.
+const NEXT = {
+  zero: "train her until she settles",
+  squeeze: () => `squeeze the street to ${(SQUEEZE * GAP0).toFixed(2)}`,
+  broken: "break her",
+};
+function verdict({ d, n, f, wrong, settled, target, pts }) {
+  const of = `${n} of 3 done.`;
+  const nextKey = ["zero", "squeeze", "broken"].find((k) => !d[k]);
+  const next = typeof NEXT[nextKey] === "function" ? NEXT[nextKey]() : NEXT[nextKey];
+  if (state.news) {
+    const said = {
+      zero: "\u2713 Settled!",
+      squeeze: `\u2713 Squeezed: ${model.nudges} nudges (${N0} before).`,
+      broken: `\u2713 Broken: ${BREAK_ROUNDS} rounds, never settled.`,
+    }[state.news];
+    return `${said} ${of} Next: ${next}.`;
+  }
+  if (!pts.length || f.gap === null) return `Not yet: add a toy and a not-toy. ${of}`;
+  if (!f.split) {
+    if (!d.broken) {
+      const seen = state.breakAt === null ? 0 : Math.min(BREAK_ROUNDS, Math.max(0, model.passes - state.breakAt));
+      return `No line splits these: round ${seen} of ${BREAK_ROUNDS}. Keep playing. ${of}`;
+    }
+    return `No line splits these, so she can't settle. ${of}`;
+  }
+  if (!d.zero) {
+    return wrong > 0 ? `Not yet: ${wrong} ${wrong === 1 ? "mistake" : "mistakes"} now. Play until a round has none. ${of}`
+      : `No mistakes, but not a whole round yet. Keep playing. ${of}`;
+  }
+  if (!d.squeeze) {
+    if (f.gap > target) return `Not yet: the street is ${f.gap.toFixed(2)} wide (${target.toFixed(2)} or less). ${of}`;
+    return settled ? `${f.gap.toFixed(2)} wide: press Reset, then Play until she settles. ${of}`
+      : `${f.gap.toFixed(2)} wide: narrow enough. Now train her to settle. ${of}`;
+  }
+  return `A line still splits these: add a toy among the not-toys. ${of}`;
 }
 
 // Siggy's words where they depend on the map.
@@ -173,6 +226,7 @@ function apply(step) {
   if (set.points === "start") { plane.setPoints(POINTS); state.touched = false; state.breakAt = null; }
   if (set.line === "start") { model.reset(); state.lastNudge = null; }
   state.trained = false;
+  state.news = null;
   plane.clearMarks();
 }
 
@@ -180,12 +234,12 @@ function apply(step) {
 $$('input[name="brush"]').forEach((r) => r.addEventListener("change", () => { if (r.checked) plane.brush = r.value; }));
 need("#clear-points").addEventListener("click", () => {
   plane.setPoints([]);
-  state.touched = true; state.breakAt = null;
+  state.touched = true; state.breakAt = null; state.news = null;
   tour.draw();
 });
 need("#restore-points").addEventListener("click", () => {
   plane.setPoints(POINTS);
-  state.touched = false; state.breakAt = null;
+  state.touched = false; state.breakAt = null; state.news = null;
   tour.draw();
 });
 

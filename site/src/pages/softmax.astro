@@ -1,5 +1,7 @@
 ---
 // softmax.astro · Toy 1.5, "Sharing Out the Certainty": four toys, one kitten, softmax and a temperature.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA; v0.3: the challenge line is #challenge-status,
+//   so tour.js shows it in the pinned stage and the win banner quotes it)
 // v0.2 · 23DEC2026 · Flame Johnson (fact desk: research/toy-1.4-1.5-1.6-facts.md)
 //   v0.2 (reviews/softmax-v1/, Flame's verdicts): a jargon-free goal; printed shares add up to 1.00;
 //   the two-option formula carries T; cooling splits a tie instead of breaking it; shares are a
@@ -123,7 +125,7 @@ const pct = (v: number) => Math.round(v * 100);
             </div>
           ))}
         </div>
-        <p class="status" id="mood-status" aria-live="polite"></p>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
         <div class="surprise label" data-after-solve hidden>
           <img src="/art/thing-box.webp" width="220" height="220" alt="An empty open cardboard box with its flaps up." />
           <div>

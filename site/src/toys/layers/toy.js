@@ -1,4 +1,10 @@
 // toy.js · the bench for Toy 1.7, "Layers of Whiskers": tap a line or a circle, watch clues flow.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+//   v0.3 (Angie's 14-year-old on Toy 1.1: "I can't tell when I've won"): Toy 1.1's right-or-not line
+//   under Siggy's decision ("✓ Right: pounce on the mouse" / "✗ Not yet: she should leave the vacuum
+//   alone"), in the challenge and free play; and #challenge-status, which tour.js mirrors into the
+//   stage, names what the first unfinished part still gets wrong ("Not yet: helper B lights for the
+//   sock (danger only)."). The tour's own settings don't count, and the line says so.
 // v0.2 · 23DEC2026 · Flame Johnson
 //   v0.2 (reviews/layers-v1/): moods printed on the diagram; the one-neuron box compares totals and
 //   scores, and says its pulls can outrun the sliders; a button into the challenge.
@@ -30,6 +36,9 @@ const need = (sel) => {
   return el;
 };
 const paren = (v, d = 1) => (v < 0 ? `(${fmt(v, d)})` : fmt(v, d));
+// Short names for the plain verdicts ("helper B lights for the sock and the mouse"), as in Toy 1.1.
+const SHORT = { mouse: "the mouse", feather: "the feather", vacuum: "the vacuum", sock: "the sock", dog: "the dog" };
+const andList = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const sign = (v) => (v > 0 ? "pos" : v < 0 ? "neg" : "zero");
 const HELPER = ["A", "B"];
 
@@ -152,6 +161,19 @@ function render() {
   need("#answer-readout").textContent = `score ${fmtScore(r.out[0])}`;
   if (lastDecision !== null && lastDecision !== pounce) need("#announce").textContent = pounce ? "Siggy pounces." : "Siggy stays put.";
   lastDecision = pounce;
+  // Right or not, beside her decision (Toy 1.1's line), once the network is the learner's to fix:
+  // in the challenge and free play, and only for the five things the challenge judges.
+  const verdictEl = need("#verdict");
+  if (thing && (tour.mode === "free" || step.id === "challenge")) {
+    const right = pounce === thing.pounce;
+    const should = thing.pounce ? `pounce on ${SHORT[thing.key]}` : `leave ${SHORT[thing.key]} alone`;
+    verdictEl.hidden = false;
+    verdictEl.dataset.right = String(right);
+    verdictEl.textContent = right ? `\u2713 Right: ${should}` : `\u2717 Not yet: she should ${should}`;
+  } else {
+    verdictEl.hidden = true;
+    verdictEl.textContent = "";
+  }
 
   // the helpers' bend, and the one neuron they fold into without it
   $$('input[name="bend"]').forEach((i) => { i.checked = i.value === state.bend; });
@@ -188,11 +210,27 @@ function render() {
   bench.dataset.solved = String(solved);
   need("#challenge-status").textContent = solved
     ? "All three parts done. Siggy decides from features you built: that's a hidden layer at work."
-    : `${nParts} of 3 parts done so far.`;
+    : verdict(rows, ok, nParts);
   if (solved && !tour.load().solved) tour.save({ solved: true });
 
   const wrongNow = Boolean(thing) && pounce !== thing.pounce;
   cardNow = { wrongNow, solved };
+}
+
+// Right or not, in words (24 Dec): what the first part not done still gets wrong, thing by thing,
+// from the same judge() the grid and the tracker use. Short: on a phone it's two lines in the stage.
+function verdict(rows, ok, nParts) {
+  const of = `${nParts} of 3 done.`;
+  if (nParts === 3) return "All three, with the tour's settings: change a pull or a mood to make it yours.";
+  const p = PARTS.find((x) => !ok[x.key]);
+  const now = (r) => (p.unit === undefined ? r.does : r.lit[p.unit]);
+  const on = rows.filter((r) => now(r) && !p.lightsFor.includes(r.key)).map((r) => SHORT[r.key]);
+  const off = rows.filter((r) => !now(r) && p.lightsFor.includes(r.key)).map((r) => SHORT[r.key]);
+  const issues = p.unit === undefined
+    ? [on.length ? `pounces on ${andList(on)}` : "", off.length ? `stays put for ${andList(off)}` : ""]
+    : [on.length ? `lights for ${andList(on)}` : "", off.length ? `is dark for ${andList(off)}` : ""];
+  const who = p.unit === undefined ? "Siggy" : `helper ${HELPER[p.unit]}`;
+  return `Not yet: ${who} ${issues.filter(Boolean).join(" and ")}. ${of}`;
 }
 
 // Siggy's face in free play and the challenge: puzzled about to get something wrong, a blep when

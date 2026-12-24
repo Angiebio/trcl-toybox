@@ -1,4 +1,10 @@
 // toy.js · the bench for Toy 3.2, "More Than Two Kinds": three scores, three territories, one probe.
+// v0.4 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+//   v0.4 (Angie's 14-year-old on Toy 1.1: "I can't tell when I've won"): every attempt gets a plain
+//   answer in #challenge-status, mirrored into the pinned stage by tour.js. "No mistakes" before
+//   "solved" now says why it isn't done ("not sure enough yet"); a probe tap says its shares against
+//   the near-tie's band, where the player is looking (the read-out was 1250px down). Ticks are judged
+//   with the map at rest (plane.dragging): a probe dragged through a tie counts where it's let go.
 // v0.3 · 24DEC2026 · Flame Johnson (plane builder)
 //   v0.3 (Gemini's review): the average ouch shows from step 0 (ln 3 ≈ 1.10, a third each), so its
 //   fall is visible; Siggy's "something stays wrong" names holes AND dents (convexity), not holes alone.
@@ -47,6 +53,7 @@ const state = {
   touched: false,      // the learner added, moved or removed a point since the last preset
   stepsAtChange: 0,    // the softmax's step count when the points last changed
   bands: false,
+  news: null,          // the part that just ticked, said until the learner's next move
   done: { sort: false, tie: false, island: false },
 };
 
@@ -58,6 +65,9 @@ const plane = createPlane({ root: need("[data-plane]"), points: POINTS, model: f
 plane.brush = "probe";
 
 function onUpdate(evt) {
+  // a new move by the learner ends the "✓ just ticked" line (beats during Play don't: a tick can land mid-Play)
+  if (evt.kind === "grab" || evt.kind === "play" || evt.kind === "reset" || (evt.kind === "beat" && evt.by === "step")
+    || (evt.kind === "probe" && !evt.done) || (evt.kind === "points" && (evt.change === "add" || evt.change === "remove"))) state.news = null;
   if (evt.kind === "points" && evt.change !== "drop") {
     state.touched = true;
     state.stepsAtChange = plane.model.steps || 0;
@@ -69,6 +79,7 @@ const svg = need(".plane-svg");
 
 function setBrain(brain) {
   state.brain = brain;
+  state.news = null;
   plane.setModel(fresh());
   state.stepsAtChange = 0;
   plane.clearMarks();
@@ -146,12 +157,15 @@ function render() {
     : isSoft ? (solved ? `solved in ${m.steps} steps` : trained && wrong === 0 ? `every thing right; getting surer (ouch ${m.avgOuch(pts).toFixed(4)}, solved under ${SOLVED_LOSS})` : `softmax · ${m.steps} steps`)
     : m.done(pts) ? `settled after ${m.nudges} nudges` : `perceptron · ${m.nudges} nudges · ${m.passes} rounds`;
 
-  // the challenge
-  const d = state.done;
+  // the challenge. Judged with the map at rest: a probe dragged across a tie counts where it's let go,
+  // and a point mid-drag isn't a map anyone made yet (the 24 Dec audit's catch on the plane toys).
+  const d = state.done, before = { ...d };
+  const rest = !plane.dragging;
   const kinds = new Set(pts.map((p) => p.c)).size;
-  if (isSoft && solved && kinds === 3) d.sort = true;
-  if (isSoft && solved && q && Math.min(...q) >= TIE && Math.max(...q) <= TIE_MAX) d.tie = true;
-  if (isSoft && state.touched && B.hidden >= 0 && sinceChange() >= WATCH_STEPS && wrong >= 1) d.island = true;
+  if (rest && isSoft && solved && kinds === 3) d.sort = true;
+  if (rest && isSoft && solved && q && Math.min(...q) >= TIE && Math.max(...q) <= TIE_MAX) d.tie = true;
+  if (rest && isSoft && state.touched && B.hidden >= 0 && sinceChange() >= WATCH_STEPS && wrong >= 1) d.island = true;
+  for (const k of Object.keys(d)) if (d[k] && !before[k]) state.news = k;
   const n = Object.values(d).filter(Boolean).length;
   for (const k of Object.keys(d)) {
     $$(`[data-tick="${k}"]`).forEach((el) => { el.dataset.done = String(d[k]); });
@@ -165,12 +179,48 @@ function render() {
   need("#tracker-count").textContent = `${n} of 3`;
   need("#challenge-status").textContent = n === 3
     ? "All three. One score per kind, straight borders, shares that aren't promises, and territories without dents or holes."
-    : `${n} of 3 done.`;
+    : verdict({ d, n, isSoft, solved, trained, wrong, kinds, q, pc, B, m, pts });
   const saved = tour.load();
   if (JSON.stringify(saved.done || {}) !== JSON.stringify(d) || (n === 3 && !saved.solved)) tour.save({ done: { ...d }, ...(n === 3 ? { solved: true } : {}) });
   const wrongNames = pts.filter((p) => isWrong(m.c, p));
   cardNow = { isSoft, solved, trained, wrong, tied, q, hidden: B.hidden, since: sinceChange(), settled: !isSoft && m.done(pts), steps: isSoft ? m.steps : 0, pc,
     hiddenWrong: B.hidden >= 0 && isWrong(m.c, pts[B.hidden]), others: wrongNames.filter((p) => pts.indexOf(p) !== B.hidden).map((p) => p.name || ["a nap thing", "a chase toy", "a run-away thing"][p.c]) };
+}
+
+// Right or not, in words (24 Dec): the sentence the stage shows after every move. A part that just
+// ticked and what's next, or what the part in play still needs, with the numbers beside the target
+// (the probe's shares against the near-tie's band). Short: on a phone it's two lines under the map.
+const NEXT = { sort: "sort all three", tie: "a near-tie", island: "stump her" };
+const PCT = Math.round(TIE * 100), PCT_MAX = Math.round(TIE_MAX * 100);
+function verdict({ d, n, isSoft, solved, trained, wrong, kinds, q, pc, B, m, pts }) {
+  const of = `${n} of 3 done.`;
+  const next = NEXT[["sort", "tie", "island"].find((k) => !d[k])];
+  if (state.news) {
+    const said = {
+      sort: `\u2713 Sorted, sure enough, in ${m.steps} steps.`,
+      tie: `\u2713 A near-tie: ${pc.join("%, ")}%.`,
+      island: `\u2713 Stumped: something stays wrong.`,
+    }[state.news];
+    return `${said} ${of} Next: ${next}.`;
+  }
+  if (!isSoft) return `The challenge needs softmax: switch back to it. ${of}`;
+  if (kinds < 3) return `Keep all three kinds on the map. ${of}`;
+  // a thing hidden in another kind's band: the stump is under way (and the sort can't be done)
+  if (state.touched && B.hidden >= 0 && !d.island) return `Hidden in another band: ${Math.min(sinceChange(), WATCH_STEPS)} of ${WATCH_STEPS} steps. Keep playing. ${of}`;
+  if (d.sort && d.tie) return `Next: hide a thing in another kind's band, then Play. ${of}`;
+  if (!solved) {
+    if (!trained) return `Not yet: press Play until every thing is in its territory. ${of}`;
+    if (wrong > 0) return `Not yet: ${wrong} in the wrong territory. Keep playing. ${of}`;
+    return `No mistakes, not sure enough yet (ouch ${m.avgOuch(pts).toFixed(2)}; under ${SOLVED_LOSS}). ${of}`;
+  }
+  if (!d.tie) {
+    if (!q) return `Next: tap the map. A near-tie is every kind ${PCT}% to ${PCT_MAX}%. ${of}`;
+    if (plane.dragging) return `Here: ${pc.join("%, ")}%. Let go at ${PCT}% to ${PCT_MAX}% each. ${of}`;
+    const lo = q.indexOf(Math.min(...q)), hi = q.indexOf(Math.max(...q));
+    return q[hi] > TIE_MAX ? `Not yet: ${NAMES[hi]} gets ${pc[hi]}% here (${PCT_MAX}% at most). ${of}`
+      : `Not yet: ${NAMES[lo]} gets ${pc[lo]}% here (${PCT}% at least). ${of}`;
+  }
+  return `Next: ${next}. ${of}`;
 }
 
 let cardNow = {};
@@ -196,6 +246,7 @@ function card({ mode, step }) {
 function apply(step) {
   const set = step.set || {};
   plane.pause();
+  state.news = null;
   if (set.points === "start") { plane.setPoints(POINTS); state.touched = false; }
   if (set.brain) state.brain = set.brain;
   if (set.fresh) setBrain(state.brain);

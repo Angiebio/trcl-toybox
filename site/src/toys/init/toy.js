@@ -1,4 +1,10 @@
 // toy.js · the bench for Toy 2.7, "Don't Start as Twins": pick a start, train, watch the helpers.
+// v0.4 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+//   v0.4 (Angie's 14-year-old on Toy 1.1: "I can't tell when I've won"): Siggy's good per-try words
+//   sat in the card, under the pinned stage while the player was at Train. Now #challenge-status,
+//   which tour.js mirrors into the stage, answers every try ("Not yet: still twins, 3 of 4. Press
+//   Back to twins, change one number, then Train."), including a copy that can't count yet; the
+//   stage's count says whose it is ("Siggy: 3 of 4 right", not a challenge score).
 // v0.3 · 24DEC2026 · Flame Johnson
 //   v0.3 (reviews/init-gemini/): a "Back to twins" button for a fresh twin start (the Twins choice
 //   can't be pressed again while it's already chosen, and the old "Reset to this start", now
@@ -44,6 +50,7 @@ const state = {
   origin: twins(TOUR.twins), net: twins(TOUR.twins),
   steps: 0, history: [], thing: "feather", picked: null,
   done: new Set(), copied: null, running: false, event: null,
+  copiedEarly: false, // "Copy A into B" pressed before all four were right (it can't count)
 };
 
 // ---------- the start ----------
@@ -58,6 +65,7 @@ function restart(from = startNet()) {
   state.steps = 0;
   state.history = [trainStep(state.net, THINGS, RATE).ouch];
   state.copied = null;
+  state.copiedEarly = false;
 }
 // The reference for "one number changed": the twin start with the current shared value.
 const twinRef = () => twins(state.value);
@@ -210,7 +218,8 @@ function render() {
     b.setAttribute("aria-label", `${r.name}: Siggy's score ${fmtScore(r.score, 2)}, ${r.score > 0.5 ? "fun" : "not fun"}, ${r.right ? "right" : "wrong"}. Put it through the network.`);
   }
   const nRight = rows.filter((r) => r.right).length;
-  need("#right-count").textContent = `${nRight} of 4 right`;
+  // whose score this is, in so many words: a bare "3 of 4 right" read as the challenge (24 Dec audit)
+  need("#right-count").textContent = `Siggy: ${nRight} of 4 right`;
   need("#step-count").textContent = state.steps.toLocaleString("en-US");
   need("#thing-now").textContent = th.name;
 
@@ -283,11 +292,42 @@ function render() {
   bench.dataset.solved = String(solved);
   need("#challenge-status").textContent = solved
     ? "All three: one nudge broke the tie, even a whisper of one did, and copying A into B made twins again. The start matters."
-    : `${n} of 3 parts done so far.`;
+    : verdict({ n, nRight, gap, diff });
   const saved = tour.load();
   if ((saved.done || []).length !== state.done.size || (solved && !saved.solved)) tour.save({ done: [...state.done], ...(solved ? { solved: true } : {}) });
   cardNow = { solved, nRight, gap, diff };
   drawHistory();
+}
+
+// Right or not, in words (24 Dec): the sentence the stage shows after every try. A part just done and
+// what's next, or what this try lacked: still twins, more than one number changed, Siggy's own mood
+// (which belongs to neither helper), not yet four right, a nudge too big for a whisper, a copy made
+// too early. Short: on a phone it's two lines in the pinned stage. Every number is the toy's own.
+const NEXT = { one: "change one helper number, then Train", whisper: "a nudge of 0.05 or less", again: "copy A into B, then Train" };
+function verdict({ n, nRight, gap, diff }) {
+  const of = `${n} of 3 done.`;
+  const next = NEXT[["one", "whisper", "again"].find((k) => !state.done.has(k))];
+  const said = {
+    one: "\u2713 One number, and the helpers came apart.",
+    whisper: "\u2713 A whisper, 0.05 or less, did it too.",
+    again: `\u2713 Copied and trained: twins again, ${nRight} of 4.`,
+  };
+  if (state.event && said[state.event]) return `${said[state.event]} ${of} Next: ${next}.`;
+  if (!crediting()) return `The tour is practice: parts count from its last step. ${of}`;
+  if (state.running) return `Training\u2026 ${state.steps.toLocaleString("en-US")} steps. ${of}`;
+  if (state.copied !== null && !state.done.has("again")) return `Copied: ${Math.min(BATCH, state.steps - state.copied)} of ${BATCH} steps. Press Train; watch the gap. ${of}`;
+  if (state.copiedEarly) return `That copy can't count: copy once all four are right. ${of}`;
+  if (!diff) return `Parts count from a twin start: press Back to twins. ${of}`;
+  if (diff.length > 1) return `${diff.length} numbers differ from twins: Back to twins, change one. ${of}`;
+  if (diff.length === 0) {
+    return state.steps === 0 ? `Twins: tap a line or a helper, change one number, Train. ${of}`
+      : `Not yet: still twins, ${nRight} of 4. Back to twins, change one number. ${of}`;
+  }
+  if (diff[0].i === 8) return `Siggy's mood is neither helper's: change a helper's number. ${of}`;
+  if (state.steps === 0) return `One number changed (${fmtSigned(diff[0].by, 2)}). Now press Train. ${of}`;
+  if (nRight < 4) return `Not yet: ${nRight} of 4 after ${state.steps.toLocaleString("en-US")} steps. Train more, or nudge more. ${of}`;
+  if (!state.done.has("whisper") && Math.abs(diff[0].by) > 0.05 + 1e-9) return `All four, but that nudge was ${Math.abs(diff[0].by).toFixed(2)}: a whisper is 0.05 or less. ${of}`;
+  return `Next: ${next}. ${of}`;
 }
 
 // What Siggy says in the challenge and free play depends on what just happened.
@@ -347,6 +387,7 @@ need("#copy-ab").addEventListener("click", () => {
   const wasSolved = rightCount(state.net) === 4;
   state.net = n;
   state.copied = wasSolved && crediting() ? state.steps : null;
+  state.copiedEarly = !wasSolved;
   state.history.push(trainStep(n, THINGS, RATE).ouch);
   state.event = null;
   need("#announce").textContent = `Helper B is now a copy of helper A. Twin gap ${fmtGap(twinGap(n))}.`;

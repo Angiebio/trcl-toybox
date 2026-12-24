@@ -1,4 +1,10 @@
 // toy.js · the bench for Toy 1.3, "Why Bias?": a line pinned to the corner, and the mood that frees it.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+//   v0.3 (Angie's 14-year-old on Toy 1.1: "I can't tell when I've won"): every attempt gets a plain
+//   answer in #challenge-status, mirrored into the pinned stage by tour.js, with the target beside the
+//   count ("5 wrong. A line through the corner can get down to 3 here: keep turning."). Ticks are
+//   judged with the line at rest: not mid-drag (plane.dragging) and not mid-Play, as the page has
+//   always said ("pause when you see 3"); a tick earned in passing used to sit beside "5 mistakes".
 // v0.2 · 23DEC2026 · Flame Johnson (plane builder)
 //   v0.2 (outside reviews): the map locks when a step needs the original room; Siggy's words say
 //   what the mood really does (it lets the line slide; training then finds pulls that work), not
@@ -36,6 +42,7 @@ const fmt = (n, d = 2) => (n < 0 ? "\u2212" : "") + Math.abs(n).toFixed(d);
 const state = {
   touched: false,      // the learner changed the points since the last preset
   moved: false,        // the learner moved the line (knobs, keys, flip) or trained it since the last preset
+  news: null,          // the part that just ticked, said until the learner's next move
   done: { best: false, unpinned: false, harmless: false },
 };
 
@@ -51,6 +58,9 @@ const model = perceptronModel({ start: START, bias: false, rate: RATE });
 const plane = createPlane({ root: need("[data-plane]"), points: POINTS, model, names: NAMES, hand: true, onUpdate });
 
 function onUpdate(evt) {
+  // a new move by the learner ends the "✓ just ticked" line
+  if (evt.kind === "grab" || evt.kind === "line" || evt.kind === "reset" || evt.kind === "play" || (evt.kind === "beat" && evt.by === "step")
+    || (evt.kind === "points" && (evt.change === "add" || evt.change === "remove"))) state.news = null;
   if (evt.kind === "points") state.touched = true;
   if (evt.kind === "beat" || evt.kind === "line") state.moved = true;
   tour?.draw();
@@ -84,12 +94,15 @@ function render() {
   const offMap = !clip(line.w, line.b);
   need("#st-more").textContent = !plane.showModel ? "" : offMap ? "her line is off the map, so everything's on one side" : model.bias ? "mood on: the line is free" : `pinned · best possible ${k}`;
 
-  // the challenge
-  const d = state.done;
+  // the challenge. Judged with the line at rest (not mid-drag, not mid-Play): a line that passes
+  // through the best on its way somewhere else hasn't stopped there (the 24 Dec audit's catch).
+  const d = state.done, before = { ...d };
   const n1 = pts.filter((p) => p.c === 1).length, n0 = pts.length - n1;
-  if (state.moved && !model.bias && k > 0 && wrong === k) d.best = true;
-  if (state.moved && model.bias && k > 0 && wrong === 0) d.unpinned = true;
-  if (state.moved && state.touched && !model.bias && k === 0 && wrong === 0 && n1 >= MIN_EACH && n0 >= MIN_EACH) d.harmless = true;
+  const rest = !plane.dragging && !plane.playing;
+  if (rest && state.moved && !model.bias && k > 0 && wrong === k) d.best = true;
+  if (rest && state.moved && model.bias && k > 0 && wrong === 0) d.unpinned = true;
+  if (rest && state.moved && state.touched && !model.bias && k === 0 && wrong === 0 && n1 >= MIN_EACH && n0 >= MIN_EACH) d.harmless = true;
+  for (const key of Object.keys(d)) if (d[key] && !before[key]) state.news = key;
   const n = Object.values(d).filter(Boolean).length;
   for (const key of Object.keys(d)) {
     $$(`[data-tick="${key}"]`).forEach((t) => { t.dataset.done = String(d[key]); });
@@ -103,10 +116,48 @@ function render() {
   need("#tracker-count").textContent = `${n} of 3`;
   need("#challenge-status").textContent = n === 3
     ? "All three. You know what a bias is for, and when you can do without one."
-    : `${n} of 3 done.`;
+    : verdict({ d, n, k, wrong, n1, n0, rest });
   const saved = tour.load();
   if (JSON.stringify(saved.done || {}) !== JSON.stringify(d) || (n === 3 && !saved.solved)) tour.save({ done: { ...d }, ...(n === 3 ? { solved: true } : {}) });
   cardNow = { k, wrong, bias: model.bias, playing: plane.playing };
+}
+
+// Right or not, in words (24 Dec): the sentence the stage shows after every move. A part that just
+// ticked and what's next, or, for the part the learner is working on, the count and the target
+// beside it. Short: on a phone it's two lines under the map. Every number is computed above.
+function verdict({ d, n, k, wrong, n1, n0, rest }) {
+  const of = `${n} of 3 done.`;
+  const NEXT = { best: "the stuck line's best", unpinned: "switch my mood on", harmless: "a room that needs no mood" };
+  const next = NEXT[["best", "unpinned", "harmless"].find((key) => !d[key])];
+  if (state.news) {
+    const said = {
+      best: `\u2713 ${k} wrong: a stuck line's best.`,
+      unpinned: "\u2713 Free: every thing on its own side.",
+      harmless: "\u2713 A room where the pin costs nothing.",
+    }[state.news];
+    return `${said} ${of} Next: ${next}.`;
+  }
+  const hold = plane.dragging ? "Let go here to keep it." : plane.playing ? "Pause here to keep it." : "Move it yourself to count it.";
+  if (model.bias) {
+    if (d.unpinned) return `My mood is on. Switch it off for the next part. ${of}`;
+    if (k === 0) return `This room needs no mood: put the starting points back. ${of}`;
+    if (wrong > 0) return `Not yet: ${wrong} wrong with my mood on. Keep going. ${of}`;
+    return `Every thing on its own side. ${hold} ${of}`;
+  }
+  if (k > 0) {
+    if (!d.best) {
+      if (wrong > k) return `Not yet: ${wrong} wrong. A stuck line can get down to ${k} here. ${of}`;
+      return `${k} wrong: a stuck line's best. ${hold} ${of}`;
+    }
+    if (!d.unpinned) return `Stuck at ${k} wrong at best. Next: switch my mood on. ${of}`;
+    return `Not yet: a stuck line can't get them all here. Move things. ${of}`;
+  }
+  // k === 0: a room where a stuck line can get everything
+  if (d.harmless) return `This room needs no mood: put the starting points back. ${of}`;
+  if (n1 < MIN_EACH || n0 < MIN_EACH) return `Keep at least ${MIN_EACH} toys and ${MIN_EACH} not-toys. ${of}`;
+  if (wrong > 0) return `A stuck line can get them all here: ${wrong} wrong now. ${of}`;
+  if (!state.touched) return `This part needs a room of your own: move or erase things. ${of}`;
+  return `No mistakes, pinned. ${hold} ${of}`;
 }
 
 let cardNow = {};
@@ -137,6 +188,7 @@ function apply(step) {
   if (set.line === "start") model.reset();
   if (set.bias === false) model.bias = false;
   state.moved = false;
+  state.news = null;
   plane.clearMarks();
 }
 
@@ -145,10 +197,11 @@ $$('input[name="mood"]').forEach((r) => r.addEventListener("change", () => {
   if (!r.checked) return;
   plane.pause();
   model.bias = r.value === "on"; // off: the mood goes back to 0 and the line back through the corner
+  state.news = null;
   plane.clearMarks();
   tour.draw();
 }));
-need("#restore-points").addEventListener("click", () => { plane.setPoints(POINTS); state.touched = false; tour.draw(); });
+need("#restore-points").addEventListener("click", () => { plane.setPoints(POINTS); state.touched = false; state.news = null; tour.draw(); });
 
 tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
 const saved = tour.load();

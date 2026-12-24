@@ -1,5 +1,6 @@
 ---
 // init.astro · Toy 2.7, "Don't Start as Twins": how a network starts decides what training can do.
+// v0.4 · 24DEC2026 · Flame Johnson (verdict fixer vA; v0.4: the count under the network says it's Siggy's)
 // v0.3 · 24DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md)
 //   v0.3 (reviews/init-gemini/): why three things land on 0.67 told right (the helpers can't tell
 //   them apart, so Siggy gives them their average, 2/3), not pinned on the equal clue pulls; a
@@ -77,7 +78,7 @@ const CLUE: Record<string, string> = { feather: "wiggles", bag: "crinkles", sock
                 </button>
               ))}
             </span>
-            <span class="init-count"><b id="right-count">0 of 4 right</b><span class="k">steps <b id="step-count">0</b></span></span>
+            <span class="init-count"><b id="right-count">Siggy: 0 of 4 right</b><span class="k">steps <b id="step-count">0</b></span></span>
             <span class="tracker" data-group="edit" role="group" aria-label="The challenge, part by part">
               <span class="tk" data-part="one" data-name="One number" aria-label="One number: not yet"><span>1 number</span><i aria-hidden="true"></i></span>
               <span class="tk" data-part="whisper" data-name="A whisper of a nudge" aria-label="A whisper of a nudge: not yet"><span>≤ 0.05</span><i aria-hidden="true"></i></span>

@@ -1,6 +1,9 @@
 ---
 // xor.astro · Toy 1.8, "The XOR Heartbreak": one line can't, a hidden layer with a bend can,
 // and the same hidden layer without the bend still can't.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+//   v0.3: "One line, at its best" counts where the line stops: let go of the knob there, or pause
+//   the training there (the toy no longer ticks a best the line only passed through).
 // v0.2 · 23DEC2026 · Flame Johnson (plane builder)
 //   v0.2 (outside reviews: GPT, Gemini, two naive readers): it takes helpers AND a bend (one bent
 //   helper is still one straight cut); green lines are where a helper's answer crosses zero, the
@@ -129,7 +132,7 @@ const fmtN = (v: number) => v.toLocaleString("en-US");
           <div class="trow plane-row" role="listitem" data-row="bestline">
             <p class="num" aria-hidden="true">1</p>
             <div><p class="name">One line, at its best</p>
-              <p class="how">With “One line”, drag the knobs (or train) until the line gets {n - best} of {n} right, the most any straight line can on the starting points.</p></div>
+              <p class="how">With “One line”, drag the knobs (or train, then pause) until the line gets {n - best} of {n} right, the most any straight line can on the starting points. It counts where the line stops, not where it passes through.</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow plane-row" role="listitem" data-row="bend">

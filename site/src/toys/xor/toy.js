@@ -1,4 +1,10 @@
 // toy.js · the bench for Toy 1.8, "The XOR Heartbreak": one line fails, a bend succeeds, no bend fails.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+//   v0.3 (Angie's 14-year-old on Toy 1.1: "I can't tell when I've won"): every attempt gets a plain
+//   answer in #challenge-status, mirrored into the pinned stage by tour.js, with the target beside the
+//   count ("7 of 12 right. One straight line can get 9 here: keep dragging."). "One line" is judged
+//   with the line at rest (not mid-drag, not mid-Play): the audit saw it tick in passing during a drag
+//   and then sit beside "5 mistakes now". Pause or let go at the best, and it counts.
 // v0.2 · 23DEC2026 · Flame Johnson (plane builder)
 //   v0.2 (outside reviews): the map locks while the early steps need the original twelve; the knob
 //   hint shows only when there are knobs; "every point right" and "solved" (also confident: log
@@ -43,6 +49,7 @@ const state = {
   hidden: NET.hidden,
   seed: NET.seed,
   moved: false,       // the learner dragged or trained the one line since the last preset
+  news: null,         // the part that just ticked, said until the learner's next move
   done: { bestline: false, bend: false, flat: false },
 };
 
@@ -60,6 +67,9 @@ let tour = null;
 const plane = createPlane({ root: need("[data-plane]"), points: POINTS, model: lineModel, names: NAMES, hand: true, onUpdate });
 
 function onUpdate(evt) {
+  // a new move by the learner ends the "✓ just ticked" line (beats during Play don't: a tick can land mid-Play)
+  if (evt.kind === "grab" || evt.kind === "line" || evt.kind === "reset" || evt.kind === "play" || (evt.kind === "beat" && evt.by === "step")
+    || (evt.kind === "points" && (evt.change === "add" || evt.change === "remove"))) state.news = null;
   if (state.mode === "line" && (evt.kind === "beat" || evt.kind === "line")) state.moved = true;
   tour?.draw();
 }
@@ -67,6 +77,7 @@ function onUpdate(evt) {
 // switch brains; every switch starts the chosen brain fresh
 function setMode(mode) {
   state.mode = mode;
+  state.news = null;
   if (mode === "line") { lineModel.reset(); plane.setModel(lineModel); }
   else plane.setModel(freshNet());
   state.moved = false;
@@ -116,11 +127,14 @@ function render() {
     : wrong === 0 ? `every point right; getting surer (ouch ${m.loss.toFixed(2)}, solved under ${SOLVED_LOSS})`
     : `${state.mode === "bend" ? "with a bend" : "no bend"} · ${m.steps} steps`;
 
-  // the challenge
-  const d = state.done;
-  if (state.mode === "line" && state.moved && best > 0 && wrong === best) d.bestline = true;
+  // the challenge. "One line" is judged at rest (not mid-drag, not mid-Play): a line that only passes
+  // through its best on the way somewhere else hasn't found it (the 24 Dec audit's catch).
+  const d = state.done, before = { ...d };
+  const rest = !plane.dragging && !plane.playing;
+  if (rest && state.mode === "line" && state.moved && best > 0 && wrong === best) d.bestline = true;
   if (state.mode === "bend" && best > 0 && m.steps > 0 && solved) d.bend = true;
   if (state.mode === "flat" && best > 0 && m.steps >= FLAT_STEPS) d.flat = true;
+  for (const key of Object.keys(d)) if (d[key] && !before[key]) state.news = key;
   const n = Object.values(d).filter(Boolean).length;
   for (const key of Object.keys(d)) {
     $$(`[data-tick="${key}"]`).forEach((t) => { t.dataset.done = String(d[key]); });
@@ -134,10 +148,42 @@ function render() {
   need("#tracker-count").textContent = `${n} of 3`;
   need("#challenge-status").textContent = n === 3
     ? "All three. One line can't, a bend can, and helpers without a bend can't. That's the case for nonlinearity."
-    : `${n} of 3 done.`;
+    : verdict({ d, n, wrong, best, total: pts.length, m, isNet, solved });
   const saved = tour.load();
   if (JSON.stringify(saved.done || {}) !== JSON.stringify(d) || (n === 3 && !saved.solved)) tour.save({ done: { ...d }, ...(n === 3 ? { solved: true } : {}) });
   cardNow = { mode: state.mode, wrong, best, total: pts.length, steps: isNet ? m.steps : 0, solved, moved: state.moved };
+}
+
+// Right or not, in words (24 Dec): the sentence the stage shows after every move. A part that just
+// ticked and what's next, or what's missing for the brain that's on the map now, with the target
+// beside the count. Short: on a phone it's two lines under the map. Every number is computed above.
+const NEXT = { bestline: "One line at its best", bend: "Helpers with a bend", flat: "Helpers, no bend" };
+function verdict({ d, n, wrong, best, total, m, isNet, solved }) {
+  const of = `${n} of 3 done.`;
+  const next = NEXT[["bestline", "bend", "flat"].find((k) => !d[k])];
+  if (state.news) {
+    const said = {
+      bestline: `\u2713 ${total - best} of ${total}: one line's best.`,
+      bend: `\u2713 Solved with a bend in ${m.steps.toLocaleString("en-US")} steps.`,
+      flat: `\u2713 No bend: still straight after ${FLAT_STEPS} steps.`,
+    }[state.news];
+    return `${said} ${of} Next: ${next}.`;
+  }
+  if (best === 0) return `One line can split these: put the starting points back. ${of}`;
+  if (state.mode === "line") {
+    if (d.bestline) return `One line tops out at ${total - best} of ${total}. Next: ${next}. ${of}`;
+    if (wrong > best) return `Not yet: ${total - wrong} of ${total} right. One line can get ${total - best} here. ${of}`;
+    const hold = plane.dragging ? "Let go here to keep it." : plane.playing ? "Pause here to keep it." : "Move it yourself to count it.";
+    return `${total - best} of ${total}: one line's best. ${hold} ${of}`;
+  }
+  if (state.mode === "bend") {
+    if (d.bend) return `A bend can do it. Next: ${next}. ${of}`;
+    if (m.steps === 0) return `Helpers with a bend: press Play until solved. ${of}`;
+    if (wrong > 0) return `Not yet: ${wrong} wrong after ${m.steps.toLocaleString("en-US")} steps. Keep playing, or New start. ${of}`;
+    return `All ${total} right, not sure enough yet (ouch ${m.loss.toFixed(2)}; under ${SOLVED_LOSS}). ${of}`;
+  }
+  if (d.flat) return `No bend, no luck. Next: ${next}. ${of}`;
+  return `No bend: ${Math.min(m.steps, FLAT_STEPS)} of ${FLAT_STEPS} steps. Keep playing. ${of}`;
 }
 
 let cardNow = {};
@@ -167,6 +213,7 @@ function card({ mode, step }) {
 function apply(step) {
   const set = step.set || {};
   plane.pause();
+  state.news = null;
   if (set.points === "start") plane.setPoints(POINTS);
   if (set.mode) {
     if (set.fresh) { state.seed = NET.seed; state.hidden = NET.hidden; }

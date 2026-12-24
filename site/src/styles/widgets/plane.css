@@ -1,4 +1,8 @@
 /* src/styles/widgets/plane.css · the plane widget: a two-feature map on the bench.
+   v0.4 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+   v0.4: the status line's small words (#st-more: "settled after 31 nudges", "solved", "pinned · best
+   possible 3") stay on phones. They were hidden at 560px and under, and they're the very words that
+   tell "no mistakes right now" from "done" (the 24 Dec audit, Toys 1.2, 1.3 and 3.2).
    v0.2 · 23DEC2026 · Flame Johnson (plane builder)
    v0.2 (Chapter 3, at the end of this file): a third kind (green triangles), unlabeled points,
    the four teachers' lines, the SVM's street, tug halos, the autoencoder's rebuilds, the probe.
@@ -129,7 +133,9 @@ a.k { text-decoration: underline; text-underline-offset: 3px; }
 }
 @media (max-width: 560px) {
   .plane-box { height: min(38vh, 300px); }
-  .plane-status .k { display: none; }
+  /* v0.4: #st-more stays (it was display:none here), on its own line under the count when it's long */
+  .plane-status { gap: 2px 10px; }
+  .plane-status .k { text-align: center; }
   /* the map shrinks to ~0.75 of its viewBox here: bigger type keeps the axis words readable */
   .pl-axes text { font-size: 18px; }
   .pl-axes text.title { font-size: 17px; }

@@ -1,4 +1,9 @@
 // toy.js · the bench for Toy 3.3, "Squeeze and Rebuild": a linear autoencoder, one number wide.
+// v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA)
+//   v0.3 (Angie's 14-year-old on Toy 1.1: "I can't tell when I've won"): every attempt gets a plain
+//   answer in #challenge-status, mirrored into the pinned stage by tour.js. A green "Settled" after an
+//   ordinary new thing now comes with "Not yet: I rebuild the cardboard box worst. Put yours farther
+//   from my line." Ticks are judged with the map at rest (plane.dragging).
 // v0.2 · 23DEC2026 · Flame Johnson (plane builder)
 //   v0.2 (GPT's review): "settled" is checked against the best any line can do, and a squeezer
 //   stuck on a saddle says so (and "Start the squeezer over" tries a new first guess); a live
@@ -39,6 +44,7 @@ const state = {
   pca: false,
   picked: -1,       // the thing the probe last landed on
   start: 0,         // which first guess the squeezer started from (0: the tour's)
+  news: null,       // the part that just ticked, said until the learner's next move
   done: { close: false, odd: false, swing: false },
 };
 
@@ -50,6 +56,9 @@ plane.brush = "probe";
 const svg = need(".plane-svg");
 
 function onUpdate(evt) {
+  // a new move by the learner ends the "✓ just ticked" line (steps during Play don't: a tick lands as Play stops)
+  if (evt.kind === "grab" || evt.kind === "play" || (evt.kind === "beat" && evt.by === "step")
+    || (evt.kind === "points" && (evt.change === "add" || evt.change === "remove"))) state.news = null;
   if (evt.kind === "points" && evt.change !== "drop") state.touched = true;
   if (evt.kind === "probe" && evt.at) {
     // the probe picks the nearest thing (if it's close enough to mean it)
@@ -62,6 +71,7 @@ function onUpdate(evt) {
 }
 
 function setFresh() {
+  state.news = null;
   plane.setModel(fresh());
   plane.model.onPoints(plane.points);
   plane.clearMarks();
@@ -128,11 +138,13 @@ function render() {
     : m.capped ? `${CAP} steps since the last change; the ouch still falls, too slowly to see`
     : `${m.steps} steps · average squared miss ${m.avgOuch(pts).toFixed(4)}`;
 
-  // the challenge
-  const d = state.done;
-  if (trained && m.settled && !stuck && angle < CLOSE_DEG) d.close = true;
-  if (trained && m.settled && !stuck && W && pts[W.index]?.mine && W.miss > W.next) d.odd = true;
-  if (trained && m.settled && !stuck && state.touched && swing >= SWING_DEG) d.swing = true;
+  // the challenge, judged with the map at rest (plane.dragging): a thing mid-drag isn't placed yet
+  const d = state.done, before = { ...d };
+  const rest = !plane.dragging;
+  if (rest && trained && m.settled && !stuck && angle < CLOSE_DEG) d.close = true;
+  if (rest && trained && m.settled && !stuck && W && pts[W.index]?.mine && W.miss > W.next) d.odd = true;
+  if (rest && trained && m.settled && !stuck && state.touched && swing >= SWING_DEG) d.swing = true;
+  for (const k of Object.keys(d)) if (d[k] && !before[k]) state.news = k;
   const n = Object.values(d).filter(Boolean).length;
   for (const k of Object.keys(d)) {
     $$(`[data-tick="${k}"]`).forEach((el) => { el.dataset.done = String(d[k]); });
@@ -146,10 +158,42 @@ function render() {
   need("#tracker-count").textContent = `${n} of 3`;
   need("#challenge-status").textContent = n === 3
     ? "All three. One number rebuilt the pattern, the misses found the odd one, and a crowd showed how odd ones can hide."
-    : `${n} of 3 done.`;
+    : verdict({ d, n, m, trained, stuck, angle, swing, W, pts });
   const saved = tour.load();
   if (JSON.stringify(saved.done || {}) !== JSON.stringify(d) || (n === 3 && !saved.solved)) tour.save({ done: { ...d }, ...(n === 3 ? { solved: true } : {}) });
   cardNow = { trained, settled: m.settled, stuck, steps: m.steps, angle, swing, W, pts, picked: i, touched: state.touched };
+}
+
+// Right or not, in words (24 Dec): the sentence the stage shows after every move. A part that just
+// ticked and what's next, or what the next part still needs: whether I've settled, who wears the
+// ring, how far my line has turned. Short: on a phone it's two lines under the map.
+const NEXT = { close: "settle me", odd: "a new odd one", swing: `swing my line ${SWING_DEG}\u00b0` };
+function verdict({ d, n, m, trained, stuck, angle, swing, W, pts }) {
+  const of = `${n} of 3 done.`;
+  const next = NEXT[["close", "odd", "swing"].find((k) => !d[k])];
+  if (state.news) {
+    const said = {
+      close: `\u2713 Squeezed: ${angle.toFixed(2)}\u00b0 from Pearson's line.`,
+      odd: "\u2713 A new odd one: I rebuild yours worst.",
+      swing: `\u2713 Swung: my line turned ${swing.toFixed(0)}\u00b0.`,
+    }[state.news];
+    return `${said} ${of} Next: ${next}.`;
+  }
+  if (pts.length < 2) return `Put at least two things on the map. ${of}`;
+  if (stuck) return `Stuck on a saddle: press Start the squeezer over. ${of}`;
+  if (m.capped) return `Paused, still creeping: nudge a thing, or start over. ${of}`;
+  if (!m.settled) return !trained ? `Not yet: press Play until the status says Settled. ${of}` : `Learning: ${m.steps} steps. Keep playing until I settle. ${of}`;
+  if (!d.close) return `Settled ${angle.toFixed(2)}\u00b0 from Pearson's line (under ${CLOSE_DEG}\u00b0 needed). ${of}`;
+  if (!d.odd) {
+    const p = pts[W.index];
+    if (p?.mine) return `Yours ties for worst: move it a bit farther out. ${of}`;
+    return `Not yet: I rebuild ${p?.name || "an ordinary thing"} worst. Put yours farther out. ${of}`;
+  }
+  if (!d.swing) {
+    return state.touched ? `Not yet: my line turned ${swing.toFixed(0)}\u00b0 (needs ${SWING_DEG}\u00b0). Add odd things. ${of}`
+      : `Next: add odd things until my line turns ${SWING_DEG}\u00b0. ${of}`;
+  }
+  return `Next: ${next}. ${of}`;
 }
 
 let cardNow = {};
@@ -172,6 +216,7 @@ function card({ mode, step }) {
 function apply(step) {
   const set = step.set || {};
   plane.pause();
+  state.news = null;
   if (set.points === "start") { plane.setPoints(POINTS); state.touched = false; state.picked = -1; }
   if (set.fresh) { state.start = 0; setFresh(); }
   if (set.brush) plane.brush = set.brush;
