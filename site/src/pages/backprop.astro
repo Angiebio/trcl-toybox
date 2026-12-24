@@ -1,0 +1,223 @@
+---
+// backprop.astro · Toy 2.2, "Backprop by Hand": one example through a 2-2-1 network, walked backward.
+// v0.1 · 23DEC2026 · Flame Johnson (facts from research/toy-1.7-2.1-2.2-facts.md)
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the net widget in backward mode. The
+// tour walks the robot vacuum's mistake back one layer per step with real numbers; then a nudge
+// checks the blame, and a step downhill lowers the ouch. The challenge is a different example with
+// different pulls, four blanks to work out by hand, and halving the ouch. The numbers the prose
+// quotes are computed here at build time from the same code the bench runs.
+//
+// Philosophical: the walk backward is usually shown as a wall of subscripts. Here every number in
+// it is on screen, next to the line or circle it belongs to, and the learner does the multiplying.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/net.css";
+import { STEPS, SAID } from "../toys/backprop/steps.js";
+import { BLANKS, CHALLENGE, TOUR, RANGES, net, solveOf } from "../toys/backprop/world.js";
+import { backward, step, nudgeCheck } from "../widgets/net/backprop.js";
+import backpropSrc from "../widgets/net/backprop.js?raw";
+
+const tourB = solveOf(TOUR);
+const oneStep = backward(step(net(TOUR.start), tourB, RANGES.rate.start), TOUR.x, TOUR.y).loss;
+const check = nudgeCheck(net(TOUR.start), TOUR.x, TOUR.y, 0, 0, 0);
+const chalB = solveOf(CHALLENGE);
+if (!(oneStep < tourB.loss) || Math.abs(check - tourB.blamePull[0][0][0]) > 1e-8) {
+  throw new Error(`WIRING FAILURE: the page's claims about the walk backward no longer hold: ${JSON.stringify({ oneStep, loss: tourB.loss, check })}`);
+}
+const f3 = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(3);
+const codeLines = backpropSrc.trimEnd().split("\n").length;
+---
+<ToyShell slug="backprop"
+  goal="walk Siggy's mistake backward through a small network, one number at a time, then take one step that makes her less wrong."
+  lead="On the way you'll do backpropagation by hand: the method nearly every neural network uses to learn, with every number on screen and nothing harder than one multiplication at a time."
+  description="A free toy about backpropagation: walk Siggy the lab kitten's mistake backward through a 2-2-1 network with real numbers, check it with a nudge, and take a step downhill.">
+  <div slot="goal" class="goal-card label bp-goal" aria-label={`The goal: Siggy's answer for the robot vacuum was ${SAID.o}; she should have said 0. Find each pull's blame, then step downhill.`}>
+    <div class="goal-group"><b>SHE SAID {SAID.o}, SHOULD BE 0</b>
+      <div class="goal-pics"><figure><img src="/art/thing-vacuum.webp" width="220" height="220" alt="" /><figcaption>vacuum</figcaption></figure></div>
+    </div>
+    <div class="goal-group"><b>WALK IT BACK</b>
+      <p class="bp-goal__path">her miss <span>→</span> her pulls <span>→</span> her helpers <span>→</span> their pulls <span>→</span> one step</p>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col bp-stage-col">
+        <figure class="stage paper fig net-stage bp-stage">
+          <svg id="net" role="group" aria-label="The network: two clues feed two helpers, which feed Siggy. Each line and circle is a button."></svg>
+          <p class="net-actions bp-actions">
+            <button class="btn" id="run-forward" type="button">Run it forward</button>
+            <button class="btn bp-back" id="walk-back" type="button" data-group="walk">Walk the blame back</button>
+            <span class="hint">Tap any line or circle to see how its numbers were worked out.</span>
+          </p>
+          <div class="bp-inspect" id="inspect" hidden>
+            <p class="bp-what" id="bp-what"></p>
+            <p class="bp-check" data-group="check"><button class="chip" id="check-nudge" type="button">Check with a nudge</button> <span id="check-out" aria-live="polite"></span></p>
+            <details class="bp-edit"><summary>Change this number</summary><div id="editor" hidden></div></details>
+          </div>
+          <figcaption class="net-foot bp-foot">
+            <span class="bp-ex"><img id="ex-img" src="/art/thing-vacuum.webp" width="220" height="220" alt="" /><span><span class="k">In the grass</span><b id="ex-name">the robot vacuum</b></span></span>
+            <span class="bp-readout"><span class="k">answer</span> <b id="out-val">…</b> <span class="k">should be</span> <b id="should-val">0</b> <span class="k">ouch</span> <b id="ouch-val" class="ouch">…</b></span>
+            <span class="tracker" id="tracker" data-group="blanks" role="group" aria-label="The challenge, part by part">
+              {BLANKS.map((bk, i) => <span class="tk" data-part={bk.key} aria-label={`${bk.label}: not yet`}><span>{i + 1}</span><i aria-hidden="true"></i></span>)}
+              <span class="tk" data-part="halve" aria-label="Halve the ouch: not yet"><span>½</span><i aria-hidden="true"></i></span>
+              <b id="tracker-count">0 of 5</b>
+            </span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+        <div class="controls">
+
+          <fieldset class="group" data-group="blanks">
+            <legend>By hand <span>· the big dog, worked out from the numbers on the network</span></legend>
+            <div class="blanks">
+              {BLANKS.map((bk, i) => (
+                <div class="blank" data-blank={bk.key}>
+                  <label for={`blank-${bk.key}`}><b>{i + 1}. {bk.label}</b><small>{bk.formula}</small></label>
+                  <input id={`blank-${bk.key}`} type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0.000" data-blank-input={bk.key} />
+                  <span class="mark" data-mark aria-live="polite"></span>
+                </div>
+              ))}
+            </div>
+            <p class="blank-note">Round as you go if you like: three decimals is plenty. Answers within about 4% count.</p>
+          </fieldset>
+
+          <fieldset class="group" data-group="step">
+            <legend>Learn <span>· move every pull and mood against its blame</span></legend>
+            <div class="row">
+              <label for="rate">Learning rate</label>
+              <input id="rate" type="range" min={RANGES.rate.min} max={RANGES.rate.max} step={RANGES.rate.step} value={RANGES.rate.start} />
+              <output id="rate-out" for="rate">{RANGES.rate.start.toFixed(1)}</output>
+            </div>
+            <div class="acts bp-should" role="radiogroup" aria-label="What should Siggy do with this thing?">
+              <label><input type="radio" name="should" value="0" /><span>She should stay put (0)</span></label>
+              <label><input type="radio" name="should" value="1" /><span>pounce (1)</span></label>
+            </div>
+            <p class="bp-steps"><button class="btn orange" id="take-step" type="button">Take a step</button> <button class="link-btn" id="start-over" type="button">Start over</button></p>
+            <figure class="fig bp-hist">
+              <svg id="hist" viewBox="0 0 320 120" role="img" aria-labelledby="hist-cap"></svg>
+              <figcaption id="hist-cap"><b>Fig. 1.</b> Siggy's ouch after each step: <span id="hist-text">no steps yet</span>.</figcaption>
+            </figure>
+            <p class="bp-halve" data-group="blanks" id="halve-line"></p>
+          </fieldset>
+
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Be the backprop: <em>four blanks and a step.</em></h2>
+        <p class="lead">The last step of the tour puts the big dog in the grass, with different pulls and the blame hidden. Work out four blames by hand from the numbers on the network (a calculator is fine), then take steps until Siggy's ouch is half what it started at. The tracker under the network ticks each part.</p>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:28px;font-size:21px;font-weight:850">More to try</h3>
+        <ul class="more">
+          <li>Before you walk the blame back, guess which pull will get the most blame. Then check.</li>
+          <li>Which gets more blame, helper A or helper B? Change Siggy's pull from helper B and see if that changes.</li>
+          <li>Take one step with a learning rate of 0.5, then start over and take one with 5. How does the size of the step change the ouch?</li>
+          <li>In free play, tap the clues to make the toy mouse (wiggle 0.8, huge 0.05) and set “She should” to pounce. Which way does each pull's blame point now? (Toy 2.1's first mission is the same idea.)</li>
+          <li>Playing together? One of you does a blank by hand while the other checks it with a nudge.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You did backpropagation by hand.</h2>
+        <p style="margin-top:14px">You ran one example forward, measured how wrong Siggy was, and walked the mistake backward one layer at a time. At each neuron the blame went through its S (times its slope); at each pull it split off (times what came in along that pull); and at each helper the blame from Siggy arrived through her pull. Every pull and mood ended up with a blame: how much the ouch would move per tiny nudge of that number.</p>
+        <p>Then you used the blame. Moving every number a little against its blame lowered the ouch: for the vacuum, one step at a learning rate of {RANGES.rate.start} took it from {f3(tourB.loss)} to {f3(oneStep)}. Repeat that over many examples, many times, and a network learns. That's nearly all of training.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>the ouch</td><td>L = ½(ŷ − y)²</td><td>the loss (here, half the squared error)</td></tr>
+            <tr><td>blame at a neuron's total</td><td>δ = ∂L/∂z</td><td>the error signal (often written delta)</td></tr>
+            <tr><td>blame on a pull</td><td>∂L/∂w = δ · input</td><td>the gradient for that weight</td></tr>
+            <tr><td>blame through the S</td><td>× a(1 − a)</td><td>the sigmoid's derivative</td></tr>
+            <tr><td>blame to a helper</td><td>Σ (δ · pull)</td><td>the error propagated back to a hidden unit</td></tr>
+            <tr><td>walking the blame back</td><td></td><td>the backward pass (backpropagation)</td></tr>
+            <tr><td>a step downhill</td><td>w ← w − η · ∂L/∂w</td><td>a gradient-descent update with learning rate η</td></tr>
+            <tr><td>checking with a nudge</td><td>(L(w+h) − L(w−h)) / 2h</td><td>a gradient check (a centered finite difference)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.</p>
+        <details class="deep">
+          <summary>The walk backward, in symbols</summary>
+          <p>Helpers hⱼ = σ(wⱼ₁x₁ + wⱼ₂x₂ + bⱼ); Siggy ŷ = σ(v₁h₁ + v₂h₂ + c); ouch L = ½(ŷ − y)². Walking back:</p>
+          <p class="math">δ<sub>out</sub> = (ŷ − y) · ŷ(1 − ŷ)<br />∂L/∂vⱼ = δ<sub>out</sub> · hⱼ &nbsp;&nbsp; ∂L/∂c = δ<sub>out</sub><br />δⱼ = δ<sub>out</sub> · vⱼ · hⱼ(1 − hⱼ)<br />∂L/∂wⱼᵢ = δⱼ · xᵢ &nbsp;&nbsp; ∂L/∂bⱼ = δⱼ</p>
+          <p>These are the equations in Rumelhart, Hinton and Williams's 1986 paper, written their way as ∂E/∂y = y − d, then ∂E/∂x = ∂E/∂y · y(1 − y), then ∂E/∂w = ∂E/∂x · y for the unit below. They used the same half-squared error. The half is a convenience: it makes the very first blame the miss itself, instead of twice the miss (Toy 2.1 left the half out, so its first slope was twice the miss).</p>
+          <p>With more than one output, a helper's blame adds up over every pull leaving it: δⱼ = hⱼ(1 − hⱼ) · Σₖ δₖvₖⱼ. That sum is Toy 2.1's “roads add”.</p>
+        </details>
+        <details class="deep">
+          <summary>Why walk backward at all?</summary>
+          <p>You could find every blame with nudges instead: nudge each number up and down and watch the ouch. That's two extra runs of the network for every single number, and real networks have millions of numbers. One walk backward gets them all at once, because each neuron's blame is worked out once and reused by every pull into it. That reuse is why the walk goes layer by layer.</p>
+          <p>The nudge is still the honest check. For the vacuum's first pull, the nudge measures {f3(check)} and the walk backward says {f3(tourB.blamePull[0][0][0])}. Paul Werbos, one of backpropagation's discoverers, advised exactly this in 1990: “it is a good idea to test one's gradient calculations using explicit perturbations in order to be sure that there is no bug in one's code.”</p>
+        </details>
+        <details class="deep">
+          <summary>What backprop doesn't promise</summary>
+          <p>Each step goes downhill from where you are, which isn't the same as finding the lowest point there is. The 1986 paper said so plainly: “the error-surface may contain local minima so that gradient descent is not guaranteed to find a global minimum.” The authors were also clear that it isn't a model of the brain: the procedure, “in its current form, is not a plausible model of learning in brains.”</p>
+          <p>With a single example, like here, it's easy to drive the ouch close to zero. The hard part of real training is getting a network to do well on examples it has never seen. That's Chapter 5.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Backpropagation in neural networks is §2.4, derivatives of activation functions §2.4.1, and checking gradients §2.6.3.</li>
+            <li>David E. Rumelhart, Geoffrey E. Hinton and Ronald J. Williams, “Learning representations by back-propagating errors,” <i>Nature</i> 323 (1986): 533–536, <a href="https://doi.org/10.1038/323533a0">doi:10.1038/323533a0</a>.</li>
+            <li>Paul J. Werbos, “Applications of advances in nonlinear sensitivity analysis,” in <i>System Modeling and Optimization</i> (Springer, 1982), 762–770, <a href="https://doi.org/10.1007/BFb0006203">doi:10.1007/BFb0006203</a>.</li>
+            <li>Paul J. Werbos, “Backpropagation through time: what it does and how to do it,” <i>Proceedings of the IEEE</i> 78 (1990): 1550–1560, <a href="https://doi.org/10.1109/5.58337">doi:10.1109/5.58337</a>.</li>
+            <li>Andreas Griewank, “Who invented the reverse mode of differentiation?” <i>Documenta Mathematica</i>, Extra Volume ISMP (2012): 389–400, <a href="https://doi.org/10.4171/DMS/6/38">doi:10.4171/DMS/6/38</a>.</li>
+            <li>Stanford CS231n course notes, <a href="https://cs231n.github.io/neural-networks-3/#gradcheck">“Gradient checks”</a>, on checking gradients with centered nudges.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The whole walk backward, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: <code>backward</code> walks the blame back layer by layer, <code>step</code> moves every number downhill, and <code>nudgeCheck</code> is the honest test. It uses <code>forward.js</code>, the forward pass from Toy 1.7. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="backprop.js, the code the toy runs"><code>{backpropSrc}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>backprop.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1960s to 1986</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">Found many times, made famous once.</h2>
+          <p style="margin-top:8px">Backpropagation was discovered several times, by different people, for different reasons: in control theory in the early 1960s, in Seppo Linnainmaa's 1970 thesis on rounding errors (Toy 2.1's drawer), and by Paul Werbos, who applied it to neural networks in a paper published in 1982.</p>
+          <p>In 1986, David Rumelhart, Geoffrey Hinton and Ronald Williams made it famous with a short paper in <i>Nature</i>, by showing what hidden units learn with it. Their equations are the ones you just used, half-squared miss and all. The paper itself said two other people, David Parker and Yann Le Cun, had found versions of the method on their own.</p>
+          <p>And on the very page of <i>Nature</i> where that paper ends, the next article begins. It's about kittens.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/backprop/toy.js";
+</script>
