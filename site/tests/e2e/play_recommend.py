@@ -1,5 +1,6 @@
 # tests/e2e/play_recommend.py · play Toy 3.4 end to end in Chromium: train, nudge, open, turn, warm up.
-# v0.1 · 24DEC2026 · Flame Johnson (somrec builder)
+# v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
+#   v0.2: the rebalanced envelope (Siggy's bag is sealed now).
 # Run: pnpm build, serve dist/ (python -m http.server 4437 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_recommend.py 4437
 # It walks the tour, trains, steps one nudge, opens the envelope, turns the tastes, rates for Nova,
@@ -75,7 +76,7 @@ with sync_playwright() as p:
     pg.click("#open")
     wait_text(pg, "#status", "hidden tastes win")
     check(pg.get_attribute('[data-item="beat"]', "data-done") == "true", f"trained by you, opened: beats the yardstick, ticked: {pg.inner_text('#status')}")
-    check("4" in pg.inner_text(cell(0, 1)) and "guess" in pg.inner_text(cell(0, 1)), f"the envelope shows the sealed rating beside the guess: {pg.inner_text(cell(0, 1))}")
+    check(pg.inner_text(cell(0, 4)).startswith("2") and "guess" in pg.inner_text(cell(0, 4)), f"the envelope shows Siggy's sealed bag rating beside the guess: {pg.inner_text(cell(0, 4))!r}")
 
     pg.click("#tour-next"); wait_text(pg, "#tour-step", "Step 5 of 7")
     before = pg.inner_text(cell(0, 3))

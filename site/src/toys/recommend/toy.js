@@ -1,6 +1,9 @@
 // toy.js · the bench for "Recommend Me a Toy": a ratings grid with blanks, two hidden numbers for
 // every cat and toy, an envelope of sealed ratings, a dial that turns the tastes, and a new kitten.
-// v0.1 · 24DEC2026 · Flame Johnson (somrec builder)
+// v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
+//   v0.2 (reviews/recommend-v1/): the sum shown adds up with the rounded numbers it shows (and
+//   gives the all-digits answer beside it when they differ); Nova's guesses are described as her
+//   random numbers times the toys' learned ones; the new-kitten step opens on Nova's square.
 //
 // Practical: one training run at a time (world.js's newRun, the same nudges as mf.js's round()).
 // Train animates the rounds (all at once with reduced motion); Step is one rating's nudge; New
@@ -142,7 +145,11 @@ function openEnvelope() {
   if (earned.length) { state.event = "earned"; saveProgress(); }
   else state.event = miss < yardstickMiss() ? "good" : "bad";
   tour.draw();
-  need("#announce").textContent = envelopeWords() + (earned.length ? ` ${EARNED.beat}` : "");
+  // say why a winning envelope didn't tick, when the tour (not the learner) trained the model
+  const why = !earned.length && !state.progress.beat && state.trainedBy !== "learner" && miss < yardstickMiss()
+    ? " The tour trained this model, so it doesn't count for the challenge: press Train again yourself, then open it." : "";
+  need("#announce").textContent = envelopeWords() + (earned.length ? ` ${EARNED.beat}` : why);
+
 }
 
 // ---------- words ----------
@@ -162,12 +169,16 @@ function envelopeWords() {
 function cellWords(r, c) {
   const m = shown(), cat = m.cats[r], toy = m.toys[c];
   const g = guess(cat, toy), kind = kindOf(r, c, state.nova);
-  const sum = `(${f2(cat[0])} × ${f2(toy[0])}) + (${f2(cat[1])} × ${f2(toy[1])}) = ${f2(g)}`;
+  // the sum must add up as printed: multiply the rounded numbers shown, and give the model's
+  // all-digits answer beside it when the two differ in the second decimal (GPT's catch)
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const asShown = r2(cat[0]) * r2(toy[0]) + r2(cat[1]) * r2(toy[1]);
+  const sum = `(${f2(cat[0])} × ${f2(toy[0])}) + (${f2(cat[1])} × ${f2(toy[1])}) = ${f2(asShown)}${f2(asShown) !== f2(g) ? ` (${f2(g)} with all the digits)` : ""}`;
   const tail = {
     known: `The real rating is ${paws(GRID[r]?.[c])}; training used it.`,
     sealed: state.open ? `The sealed rating is ${paws(GRID[r][c])}; training never saw it.` : "The real rating is sealed in the envelope.",
     never: `${ALL_CATS[r]} never tried ${TOY_WORDS[TOYS[c]]}, so nobody can check this guess.`,
-    nova: "Nova hasn't rated it; her numbers come from her random start unless she rates something.",
+    nova: "Nova hasn't rated it. Her two numbers are still their random start (the toy's were learned from the other cats), so this guess says nothing about her.",
     novaRated: `Nova gave it ${paws(state.nova[c])} (your rating); training uses it.`,
   }[kind];
   const off = g < 1 ? " (below 1 paw: the arithmetic doesn't know the scale stops at 1)" : g > 5 ? " (above 5 paws: the arithmetic doesn't know the scale stops at 5)" : "";
@@ -211,7 +222,7 @@ function render() {
   const status = need("#status");
   if (state.running) status.textContent = `Training: round ${r.round} of ${r.rounds}, practice miss ${f2(prac)} paws.`;
   else if (state.last && !r.done) status.textContent = nudgeWords(state.last);
-  else if (state.open) status.textContent = envelopeWords();
+  else if (state.open) status.textContent = envelopeWords() + (state.trainedBy !== "learner" && !state.progress.beat ? " The tour trained this model, so it doesn't count for the challenge: press Train again yourself, then open it." : "");
   else if (r.done) status.textContent = `Trained: ${r.rounds} rounds, practice miss ${f2(prac)} paws.${show.includes("envelope") ? " Open the envelope to check." : ""}${state.trainedBy === "preset" && (free || tour.step.id === "challenge") ? " (I trained this one; press Train to make it yours.)" : ""}`;
   else status.textContent = `Start no. ${state.seed}, untrained: random hidden numbers. Press Train${show.includes("read") ? " or Step" : ""}.`;
   bench.dataset.result = state.open ? (envelopeMiss(r.m) < yardstickMiss() ? "good" : "bad") : "";
@@ -239,7 +250,7 @@ function render() {
   const rated = Object.keys(state.nova).length;
   need("#nova-read").textContent = rated
     ? `Nova has ${rated} ${rated === 1 ? "rating" : "ratings"} from you: ${Object.entries(state.nova).map(([t, v]) => `${TOYS[t]} ${v}`).join(", ")}.${r.done ? ` Her top guess for a toy she hasn't rated: ${topNova()}.` : " Press Train to use them."}`
-    : "Nova has no ratings. Her guesses come from her random start alone.";
+    : "Nova has no ratings. Her two numbers are still their random start, so her guesses say nothing about her yet.";
 
   // the tracker and the challenge rows
   const p = state.progress;
@@ -292,6 +303,8 @@ function apply(step) {
   state.nova = {};
   state.angle = 0;
   state.event = null;
+  // the new-kitten step opens on one of Nova's squares, so the readout shows her random-start sum
+  if (step.id === "nova") state.picked = [NOVA, 0];
   fresh();
   if (set.trained) {
     while (!state.run.done) state.run.finishRound();

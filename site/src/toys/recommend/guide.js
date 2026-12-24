@@ -1,5 +1,7 @@
 // guide.js · Toy 3.4's briefing for a learner's AI helper, served as /recommend/agents.md.
-// v0.1 · 24DEC2026 · Flame Johnson (somrec builder)
+// v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
+//   v0.2 (reviews/recommend-v1/): Nova's guesses are her random numbers times the toys' learned
+//   ones; guesses can leave the 1-to-5 scale; the first envelope look is the honest one.
 // Practical: the goal and the tour come from the page's own files; every number about many runs
 // comes from claims.js, worked out with the toy's code on starts 1 to 200, as the page does.
 
@@ -21,12 +23,13 @@ export function recommendGuide(code) {
   return {
     toy,
     code,
-    goal: `Guess which toys each cat will like from the ratings it already gave, then check the guesses against ratings we hid. Six cats rated six toys from 1 to 5 paws (synthetic ratings, made up by the lab from two hidden tastes plus a little randomness); a matrix factorization with ${K} hidden numbers per cat and per toy fills in the blanks. The challenge asks for three finds: beat the yardstick (a model the learner trained must miss the ${SEALED.length} sealed ratings by less than each toy's average does, ${y} paws), turn the tastes at least ${TURN_MIN} degrees on a trained model and see no guess change, and warm up Nova (at least ${NOVA_MIN} ratings from the learner, trained, and a toy she hasn't rated guessed ${NOVA_LOVE} paws or more).`,
+    goal: `Press Train to guess which toys each cat will like from the ratings it already gave, then check the guesses against ratings we hid. Six cats rated six toys from 1 to 5 paws (synthetic ratings, made up by the lab from two hidden tastes plus a little randomness); a matrix factorization with ${K} hidden numbers per cat and per toy fills in the blanks. The challenge asks for three finds: beat the yardstick (a model the learner trained must miss the ${SEALED.length} sealed ratings by less than each toy's average does, ${y} paws), turn the tastes at least ${TURN_MIN} degrees on a trained model and see no guess change, and warm up Nova (at least ${NOVA_MIN} ratings from the learner, trained, and a toy she hasn't rated guessed ${NOVA_LOVE} paws or more).`,
     tutoring: [
       "Ask before telling. \"What do you think Mochi will give the feather, and why?\" works better than an explanation.",
+      "The first look in the envelope is the honest test. If the learner tunes the rounds by what the envelope shows and looks again, help them see they're now experimenting on the same six ratings.",
       "The finds check themselves. \"Beat the yardstick\" needs the learner to press Train themselves before opening the envelope; a model the tour trained doesn't count.",
       `If the yardstick isn't beaten, look at the rounds: with ${DEFAULT_ROUNDS} rounds, ${d.beat} of ${STARTS} starts beat it; with 10 rounds, only ${few.beat}. New start tries another random start.`,
-      "For Nova, giving two toys 4 or 5 paws usually produces a 4-paw guess somewhere else (the feather and the laser at 5 is a near miss: the mouse comes out just under 4, and the grid prints it with two decimals so it can't pass for 4.0). Let the learner decide what kind of kitten Nova is. With no overall average in this model, a kitten who loves two different kinds of toy gets high guesses nearly everywhere; that's worth noticing.",
+      "For Nova, giving two toys 5 paws produces a 4-paw guess somewhere else (from start 1, any pair of toys does). The grid prints a guess just under 4 with two decimals (3.96), so it can't pass for 4.0. Let the learner decide what kind of kitten Nova is. With no overall average in this model, a kitten who loves two different kinds of toy gets high guesses nearly everywhere; that's worth noticing.",
       "Don't let the learner name the hidden numbers as \"chasing\" and \"hiding\" as if the model knew: turning both sets together changes every number and no guess. People can name directions after looking; the model never does.",
       "Use their words: hidden numbers, guess, nudge, round, practice miss, envelope, yardstick. The textbook words are latent factors, predicted rating (a dot product), stochastic gradient descent step, epoch, training RMSE, held-out test set, baseline.",
     ],
@@ -44,7 +47,7 @@ Controls: Train (all rounds, animated; Pause, Keep going), Step (one rating's nu
       `Guess: r̂ = p_c · q_t (K = ${K}). Training minimizes Σ_known (r − p·q)² + λ(‖p‖² + ‖q‖²) by SGD: e = r − p·q; p ← p + γ(e q − λ p), q ← q + γ(e p − λ q), both from the old values; γ = ${STEP}, λ = ${LEASH}; starts uniform in [0.1, 1]. A round (epoch) is every known rating once, shuffled. This is Koren, Bell & Volinsky's (2009) basic model without biases.`,
       `Held-out check: each toy's average training rating misses the sealed six by ${y} (RMSE). With ${DEFAULT_ROUNDS} rounds, ${d.beat}/${STARTS} starts beat it (median ${d.envMedian.toFixed(2)}); with 10 rounds, ${few.beat}/${STARTS}. Six ratings is a small test.`,
       `Rotation: turning every p and q by the same angle (or any orthogonal map) leaves every dot product and the L2 penalty unchanged (Udell et al. 2016). Across ${tc.starts} starts × ${tc.tried / tc.starts} dial settings the biggest change in any guess was ${tc.biggest.toExponential(1)}.`,
-      `Cold start: Nova's numbers are never nudged without ratings, so her guesses come from her random start; across ${cold.n} starts they ranged from ${cold.lowest.toFixed(2)} to ${cold.highest.toFixed(2)} paws. KBV 2009 name the cold start problem for "new products and users".`,
+      `Cold start: Nova's numbers are never nudged without ratings, so they stay at their random start; her guesses multiply them with the toys' learned numbers and say nothing about her; across ${cold.n} starts they ranged from ${cold.lowest.toFixed(2)} to ${cold.highest.toFixed(2)} paws. KBV 2009 name the cold start problem for "new products and users". Guesses can fall below 1 or above 5: nothing in a dot product knows the scale.`,
       "History: Netflix Prize launched 2 Oct 2006 ($1M for 10% better RMSE than Cinematch); awarded 21 Sep 2009 to BellKor's Pragmatic Chaos, tied with The Ensemble at 0.8567 on the test set and first by about 20 minutes. Netflix deployed matrix factorization and RBMs from the 2007 Progress Prize, not the final blend. Simon Funk's Dec 2006 post popularized SGD for this (KBV's word). Don't say the winning algorithm went into production, or that the data was safely anonymized (Narayanan & Shmatikov 2008).",
     ],
     refs: [

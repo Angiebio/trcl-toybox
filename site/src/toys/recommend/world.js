@@ -45,10 +45,10 @@ export const GRID = (() => {
 
 const at = (cat, toy) => [CATS.indexOf(cat), TOYS.indexOf(toy)];
 /** One rating per cat sealed in the envelope, for checking. */
-export const SEALED = [["Siggy", "laser"], ["Mochi", "box"], ["Pepper", "mouse"], ["Biscuit", "tunnel"], ["Luna", "feather"], ["Tofu", "bag"]]
+export const SEALED = [["Siggy", "bag"], ["Mochi", "box"], ["Pepper", "mouse"], ["Biscuit", "laser"], ["Luna", "feather"], ["Tofu", "laser"]]
   .map(([c, t]) => { const [i, j] = at(c, t); return { c: i, t: j, r: GRID[i][j] }; });
 /** One toy per cat never tried: no rating on the page, only a guess. */
-export const NEVER = [["Siggy", "box"], ["Mochi", "feather"], ["Pepper", "tunnel"], ["Biscuit", "laser"], ["Luna", "bag"], ["Tofu", "mouse"]]
+export const NEVER = [["Siggy", "box"], ["Mochi", "feather"], ["Pepper", "tunnel"], ["Biscuit", "tunnel"], ["Luna", "bag"], ["Tofu", "mouse"]]
   .map(([c, t]) => { const [i, j] = at(c, t); return { c: i, t: j }; });
 const hidden = new Set([...SEALED, ...NEVER].map((x) => x.c * TOYS.length + x.t));
 /** The ratings the toy trains on (before Nova has any). */

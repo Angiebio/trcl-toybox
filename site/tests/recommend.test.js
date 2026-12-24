@@ -1,6 +1,8 @@
 // tests/recommend.test.js · matrix factorization and every promise the "Recommend Me a Toy" page
 // makes.
-// v0.1 · 24DEC2026 · Flame Johnson (somrec builder)
+// v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
+//   v0.2: the rebalanced envelope (high and low ratings), the yardstick's worked square, a guess
+//   below 1 paw where Siggy says so, Nova's words.
 // Practical: the math (a guess is a dot product; a nudge is the gradient step on the squared miss
 // plus the leash; turning keeps every dot product); the stepper makes exactly round()'s nudges; the
 // made-up grid and its split (4 training ratings per cat and per toy, one sealed, one never tried);
@@ -97,10 +99,24 @@ describe("the made-up grid (world.js)", () => {
     expect(kindOf(NOVA, 0, { 0: 4 })).toBe("novaRated");
     expect(trainingSet({ 2: 5 })).toHaveLength(25);
   });
-  it("the yardstick (each toy's average training rating) misses the envelope by 1.20 paws", () => {
+  it("the yardstick (each toy's average training rating) misses the envelope by 1.66 paws; for Siggy's bag it guesses 3.5", () => {
     for (let t = 0; t < TOYS.length; t++) expect(TOY_AVERAGE[t]).toBeCloseTo(KNOWN.filter((x) => x.t === t).reduce((a, x) => a + x.r, 0) / 4, 12);
-    expect(yardstickMiss().toFixed(2)).toBe("1.20");
-    expect(byId("envelope").say).toContain("1.20 paws");
+    expect(yardstickMiss().toFixed(2)).toBe("1.66");
+    expect(byId("envelope").say).toContain("1.66 paws");
+    expect(SEALED.some((x) => x.c === 0 && x.t === TOYS.indexOf("bag"))).toBe(true);
+    expect(TOY_AVERAGE[TOYS.indexOf("bag")]).toBe(3.5);
+    expect(byId("envelope").say).toContain("For my bag it guesses 3.5");
+  });
+  it("the envelope holds high and low ratings alike (its average within half a paw of training's)", () => {
+    const avg = (xs) => xs.reduce((a, x) => a + x.r, 0) / xs.length;
+    expect(Math.abs(avg(SEALED) - avg(KNOWN))).toBeLessThan(0.5);
+    expect(Math.min(...SEALED.map((x) => x.r))).toBeLessThanOrEqual(2);
+    expect(Math.max(...SEALED.map((x) => x.r))).toBeGreaterThanOrEqual(4);
+  });
+  it("Siggy's example of a guess below 1 paw holds: Biscuit's laser, trained from start 1", () => {
+    const m = trainModel(1);
+    expect(guess(m.cats[CATS.indexOf("Biscuit")], m.toys[TOYS.indexOf("laser")])).toBeLessThan(1);
+    expect(byId("dot").say).toContain("Biscuit's laser");
     expect(page).toContain("{f2(yard)} paws");
   });
   it("training never uses the envelope or the never-tried squares", () => {
@@ -132,6 +148,7 @@ describe("the page's claims about many starts (claims.js)", () => {
     expect(cold.highest).toBeGreaterThan(2.5);
     expect(cold.highest).toBeLessThan(3.5);
     expect(byId("nova").say).toContain("from below 0 paws to about 3");
+    expect(byId("nova").say).toContain("The toys' numbers did learn");
   });
 });
 
@@ -170,9 +187,11 @@ describe("the tour (steps.js)", () => {
     const mn = trainModel(1, nova);
     expect(judgeNova(p, { nova: { 3: 5 }, m: mn, trained: true })).toEqual([]); // one rating isn't enough
     const loves = [0, 1, 2, 5].filter((t) => guess(mn.cats[NOVA], mn.toys[t]) >= NOVA_LOVE);
-    // with the two chasing toys at 5 paws, the mouse is a near miss: 3.96 prints as "3.96", not "4.0"
-    const chaser = trainModel(1, { 0: 5, 1: 5 });
-    expect(guess(chaser.cats[NOVA], chaser.toys[2])).toBeLessThan(NOVA_LOVE);
+    // and any two toys at 5 paws do it, from start 1 (all 15 pairs)
+    for (let a = 0; a < 6; a++) for (let b2 = a + 1; b2 < 6; b2++) {
+      const mm = trainModel(1, { [a]: 5, [b2]: 5 });
+      expect([0, 1, 2, 3, 4, 5].filter((t) => t !== a && t !== b2).some((t) => guess(mm.cats[NOVA], mm.toys[t]) >= NOVA_LOVE)).toBe(true);
+    }
     expect(loves.length).toBeGreaterThan(0);
     expect(judgeNova(p, { nova, m: mn, trained: true })).toEqual(["warmed"]);
     expect(solvedCount(p)).toBe(3);

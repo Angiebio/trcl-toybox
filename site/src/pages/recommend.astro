@@ -1,6 +1,9 @@
 ---
 // recommend.astro · Toy 3.4, "Recommend Me a Toy": matrix factorization fills in a ratings grid.
-// v0.1 · 24DEC2026 · Flame Johnson (somrec builder)
+// v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
+//   v0.2 (reviews/recommend-v1/, GPT): the goal card's blanks marked by kind; guesses off the
+//   scale explained; the borrowing mechanism said plainly; the per-rating objective; a fair,
+//   balanced envelope; how to reproduce the runs; tip distance isn't the rating.
 //
 // Practical: the nine-part page from BUILDING-A-TOY.md around the matrix widget (src/widgets/
 // matrix/): the goal with a corner of the grid, Siggy's tour, the grid (real ratings, guesses, the
@@ -16,6 +19,7 @@ import ToyShell from "../components/ToyShell.astro";
 import TourCard from "../components/TourCard.astro";
 import { STEPS } from "../toys/recommend/steps.js";
 import { CATS, TOYS, TOY_WORDS, GRID, KNOWN, SEALED, NEVER, TRUE_CATS, NOISE, NOISE_SEED, yardstickMiss, DEFAULT_ROUNDS, ROUND_CHOICES } from "../toys/recommend/world.js";
+const avgOf = (xs: { r: number }[]) => xs.reduce((a, x) => a + x.r, 0) / xs.length;
 import { K, STEP, LEASH } from "../toys/recommend/mf.js";
 import { atDefaults, fewRounds, turnCheck, coldCheck, STARTS } from "../toys/recommend/claims.js";
 import mfSrc from "../toys/recommend/mf.js?raw";
@@ -31,22 +35,22 @@ const f2 = (x: number) => (x < 0 ? "\u2212" : "") + Math.abs(x).toFixed(2);
 const codeLines = mfSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="recommend"
-  goal="guess which toys each cat will like from the ratings it already gave, then check your guesses against ratings we hid."
-  lead="Six cats rated six toys, with gaps. Matrix factorization, the method at the heart of the Netflix Prize, gives every cat and every toy two hidden numbers and guesses each rating by multiplying and adding them. Press Start, then Train. Later you'll open a sealed envelope to check it, turn its hidden numbers, and meet a kitten it knows nothing about."
-  together="Playing together? Before you press Train, one of you guesses a blank square's rating out loud; the other writes it down. Then see who the arithmetic agrees with."
+  goal="press Train to guess which toys each cat will like from the ratings it already gave, then check the guesses against ratings we hid."
+  lead="Six cats rated six toys, with gaps. Press Start, then Train, and a recommender fills them in. It's matrix factorization, a method the Netflix Prize made famous: two hidden numbers for every cat and toy, multiplied and added. Later you'll check it against a sealed envelope, turn its hidden numbers, and meet a kitten it knows nothing about."
+  together="Playing together? Each of you guesses Siggy's bag rating before pressing Train, and writes it down. Train, open the envelope, and see who came closest: you, your partner or the arithmetic."
   description="A free toy about recommender systems: six cats, six toys, a ratings grid with gaps. Train a matrix factorization to fill them in, check it against sealed ratings, turn its hidden numbers without changing a guess, and meet the cold start problem.">
-  <div slot="goal" class="goal-card label mx-goal" aria-label="The goal: a corner of the grid. Siggy gave the feather 4 paws and the bag 2; her laser rating is a blank to guess.">
-    <div class="goal-group"><b>FILL IN THE BLANK</b>
+  <div slot="goal" class="goal-card label mx-goal" aria-label="The goal: a corner of the grid. Siggy gave the feather 4 paws and the laser 5; her bag rating is sealed in an envelope, to guess and then check. Two other squares were never tried: they can be guessed but never checked.">
+    <div class="goal-group"><b>FILL IN THE BLANKS</b>
       <table class="mx-goal-t" aria-hidden="true">
         <thead><tr><td></td><th>feather</th><th>laser</th><th>bag</th></tr></thead>
         <tbody>
-          <tr><th>Siggy</th><td>4</td><td class="q">?</td><td>2</td></tr>
-          <tr><th>Luna</th><td class="q">?</td><td>5</td><td class="q">?</td></tr>
-          <tr><th>Mochi</th><td class="q">?</td><td>1</td><td>4</td></tr>
+          <tr><th>Siggy</th><td>{GRID[0][0]}</td><td>{GRID[0][1]}</td><td class="q">?</td></tr>
+          <tr><th>Luna</th><td class="q">?</td><td>{GRID[4][1]}</td><td class="n">·</td></tr>
+          <tr><th>Mochi</th><td class="n">·</td><td>{GRID[1][1]}</td><td>{GRID[1][4]}</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="mx-goal-note">From the paws they gave, guess the rest. Then check.</p>
+    <p class="mx-goal-note">? = sealed in the envelope, to check later. · = never tried: a guess, never checked.</p>
   </div>
 
   <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
@@ -55,6 +59,7 @@ const codeLines = mfSrc.trimEnd().split("\n").length;
         <figure class="stage paper fig mx-stage">
           <p class="k mx-top"><span><span class="wide-label">Start </span>no. <b id="start-now">1</b></span> · <span>round <b id="round-now">0</b> of <b id="round-total">{DEFAULT_ROUNDS}</b></span> · <span><span class="wide-label">practice </span>miss <b id="prac-now">0</b></span></p>
           <div id="grid"></div>
+          <span class="k mx-vlab"><b>Fig. 1</b> · the ratings grid: bold = a real rating, italic = a guess, ? = sealed, · = never tried</span>
           <div class="mx-actions">
             <button class="btn orange mx-go" type="button" id="train" aria-pressed="false">Train</button>
             <button class="btn mx-btn" type="button" id="step" data-show="read">Step</button>
@@ -87,7 +92,7 @@ const codeLines = mfSrc.trimEnd().split("\n").length;
             <legend>The tastes map <span>· the hidden numbers</span></legend>
             <figure class="fig mx-tastes-fig">
               <div id="tastes"></div>
-              <figcaption><b>Fig. 2.</b> Every cat (dots) and toy (squares) placed by its two hidden numbers, the first across and the second up. For the square you picked, the two arrows are the cat's numbers and the toy's; their dot product is the guess. The axes have no names, on purpose.</figcaption>
+              <figcaption><b>Fig. 2.</b> Every cat (dots) and toy (squares) placed by its two hidden numbers, the first across and the second up. For the square you picked, the two arrows are the cat's numbers and the toy's; their dot product is the guess: it grows as they point more the same way and as they get longer. The distance between their tips isn't the rating. The axes have no names, on purpose.</figcaption>
             </figure>
           </fieldset>
           <fieldset class="group" data-group="turn">
@@ -136,11 +141,11 @@ const codeLines = mfSrc.trimEnd().split("\n").length;
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Check it, turn it, <em>warm up the kitten.</em></h2>
-        <p class="lead">Three things to find. Each one checks itself, here and in the tracker under the grid.</p>
+        <p class="lead">Three things to find. Each one checks itself, here and in the tracker under the grid. Some controls appear as the tour goes; Skip to free play shows them all.</p>
         <div class="challenge" role="list">
           <div class="trow mx-trow" role="listitem" data-item="beat">
             <span class="mx-num" aria-hidden="true">1</span>
-            <div><p class="name">Beat the yardstick</p><p class="mx-rule">Train a model yourself (press Train), then open the envelope. Your guesses have to miss the six sealed ratings by less than guessing each toy's average does ({f2(yard)} paws).</p></div>
+            <div><p class="name">Beat the yardstick</p><p class="mx-rule">Train a model yourself (press Train, or Train again on a model the tour trained), then open the envelope. Your guesses have to miss the six sealed ratings by less than guessing each toy's average does ({f2(yard)} paws).</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow mx-trow" role="listitem" data-item="turned">
@@ -157,9 +162,9 @@ const codeLines = mfSrc.trimEnd().split("\n").length;
         <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
-          <li>Set the rounds to 10 and train. Open the envelope. Does the model still beat the yardstick? Try 20, then 50.</li>
+          <li>Set the rounds to 10 and train. Open the envelope. Does the model still beat the yardstick? Try 20, then 50. (By now you're experimenting on the envelope, which is fine for learning; it just isn't a fresh test anymore.)</li>
           <li>Press New start a few times and train each one. Do the guesses for the blank squares change much? Does the tastes map look the same each time?</li>
-          <li>Give Nova a 5 for the feather and a 5 for the box, toys my friends never love together. What does she get for the tunnel?</li>
+          <li>Give Nova a 5 for the feather and a 5 for the box, toys my friends never love together. What does she get for the tunnel? (It can pass 5: with no per-cat average in this model, two strong tastes add up.)</li>
           <li>Give Nova just one rating. Then give her the same rating for a second toy. Which of her guesses change most?</li>
           <li>Step through a few nudges on an untrained model and watch the tastes map. Which points move?</li>
         </ul>
@@ -170,7 +175,7 @@ const codeLines = mfSrc.trimEnd().split("\n").length;
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">Two numbers each, <em>fitted to the past.</em></h2>
-        <p style="margin-top:14px">The toy never learned what a feather is or why Luna likes chasing. It looked for two numbers per cat and two per toy that, multiplied and added, rebuild the {KNOWN.length} ratings it was given. Because every cat's numbers had to work with every toy's, cats who rated alike ended up with alike numbers, and that's what lets the guess for a toy a cat never tried borrow from cats like her. That borrowing has a name: collaborative filtering.</p>
+        <p style="margin-top:14px">The toy never learned what a feather is or why Luna likes chasing. It looked for two numbers per cat and two per toy that, multiplied and added, rebuild the {KNOWN.length} ratings it was given. The guess for a square nobody filled borrows from both directions: Mochi's own ratings shaped Mochi's numbers, and the other cats' box ratings shaped the box's numbers. Put those together and you have a guess for Mochi and the box. That borrowing across people has a name: collaborative filtering.</p>
         <p>The sealed envelope is the honest test: ratings that exist but that training never saw. With the usual {DEFAULT_ROUNDS} rounds, {d.beat} of {STARTS} different starts beat the toy averages on it; with only 10 rounds, {few.beat} did. The never-tried squares can't be checked at all, which is the everyday life of a real recommender. And the hidden numbers mean nothing on their own: turn them all together and every guess stays put. A newcomer with no ratings gets guesses from a random start: the cold start problem.</p>
         <table class="map mx-words">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
@@ -183,7 +188,7 @@ const codeLines = mfSrc.trimEnd().split("\n").length;
             <tr><td>the leash</td><td>λ</td><td>L2 regularization</td></tr>
             <tr><td>the practice miss</td><td></td><td>the training RMSE</td></tr>
             <tr><td>the sealed envelope</td><td></td><td>a held-out test set</td></tr>
-            <tr><td>turning the tastes</td><td>p<sub>c</sub>R, q<sub>t</sub>R</td><td>the factors are identifiable only up to a rotation</td></tr>
+            <tr><td>turning the tastes</td><td>p<sub>c</sub>T, q<sub>t</sub>T</td><td>the factors are pinned down only up to a rotation (or a mirror flip)</td></tr>
             <tr><td>Nova with no ratings</td><td></td><td>the cold start problem (a new user)</td></tr>
           </tbody>
         </table>
@@ -199,15 +204,16 @@ const codeLines = mfSrc.trimEnd().split("\n").length;
           <summary>The model, in symbols</summary>
           <p>Every cat c gets a vector p<sub>c</sub> of K = {K} numbers and every toy t a vector q<sub>t</sub>. The guess is their dot product:</p>
           <p class="math">r̂<sub>ct</sub> = p<sub>c</sub> · q<sub>t</sub> = p<sub>c1</sub>q<sub>t1</sub> + p<sub>c2</sub>q<sub>t2</sub></p>
-          <p>Training looks for vectors that make the known ratings come out right, with a small penalty on big numbers:</p>
-          <p class="math">minimize Σ over known (c, t) of (r<sub>ct</sub> − p<sub>c</sub> · q<sub>t</sub>)² + λ(‖p<sub>c</sub>‖² + ‖q<sub>t</sub>‖²)</p>
-          <p>It does that by stochastic gradient descent, one known rating at a time: with the miss e = r − p · q, both vectors step at once, p ← p + γ(e q − λ p) and q ← q + γ(e p − λ q). Here γ = {STEP} and λ = {LEASH}; the numbers start at random between 0.1 and 1. That is the basic model in Yehuda Koren, Robert Bell and Chris Volinsky's 2009 article, with the same updates; their fuller models also add an overall average and a bias for each user and item, which this toy leaves out. The typical miss is the root mean square, the measure the Netflix Prize used.</p>
-          <p>The ratings are synthetic, and here's how we made them. We gave each cat and toy two hidden tastes of our own, rated each pair by their dot product plus a little randomness (up to ±{NOISE / 2} paws, seed {NOISE_SEED}), rounded to whole paws from 1 to 5. Each cat has {KNOWN.length / CATS.length} ratings for training, {SEALED.length / CATS.length} sealed and {NEVER.length / CATS.length} never tried. Because two tastes made the data, two hidden numbers can fit it; real ratings are messier, and real models use more numbers (Koren and colleagues mention 20 to 100).</p>
+          <p>Training looks for vectors that make the training ratings D come out right, with a small penalty on big numbers counted once per rating:</p>
+          <p class="math">minimize ½ Σ over (c, t) in D of [ (r<sub>ct</sub> − p<sub>c</sub> · q<sub>t</sub>)² + λ(‖p<sub>c</sub>‖² + ‖q<sub>t</sub>‖²) ]</p>
+          <p>It does that by stochastic gradient descent, one training rating at a time: with the miss e = r − p · q, both vectors step at once, p ← p + γ(e q − λ p) and q ← q + γ(e p − λ q). Here γ = {STEP} and λ = {LEASH}; the numbers start at random between 0.1 and 1. Because of the leash, a single step can make that one guess a little worse; it's the total that falls. Nothing in the arithmetic knows ratings stop at 1 and 5, so guesses can fall outside them (a guess of 0.1 means the model overshot the low end). That is the basic model in Yehuda Koren, Robert Bell and Chris Volinsky's 2009 article, with the same updates; their fuller models also add an overall average and a bias for each user and item, which this toy leaves out. The typical miss is the root mean square, the measure the Netflix Prize used.</p>
+          <p>The ratings are synthetic, and here's how we made them. We gave each cat and toy two hidden tastes of our own, rated each pair by their dot product plus a little randomness (up to ±{NOISE / 2} paws, seed {NOISE_SEED}), rounded to whole paws and kept between 1 and 5. Each cat has {KNOWN.length / CATS.length} ratings for training, {SEALED.length / CATS.length} sealed and {NEVER.length / CATS.length} never tried, and every toy has 4 training ratings. Making the data from two numbers each gives this two-number model a head start, though the noise, rounding and the 1-to-5 limits mean it can't rebuild every rating exactly. Real ratings are messier, and real models use more numbers (Koren and colleagues mention 20 to 100).</p>
+          <p>To reproduce the runs: the random numbers come from a seeded Mulberry32 generator (the start number is the seed), drawn for the seven cats' numbers, then the six toys', then each round's shuffle of the training ratings, listed in grid order (row by row).</p>
         </details>
         <details class="deep">
           <summary>Checking a recommender honestly</summary>
           <p>Fitting the ratings you trained on says little: with enough numbers, a model can match them all and still guess badly. The check that counts is on ratings held out from training. The Netflix Prize did the same with a hidden “qualifying” set, scored on two halves: one half's score was shown on the public leaderboard, the other was kept secret and decided the prize, so teams couldn't tune to it by submitting over and over.</p>
-          <p>This toy's envelope holds {SEALED.length} ratings, one per cat. The yardstick, guessing each toy's average training rating, misses them by {f2(yard)} paws. Across starts 1 to {STARTS}, with {DEFAULT_ROUNDS} rounds, {d.beat} beat it (the middle start missed by {f2(d.envMedian)}); with 10 rounds, {few.beat} did. Six ratings is a tiny test, so treat any single result as a rough reading. Every time you open the envelope and then change a setting because of what you saw, the six ratings become a little less of a test.</p>
+          <p>This toy's envelope holds {SEALED.length} ratings, one per cat, high and low alike (they average {avgOf(SEALED).toFixed(1)} paws; the training ratings average {avgOf(KNOWN).toFixed(1)}). The typical miss is the root mean square: square each miss, average, take the square root, so big misses count extra. The yardstick, guessing each toy's average training rating, misses the six by {f2(yard)} paws. Across starts 1 to {STARTS}, with {DEFAULT_ROUNDS} rounds, {d.beat} beat it (the middle start missed by {f2(d.envMedian)}); with 10 rounds, {few.beat} did. Six ratings is a tiny test, so treat any single result as a rough reading. Every time you open the envelope and then change a setting because of what you saw, the six ratings become a little less of a test.</p>
         </details>
         <details class="deep">
           <summary>Why the hidden numbers mean nothing on their own</summary>
@@ -216,8 +222,8 @@ const codeLines = mfSrc.trimEnd().split("\n").length;
         </details>
         <details class="deep">
           <summary>The cold start problem</summary>
-          <p>Nova has no ratings, so no nudge ever touches her numbers. Her guesses come from her random start alone: across {cold.n} starts they ranged from {f2(cold.lowest)} to {f2(cold.highest)} paws. Koren, Bell and Volinsky: collaborative filtering “suffers from what is called the cold start problem, due to its inability to address the system's new products and users.” The usual remedies are to ask newcomers for a few ratings (what you did for Nova) or to bring in other information about people or items.</p>
-          <p>That second remedy has a cost. Netflix planned a second contest, announced in 2009, on “predicting movie enjoyment by members who don't rate movies often, or at all,” with data including renters' ages, genders and ZIP codes. After questions from the U.S. Federal Trade Commission and a lawsuit, Netflix dropped it in March 2010.</p>
+          <p>Nova has no ratings, so no nudge ever touches her numbers; they stay at their random start. The toys' numbers still learn from the other cats, so her guesses are her random numbers times learned ones, and they say nothing about her: across {cold.n} starts they ranged from {f2(cold.lowest)} to {f2(cold.highest)} paws. Koren, Bell and Volinsky: collaborative filtering “suffers from what is called the cold start problem, due to its inability to address the system's new products and users.” The usual remedies are to ask newcomers for a few ratings (what you did for Nova) or to bring in other information about people or items.</p>
+          <p>That second remedy has a cost, and ratings alone already carry one. Arvind Narayanan and Vitaly Shmatikov showed in 2008 that an adversary “who knows only a little bit about an individual subscriber can easily identify this subscriber's record” in the Prize data. Netflix planned a second contest, announced in 2009, on “predicting movie enjoyment by members who don't rate movies often, or at all,” with data including renters' ages, genders and ZIP codes. After questions from the U.S. Federal Trade Commission and a lawsuit, Netflix dropped it in March 2010.</p>
         </details>
         <details class="deep">
           <summary>Where it sits in the book, and the family</summary>

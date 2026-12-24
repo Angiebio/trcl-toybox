@@ -53,6 +53,7 @@
 /* ---------- the stage ---------- */
 .mx-stage { display: grid; gap: 10px; }
 .mx-top b { font-weight: 700; }
+.mx-vlab { font-size: 12.5px; margin-top: -4px; }
 .mx-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .btn.mx-go { padding: 8px 18px; font-size: 15.5px; min-width: 7.5em; }
 .btn.mx-btn { background: #fff; color: var(--purple); border: 1.5px solid var(--purple); padding: 6px 12px; font-size: 14.5px; }
@@ -84,6 +85,7 @@
 .mx-goal-t th { color: var(--purple); font-weight: 700; padding: 0 4px; }
 .mx-goal-t td { width: 46px; height: 32px; text-align: center; background: var(--lilac-pale); font: 800 16px var(--sans); color: var(--purple); }
 .mx-goal-t td.q { background: #fff; border: 1.5px dashed var(--purple); font-family: var(--mono); }
+.mx-goal-t td.n { background: #fff; border: 1.5px dotted var(--lilac); font-family: var(--mono); color: var(--ink-soft); }
 .mx-goal-t thead td { background: none; }
 .mx-goal-note { margin-top: 6px; font: 400 13px/1.45 var(--mono); color: var(--ink-soft); }
 
@@ -100,6 +102,7 @@
   .mx-foot { gap: 4px; padding-top: 5px; }
   .mx-chip { font-size: 12px; padding: 2px 6px; }
   .mx-goal { max-width: none; }
+  .mx-vlab { display: none; }
   .wide-label { display: none; }
 }
 @media (max-width: 560px) {
