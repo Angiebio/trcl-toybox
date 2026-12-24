@@ -66,8 +66,12 @@ export const MAP_KEYS = ["circle", "two", "fun"];
 /** The width slider's stops, in map units (the map is 1 wide). */
 export const WIDTHS = [0.04, 0.06, 0.08, 0.1, 0.13, 0.16, 0.2, 0.25, 0.3, 0.4, 0.5];
 export const START_WIDTH = 4; // 0.13
-/** The bump-space line every map starts from: cozy only when very close to bump A (it never solves a map). */
-export const LINE_START = { w: [1, 0], b: -0.95 };
+/**
+ * The bump-space cut every map starts from (and Reset returns to): cozy only when closeness to A is
+ * above 0.99. v0.2: it was 0.95, which already split the cozy circle with A on the radiator at width
+ * 0.5, so "too wide" looked fastest in step 4 (both reviews caught it).
+ */
+export const LINE_START = { w: [1, 0], b: -0.99 };
 export const LINE_RATE = 0.5;
 
 /** The bump-space axes (Fig. 2). */

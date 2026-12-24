@@ -23,10 +23,12 @@ export function toBumpSpace(spot, bumps, width) {
     (bumps[k] ? closeness(spot, bumps[k], width) : 0));
 }
 
-// The network's score at a spot: a straight line in bump space
-// (two pulls and a mood: Toy 1.2's perceptron, perceptron.js)
-// applied to the spot's closenesses. Above 0 means "cozy".
-// The bumps are the hidden layer; the line is the output.
+// The network's score at a spot: each closeness times its pull
+// (a weight), plus a mood (the bias), as in Toy 1.2's perceptron
+// (perceptron.js). Above 0 means "cozy", below 0 "chilly"; exactly
+// 0, on the border, counts as a mistake. The bumps are the hidden
+// layer, this score is the output, and the cut in bump space (or
+// the border on the map) is where the score crosses 0.
 export function score(spot, bumps, width, line) {
   return lineScore(line, toBumpSpace(spot, bumps, width));
 }

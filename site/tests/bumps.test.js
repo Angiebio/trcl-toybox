@@ -135,6 +135,9 @@ describe("the tour and the challenge", () => {
       expect(bestLine(sp).mistakes).toBeGreaterThan(0);
     }
   });
+  it("the starting cut never splits the circle even with A on the radiator, at any width (so 'too wide' never looks instant)", () => {
+    for (const w of WIDTHS) expect(P.mistakes({ ...LINE_START, w: [...LINE_START.w], bias: true }, toSpace(MAPS.circle.points, [HEATER, null], w))).toBeGreaterThan(0);
+  });
   it("the starting cut never splits a map at its starting bumps", () => {
     for (const k of MAP_KEYS) for (const w of WIDTHS) {
       expect(P.mistakes({ ...LINE_START, w: [...LINE_START.w], bias: true }, toSpace(MAPS[k].points, startBumps(k, MAPS[k].bumps), w))).toBeGreaterThan(0);

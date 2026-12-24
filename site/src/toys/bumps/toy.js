@@ -84,7 +84,14 @@ function relabel(map) {
     const t = $(`[data-axis="${k}"]`, fig);
     if (t) t.textContent = v;
   }
-  need("#kind-note").textContent = map === "fun" ? "On this map: orange circles are fun, lilac squares are not fun (Toy 1.8's things)." : "Orange circles are cozy spots; lilac squares are chilly.";
+  need("#kind-note").textContent = map === "fun"
+    ? "The fun map (Toy 1.8's things): fun means it wiggles or makes noise, but not both (XOR). Orange circles are fun, lilac squares are not."
+    : "The lab floor: orange circles are cozy spots, lilac squares are chilly.";
+  // both maps' keys name this map's kinds (the plane widget wrote them for the first map)
+  for (const sel of ["#room .pl-legend", "#space .pl-legend"]) {
+    const key = $(sel);
+    if (key) key.innerHTML = `<span class="sw pos" aria-hidden="true"></span>${m.names[1]} <span class="sw neg" aria-hidden="true"></span>${m.names[0]} <span class="sw wrong" aria-hidden="true"></span>a mistake (wrong side, or right on the border)`;
+  }
 }
 function setMap(map, count = MAPS[map].bumps) {
   state.map = map;
@@ -138,15 +145,18 @@ function render() {
   const pts = room.points;
   const wrong = room.model.mistakes(pts);
   const st = need("#st-mistakes");
-  st.textContent = wrong === 0 ? "Every spot on its own side" : `${wrong} on the wrong side`;
+  st.textContent = wrong === 0 ? "Every spot on its own side" : `${wrong} on the wrong side (${pts.length - wrong} of ${pts.length} right)`;
   st.dataset.good = String(wrong === 0);
   const mapped = space.points;
+  const ceiling = bumpsMode ? bestOf(mapped) : 0;
   need("#st-more").textContent = !bumpsMode
-    ? `The best any straight line can do here: ${pts.length - bestOf(pts)} of ${pts.length}.`
-    : `${state.count} ${state.count === 1 ? "bump" : "bumps"}, width ${WIDTHS[state.wi]}. With these bumps, the best any straight cut in Fig. 2 could do: ${mapped.length - bestOf(mapped)} of ${mapped.length}.`;
-  need("#space-status").textContent = bumpsMode
-    ? (spaceModel.mistakes(mapped) === 0 ? "The cut splits them: every spot on its own side." : `${spaceModel.mistakes(mapped)} on the wrong side of the cut.`)
-    : "";
+    ? `The best any straight line can do here: ${pts.length - bestOf(pts)} of ${pts.length} right.`
+    : `${state.count} ${state.count === 1 ? "bump" : "bumps"}, width ${WIDTHS[state.wi]}. With these bumps, the best any straight cut in Fig. 2 could get: ${mapped.length - ceiling} of ${mapped.length} right.`;
+  // GPT's review: say plainly when no cut can do it, so Play isn't pressed at an impossible placement
+  need("#space-status").textContent = !bumpsMode ? ""
+    : spaceModel.mistakes(mapped) === 0 ? "The cut splits them: every spot on its own side."
+    : ceiling > 0 ? `With these bumps no straight cut can get every spot (the best gets ${mapped.length - ceiling} of ${mapped.length}): spots of both kinds land too close together, sometimes on top of each other. Move the bumps; Play only moves the cut.`
+    : `${spaceModel.mistakes(mapped)} on the wrong side of the cut, and a cut that gets every spot exists. Press Play, or drag the cut's knobs.`;
 
   // controls
   $$('input[name="map"]').forEach((r) => { r.checked = r.value === state.map; });
