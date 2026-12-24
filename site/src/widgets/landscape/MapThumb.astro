@@ -1,0 +1,37 @@
+---
+// MapThumb.astro · a small contour picture of any hill, bowl or not, drawn at build time from the same
+// maths the map uses: its real contour lines (marching squares), the cushion ring, the paw print,
+// and optional marked spots. HillThumb draws bowls with exact ellipses; this one draws everything else
+// (the cliff, the race hills, the double dip, and the real one-neuron loop in Toy 4.3's science).
+// v0.1 · 23DEC2026 · Flame Johnson
+// Philosophical: a goal's picture should be the toy's own hill, not an illustration of one; and a
+// figure of a paper's surface should be recomputed from the paper's equation, not traced from its plot.
+import { levels, sample, marchingSquares } from "./surface.js";
+interface Mark { at: number[]; label: string }
+interface Props { surface: any; label: string; ring?: number | null; start?: number[] | null; size?: number; count?: number; grid?: number; marks?: Mark[]; axes?: boolean; id?: string }
+const { surface, label, ring = surface.ring ?? null, start = surface.start ?? null, size = 120, count = 12, grid = 90, marks = [], axes = false, id = surface.key ?? "map" } = Astro.props;
+const { x: [x0, x1], y: [y0, y1] } = surface.window;
+const px = ([x, y]: number[]) => [((x - x0) / (x1 - x0)) * size, (1 - (y - y0) / (y1 - y0)) * size];
+const g = sample(surface, grid);
+const segPath = (segs: number[][][]) => segs.map(([a, b]) => { const p = px(a), q = px(b); return `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`; }).join("");
+const lines = levels(surface.floor ?? 0, surface.gap ?? 0.01, count).map((lv: number) => segPath(marchingSquares(g, lv)));
+const cushion = ring !== null ? segPath(marchingSquares(g, ring)) : "";
+const paw = start ? px(start) : null;
+const clip = `mapthumb-${id}-${Math.round(size)}`;
+const f = (n: number) => (n < 0 ? "\u2212" : "") + Math.abs(n);
+---
+<svg class="hill-thumb map-thumb" viewBox={`0 0 ${size} ${size}`} width={size} height={size} role="img" aria-label={label}>
+  <defs><clipPath id={clip}><rect width={size} height={size} /></clipPath></defs>
+  <rect class="ht-bg" width={size} height={size} />
+  <g clip-path={`url(#${clip})`}>
+    {lines.map((d: string) => <path class="ht-line" d={d} />)}
+    {cushion && <path class="ht-cushion ht-ring" d={cushion} />}
+    {marks.map((m: Mark) => { const [a, b] = px(m.at); return <g class="ht-mark"><circle cx={a.toFixed(1)} cy={b.toFixed(1)} r={size / 60 + 2} /><text x={(a + 7).toFixed(1)} y={(b + 4).toFixed(1)}>{m.label}</text></g>; })}
+  </g>
+  {paw && <g class="ht-paw" transform={`translate(${(paw[0] - 7).toFixed(1)} ${(paw[1] - 7).toFixed(1)}) scale(0.58)`}>
+    <ellipse cx="12" cy="15.5" rx="5.6" ry="4.6" /><ellipse cx="5.2" cy="9.6" rx="2.1" ry="2.7" /><ellipse cx="9.4" cy="5.8" rx="2.1" ry="2.8" /><ellipse cx="14.6" cy="5.8" rx="2.1" ry="2.8" /><ellipse cx="18.8" cy="9.6" rx="2.1" ry="2.7" />
+  </g>}
+  {axes && <g class="ht-axes" aria-hidden="true">
+    <text x="3" y={size - 4}>{f(x0)}</text><text x={size - 3} y={size - 4} text-anchor="end">{f(x1)}</text>
+  </g>}
+</svg>

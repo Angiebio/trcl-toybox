@@ -1,0 +1,273 @@
+---
+// optimizers.astro · Toy 4.6, "The Optimizer Race": plain gradient descent, momentum, Nesterov,
+// AdaGrad, RMSProp and Adam race to the cushion on five made-up hills, and no one wins them all.
+// v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-4.3-4.6-4.7-facts.md)
+//   v0.2, from the outside review (reviews/optimizers-v1/, GPT; Gemini and the naive readers were
+//   out of quota): the racers feel the slope where each stands, not "the same slope"; the page says
+//   what a spot and its height mean, and what "home" means; the settings were picked by hand and the
+//   winners depend on them; momentum's tenfold is at equal learning rates; AdaGrad's multiplier
+//   shrinks, not its step; the formulas keep their 10⁻⁸; the rotation experiment uses the paw prints.
+//
+// Practical: the anatomy of every toy (BUILDING-A-TOY.md): the goal first, Siggy's tour beside the
+// bench, try this (four trophies that tick themselves), what just happened, the science below, the
+// code (optimizers.js, all six racers), and Rummage's drawer (Polyak's heavy ball, 1964). Every number
+// in the prose is computed at build time by search.js, which races every hill from its paw print and
+// from 81 starts across each map.
+//
+// Philosophical: a leaderboard invites the question "which one is best?" The honest answer, the one
+// the benchmarks give too, is "best at what?", and a learner who wins all four trophies has found
+// that out with her own taps.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import Landscape from "../widgets/landscape/Landscape.astro";
+import MapThumb from "../widgets/landscape/MapThumb.astro";
+import "../styles/widgets/landscape.css";
+import { STEPS } from "../toys/optimizers/steps.js";
+import { HILLS, RACERS, RULES, TROPHIES, hillOf, racerOf } from "../toys/optimizers/world.js";
+import { search } from "../toys/optimizers/search.js";
+import optSrc from "../widgets/landscape/optimizers.js?raw";
+
+const found = search();
+const winners = new Set(HILLS.map((h) => found.paw[h.key].winner));
+const everyWins = RACERS.every((r) => HILLS.some((h) => found.grid[h.key].wins[r.key] > 0));
+// The page's sentences depend on these; if a hill or a setting changes under them, fail the build loudly.
+if (winners.size < 3 || HILLS.some((h) => HILLS.every((h2) => found.paw[h2.key].winner === found.paw[h.key].winner)) || !everyWins || found.grid.round.wins.plain !== found.grid.round.n) {
+  throw new Error(`WIRING FAILURE: the race's claims no longer hold: ${JSON.stringify({ winners: [...winners], everyWins })}`);
+}
+const first = hillOf(STEPS[0].set.hill);
+const codeLines = optSrc.trimEnd().split("\n").length;
+const cell = (x: any) => (x.flew ? "flew" : x.settle !== null ? String(x.settle) : x.touch !== null ? `${x.touch}*` : "—");
+const totalStarts = HILLS.reduce((n, h) => n + found.grid[h.key].n, 0);
+---
+<ToyShell slug="optimizers"
+  goal="race six ways of walking downhill to Siggy's cushion, on five different hills, and show that no one way wins everywhere: win four trophies by picking a hill or a start yourself."
+  lead="The racers are the optimizers people train neural networks with: plain gradient descent, momentum, Nesterov, AdaGrad, RMSProp and Adam. Each feels the slope where it stands; what makes them different is how they turn a slope into a step, and what they remember."
+  together="Playing together? Before each race, each of you bets on a racer. Loser picks the next hill."
+  description="A free toy about optimizers: race plain gradient descent, momentum, Nesterov, AdaGrad, RMSProp and Adam on five hills, and find out why no optimizer wins every race.">
+  <div slot="goal" class="goal-hill goal-race label" aria-label="The goal: four trophies, by picking hills and starts yourself">
+    <div class="race-thumbs">{HILLS.map((h) => <MapThumb surface={h} size={52} count={8} grid={60} label={`${h.name}: a small contour map with a paw print where the race starts.`} />)}</div>
+    <p><b>THE GOAL</b>Five hills, six racers.<br />Win four trophies: a race won by plain GD, by a momentum racer, by a step-size racer, and an upset.</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage ls-stage fig">
+          <Landscape id="map" surface={first} label="The race hill. Tap a spot, or use the arrow keys, to choose where the racers start." />
+          <figcaption class="ls-foot">
+            <span class="read"><span class="k">Step</span><b id="r-step">0</b></span>
+            <span class="read"><span class="k">Hill</span><b id="r-hill" class="hill-name">{first.name}</b></span>
+            <strong class="walk-status" id="race-status" data-state="ready">Ready</strong>
+            <span class="notes" aria-label="Siggy's trophies">
+              <span class="k">Trophies</span>
+              {TROPHIES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
+              <b class="count" id="notes-count">0 of {TROPHIES.length}</b>
+              <span class="notes-rule">Races count once you've picked the hill or tapped a start yourself.</span>
+            </span>
+            <span class="ls-legend"><b>Fig. 1.</b> The hill seen from above. Each spot is a pair of settings (two weights); the height is the ouch, how badly those settings do (darker is higher). Purple rings join spots with the same ouch. <span class="sw ring-solid"></span>the cushion · each letter is a racer, with its own colour and dash; all six start stacked on the paw print, and a letter fills in when that racer is home.</span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="hill">
+            <legend>Hill <span>· all five are made up, each built to show one trick</span></legend>
+            <div class="acts hill-acts">
+              {HILLS.map((h) => <label><input type="radio" name="hill" value={h.key} checked={h.key === first.key} /><span>{h.name}</span></label>)}
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="race">
+            <legend>Race <span>· everyone starts at the paw print</span></legend>
+            <div class="walk-btns">
+              <button class="btn orange" id="race-btn" type="button" aria-pressed="false">Race</button>
+              <button class="btn ghost" id="step-btn" type="button">Step</button>
+              <button class="btn ghost" id="skip-btn" type="button">Skip to the end</button>
+              <button class="link-btn" id="paw-btn" type="button">Back to the paw print</button>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="board">
+            <legend>The board <span>· home: within 0.01 of the lowest ouch, to the end of the race</span></legend>
+            <ul class="board">
+              {RACERS.map((r) => (
+                <li data-racer={r.key} data-kind="ready" style={`--tok:${r.color}`}>
+                  <span class="tok" aria-hidden="true">{r.token}</span>
+                  <span class="who"><b>{r.name}</b><small>{r.settings}</small></span>
+                  <span class="what" data-status>ready</span>
+                </li>
+              ))}
+            </ul>
+            <p class="size-note">We picked each racer's settings once and kept them for every hill, so a win depends on the hill, the start and those choices. We count steps, not computer time.</p>
+          </fieldset>
+          <figure class="group fig mini-fig" data-group="chart">
+            <svg id="race-chart" viewBox="0 0 320 200" role="img" aria-labelledby="race-cap"></svg>
+            <figcaption id="race-cap"><b>Fig. 2.</b> Each racer's ouch above the bottom, step by step, counted in tens (each gridline is ten times the one below). The dashed line is the cushion's height: home means getting under it and staying there.</figcaption>
+          </figure>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Four trophies, <em>and no favourites.</em></h2>
+        <p class="lead">Pick a hill with the buttons beside Siggy, or tap the map to choose a start, then press Race. A race counts once you've chosen the hill or the start yourself. The trophies tick themselves, under the map and here.</p>
+        <div class="challenge" role="list">
+          {TROPHIES.map((n) => (
+            <div class="trow note-row" role="listitem" data-note-row={n.key} data-right="false">
+              <div>
+                <p class="name">{n.name}</p>
+                <p class="clues">A race {n.says}.</p>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <div class="surprise label" id="found" hidden>
+          <img src="/art/siggy-face-blep.webp" width="240" height="240" alt="" />
+          <div>
+            <p class="k"><b>What we found</b></p>
+            <h3>No racer wins everywhere. Every racer wins somewhere.</h3>
+            <p>We raced all six from {totalStarts} starts spread across the five maps. Plain gradient descent won every one of the {found.grid.round.n} round-bowl races and lost most races elsewhere. Every racer won at least once, and no racer won most of the races on every hill.</p>
+            <details class="deep">
+              <summary>Every hill, every start, counted</summary>
+              <div class="table-scroll" tabindex="0" role="region" aria-label="Wins per racer on each hill">
+                <table class="map grid-map">
+                  <thead><tr><th>Hill</th><th>starts</th>{RACERS.map((r) => <th>{r.token}</th>)}<th>no winner</th></tr></thead>
+                  <tbody>
+                    {HILLS.map((h) => <tr><td>{h.name}</td><td>{found.grid[h.key].n}</td>{RACERS.map((r) => <td class={found.grid[h.key].wins[r.key] === Math.max(...RACERS.map((q) => found.grid[h.key].wins[q.key])) ? "win" : ""}>{found.grid[h.key].wins[r.key]}</td>)}<td>{found.grid[h.key].wins.none}</td></tr>)}
+                  </tbody>
+                </table>
+              </div>
+              <p class="kv">Wins from a 9 × 9 grid of starts on each map, skipping starts already at the cushion. Bold: the most wins on that hill. “No winner” means a tie, or no one finished in {RULES.maxSteps} steps.</p>
+            </details>
+          </div>
+        </div>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>On the bumpy hill, tap a start that isn't behind the dip. Does GD still get caught?</li>
+          <li>On the plateau, tap a start close to the hole. Who wins when the ground isn't flat any more?</li>
+          <li>On the long valley, tap starts near the middle and far out along the valley floor. When does GD beat Ne?</li>
+          <li>Race the long valley and the lined-up valley from their paw prints (the paw print turns with the valley). Which racers take exactly the same number of steps on both?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You ran a race that has no champion.</h2>
+        <p style="margin-top:14px">All six racers start on the same spot, and each step each one feels the slope where it stands (Nesterov feels it a little ahead). What makes them different is how they turn a slope into a step, and what they remember. Plain gradient descent remembers nothing. Momentum and Nesterov remember their speed, so steady slopes add up and zigzags cancel; Nesterov also feels the ground just ahead before it pushes. AdaGrad, RMSProp and Adam remember how steep each setting has been and size each setting's step by it, which shines on flat ground and when a valley lines up with a setting.</p>
+        <p>Each trick is someone else's weakness. With the settings we gave them, momentum's speed overshot a simple bowl; the step-size racers' trick faded on a slanted valley; plain steps crawled on flat ground and got caught in a dip. These hills are made up, two settings each, built to show one trick at a time, and different settings would change some winners. People who compare optimizers on real networks find the same thing in bigger letters: which one does best depends on the problem.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a racer</td><td>an optimizer (an optimization algorithm)</td></tr>
+            <tr><td>GD</td><td>(batch) gradient descent</td></tr>
+            <tr><td>Mo: keeps a running speed</td><td>momentum, the heavy-ball method</td></tr>
+            <tr><td>Ne: feels the ground just ahead</td><td>Nesterov momentum (Nesterov accelerated gradient)</td></tr>
+            <tr><td>AG, RP, Ad: a step size for each setting</td><td>adaptive, per-parameter learning rates</td></tr>
+            <tr><td>keep</td><td>the decay rate (β, ρ, μ)</td></tr>
+            <tr><td>home: within 0.01 of the lowest ouch for the rest of the race</td><td>converged to within a tolerance (as far as we watched: 300 steps)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section for the formulas, the history, or what the big comparisons found.</p>
+        <details class="deep">
+          <summary>The six racers, exactly</summary>
+          <p>Each step every racer gets the slope g at the spot w where it stands. η is the learning rate. (10⁻⁸ is a tiny number added so nothing ever divides by zero.)</p>
+          <ul class="refs">
+            <li><b>Plain gradient descent:</b> w ← w − η g.</li>
+            <li><b>Momentum:</b> v ← β v − η g, then w ← w + v. On a steady slope the steps grow toward η‖g‖ ÷ (1 − β): with β = 0.9, ten times a plain step with the same learning rate (Goodfellow et al. §8.3.2). Here momentum's learning rate is 0.06 and plain's 0.3, so its top speed is twice plain's step.</li>
+            <li><b>Nesterov momentum:</b> v ← β v − η ∇f(w + β v), then w ← w + v. The only change: the slope is felt where the coasting would land.</li>
+            <li><b>AdaGrad:</b> for each setting, add g² to a running total S; step by η g ÷ (√S + 10⁻⁸). The multiplier η ÷ √S only shrinks; a much steeper slope can still make a longer step.</li>
+            <li><b>RMSProp:</b> for each setting, S ← 0.9 · S + 0.1 · g²; step by η g ÷ (√S + 10⁻⁸).</li>
+            <li><b>Adam:</b> m ← β₁m + (1 − β₁)g and v ← β₂v + (1 − β₂)g², each corrected for starting at zero; step by α · m̂ ÷ (√v̂ + ε).</li>
+          </ul>
+          <p>The settings here: {RACERS.map((r) => `${r.token}, ${r.settings}`).join("; ")}. We chose them by hand once so that each racer finishes most races, and never changed them between hills. Kingma and Ba's suggested default for Adam is α = 0.001; we use 0.1 because these maps are small. Change the settings and some winners change: that's part of the lesson.</p>
+        </details>
+        <details class="deep">
+          <summary>Who came up with what</summary>
+          <p><b>Momentum, 1964.</b> Boris Polyak's two-step method, which he himself said “can be called the ‘heavy ball method’” (our translation of his Russian). Rumelhart, Hinton and Williams used it in their 1986 backpropagation work, calling it “an acceleration method” in their <i>Nature</i> paper and a “momentum term” in their book chapter.</p>
+          <p><b>Nesterov, 1983 and 2013.</b> Yurii Nesterov's five-page note gave a faster method for smooth convex problems, with a rate of convergence that, he wrote, “cannot be improved” on that class of problems (our translation). The look-ahead form deep learning uses is Sutskever, Martens, Dahl and Hinton's 2013 rewriting: “the NAG update may be rewritten as” momentum with the slope measured at the look-ahead point.</p>
+          <p><b>AdaGrad, 2011.</b> Duchi, Hazan and Singer, to find “needles in haystacks in the form of very predictive but rarely seen features.”</p>
+          <p><b>RMSProp, 2012.</b> Not a paper: a slide in Geoffrey Hinton's Coursera course, “rmsprop: Divide the gradient by a running average of its recent magnitude,” credited to “Tijmen Tieleman, unpublished.”</p>
+          <p><b>Adam, 2015.</b> Kingma and Ba: “the name Adam is derived from adaptive moment estimation.” It combines momentum's average of the slope with RMSProp's average of its square.</p>
+        </details>
+        <details class="deep">
+          <summary>Why turning the hill matters to some racers</summary>
+          <p>The lined-up valley is the long valley turned, with its paw print turned too. GD, Mo and Ne treat every direction alike, so their walks simply turn with the hill: from the paw print they finish in exactly the same number of steps on both ({found.paw.valley.racers.plain.settle}, {found.paw.valley.racers.momentum.settle} and {found.paw.valley.racers.nesterov.settle}). AdaGrad, RMSProp and Adam work setting by setting, along the map's own axes, so turning the hill changes everything for them: Adam takes {found.paw.valley.racers.adam.settle} steps on the slanted valley and {found.paw.lined.racers.adam.settle} on the lined-up one.</p>
+        </details>
+        <details class="deep">
+          <summary>What the big comparisons say</summary>
+          <p>Goodfellow, Bengio and Courville, asking which optimizer to choose: “Unfortunately, there is currently no consensus on this point.” In the largest comparison we found, Schmidt, Schneider and Hennig (2021) ran fifteen optimizers on eight deep-learning problems, over 50,000 runs, and reported: “Optimizer performance varies greatly across tasks.” They “cannot discern an optimization method clearly dominating across all tested tasks.” Adam, they found, “remains a strong contender.”</p>
+          <p>Speed isn't the only race. Wilson and colleagues (2017) found that on their tasks the answers adaptive methods found “generalize worse (often significantly worse) than SGD, even when these solutions have better training performance.” And Adam isn't magic: Reddi, Kale and Kumar (2018) built simple problems where it never reaches the best answer, and found a flaw in its original convergence proof.</p>
+          <p>You may hear “no free lunch” here. Wolpert and Macready's theorems average over every possible problem, nearly all of them nothing like a real loss surface, so they don't tell us which racer wins on the problems people actually train. The evidence for “no racer always wins” is the comparisons above.</p>
+        </details>
+        <details class="deep">
+          <summary>The limits of this race</summary>
+          <p>Our hills have two settings each, exact slopes, and were built by hand, one trick per hill. Real networks have millions of settings, slopes estimated from small batches of data (noisy), learning rates that change during training, and racers tuned for the job. The race shows the tricks honestly, not which optimizer to use on your network.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>, §4.5: momentum §4.5.2, Nesterov §4.5.3, AdaGrad and RMSProp §4.5.4, Adam §4.5.5.</li>
+            <li>B. T. Polyak, “Some methods of speeding up the convergence of iteration methods,” <i>USSR Computational Mathematics and Mathematical Physics</i> 4(5) (1964): 1–17, <a href="https://doi.org/10.1016/0041-5553(64)90137-5">doi:10.1016/0041-5553(64)90137-5</a>; the Russian original is free at <a href="https://www.mathnet.ru/eng/zvmmf7713">Math-Net.Ru</a>.</li>
+            <li>Ilya Sutskever, James Martens, George Dahl and Geoffrey Hinton, “On the importance of initialization and momentum in deep learning,” ICML 2013, <a href="https://proceedings.mlr.press/v28/sutskever13.html">PMLR 28(3)</a>.</li>
+            <li>John Duchi, Elad Hazan and Yoram Singer, “Adaptive Subgradient Methods for Online Learning and Stochastic Optimization,” <i>JMLR</i> 12 (2011): 2121–2159, <a href="https://jmlr.org/papers/v12/duchi11a.html">online</a>.</li>
+            <li>Geoffrey Hinton, with Nitish Srivastava and Kevin Swersky, <i>Neural Networks for Machine Learning</i> (Coursera, 2012), <a href="https://www.cs.toronto.edu/~hinton/coursera/lecture6/lec6.pdf">Lecture 6 slides</a>.</li>
+            <li>Diederik P. Kingma and Jimmy Ba, “Adam: A Method for Stochastic Optimization,” ICLR 2015, <a href="https://arxiv.org/abs/1412.6980">arXiv:1412.6980</a>.</li>
+            <li>Sashank J. Reddi, Satyen Kale and Sanjiv Kumar, “On the Convergence of Adam and Beyond,” ICLR 2018, <a href="https://arxiv.org/abs/1904.09237">arXiv:1904.09237</a>.</li>
+            <li>Robin M. Schmidt, Frank Schneider and Philipp Hennig, “Descending through a Crowded Valley: Benchmarking Deep Learning Optimizers,” ICML 2021, <a href="https://proceedings.mlr.press/v139/schmidt21a.html">PMLR 139</a>.</li>
+            <li>Ashia Wilson, Rebecca Roelofs, Mitchell Stern, Nathan Srebro and Benjamin Recht, “The Marginal Value of Adaptive Gradient Methods in Machine Learning,” NeurIPS 2017, <a href="https://proceedings.neurips.cc/paper/2017/hash/81b3833e2504647f9d794f7d7b9bf341-Abstract.html">proceedings</a>.</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), §8.3 and §8.5, <a href="https://www.deeplearningbook.org/contents/optimization.html">free online</a>. Gabriel Goh, “Why Momentum Really Works,” <i>Distill</i> (2017), <a href="https://doi.org/10.23915/distill.00006">doi:10.23915/distill.00006</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">All six racers, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs for every racer, with no machine-learning library. Each one is a small recipe for turning a slope into a step. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="optimizers.js, the code the toy runs"><code>{optSrc}</code></pre>
+            <figcaption><b>Fig. 3.</b> <code>optimizers.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1964</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The heavy ball.</h2>
+          <p style="margin-top:8px">In 1964 the Soviet mathematician Boris Polyak published a way to speed up methods that crawl toward an answer: take a gradient step, plus a share of the step before. He noticed that his rule, in its smooth form, is the same equation as a body moving through a field of force, and named it himself: it “can be called the ‘heavy ball method’.” Because of its inertia, he wrote, the ball doesn't follow the slope exactly but runs along “the bottom of the ravine,” and it will “skip over” small dips. (Quotes are our translations of his Russian.)</p>
+          <p>He also left practical advice that still sounds modern: the share of the old step is “usually 0.8 to 0.99,” and in his tests the heavy ball gave “a noticeable speed-up (up to tenfold)” over plain gradient steps. In the 1980s neural-network researchers were using the same idea, under the name momentum.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/optimizers/toy.js";
+</script>

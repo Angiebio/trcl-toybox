@@ -1,9 +1,14 @@
 // widgets/landscape/walker.js · a walker on a hill: where she is, where she's been, how it's going.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (Toys 4.3, 4.6, 4.7): an optimizer's next() also gets a fifth argument, the hill itself,
+//   as { slope(w), curve(w) }, so Nesterov can feel the ground where it would coast to and Newton can
+//   read the curvature; an optimizer can hand back a `note` (the leash keeps what it cut), kept on
+//   the stride. Old optimizers ignore both, so Toys 2.3, 2.4 and 2.6 walk exactly as before.
+// v0.1: first walker.
 //
 // Practical: createWalker() takes a surface (surface.js), a start, and an OPTIMIZER, and gives back
 // a walk you can step one stride at a time. An optimizer is a small object:
-//   { name, init(w) -> state, next(w, g, state, t) -> { w, state, size } }
+//   { name, init(w) -> state, next(w, g, state, t, hill) -> { w, state, size, note? } }
 // `g` is the slope the walker felt this step, `t` counts steps from 0, `size` is the learning rate it
 // used (so a page can show it turning down). The stride itself is size × g, so its length depends on
 // the slope too. gd() below is plain gradient descent, with or without
@@ -20,6 +25,7 @@
 
 import { step } from "./hill.js";
 import { shrink } from "./batch.js";
+import { curveAt } from "./surface.js";
 
 /** Plain gradient descent: w <- w − size × g, where `size` is the learning rate (a multiplier on the
  *  slope, not a distance), optionally turned down as 1/(1 + k·t). */
@@ -51,12 +57,14 @@ export function createWalker({ surface, start, optimizer, feel = null, ring = -I
   const mx = (x1 - x0) * margin, my = (y1 - y0) * margin;
   const offMap = ([x, y]) => !(x >= x0 - mx && x <= x1 + mx && y >= y0 - my && y <= y1 + my);
   let state = optimizer.init(start);
+  // what an optimizer may ask of the hill beyond the slope it was handed (Nesterov, Newton)
+  const hill = { slope: (w) => surface.grad(w), curve: (w) => curveAt(surface, w) };
 
   const walk = {
     start: [...start],
     path: [[...start]],            // every position, start first
     losses: [surface.loss(start)], // the ouch at each position
-    strides: [],                   // { g, size, move, info } for each step taken
+    strides: [],                   // { g, size, move, info, note? } for each step taken
     turns: 0,                      // steps that turned back on the one before (a zigzag)
     arrivedAt: null,               // the first step number on the cushion
     onRing: [],                    // for each step, was she on the cushion after it?
@@ -71,12 +79,12 @@ export function createWalker({ surface, start, optimizer, feel = null, ring = -I
       const felt = feel ? feel(w, walk.t) : surface.grad(w);
       const g = Array.isArray(felt) ? felt : felt.g;
       const info = Array.isArray(felt) ? null : felt.info ?? null;
-      const r = optimizer.next(w, g, state, walk.t);
+      const r = optimizer.next(w, g, state, walk.t, hill);
       state = r.state;
       const move = [r.w[0] - w[0], r.w[1] - w[1]];
       const prev = walk.strides[walk.strides.length - 1];
       if (prev && dot(prev.move, move) < 0) walk.turns++;
-      walk.strides.push({ g, size: r.size, move, info });
+      walk.strides.push(r.note === undefined ? { g, size: r.size, move, info } : { g, size: r.size, move, info, note: r.note });
       walk.path.push(r.w);
       const L = surface.loss(r.w);
       walk.losses.push(L);

@@ -1,0 +1,275 @@
+---
+// cliffs.astro · Toy 4.3, "Cliffs and Valleys": a cliff flings gradient descent off the map, and a
+// leash (gradient clipping) holds it.
+// v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-4.3-4.6-4.7-facts.md)
+//   v0.2, from the outside reviews (reviews/cliffs-v1/): the page says what a spot and its height
+//   mean; the leash trims steepness, which caps the step; real weights have no map edge; a fling
+//   isn't itself an exploding gradient; claims are about the slider's settings; Tiptoe means 0.1 or
+//   less, and 0.2 and 0.4 are shown to be lucky; GPT-3 isn't recurrent and used Adam; clipping by
+//   value can turn the direction a lot; the formula keeps its "if"; the leash slider runs short to
+//   long like the learning rate's.
+//
+// Practical: the anatomy of every toy (BUILDING-A-TOY.md): the goal first, Siggy's tour beside the
+// bench, try this (four field notes that tick themselves), what just happened, the science below
+// (with the real cliff of a one-neuron loop, recomputed from Pascanu et al.'s equation at build
+// time), the code, and Rummage's drawer (Mikolov's [−15, 15]). Every number in the prose is computed
+// at build time by search.js.
+//
+// Philosophical: a cliff is where a good rule, "step as far as the slope is steep", turns on you.
+// The page's job is to make that feel obvious, and then to make the fix, keep the direction and cap
+// the length, feel just as obvious.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import Landscape from "../widgets/landscape/Landscape.astro";
+import MapThumb from "../widgets/landscape/MapThumb.astro";
+import "../styles/widgets/landscape.css";
+import { STEPS } from "../toys/cliffs/steps.js";
+import { HILL, RATES, LEASHES, RULES, NOTES, leashText, indexOf } from "../toys/cliffs/world.js";
+import { search } from "../toys/cliffs/search.js";
+import { loopHill } from "../widgets/landscape/hills.js";
+import leashSrc from "../widgets/landscape/leash.js?raw";
+
+const found = search();
+// The page's sentences depend on these; if the hill ever changes under them, fail the build loudly.
+if (found.right.length < 3 || found.noLeash.some((w) => w.notes.right) || found.flewNoLeash.length < 2 || found.homeNoLeash.length < 2) {
+  throw new Error(`WIRING FAILURE: cliffs' claims no longer hold: ${JSON.stringify({ right: found.right.length, flew: found.flewNoLeash, home: found.homeNoLeash })}`);
+}
+const loop = loopHill();
+const r1 = (n: number) => n.toFixed(1);
+const face = Math.round(found.face);
+const ratio = Math.round(found.ratio);
+const codeLines = leashSrc.trimEnd().split("\n").length;
+const first = STEPS[0].set;
+const outcome = (w: any) => (w.status === "arrived" ? `${w.arrivedAt}` : w.status === "flew" ? "flung" : "—");
+const safe = found.luck.filter((l: any) => l.flung === 0 && found.homeNoLeash.includes(l.rate)).map((l: any) => l.rate);
+const lucky = found.luck.filter((l: any) => l.flung > 0 && found.homeNoLeash.includes(l.rate));
+if (safe.join() !== "0.05,0.1" || lucky.length < 2) throw new Error(`WIRING FAILURE: cliffs' tiptoe claims no longer hold: ${JSON.stringify(found.luck)}`);
+---
+<ToyShell slug="cliffs"
+  goal={`get Siggy from the paw print on the high ground, down past a cliff, to her cushion in ${RULES.steps} steps or fewer, by choosing how strongly she follows the slope and how long a leash she wears.`}
+  lead="Near a cliff the ground is so steep that one ordinary step flings her off the map. On the way you'll meet the giant steps an exploding slope makes, and gradient clipping: a leash that keeps the slope's direction but trims how steep she takes it to be, so no step can be longer than learning rate × leash."
+  together="Playing together? One of you sets the learning rate; the other picks a leash and calls whether she'll be flung before you press Walk."
+  description="A free toy about cliffs in loss landscapes and gradient clipping: help Siggy the lab kitten get past a cliff without being flung off the map, and find a leash that's not too long and not too short.">
+  <div slot="goal" class="goal-hill label" aria-label={`The goal: from the paw print, past the cliff, to the cushion ring in ${RULES.steps} steps or fewer`}>
+    <MapThumb surface={HILL} label="The hill: contour lines crowd together in a slanted band (the cliff) between high ground at the top, where a paw print marks Siggy's start, and a valley below with a dashed orange cushion ring." />
+    <p><b>THE GOAL</b>Paw print → past the cliff → cushion in <span class="v">{RULES.steps}</span> steps or fewer.<br />You choose two things: her learning rate and her leash.<br />Then collect four field notes.</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage ls-stage fig">
+          <Landscape id="map" surface={HILL} label="The cliff hill. Tap a spot, or use the arrow keys, to choose where Siggy starts." />
+          <figcaption class="ls-foot">
+            <span class="read"><span class="k">Steps walked</span><b id="r-step">0</b></span>
+            <span class="read"><span class="k"><span class="kl">Steepness here</span><span class="ks">Steep</span></span><b id="r-steep">{found.plateau.toFixed(2)}</b></span>
+            <span class="read wide-only"><span class="k">Learning rate</span><b id="r-rate">{first.rate}</b></span>
+            <span class="read wide-only"><span class="k">Leash</span><b id="r-leash">{leashText(first.leash)}</b></span>
+            <strong class="walk-status" id="walk-status" data-state="ready">Ready</strong>
+            <span class="notes" aria-label="Siggy's field notes">
+              <span class="k">Field notes</span>
+              {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
+              <b class="count" id="notes-count">0 of {NOTES.length}</b>
+              <span class="notes-rule">They count for walks from the paw print with settings you picked. Tiptoe: home with no leash and learning rate 0.1 or less. Short leash: it cuts a step on gentle ground.</span>
+            </span>
+            <span class="ls-legend"><b>Fig. 1.</b> The hill seen from above. Each spot is a pair of settings (two weights); the height is the ouch, how wrong those settings are (darker is higher). Purple rings join spots with the same ouch, crowded together where the cliff is. <span class="sw ring-solid"></span>her cushion · <span class="sw"></span>her path · <span class="sw ghost"></span>the walk before · green arrow: her next step · dashed orange arrow: the step the slope wanted, before the leash · dotted orange circle: the leash's reach (learning rate × leash).</span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="walk">
+            <legend>Walk <span>· one step at a time, or let her go</span></legend>
+            <div class="walk-btns">
+              <button class="btn ghost" id="step-btn" type="button">Step</button>
+              <button class="btn orange" id="walk-btn" type="button" aria-pressed="false">Walk</button>
+              <button class="link-btn" id="paw-btn" type="button">Back to the paw print</button>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="rate">
+            <legend>Learning rate <span>· how strongly she follows the slope (η)</span></legend>
+            <div class="row">
+              <label for="rate">Learning rate</label>
+              <input id="rate" type="range" min="0" max={RATES.length - 1} step="1" value={indexOf(RATES, first.rate, "rate")} aria-valuetext={String(first.rate)} />
+              <output id="rate-out" for="rate">{first.rate}</output>
+            </div>
+            <p class="ends" aria-hidden="true"><span>tiptoe</span><span>bold</span></p>
+            <p class="size-note">Each step aims straight downhill. With no leash its length is <b>learning rate × steepness</b>; with a leash, learning rate × the smaller of the steepness and the leash.</p>
+          </fieldset>
+          <fieldset class="group" data-group="leash">
+            <legend>Leash <span>· the steepest slope she'll act on (gradient clipping)</span></legend>
+            <div class="row">
+              <label for="leash">Leash</label>
+              <input id="leash" type="range" min="0" max={LEASHES.length - 1} step="1" value={indexOf(LEASHES, first.leash, "leash")} aria-valuetext={first.leash ? `leash ${first.leash}` : "no leash"} />
+              <output id="leash-out" for="leash">{leashText(first.leash)}</output>
+            </div>
+            <p class="ends" aria-hidden="true"><span>short</span><span>long · off</span></p>
+            <p class="size-note">If the slope is steeper than the leash, she keeps its direction and trims its steepness to the leash. Longest possible step: <b id="reach">no limit</b>.</p>
+          </fieldset>
+          <figure class="group fig mini-fig" data-group="steep">
+            <svg id="steep" viewBox="0 0 320 200" role="img" aria-labelledby="steep-cap"></svg>
+            <figcaption id="steep-cap"><b>Fig. 2.</b> How steep the ground was where each step started, on a ten-times scale (each gridline is 10 × the one below: 0.1, 1, 10, 100). The dashed line is the leash; orange dots are steps it cut. Latest: <span class="v" id="steep-read"></span>.</figcaption>
+          </figure>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Past the cliff in {RULES.steps} steps, <em>and four field notes.</em></h2>
+        <p class="lead">Your first walk home in {RULES.steps} earns that note; other walks collect the rest, and one walk can earn more than one. Each walk starts at the paw print; pick the learning rate and the leash yourself with the sliders beside Siggy, and the notes tick themselves, under the map and here. Tour walks don't count: the notes are for settings you chose.</p>
+        <div class="challenge" role="list">
+          {NOTES.map((n) => (
+            <div class="trow note-row" role="listitem" data-note-row={n.key} data-right="false">
+              <div>
+                <p class="name">{n.name}</p>
+                <p class="clues">A walk {n.says}.</p>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <div class="surprise label" id="found" hidden>
+          <img src="/art/siggy-face-blep.webp" width="240" height="240" alt="" />
+          <div>
+            <p class="k"><b>What we found</b></p>
+            <h3>Tiptoeing is safe. A leash is safe and fast.</h3>
+            <p>We walked all {RATES.length * LEASHES.length} settings on the sliders from the paw print. With no leash, none of the {RATES.length} learning rates gets her home in {RULES.steps}. Tiptoeing at {safe.join(" or ")} is safe but slow ({safe.map((r) => found.at(r, 0).arrivedAt).join(" and ")} steps): from {found.luck[0].of} starts around the paw print, it was never flung. {lucky.map((l: any) => l.rate).join(" and ")} also get home from the paw print ({lucky.map((l: any) => found.at(l.rate, 0).arrivedAt).join(" and ")} steps), but only by luck: their one step on the cliff lands where it's less steep, and from those nearby starts they were flung {lucky.map((l: any) => l.flung).join(" and ")} times. {found.flewNoLeash.join(", ")} are always flung. With a leash, {found.right.length} settings get her home in {RULES.steps} or fewer, the quickest in {found.fewest.arrivedAt} steps (learning rate {found.fewest.rate}, leash {found.fewest.max}).</p>
+            <details class="deep">
+              <summary>Every setting, walked</summary>
+              <div class="table-scroll" tabindex="0" role="region" aria-label="Steps home for every learning rate and leash">
+                <table class="map grid-map">
+                  <thead><tr><th>Learning rate</th>{LEASHES.map((m) => <th>leash {leashText(m)}</th>)}</tr></thead>
+                  <tbody>
+                    {RATES.map((r) => <tr><td>{r}</td>{LEASHES.map((m) => { const w = found.at(r, m); return <td class={w.notes.right ? "win" : ""}>{outcome(w)}</td>; })}</tr>)}
+                  </tbody>
+                </table>
+              </div>
+              <p class="kv">Steps to her cushion; “flung” means off the map; “—” means still walking after {RULES.maxSteps} steps. Bold: home in {RULES.steps} or fewer.</p>
+            </details>
+          </div>
+        </div>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Turn the leash off and set the learning rate to 0.4. She makes it from the paw print. Now tap a start a little to one side and walk again. And again.</li>
+          <li>With a leash of 1 or shorter, compare her steps on the plateau with her steps on the cliff. Does a tiny leash act like a smaller learning rate, or does it make every cut step the same length?</li>
+          <li>In free play, tap a start down in the valley, right under the cliff. Can she still get flung from there?</li>
+          <li>Find the longest leash that still keeps her on the map at learning rate 1.2. Is it the same at 0.6?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You put gradient descent on a leash.</h2>
+        <p style="margin-top:14px">Siggy follows the same rule as in Toy 2.3: step straight downhill, as far as the learning rate times the steepness. That's a fine rule on gentle ground. On a cliff's face the steepness is about {ratio} times bigger, so a step there can be about {ratio} times longer, and she's thrown far past her cushion and off the map.</p>
+        <p>You found two ways out. A tiny learning rate makes even the cliff's step short, but then every other step is tiny too. Or keep a bold learning rate and add a leash: whenever the slope is steeper than the leash, shrink it to the leash's length, keeping its direction. That's gradient clipping. The leash only has to be long enough not to slow her on gentle ground and short enough to hold her on the cliff.</p>
+        <p>In a real network there's no map edge. A giant step throws the settings far across the landscape, often somewhere much worse, and can undo a lot of progress; flying off our map stands for that. Real networks get cliffs when slopes multiply through many stages: through many layers, and most sharply in networks that feed their own output back into themselves, step after step. People still put a leash on training: the big language model GPT-3 had its slope's length capped at 1 (and then fed it to Adam, a racer you'll meet in Toy 4.6).</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a spot on the map: two settings</td><td>w = (w₁, w₂)</td><td>the weights (parameters)</td></tr>
+            <tr><td>the ouch: the ground's height</td><td>L(w)</td><td>the loss (error)</td></tr>
+            <tr><td>steepness</td><td>‖g‖</td><td>the gradient's norm (its length)</td></tr>
+            <tr><td>how strongly she follows the slope</td><td>η</td><td>the learning rate</td></tr>
+            <tr><td>a cliff</td><td></td><td>a cliff, or a wall, in the loss surface</td></tr>
+            <tr><td>a giant step from a huge slope</td><td></td><td>the update an exploding gradient makes</td></tr>
+            <tr><td>the leash</td><td>v</td><td>the clipping threshold</td></tr>
+            <tr><td>trimming the slope to the leash</td><td>if ‖g‖ &gt; v: g ← v·g / ‖g‖</td><td>gradient clipping by norm</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the formulas, the real cliff, or where the leash came from.</p>
+        <details class="deep">
+          <summary>Why the cliff flings her</summary>
+          <p>A gradient descent step is w ← w − η g, where g is the slope (the gradient). Its length is η × ‖g‖, the learning rate times the steepness. At the paw print ‖g‖ is {found.plateau.toFixed(2)}; at the steepest part of the face it's about {r1(found.face)}. With η = 0.8, that's a step of up to {r1(0.8 * found.face)} on a map {HILL.window.x[1] - HILL.window.x[0]} wide.</p>
+          <p>Goodfellow, Bengio and Courville describe exactly this: “On the face of an extremely steep cliff structure, the gradient update step can move the parameters extremely far, usually jumping off the cliff structure altogether.” And they add the key idea behind the fix: “the gradient specifies not the optimal step size, but only the optimal direction within an infinitesimal region.”</p>
+        </details>
+        <details class="deep">
+          <summary>The leash, exactly</summary>
+          <p>Pascanu, Mikolov and Bengio wrote the rule as four lines of pseudo-code, “Algorithm 1: Pseudo-code for norm clipping” (E is the error, θ the weights, ĝ the slope):</p>
+          <p class="math">ĝ ← ∂E/∂θ<br />if ‖ĝ‖ ≥ threshold then<br />&nbsp;&nbsp;ĝ ← (threshold / ‖ĝ‖) ĝ<br />end if</p>
+          <p>Shrinking the whole slope by one positive number keeps its direction. Goodfellow and colleagues: renormalizing every parameter's slope together “has the advantage of guaranteeing that each step is still in the gradient direction”. An older version, clipping each number in the slope separately (by value), can change the direction, sometimes a lot: clipping (100, 1) to (1, 1) turns it by about 44°. Even so, “experiments suggest that both forms work similarly.”</p>
+          <p>It isn't free. A leash is one more setting to choose, and clipping one mini-batch's slope at a time “introduces a heuristic bias that we know empirically to be useful” (Goodfellow et al.).</p>
+        </details>
+        <details class="deep">
+          <summary>Where real cliffs come from</summary>
+          <p>Our hill is made up. Real cliffs come from multiplying many numbers together: when a network applies the same weight again and again, as a recurrent network does once per time step, tiny changes to that weight get multiplied many times over. Goodfellow and colleagues: “Cliff structures are most common in the cost functions for recurrent neural networks, because such models involve a multiplication of many factors, with one factor for each time step.”</p>
+          <figure class="fig real-cliff">
+            <MapThumb surface={loop} size={260} count={9} grid={140} ring={null} start={null} axes label="Contour lines of the error of a one-neuron loop over its loop weight w (left to right, 4.4 to 5.4) and bias b (bottom to top, −2.9 to −1.9). The lines crowd into a sharp diagonal wall: high error on the lower left, near-zero error in a narrow valley just above it." />
+            <figcaption><b>Fig. 4.</b> Not made up: the error of Pascanu, Mikolov and Bengio's one-neuron loop, recomputed here from their equation (8). Start at x = 0.5; fifty times, x ← w·σ(x) + b, where σ is the S-shaped sigmoid squash from Toy 1.1; the error is (σ(x) − 0.7)². Left to right is w, from 4.4 to 5.4; bottom to top is b, from −2.9 to −1.9. Purple lines join equal error; where they crowd together is the wall.</figcaption>
+          </figure>
+          <p>That surface is their Figure 6, which they describe as “the error surface of a single hidden unit recurrent network, highlighting the existence of high curvature walls.” They proposed that when slopes explode, the curvature does too, building a wall, and called it a hypothesis: the success of clipping “provides some indirect empirical evidence towards the validity of our hypothesis, though further investigations are required.” Their analysis is about recurrent networks.</p>
+          <p>Goodfellow and colleagues also note the cliff “can be dangerous whether we approach it from above or from below.” In Pascanu's figure the walk hits the wall from the valley floor; in this toy Siggy comes at it from above.</p>
+        </details>
+        <details class="deep">
+          <summary>How long should the leash be?</summary>
+          <p>Pascanu and colleagues suggest watching how steep the slope usually is: “One good heuristic for setting this threshold is to look at statistics on the average norm over a sufficiently large number of updates. In our experience values from half to ten times this average can still yield convergence, though convergence speed can be affected.” (That's the published ICML version; the arXiv preprint words it differently.) In their own experiments they used a threshold of 1.</p>
+          <p>Leashes are still standard. OpenAI's GPT-3 paper: “we clip the global norm of the gradient at 1.0” (Brown et al. 2020, Appendix B). GPT-3 is not a recurrent network, and it stepped with Adam rather than plain steps, so its step length isn't simply learning rate × leash.</p>
+        </details>
+        <details class="deep">
+          <summary>Tiptoeing versus a leash</summary>
+          <p>A fixed learning rate small enough to be safe on the steepest ground is usually painfully slow everywhere else: here the safe ones take {safe.map((r) => found.at(r, 0).arrivedAt).join(" and ")} steps, against {found.fewest.arrivedAt} for the quickest leashed walk. (The smaller safe rate finishes first: the bigger one's step off the cliff lands farther past the cushion, and she has to walk back.) Zhang, He, Sra and Jadbabaie (2020) made the speed-up precise for hills whose curvature grows with their slope, proving that under that assumption clipped gradient descent can “converge arbitrarily faster than gradient descent with fixed stepsize.”</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Vanishing and exploding gradients are §4.3.2, cliffs and valleys §4.3.3, gradient clipping §4.5.6. (The 1st edition numbers these differently.)</li>
+            <li>Razvan Pascanu, Tomas Mikolov and Yoshua Bengio, “On the difficulty of training recurrent neural networks,” <i>Proceedings of the 30th ICML</i>, PMLR 28(3) (2013): 1310–1318, <a href="https://proceedings.mlr.press/v28/pascanu13.html">proceedings page</a>; preprint <a href="https://arxiv.org/abs/1211.5063">arXiv:1211.5063</a>.</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), §8.2.4 “Cliffs and Exploding Gradients” and §10.11.1 “Clipping Gradients,” free online: <a href="https://www.deeplearningbook.org/contents/optimization.html">chapter 8</a>, <a href="https://www.deeplearningbook.org/contents/rnn.html">chapter 10</a>.</li>
+            <li>Tomáš Mikolov, <i>Statistical Language Models Based on Neural Networks</i>, PhD thesis, Brno University of Technology (2012), §3.3.2, <a href="http://www.fit.vutbr.cz/~imikolov/rnnlm/thesis.pdf">PDF</a>.</li>
+            <li>Jingzhao Zhang, Tianxing He, Suvrit Sra and Ali Jadbabaie, “Why Gradient Clipping Accelerates Training: A Theoretical Justification for Adaptivity,” ICLR 2020, <a href="https://arxiv.org/abs/1905.11881">arXiv:1905.11881</a>.</li>
+            <li>Tom B. Brown and colleagues, “Language Models are Few-Shot Learners,” NeurIPS 2020, <a href="https://arxiv.org/abs/2005.14165">arXiv:2005.14165</a>, Appendix B.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The whole leash, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs to measure the steepness, put the slope through the leash and take a step, with no machine-learning library. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="leash.js, the code the toy runs"><code>{leashSrc}</code></pre>
+            <figcaption><b>Fig. 5.</b> <code>leash.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 2012</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">Between −15 and 15.</h2>
+          <p style="margin-top:8px">In 2012 Tomáš Mikolov, a PhD student in Brno, was training recurrent networks to predict the next word. Now and then, he wrote in his thesis, the slopes would “explode,” growing “to such large values that the weights of the network get rewritten with meaningless values, causing the training to fail.” His fix was blunt: “I did limit maximum size of gradients of errors that get accumulated in the hidden neurons to be in a range &lt; −15; 15 &gt;.” Without it, he wrote, “it would not be possible to train RNN LMs successfully on large data sets.”</p>
+          <p>Later that year Mikolov, Razvan Pascanu and Yoshua Bengio asked why it worked (their paper appeared at ICML in 2013). Their answer was the cliff, and their version of the leash shrinks the slope's whole length instead of each number on its own, so the direction stays put. They were modest about it: “We regard this work as an investigation of why clipping works. In practice both variants behave similarly.”</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/cliffs/toy.js";
+</script>

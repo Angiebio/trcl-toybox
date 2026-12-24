@@ -1,14 +1,20 @@
 // widgets/landscape/view.js · the map: a hill drawn as a contour map in the lab notebook, with fog,
 // trails, arrows, a paw print where the walk began, and Siggy's face walking downhill.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (Toys 4.3, 4.6, 4.7): a cushion ring on hills that aren't bowls (traced, and tinted per
+//   pixel); racers drawn as lettered tokens (`token`, `color`, `dash`), so six can share one map;
+//   dashed circles (`circles`: the leash's reach); a tinted region (`tint`: where Newton's curve
+//   is a dome). Every old option draws exactly as before.
+// v0.1: first map.
 //
 // Practical: createLandscape(root, opts) draws into the markup Landscape.astro writes:
 //   .ls__plot (square), canvas.ls__heat (bands + contours, redrawn only when the hill or size
 //   changes), canvas.ls__ink (fog, cushion ring, trails, arrows; redrawn every step), .ls__paw,
 //   and one img.ls__walker per walker (made on demand, so the optimizer race can bring six).
 //   map.set({ surface, ring, walkers, ghost, arrows, fog, start }) updates any of those and redraws.
-//   walkers: [{ path, face, status, color }]  ghost: an older path, drawn faint  arrows: [{ from,
-//   vec, color, dashed }] in weight units. An optional img.ls__goal sits at the hill's bottom (Siggy's
+//   walkers: [{ path, face, status, color }] or [{ path, token: "GD", color, dash, status }]
+//   ghost: an older path, drawn faint  arrows: [{ from, vec, color, dashed }] in weight units
+//   circles: [{ at, r, color }] (r in weight units)  tint: { test(w) -> bool, rgba: [r, g, b, a] }. An optional img.ls__goal sits at the hill's bottom (Siggy's
 //   cushion), or at surface.goal for hills that aren't bowls. Tapping the map (a finger tap or a click, not a scroll)
 //   calls opts.onPick(w); arrow keys on the focused map call opts.onPick with a nudged start.
 //
@@ -39,9 +45,11 @@ export function createLandscape(root, opts = {}) {
   const s = {
     surface: opts.surface, ring: opts.ring ?? null, gap: opts.gap ?? null,
     walkers: [], ghost: null, arrows: [], fog: Boolean(opts.fog), start: opts.start ?? null,
-    size: 0, dpr: 1, fogFor: null, fogCount: 0,
+    circles: [], tint: opts.tint ?? null,
+    size: 0, dpr: 1, fogFor: null, fogCount: 0, ringSegs: [],
   };
   const faces = []; // img.ls__walker pool
+  const tokens = []; // span.ls__token pool (racers with a letter instead of a face)
 
   // ---------- coordinates ----------
   const win = () => s.surface.window;
@@ -65,6 +73,9 @@ export function createLandscape(root, opts = {}) {
     const H = surf.quadratic ? surf.hess : null, [bx, by] = surf.best ?? [0, 0];
     const { x: [x0, x1], y: [y0, y1] } = win();
     const K = 13;
+    // a hill that isn't a bowl has no ellipse for its cushion, so the cushion is tinted pixel by pixel
+    const ringTint = s.ring !== null && !surf.quadratic ? s.ring : null;
+    const tint = s.tint;
     for (let j = 0; j < N; j++) {
       const wy = y1 - ((j + 0.5) / N) * (y1 - y0);
       for (let i = 0; i < N; i++) {
@@ -78,6 +89,8 @@ export function createLandscape(root, opts = {}) {
         const o = (j * N + i) * 4;
         img.data[o] = LILAC[0]; img.data[o + 1] = LILAC[1]; img.data[o + 2] = LILAC[2];
         img.data[o + 3] = Math.round((0.04 + (k / K) * 0.5) * 255);
+        if (tint && tint.test([wx, wy])) mix(img.data, o, tint.rgba);
+        if (ringTint !== null && L <= ringTint) mix(img.data, o, [245, 132, 31, 0.28]);
       }
     }
     ctx.putImageData(img, 0, 0);
@@ -85,7 +98,8 @@ export function createLandscape(root, opts = {}) {
     ctx.save();
     ctx.scale(s.dpr, s.dpr);
     const lv = levelsOf(floor, gap, K);
-    const grid = surf.quadratic ? null : sample(surf, 110);
+    const grid = surf.quadratic ? null : sample(surf, 160); // fine enough that a cliff's crowded lines stay smooth
+    s.ringSegs = ringTint !== null ? marchingSquares(grid, ringTint) : [];
     lv.forEach((level, k) => {
       ctx.strokeStyle = INK + (k % 2 ? "0.32)" : "0.55)"); // dark enough for a projector and tired eyes
       ctx.lineWidth = 1;
@@ -98,6 +112,15 @@ export function createLandscape(root, opts = {}) {
   }
 
   // ---------- the fog: a cream wash, cleared where she has walked ----------
+  // blend a colour [r, g, b, a] over one pixel of the band wash
+  function mix(d, o, [r, g, b, a]) {
+    const a0 = d[o + 3] / 255, out = a + a0 * (1 - a);
+    d[o] = Math.round((r * a + d[o] * a0 * (1 - a)) / out);
+    d[o + 1] = Math.round((g * a + d[o + 1] * a0 * (1 - a)) / out);
+    d[o + 2] = Math.round((b * a + d[o + 2] * a0 * (1 - a)) / out);
+    d[o + 3] = Math.round(out * 255);
+  }
+
   const fogR = () => Math.max(22, s.size * 0.085);
   function clearFogAt(ctx, w) {
     const [px, py] = toPx(w), r = fogR() * s.dpr;
@@ -125,16 +148,27 @@ export function createLandscape(root, opts = {}) {
   }
 
   // ---------- ink: everything that changes as she walks ----------
-  function trail(ctx, path, { color, ghost }) {
+  function trail(ctx, path, { color, ghost, dash }) {
     if (!path || path.length < 2) return;
     ctx.save();
     ctx.strokeStyle = color; ctx.fillStyle = color;
     ctx.lineWidth = ghost ? 1.5 : 2.2; ctx.lineJoin = "round";
     if (ghost) ctx.setLineDash([5, 4]);
+    else if (dash) ctx.setLineDash(dash); // racers' trails differ by dash as well as colour
     ctx.beginPath();
     path.forEach((w, k) => { const [px, py] = toPx(w); k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
     ctx.stroke();
     if (!ghost) for (const w of path.slice(1)) { const [px, py] = toPx(w); ctx.beginPath(); ctx.arc(px, py, 2.6, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+  // the leash's reach: every point the next step could possibly land on lies inside this circle
+  function circle(ctx, { at, r, color }) {
+    const [cx, cy] = toPx(at);
+    const { x: [x0, x1] } = win(), rp = (r / (x1 - x0)) * s.size;
+    if (!(rp > 1) || !Number.isFinite(rp)) return;
+    ctx.save();
+    ctx.strokeStyle = color; ctx.lineWidth = 1.8; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.arc(cx, cy, rp, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
   function arrow(ctx, { from, vec, color, dashed }) {
@@ -169,8 +203,18 @@ export function createLandscape(root, opts = {}) {
       ctx.strokeStyle = ORANGE; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]); ctx.stroke();
       ctx.restore();
     }
+    if (s.ringSegs.length) {
+      ctx.save();
+      // solid: a traced ring is hundreds of tiny segments, and a dash pattern restarts on each one
+      ctx.strokeStyle = ORANGE; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (const [a, b] of s.ringSegs) { const p = toPx(a), q = toPx(b); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
+      ctx.stroke();
+      ctx.restore();
+    }
     if (s.ghost) trail(ctx, s.ghost, { color: "rgba(155, 125, 173, 0.9)", ghost: true });
-    s.walkers.forEach((wk) => trail(ctx, wk.path, { color: wk.color || INK + "0.85)" }));
+    s.walkers.forEach((wk) => trail(ctx, wk.path, { color: wk.color || INK + "0.85)", dash: wk.dash }));
+    s.circles.forEach((c) => circle(ctx, c));
     s.arrows.forEach((a) => arrow(ctx, a));
   }
 
@@ -190,20 +234,36 @@ export function createLandscape(root, opts = {}) {
       goal.hidden = !at;
       if (at) place(goal, at, { instant: true });
     }
-    while (faces.length < s.walkers.length) {
+    const withFace = s.walkers.filter((wk) => !wk.token), withToken = s.walkers.filter((wk) => wk.token);
+    while (faces.length < withFace.length) {
       const img = document.createElement("img");
       img.className = "ls__walker"; img.alt = ""; img.setAttribute("aria-hidden", "true");
       img.width = 120; img.height = 120;
       plot.append(img); faces.push(img);
     }
     faces.forEach((img, k) => {
-      const wk = s.walkers[k];
+      const wk = withFace[k];
       img.hidden = !wk;
       if (!wk) return;
       const src = wk.face || "/art/siggy-face-happy.webp";
       if (img.getAttribute("src") !== src) img.setAttribute("src", src);
       img.classList.toggle("is-off", wk.status === "flew");
       place(img, wk.path[wk.path.length - 1], { instant });
+    });
+    while (tokens.length < withToken.length) {
+      const el = document.createElement("span");
+      el.className = "ls__token"; el.setAttribute("aria-hidden", "true");
+      plot.append(el); tokens.push(el);
+    }
+    tokens.forEach((el, k) => {
+      const wk = withToken[k];
+      el.hidden = !wk;
+      if (!wk) return;
+      if (el.textContent !== wk.token) el.textContent = wk.token;
+      el.style.setProperty("--tok", wk.color || "#4a0873");
+      el.classList.toggle("is-off", wk.status === "flew");
+      el.classList.toggle("is-home", wk.status === "home");
+      place(el, wk.path[wk.path.length - 1], { instant });
     });
   }
 
@@ -261,9 +321,12 @@ export function createLandscape(root, opts = {}) {
   return {
     toPx, toW,
     get size() { return s.size; },
-    /** Update any of: surface, ring, gap, walkers, ghost, arrows, fog, start. Then redraw. */
+    /** Update any of: surface, ring, gap, walkers, ghost, arrows, fog, start, circles, tint. Then redraw. */
     set(next = {}, { instant = false } = {}) {
-      const hill = ("surface" in next && next.surface !== s.surface) || ("gap" in next && next.gap !== s.gap);
+      const surf = next.surface ?? s.surface;
+      const hill = ("surface" in next && next.surface !== s.surface) || ("gap" in next && next.gap !== s.gap)
+        || ("tint" in next && next.tint !== s.tint)
+        || ("ring" in next && next.ring !== s.ring && surf && !surf.quadratic); // a traced ring is part of the hill's picture
       Object.assign(s, next);
       if (hill) s.fogFor = null;
       redraw({ instant: instant || hill, hill });

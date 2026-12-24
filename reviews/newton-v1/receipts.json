@@ -1,0 +1,18 @@
+[
+  {
+    "tool": "codex exec",
+    "seconds": 210,
+    "tokens": "73,621",
+    "label": "technical-gpt",
+    "model": "codex default",
+    "date": "2026-12-23 23:20"
+  },
+  {
+    "label": "FAILED",
+    "model": "?",
+    "tool": "?",
+    "seconds": 0,
+    "error": "ual quota reached. Please upgrade your subscription to increase your limits. Resets in 110h37m22s.\nAGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 110h37m22s.\",\"status\":\"RESOURCE_EXHAUSTED\",\"error_code\":429,\"code_kind\":\"http\",\"retryable\":true,\"error_id\":\"9b6858c9-4159-45a3-a4a0-3988b67af314-1\"}\n",
+    "date": "2026-12-23 23:20"
+  }
+]

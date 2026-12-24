@@ -1,0 +1,118 @@
+# tests/e2e/play_optimizers.py · play Toy 4.6 end to end in Chromium, the way a learner would.
+# v0.1 · 23DEC2026 · Flame Johnson
+# Run: pnpm build, serve dist/ (python -m http.server 4412 --directory dist), then
+#      PYTHONIOENCODING=utf-8 python tests/e2e/play_optimizers.py 4412
+# It prints what a learner would see at each beat: the tour titles, each race's winner, each trophy
+# as it ticks, "4 of 4", the blep face, and "errors: []". It exits non-zero if a promise breaks.
+import sys
+from playwright.sync_api import sync_playwright
+
+PORT = sys.argv[1] if len(sys.argv) > 1 else "4412"
+U = f"http://127.0.0.1:{PORT}"
+fails = []
+
+
+def check(ok, what):
+    print(("  ok  " if ok else "  FAIL ") + what)
+    if not ok:
+        fails.append(what)
+
+
+def race(pg, skip=True):
+    """Press Race; skip to the end (or wait for the replay); return the status line."""
+    pg.click("#race-btn")
+    if skip:
+        pg.wait_for_timeout(300)
+        pg.click("#skip-btn")
+    pg.wait_for_function("() => document.querySelector('#skip-btn').disabled", timeout=60000)
+    pg.wait_for_timeout(150)
+    return pg.inner_text("#race-status")
+
+
+def pick(pg, key):
+    pg.click(f'.hill-acts input[value="{key}"]')
+    pg.wait_for_timeout(150)
+
+
+def tap(pg, x, y, win=3):
+    """Tap the map at weight coordinates (x, y) on a −win..win window."""
+    box = pg.query_selector("#map .ls__plot").bounding_box()
+    pg.mouse.click(box["x"] + box["width"] * (x + win) / (2 * win), box["y"] + box["height"] * (1 - (y + win) / (2 * win)))
+    pg.wait_for_timeout(150)
+
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page(viewport={"width": 1280, "height": 900})
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" else None)
+    pg.goto(U + "/optimizers/")
+    pg.evaluate("localStorage.clear()")
+    pg.reload()
+    pg.wait_for_timeout(400)
+    check("wins everywhere" in pg.inner_text(".goal-line"), "the goal line says what to show")
+
+    titles = []
+    for i in range(7):
+        titles.append(pg.inner_text("#tour-title"))
+        pg.click("#tour-next")
+        pg.wait_for_timeout(60)
+    print("tour:", " | ".join(titles))
+    check(pg.inner_text("#tour-step").startswith("Free play"), "after the last Next: free play")
+
+    pg.click("#reset"); pg.wait_for_timeout(600)
+    check(pg.is_hidden('[data-group="hill"]'), "step 1: no hill picker yet")
+    # step 1: a real replay, watched to the end
+    st = race(pg, skip=False)
+    print("  step 1, the round bowl, watched:", st)
+    check("Plain" in st, "plain gradient descent wins the round bowl")
+    check(pg.inner_text("#notes-count").startswith("0"), "a tour preset earns no trophy")
+    check(pg.get_attribute('[data-racer="plain"]', "data-winner") == "true", "the board marks the winner")
+
+    # the tour's hills, each skipped to the end
+    expect = {2: "Nesterov", 3: "Nesterov", 4: "AdaGrad", 5: "Nesterov"}
+    for dot, who in expect.items():
+        pg.click(f"[data-dot]:nth-child({dot + 1})"); pg.wait_for_timeout(150)
+        st = race(pg)
+        print(f"  tour step {dot + 1} ({pg.inner_text('#r-hill')}):", st)
+        check(who in st, f"{who} wins tour step {dot + 1}")
+    board = pg.inner_text('[data-racer="plain"] [data-status]')
+    print("  GD on the bumpy hill:", board)
+    check("caught" in board, "GD is caught in the dip")
+    check(pg.inner_text("#notes-count").startswith("0"), "still no trophies from tour presets")
+
+    # the challenge: the learner picks hills and taps starts
+    pg.click("[data-dot]:nth-child(7)"); pg.wait_for_timeout(150)
+    check(pg.is_visible('[data-group="hill"]'), "the challenge shows the hill picker")
+    plays = [("round", None, "plain"), ("valley", None, "momentum"), ("plateau", None, "own")]
+    for hill, at, key in plays:
+        pick(pg, hill)
+        st = race(pg)
+        done = pg.eval_on_selector(f'.note[data-note="{key}"]', "e => e.dataset.done")
+        print(f"  {hill}: {st}; trophy {key}: {done}")
+        check(done == "true", f"the {key} trophy ticks")
+    # an upset on the plateau: from near the hole, plain wins
+    tap(pg, -1.29, 0.0)
+    st = race(pg)
+    done = pg.eval_on_selector('.note[data-note="upset"]', "e => e.dataset.done")
+    print(f"  plateau from a tapped start near the hole: {st}; upset: {done}")
+    check(done == "true", "the upset trophy ticks")
+    check(pg.inner_text("#notes-count") == "4 of 4", "4 of 4 trophies")
+    check("blep" in pg.get_attribute("#tour-face", "src"), "Siggy bleps at four trophies")
+    check(pg.is_visible("#found"), "What we found opens")
+
+    m = b.new_page(viewport={"width": 390, "height": 844})
+    m.on("pageerror", lambda e: errs.append(str(e)))
+    m.goto(U + "/optimizers/"); m.wait_for_timeout(400)
+    for w in (360, 390, 768, 1440, 1920):
+        m.set_viewport_size({"width": w, "height": 900}); m.wait_for_timeout(150)
+        ov = m.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        check(ov <= 0, f"no sideways scroll at {w}px ({ov})")
+    print("errors:", errs)
+    check(not errs, "no page errors")
+    b.close()
+
+if fails:
+    print(f"{len(fails)} FAILED"); sys.exit(1)
+print("all good")

@@ -1,0 +1,249 @@
+---
+// newton.astro · Toy 4.7, "Newton's Shortcut": read the curve of the hill as well as its slope. One
+// leap on a bowl; the wrong way on a pass; an overshoot where the ground flattens; and the cost.
+// v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-4.3-4.6-4.7-facts.md)
+//   v0.2, from the outside review (reviews/newton-v1/, GPT; Gemini and the naive readers were out
+//   of quota): the goal names all four tasks; Newton's sketch is local; the band curves down from
+//   bottom to top; the downhill direction, not the slope, points at the pass on the middle line;
+//   saddle-free points downhill but can land higher; the soft valley's line is for |x|; the dial is
+//   a rough estimate for storing and solving directly, and the terabyte line falls at 500,000.
+//
+// Practical: the anatomy of every toy (BUILDING-A-TOY.md): the goal first, Siggy's tour beside the
+// bench, try this (four field notes that tick themselves), what just happened, the science below,
+// the code (newton.js), and Rummage's drawer (Newton, Raphson and Simpson, after Ypma 1995). Every
+// number in the prose is computed at build time by search.js or world.js cost().
+//
+// Philosophical: the slope tells you which way; the curve tells you how far. Knowing more is a real
+// advantage, until the extra knowledge is wrong for where you're going, or too heavy to carry.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import Landscape from "../widgets/landscape/Landscape.astro";
+import MapThumb from "../widgets/landscape/MapThumb.astro";
+import "../styles/widgets/landscape.css";
+import { STEPS } from "../toys/newton/steps.js";
+import { HILLS, BOWL, GD_RATE, NOTES, SIZES, cost, DRIVE } from "../toys/newton/world.js";
+import { search } from "../toys/newton/search.js";
+import { big, bytes } from "../toys/newton/format.js";
+import newtonSrc from "../widgets/landscape/newton.js?raw";
+
+const f = search();
+// The page's sentences depend on these; if a hill changes under them, fail the build loudly.
+if (f.bowl.leaps !== f.bowl.starts || f.soft.matches !== f.soft.starts || f.dip.innerPass !== f.dip.inner || f.dip.outsideDip !== f.dip.outside || !f.paw.dip.notes.wrong || !f.paw.soft.notes.over || f.firstTooBig !== 1e6) {
+  throw new Error(`WIRING FAILURE: newton's claims no longer hold: ${JSON.stringify({ bowl: f.bowl, soft: f.soft, dip: f.dip })}`);
+}
+const codeLines = newtonSrc.trimEnd().split("\n").length;
+const million = cost(1e6), gpt = cost(1.75e11);
+---
+<ToyShell slug="newton"
+  goal="race two Siggies down a hill, one who feels only the slope and one who also feels how the ground curves: find where the curve-reader gets home in one leap, the two places her shortcut goes wrong, and how big the curve gets for a big network."
+  lead="Reading the curve as well as the slope is Newton's method. On the way you'll meet the Hessian (the curve, as numbers), saddle points, and the reason big networks don't use plain Newton."
+  together="Playing together? Before each walk, one of you guesses where Siggy will end up and the other guesses GD. Closest wins the next tap."
+  description="A free toy about Newton's method: watch Siggy the lab kitten use the curve of the hill to leap to the bottom in one step, then find the saddle point and the soft valley that fool her.">
+  <div slot="goal" class="goal-hill goal-race label" aria-label="The goal: four field notes on three hills, from starts you choose">
+    <div class="race-thumbs">{HILLS.map((h) => <MapThumb surface={h} size={64} count={9} grid={70} label={`${h.name}: a small contour map with a paw print where the walk starts.`} />)}</div>
+    <p><b>THE GOAL</b>Three hills, two walkers.<br />Find one leap home, a wrong turn, an overshoot, and a curve too big to store.</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage ls-stage fig">
+          <Landscape id="map" surface={BOWL} label="The hill. Tap a spot, or use the arrow keys, to choose where both walkers start." />
+          <figcaption class="ls-foot">
+            <span class="read"><span class="k">Steps</span><b id="r-step">0</b></span>
+            <span class="read read-words"><span class="k"><span class="kl">Siggy: slope and curve</span><span class="ks">Siggy</span></span><b id="r-newton">ready</b></span>
+            <span class="read read-words"><span class="k"><span class="kl">GD: slope only</span><span class="ks">GD</span></span><b id="r-gd">ready</b></span>
+            <strong class="walk-status" id="walk-status" data-state="ready">Ready</strong>
+            <span class="notes" aria-label="Siggy's field notes">
+              <span class="k">Field notes</span>
+              {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
+              <b class="count" id="notes-count">0 of {NOTES.length}</b>
+              <span class="notes-rule">Walks count from starts you tap yourself.</span>
+            </span>
+            <span class="ls-legend"><b>Fig. 1.</b> The hill from above: each spot is a pair of settings, and the height is the ouch (darker is higher). Home means inside the orange ring. <span class="sw ring-solid"></span>the cushion (an orange ring) · Siggy's face: Newton, reading slope and curve · <span class="sw ghost"></span>GD: plain steps, learning rate <span id="gd-rate">{GD_RATE.bowl}</span> on this hill · on the double dip, a green band marks where, going up or down the map, the ground curves down like a dome. <span id="hill-about">{BOWL.about}</span></span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="hill">
+            <legend>Hill <span>· one real, two made up for teaching</span></legend>
+            <div class="acts hill-acts">
+              {HILLS.map((h) => <label><input type="radio" name="hill" value={h.key} checked={h.key === "bowl"} /><span>{h.name}</span></label>)}
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="walk">
+            <legend>Walk <span>· both walkers step together</span></legend>
+            <div class="walk-btns">
+              <button class="btn ghost" id="step-btn" type="button">Step</button>
+              <button class="btn orange" id="walk-btn" type="button" aria-pressed="false">Walk</button>
+              <button class="link-btn" id="paw-btn" type="button">Back to the paw print</button>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="flip">
+            <legend>Saddle-free <span>· Dauphin and colleagues' fix (2014)</span></legend>
+            <label class="toggle"><input type="checkbox" id="flip" /> Where the ground curves down, treat it as curving up</label>
+          </fieldset>
+          <fieldset class="group" data-group="band">
+            <legend>The green band <span>· where the curve bends the wrong way</span></legend>
+            <p class="size-note">Inside it, going up or down the map, the ground curves down like a dome, while going left or right it still curves up. Newton's sketch there is a pass, not a bowl, and her jumping rule takes her to its flat point.</p>
+          </fieldset>
+          <figure class="group fig mini-fig" data-group="guess">
+            <svg id="guess" viewBox="0 0 320 200" role="img" aria-labelledby="guess-cap"></svg>
+            <figcaption id="guess-cap"><b>Fig. 2.</b> The hill sliced along Siggy's leap: the real ouch (solid purple) and the bowl she guessed from the slope and the curve under her paws (dashed green). The orange dot is Siggy; the ring is where the leap lands: <span class="v" id="guess-read"></span>.</figcaption>
+          </figure>
+          <fieldset class="group" data-group="cost">
+            <legend>How big is the curve? <span>· one number for every pair of settings</span></legend>
+            <div class="row cost-row">
+              <label for="size">Settings</label>
+              <input id="size" type="range" min="0" max={SIZES.length - 1} step="1" value="0" aria-valuetext="2 settings" />
+              <output id="size-out" for="size">2</output>
+            </div>
+            <table class="map cost-table">
+              <tbody>
+                <tr><th scope="row">the slope</th><td id="c-slope">2 numbers (8 bytes)</td></tr>
+                <tr><th scope="row">the curve</th><td id="c-curve">4 numbers (16 bytes)</td></tr>
+                <tr><th scope="row">storing the curve</th><td id="c-drives">fits on one drive</td></tr>
+                <tr><th scope="row">using it once</th><td id="c-work">8 multiplications</td></tr>
+              </tbody>
+            </table>
+            <p class="size-note"><span id="size-who"></span>A rough estimate for storing the whole table (4 bytes a number) and solving with it directly: about settings³ arithmetic steps, for every single leap. Doubling the settings means four times the storage and about eight times the work.</p>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Four field notes, <em>from starts you choose.</em></h2>
+        <p class="lead">Pick a hill with the buttons beside Siggy, tap the map to choose where both walkers start, and press Walk. The dial note needs your own drag. The notes tick themselves, under the map and here.</p>
+        <div class="challenge" role="list">
+          {NOTES.map((n) => (
+            <div class="trow note-row" role="listitem" data-note-row={n.key} data-right="false">
+              <div>
+                <p class="name">{n.name}</p>
+                <p class="clues">{n.says}</p>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <div class="surprise label" id="found" hidden>
+          <img src="/art/siggy-face-blep.webp" width="240" height="240" alt="" />
+          <div>
+            <p class="k"><b>What we found</b></p>
+            <h3>A perfect shortcut on a bowl. Only on a bowl.</h3>
+            <p>On the kittens' bowl Newton landed on the best line in one step from all {f.bowl.starts} starts we tried; GD, with a good learning rate, took {f.paw.bowl.gd.arrivedAt} steps from the paw print. On the soft valley Newton headed home exactly when the start was within {f.soft.line.toFixed(2)} of the middle in both settings, and flew off from the other {f.soft.flew} of {f.soft.starts} starts, while GD got home from all of them. On the double dip, from {f.dip.inner} starts in the middle of the green band Newton stopped on the pass every time, and GD found a dip every time.</p>
+          </div>
+        </div>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>On the double dip, tap a start exactly on the middle line (setting 2 = 0). Where does GD end up? Why? (Hint: which way is downhill there?)</li>
+          <li>On the soft valley, tap a start at about 1.0 in setting 1, then 1.2. What changes between them?</li>
+          <li>Turn on saddle-free and tap starts near the green band's edge. Does it always find a dip?</li>
+          <li>On the kittens' bowl, tap the farthest corner of the map. Still one leap?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You used the curve, and found its limits.</h2>
+        <p style="margin-top:14px">GD knows which way is downhill but not how far to go, so it needs a learning rate and many steps. Siggy also read how the slope changes, the curve, and from slope plus curve she sketched the ground near her paws as a bowl and leapt to its flat point. The kittens' hill curves exactly the same everywhere, so her sketch was right for the whole hill: one leap. (We count leaps, not work: each of Siggy's leaps costs far more arithmetic than a GD step.)</p>
+        <p>Where the curve changes from place to place, the sketch can mislead. On the soft valley, far out, the ground barely curves, so her sketched bowl was huge and she overshot. On the double dip, near the pass, the ground curves down from bottom to top, so her sketch was a pass, and its flat point was the top of the real pass: her jumping rule heads for flat ground without checking whether it's a bottom. And for a big network, the curve is a table with one number for every pair of settings: a million settings means a million million numbers, rebuilt at every step. That's why big networks train with slope-only methods, or with clever ways to use a little of the curve at a time.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>the slope</td><td>∇L</td><td>the gradient</td></tr>
+            <tr><td>the curve: how the slope changes</td><td>H</td><td>the Hessian (second derivatives)</td></tr>
+            <tr><td>Siggy's leap</td><td>w ← w − H⁻¹∇L</td><td>a Newton step</td></tr>
+            <tr><td>the pass between two dips</td><td></td><td>a saddle point</td></tr>
+            <tr><td>a curve that bends down</td><td></td><td>negative curvature (a negative eigenvalue of H)</td></tr>
+            <tr><td>the saddle-free switch</td><td>|H|</td><td>saddle-free Newton</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section for the formulas, the saddle points, or the cost.</p>
+        <details class="deep">
+          <summary>Newton's step, exactly</summary>
+          <p>Near any spot w, the ouch looks like a bowl: L(w + d) ≈ L(w) + ∇L·d + ½ dᵀ H d, where H is the Hessian, the table of second derivatives. Setting this guess's slope to zero gives the step d = −H⁻¹∇L. Goodfellow, Bengio and Courville: “When f is a positive definite quadratic function, Newton's method consists of applying equation 4.12 once to jump to the minimum of the function directly.” There's no learning rate; the curve sets the length.</p>
+          <p>Newton's sketch is local: it's built from the slope and curve at one spot. The kittens' hill (a straight line scored by squared error) is exactly a bowl, with the same curve everywhere, so the sketch is exact and one Newton step lands on the best line, the same answer as solving the “normal equations” statisticians use. GD needs a learning rate, and from the paw print its good one ({GD_RATE.bowl}) takes {f.paw.bowl.gd.arrivedAt} steps.</p>
+        </details>
+        <details class="deep">
+          <summary>The soft valley's line</summary>
+          <p>The soft valley is log cosh(x) + log cosh(y). Along setting 1, its slope is tanh(x) and its curve is 1 ÷ cosh²(x), so Newton's step takes x to x − sinh(2x) ÷ 2, always to the other side of the middle. It lands closer to the middle only when sinh(2|x|) &lt; 4|x|, that is when |x| &lt; {f.soft.line.toFixed(4)}; exactly there she bounces between two spots forever, and farther out every leap lands farther away than the last. Setting 2 works the same way. We checked all {f.soft.starts} starts on a grid: Newton went home from exactly the ones inside that square.</p>
+        </details>
+        <details class="deep">
+          <summary>Saddle points, and why they matter more in big networks</summary>
+          <p>Newton's method looks for a spot where the slope is zero. “Gradient descent is designed to move ‘downhill’ and is not explicitly designed to seek a critical point. Newton's method, however, is designed to solve for a point where the gradient is zero. Without appropriate modification, it can jump to a saddle point” (Goodfellow et al.). And: “If the eigenvalues of the Hessian are not all positive, for example, near a saddle point, then Newton's method can actually cause updates to move in the wrong direction.”</p>
+          <p>Gradient descent, by contrast, “is not attracted to saddle points unless the gradient points toward them” (Goodfellow et al.). That happens on the double dip's middle line: there the downhill direction points straight at the pass, with no sideways push into either dip (try it).</p>
+          <p>Dauphin and colleagues (2014) argued, from theory about random high-dimensional surfaces and from measurements on small networks (trained on 10 × 10 shrunken images), that in big networks saddle points far outnumber bad dips, so this weakness matters. Their fix rescales each direction by the curve's size and keeps the slope's sign, “thereby turning saddle points into repellers, not attractors.” The exact version is “intractable in a high dimensional problem,” so they used a small piece of the curve at a time. On our double dip the switch finds a dip from {f.dip.innerFixed} of {f.dip.inner} band starts: its step always points downhill, but near the band's edges the ground barely curves and the leap goes much too far, landing higher than it started. Exactly on the pass there's no slope at all, so it can't start. Dauphin and colleagues added damping in their experiments for reasons like these.</p>
+        </details>
+        <details class="deep">
+          <summary>What the curve costs</summary>
+          <p>A model with d settings has a curve table of d × d numbers, and solving with it takes about d³ arithmetic steps. Goodfellow and colleagues: “Newton's method would require the inversion of a k × k matrix—with computational complexity of O(k³). Also, since the parameters will change with every update, the inverse Hessian has to be computed at every training iteration. As a consequence, only networks with a very small number of parameters can be practically trained via Newton's method.”</p>
+          <p>The numbers on the dial are rough estimates for that direct way, at 4 bytes a number. Half a million settings fill exactly one terabyte, so a million, the first stop on the dial past it, means {big(million.curve)} curve numbers, {bytes(million.bytes)}, rebuilt every step. GPT-3, with 175 billion settings (Brown et al. 2020), would need {big(gpt.curve)} numbers: {bytes(gpt.bytes)}.</p>
+          <p>That doesn't mean curvature is useless for big networks. Multiplying the curve by one direction costs about as much as one slope (Pearlmutter 1994), without ever building the table, and methods built on that (Hessian-free optimization, Martens 2010), on running estimates (BFGS and L-BFGS), or on curvature approximations by layer (K-FAC) use some of the curve's information. Aggarwal's §4.7 covers the fast approximations.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>: §4.6 the Newton method, §4.6.1 in the quadratic bowl, §4.6.2 in a non-quadratic function, §4.6.3 the saddle-point problem, §4.7 fast approximations.</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), §4.3.1, §8.2.3 and §8.6.1, free online: <a href="https://www.deeplearningbook.org/contents/numerical.html">chapter 4</a>, <a href="https://www.deeplearningbook.org/contents/optimization.html">chapter 8</a>.</li>
+            <li>Yann Dauphin, Razvan Pascanu, Caglar Gulcehre, Kyunghyun Cho, Surya Ganguli and Yoshua Bengio, “Identifying and attacking the saddle point problem in high-dimensional non-convex optimization,” NeurIPS 2014, <a href="https://arxiv.org/abs/1406.2572">arXiv:1406.2572</a>.</li>
+            <li>Barak A. Pearlmutter, “Fast Exact Multiplication by the Hessian,” <i>Neural Computation</i> 6(1) (1994): 147–160, <a href="https://doi.org/10.1162/neco.1994.6.1.147">doi:10.1162/neco.1994.6.1.147</a>. James Martens, “Deep learning via Hessian-free optimization,” ICML 2010.</li>
+            <li>Tjalling J. Ypma, “Historical Development of the Newton–Raphson Method,” <i>SIAM Review</i> 37(4) (1995): 531–551, <a href="https://doi.org/10.1137/1037125">doi:10.1137/1037125</a>; Peter Deuflhard, “A Short History of Newton's Method,” <i>Documenta Mathematica</i>, Extra Volume ISMP (2012): 25–30, <a href="https://doi.org/10.4171/dms/6/7">doi:10.4171/dms/6/7</a>.</li>
+            <li>Tom B. Brown and colleagues, “Language Models are Few-Shot Learners,” NeurIPS 2020, <a href="https://arxiv.org/abs/2005.14165">arXiv:2005.14165</a> (GPT-3's 175 billion parameters).</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The whole shortcut, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs for Siggy's leap, and for the saddle-free switch, with no machine-learning library. On a two-setting map the curve is four numbers, and solving with it is two little equations. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="newton.js, the code the toy runs"><code>{newtonSrc}</code></pre>
+            <figcaption><b>Fig. 3.</b> <code>newton.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1669 to 1740</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">Newton's method, by three people.</h2>
+          <p style="margin-top:8px">Isaac Newton wrote down the first version around 1669, in a tract that wasn't published until 1711. The historian Tjalling Ypma, who read the originals, says it was “given only in the context of solving a polynomial equation,” and “No calculus is used in the presentation”: Newton rewrote the polynomial again and again, by hand. In 1690 Joseph Raphson made it an iteration you simply repeat, still with algebra. Then in 1740 Thomas Simpson wrote it with calculus, for any equation, and for two equations in two unknowns, which is the version Siggy uses, two settings at a time. Three years before that, in 1737, he had given what Ypma calls maybe the first example of finding the maximum of a function of several variables by setting its slope to zero.</p>
+          <p>Simpson's name mostly fell away. Ypma thinks the likely culprit is an influential 1831 book by Joseph Fourier, which named the method after Newton alone and never mentioned Raphson or Simpson. His suggestion: call it the Newton–Raphson–Simpson method.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/newton/toy.js";
+</script>
