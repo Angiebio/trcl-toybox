@@ -1,4 +1,5 @@
 # tests/e2e/play_bumps.py · play Toy 6.1 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.2: right or not after each try)
 # v0.1 · 24DEC2026 · Flame Johnson (bumps builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4426 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_bumps.py 4426
@@ -21,6 +22,18 @@ def check(ok, what):
     print(("  ok  " if ok else "  FAIL ") + what)
     if not ok:
         fails.append(what)
+
+# Right or not, in words (24 Dec): #challenge-status is the sentence a player sees after every try
+# (tour.js mirrors it into the pinned stage on the last step and in free play). Poll it, don't sleep.
+def says(pg, *bits, ms=6000):
+    try:
+        pg.wait_for_function("(bits) => { const t = document.querySelector('#challenge-status').textContent; return bits.every((b) => t.includes(b)); }", arg=list(bits), timeout=ms)
+    except Exception:
+        pass
+    return pg.inner_text("#challenge-status")
+def stage_line(pg):
+    s = pg.locator(".stage-say")
+    return s.inner_text() if s.count() and s.is_visible() else ""
 
 
 def screen(pg, fig, x, y):
@@ -83,6 +96,8 @@ with sync_playwright() as p:
             check(pg.is_visible("#space [data-plane-play]"), "Fig. 2 has its training bar")
             check(pg.locator("#room .handle").count() == 1, "step 2: one bump, A")
             check(pg.is_visible("#space"), "and bump space (Fig. 2) appears")
+            st = says(pg, "on the wrong side")
+            check(st.startswith("Not yet:") and "on the wrong side. Move a bump or train the cut." in st, f"the preset bump: not yet, and what to move ({st})")
             drag_bump(pg, "A", HEATER)
             check("There!" in pg.inner_text("#tour-say"), "dragging A onto the radiator: Siggy sees the spots slide")
             check("22 of 22" in pg.inner_text("#st-more"), f"with A on the radiator a straight cut in Fig. 2 could get all 22 ({pg.inner_text('#st-more')})")
@@ -91,6 +106,8 @@ with sync_playwright() as p:
             check(pg.inner_text("#st-mistakes") == "Every spot on its own side", "training the cut in Fig. 2 splits every spot in the room")
             check(pg.locator("#room path.edge.curve").count() == 1, "the room's border is drawn as a curve (a circle)")
             check(tick(pg, "circle") == "true", "'one bump, one circle' ticks")
+            st = says(pg, "One bump, one circle!")
+            check(st.startswith("\u2713 One bump, one circle!") and "Next: two cozy spots" in st, f"the circle says so and names the next border ({st})")
         if i == 3:
             pg.eval_on_selector("#width", f"(el)=>{{el.value='{WIDTHS.index(0.04)}';el.dispatchEvent(new Event('input',{{bubbles:true}}))}}"); pg.wait_for_timeout(100)
             pg.click("#space [data-plane-reset]"); pg.wait_for_timeout(60)

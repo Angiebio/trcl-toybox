@@ -1,4 +1,6 @@
 # tests/e2e/play_init.py · play Toy 2.7 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.3: right or not after each try, in the challenge
+#   line the stage mirrors; it exits non-zero if a check fails)
 # v0.2 · 24DEC2026 · Flame Johnson
 #   v0.2 (reviews/init-gemini/): the challenge's fresh starts come from the "Back to twins" button,
 #   and the whisper part is played after a big first nudge (the trap Gemini found).
@@ -11,6 +13,22 @@ import sys
 from playwright.sync_api import sync_playwright
 PORT = sys.argv[1] if len(sys.argv) > 1 else "4414"
 U = f"http://127.0.0.1:{PORT}"
+fails = []
+def check(ok, what):
+    print(("ok   " if ok else "FAIL ") + what)
+    if not ok: fails.append(what)
+
+# Right or not, in words (24 Dec): #challenge-status is the sentence a player sees after every try
+# (tour.js mirrors it into the pinned stage on the last step and in free play). Poll it, don't sleep.
+def says(pg, *bits, ms=6000):
+    try:
+        pg.wait_for_function("(bits) => { const t = document.querySelector('#challenge-status').textContent; return bits.every((b) => t.includes(b)); }", arg=list(bits), timeout=ms)
+    except Exception:
+        pass
+    return pg.inner_text("#challenge-status")
+def stage_line(pg):
+    s = pg.locator(".stage-say")
+    return s.inner_text() if s.count() and s.is_visible() else ""
 
 def txt(pg, sel):
     return (pg.text_content(sel) or "").strip()
@@ -58,7 +76,12 @@ with sync_playwright() as p:
     # the challenge, by hand
     pg.click("#tour-next"); pg.wait_for_timeout(300)
     print("challenge:", txt(pg, "#tour-title"), "|", txt(pg, "#tracker-count"), "|", txt(pg, "#changed-line"))
-    train(pg); print("untouched twins trained:", txt(pg, "#right-count"), "|", txt(pg, "#tracker-count"), "| card:", txt(pg, "#tour-say")[:80])
+    st = says(pg, "Twins:")
+    check(st.startswith("Twins: tap a line or a helper, change one number, Train.") and st in stage_line(pg), f"the challenge opens with what to do, in the stage too ({st})")
+    train(pg)
+    st = says(pg, "still twins")
+    check(st.startswith("Not yet: still twins, 3 of 4."), f"training untouched twins: not yet, and why ({st})")
+    print("untouched twins trained:", txt(pg, "#right-count"), "|", txt(pg, "#tracker-count"), "| card:", txt(pg, "#tour-say")[:80])
     pg.click("#to-twins"); pg.wait_for_timeout(150)  # back to a fresh twin start, by the button
     print("back to twins:", txt(pg, "#changed-line"), "| steps", txt(pg, "#step-count"))
     pg.click('#net [data-knob="e0:0:0"] .knob-hit'); pg.wait_for_timeout(100)
@@ -67,6 +90,8 @@ with sync_playwright() as p:
     print("nudged:", txt(pg, "#changed-line"))
     train(pg)
     print("after one press:", txt(pg, "#right-count"), "| tracker", txt(pg, "#tracker-count"), "| card:", txt(pg, "#tour-say")[:90])
+    st = says(pg, "came apart")
+    check(st.startswith("\u2713 One number, and the helpers came apart.") and "1 of 3 done" in st and "Next: a nudge of 0.05 or less" in st, f"one number: a part done ({st})")
     pg.click("#restart"); pg.wait_for_timeout(100)
     print("rewind keeps the edit:", txt(pg, "#changed-line"), "| steps", txt(pg, "#step-count"))
     pg.click("#to-twins"); pg.wait_for_timeout(100); pg.click('[data-nudge="-0.05"]'); pg.wait_for_timeout(100)
@@ -99,3 +124,5 @@ with sync_playwright() as p:
     print("phone shape:", ph.get_attribute("#net", "data-shape"), "| overflow:", ph.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"))
     print("errors:", errs)
     b.close()
+check(not errs, "no page errors")
+sys.exit(1 if fails else 0)

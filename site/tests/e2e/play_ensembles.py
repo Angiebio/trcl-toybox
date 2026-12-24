@@ -1,4 +1,6 @@
 # tests/e2e/play_ensembles.py · play Toy 5.6 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.2: right or not after each tap and New world;
+#   it exits non-zero if a check fails)
 # v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4427 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_ensembles.py 4427
@@ -12,6 +14,22 @@ from playwright.sync_api import sync_playwright
 
 PORT = sys.argv[1] if len(sys.argv) > 1 else "4427"
 U = f"http://127.0.0.1:{PORT}"
+fails = []
+def check(ok, what):
+    print(("ok   " if ok else "FAIL ") + what)
+    if not ok: fails.append(what)
+
+# Right or not, in words (24 Dec): #challenge-status is the sentence a player sees after every try
+# (tour.js mirrors it into the pinned stage on the last step and in free play). Poll it, don't sleep.
+def says(pg, *bits, ms=6000):
+    try:
+        pg.wait_for_function("(bits) => { const t = document.querySelector('#challenge-status').textContent; return bits.every((b) => t.includes(b)); }", arg=list(bits), timeout=ms)
+    except Exception:
+        pass
+    return pg.inner_text("#challenge-status")
+def stage_line(pg):
+    s = pg.locator(".stage-say")
+    return s.inner_text() if s.count() and s.is_visible() else ""
 BOX = {"left": 44, "top": 30, "size": 348}  # geometry.js
 
 
@@ -80,6 +98,11 @@ with sync_playwright() as p:
     # the challenge
     settle(pg)
     print("challenge start:", pg.inner_text("#tracker-count"), "| world", pg.inner_text("#world-n"), tally(pg))
+    st = says(pg, "Next: a 12-to-13 split")
+    check(st.startswith("Next: a 12-to-13 split.") and st in stage_line(pg), f"the hunt opens with what to find, in the stage too ({st})")
+    tap(pg, 0.5, 0.5)
+    st = says(pg, "of 3 found")
+    check(st.startswith(("Not yet:", "Both get", "Other way")) and "0 of 3 found" in st, f"a first tap in the middle: not yet, with the vote ({st})")
     found = False
     for j in range(24):
         for i in range(24):
@@ -87,6 +110,8 @@ with sync_playwright() as p:
             if pg.get_attribute('[data-tick="split"]', "data-done") == "true": found = True; break
         if found: break
     print("  split:", pg.inner_text("#tracker-count"), "|", pg.inner_text("#probe-line"))
+    st = pg.inner_text("#challenge-status")
+    check(st.startswith("\u2713 A split decision:") and "of 25 say toy" in st, f"the split says so ({st})")
     found = False
     for j in range(31):
         for i in range(31):
@@ -120,3 +145,5 @@ with sync_playwright() as p:
     print("phone overflow:", ph.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"))
     b.close()
     print("errors:", errs)
+check(not errs, "no page errors")
+sys.exit(1 if fails else 0)

@@ -1,4 +1,6 @@
 # tests/e2e/play_softmax.py · play toy 1.5 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.3: the challenge line is #challenge-status and
+#   says the nearest miss or the find after each move; it exits non-zero if a check fails)
 # v0.2 · 23DEC2026 · Flame Johnson (v0.2: the temperature slider steps through a list of values)
 # Run: pnpm build, serve dist/ (python -m http.server 4402 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_softmax.py [port]
@@ -10,6 +12,22 @@ from playwright.sync_api import sync_playwright
 
 PORT = sys.argv[1] if len(sys.argv) > 1 else "4402"
 U = f"http://127.0.0.1:{PORT}"
+fails = []
+def check(ok, what):
+    print(("ok   " if ok else "FAIL ") + what)
+    if not ok: fails.append(what)
+
+# Right or not, in words (24 Dec): #challenge-status is the sentence a player sees after every try
+# (tour.js mirrors it into the pinned stage on the last step and in free play). Poll it, don't sleep.
+def says(pg, *bits, ms=6000):
+    try:
+        pg.wait_for_function("(bits) => { const t = document.querySelector('#challenge-status').textContent; return bits.every((b) => t.includes(b)); }", arg=list(bits), timeout=ms)
+    except Exception:
+        pass
+    return pg.inner_text("#challenge-status")
+def stage_line(pg):
+    s = pg.locator(".stage-say")
+    return s.inner_text() if s.count() and s.is_visible() else ""
 
 
 def setv(pg, sel, v):
@@ -62,15 +80,22 @@ with sync_playwright() as p:
     print("challenge start:", pg.inner_text("#tour-title"), "|", pg.inner_text("#mood-count"))
 
     # the four moods, by hand
-    settemp(pg, "0.2"); print("  T 0.2:", shares(pg), pg.inner_text("#mood-count"), "| face:", pg.get_attribute("#tour-face", "src"))
-    settemp(pg, "5"); print("  T 5 alone (not dithery yet: the laser still has 0.33):", shares(pg), pg.inner_text("#mood-count"))
+    st = says(pg, "Not yet:")
+    check(st.startswith("Not yet:") and "0 of 4 found" in st, f"the hunt opens with the nearest miss ({st})")
+    check(st in stage_line(pg), f"the pinned stage shows the same line ({stage_line(pg)})")
+    settemp(pg, "0.2"); st = says(pg, "Decisive:")
+    check(st.startswith("\u2713 Decisive:") and "1 of 4 found" in st, f"a find says so and names the next ({st})")
+    print("  T 0.2:", shares(pg), pg.inner_text("#mood-count"), "| face:", pg.get_attribute("#tour-face", "src"))
+    settemp(pg, "5"); st = says(pg, "Dithery needs")
+    check(st.startswith("Not yet: Dithery needs all \u2264 0.30; the laser dot has 0.33."), f"a near miss says the share to beat ({st})")
+    print("  T 5 alone (not dithery yet: the laser still has 0.33):", shares(pg), pg.inner_text("#mood-count"))
     settemp(pg, "1")
     setv(pg, "#score-feather", 6); print("  feather 6:", shares(pg), pg.inner_text("#mood-count"))
     setv(pg, "#score-feather", 1); setv(pg, "#score-mouse", 3); print("  mouse 3 (ties laser):", shares(pg), pg.inner_text("#mood-count"), "| pick:", pg.inner_text("#pick-name"))
     setv(pg, "#score-mouse", 2); setv(pg, "#score-laser", 2); settemp(pg, "5")
     print("  laser 2, T 5:", shares(pg), pg.inner_text("#mood-count"))
     setv(pg, "#score-laser", 3); settemp(pg, "1")
-    print("status:", pg.inner_text("#mood-status"))
+    print("status:", pg.inner_text("#challenge-status"))
     print("stored:", pg.evaluate("localStorage.getItem('trcl-toys:softmax')"))
 
     # the box
@@ -109,3 +134,5 @@ with sync_playwright() as p:
     print("phone overflow:", ph.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"))
     b.close()
     print("errors:", errs)
+check(not errs, "no page errors")
+sys.exit(1 if fails else 0)
