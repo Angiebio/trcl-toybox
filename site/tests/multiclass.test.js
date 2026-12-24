@@ -4,7 +4,7 @@
 // sentences, each a theorem about this code or a measurement of it. Both kinds get a test.
 
 import { describe, expect, it } from "vitest";
-import { AXES, NAMES, POINTS, NET, SOLVED_LOSS, WATCH_STEPS, TIE, trainSoftmax, junction, percents } from "../src/toys/multiclass/world.js";
+import { AXES, NAMES, POINTS, NET, SOLVED_LOSS, WATCH_STEPS, TIE, TIE_MAX, trainSoftmax, junction, percents } from "../src/toys/multiclass/world.js";
 import { STEPS, SHOW_ALL } from "../src/toys/multiclass/steps.js";
 import { facts, multiclassGuide, GOAL } from "../src/toys/multiclass/guide.js";
 import { agentsMd } from "../src/lib/agents.js";
@@ -72,19 +72,30 @@ describe("steps 4 and 5: borders are ties, and where they meet it's a third each
   it("exactly where they meet, each kind gets a third", () => {
     for (const q of shares(scores(c, junction(c)))) expect(q).toBeCloseTo(1 / 3, 9);
   });
-  it("there is a spot near the meeting point where every kind gets at least a quarter (and it isn't tiny)", () => {
+  it("there is a near-tie spot by the meeting point, every kind between a quarter and 40% (and it isn't tiny)", () => {
     const j = junction(c);
     let n = 0;
     for (let i = -40; i <= 40; i++) for (let k = -40; k <= 40; k++) {
-      if (Math.min(...shares(scores(c, [j[0] + i * 0.002, j[1] + k * 0.002]))) >= TIE) n++;
+      const q = shares(scores(c, [j[0] + i * 0.002, j[1] + k * 0.002]));
+      if (Math.min(...q) >= TIE && Math.max(...q) <= TIE_MAX) n++;
     }
     const area = n * 0.002 ** 2;
-    expect(Math.sqrt(area / Math.PI)).toBeGreaterThan(0.025); // findable by dragging, about 0.03 across or more
+    expect(Math.sqrt(area / Math.PI)).toBeGreaterThan(0.02); // findable by dragging
+    expect(Math.max(0.5, 0.25, 0.25)).toBeGreaterThan(TIE_MAX); // a clear winner (50/25/25) doesn't count
   });
   it("deep inside a territory the share gets close to 100%", () => {
     expect(shares(scores(c, [0.98, 0.02]))[1]).toBeGreaterThan(0.95); // the laser's corner: chase
     expect(shares(scores(c, [0.02, 0.02]))[0]).toBeGreaterThan(0.95); // the box's corner: nap
     expect(shares(scores(c, [0.6, 0.98]))[2]).toBeGreaterThan(0.95);  // up by the dog: run away
+  });
+});
+
+describe("step 3: every thing right long before solved", () => {
+  it("all right after a handful of steps, solved (low ouch too) much later, as Siggy explains", () => {
+    const f = facts();
+    expect(f.firstRight).toBeGreaterThan(0);
+    expect(f.firstRight).toBeLessThan(20);
+    expect(f.soft.steps).toBeGreaterThan(10 * f.firstRight);
   });
 });
 
@@ -101,6 +112,33 @@ describe("step 6: no island", () => {
     for (let t = 0; t < 5000; t++) step(c, pts, NET.rate, NET.lambda);
     expect(mistakes(c, pts)).toBeGreaterThanOrEqual(1);
     expect(scores(c, HIDE).indexOf(Math.max(...scores(c, HIDE)))).not.toBe(1);
+  });
+});
+
+describe("no island means something stays wrong, not always the hidden thing (GPT's counterexample)", () => {
+  it("with the vacuum moved to (0.70, 0.10), the mouse inside run-away's band can end up right while something else is wrong", () => {
+    const pts = POINTS.map((p) => (p.key === "vacuum" ? { ...p, x: [0.7, 0.1] } : p));
+    const band = hull(pts.filter((p) => p.c === 2).map((p) => p.x));
+    expect(insideHull(band, key("mouse").x)).toBe(true);
+    const c = makeClassifier(3);
+    for (let t = 0; t < WATCH_STEPS; t++) step(c, pts, NET.rate, NET.lambda);
+    expect(mistakes(c, pts)).toBeGreaterThanOrEqual(1); // convexity: something is wrong
+    const win = (x) => { const s = scores(c, x); return s.indexOf(Math.max(...s)); };
+    expect(win(key("mouse").x)).toBe(1);                  // ...but here it isn't the hidden mouse
+  });
+});
+
+describe("More to try: erasing a kind doesn't make a two-score model", () => {
+  it("with every run-away thing erased, run away keeps a whisper of share and no territory", () => {
+    const pts = POINTS.filter((p) => p.c !== 2);
+    const c = makeClassifier(3);
+    for (let t = 0; t < 2000; t++) step(c, pts, NET.rate, NET.lambda);
+    expect(territories(c).map((r) => r.c).sort()).toEqual([0, 1]);
+    for (const x of [[0, 0], [1, 1], [0, 1], [1, 0], [0.5, 0.5]]) {
+      const q = shares(scores(c, x))[2];
+      expect(q).toBeGreaterThan(0);
+      expect(q).toBeLessThan(0.01);
+    }
   });
 });
 

@@ -353,6 +353,7 @@ export function softmaxModel({ kinds = 3, rate = 2, lambda = 0.001, solvedLoss =
     },
     avgOuch: (points) => (points.length ? points.reduce((s, p) => s + SM.ouch(m.c, p), 0) / points.length : 0),
     done: (points) => points.length > 0 && SM.mistakes(m.c, points) === 0 && m.avgOuch(points) < m.solvedLoss,
+    summary: (points) => (deadHeat(m.c) ? "No guess yet." : `${SM.mistakes(m.c, points)} in the wrong territory.`),
     mistakes: (points) => SM.mistakes(m.c, points),
     numbers: () => [],
   };
@@ -386,6 +387,7 @@ export function mcPerceptronModel({ kinds = 3 } = {}) {
     },
     done: (points) => points.length > 0 && m.streak >= points.length,
     mistakes: (points) => SM.mistakes(m.c, points),
+    summary: (points) => (deadHeat(m.c) ? "No guess yet." : `${SM.mistakes(m.c, points)} in the wrong territory.`),
     onPoints(points) { m.streak = 0; if (m.cursor >= points.length) m.cursor = 0; if (m.focus >= points.length) m.focus = -1; },
     numbers: () => [],
   };
@@ -397,22 +399,29 @@ export function mcPerceptronModel({ kinds = 3 } = {}) {
  * A linear autoencoder (autoencoder.js) squeezing each point through one number. No kinds and no
  * wash: overlays draw the line every rebuild lands on, and a thin gap from each point to its
  * rebuild. One beat is one step downhill over all the points. Settled (done) after ten steps in a
- * row that each lower the average ouch, by less than a ten-millionth of itself. (Rate 0.5 is at
+ * row that each lower the average ouch by less than a ten-millionth of itself, or by less than
+ * 1e-12 outright; or stopped (capped) after `cap` steps since the points changed, still creeping.
+ * On a nearly round cloud "settled" can come a degree or so short of Pearson's line:
+ * the best line is barely better than its neighbours there, so descent creeps. (Rate 0.5 is at
  * the edge of stable here: its ouch sometimes rises for a step, so a "tiny change" test alone
  * would call a wobble settled. The tests check the rule against Pearson's line.)
  */
-export function autoencoderModel({ start, rate = 0.3 }) {
+export function autoencoderModel({ start, rate = 0.3, cap = 6000 }) {
   if (!start) throw new Error("autoencoderModel: no start");
   const m = {
     id: "autoencoder",
     rate, start0: structuredClone(start),
-    ae: null, steps: 0, loss: NaN, prev: NaN, calm: 0, focus: -1,
+    ae: null, steps: 0, loss: NaN, prev: NaN, calm: 0, since: 0, cap, focus: -1,
     wash: false, unlabeled: true,
     points: [],
     odd: -1,                      // a point to ring (the worst rebuilt), or -1
     extra: [],                    // more marks from the toy (Pearson's line, say)
     speeds: { slow: 20, medium: 80, fast: 400 },
-    reset() { m.ae = structuredClone(m.start0); m.steps = 0; m.loss = NaN; m.prev = NaN; m.calm = 0; },
+    reset() { m.ae = structuredClone(m.start0); m.steps = 0; m.loss = NaN; m.prev = NaN; m.calm = 0; m.since = 0; },
+    /** Settled: the ouch has stopped falling (ten tiny steps in a row). */
+    get settled() { return m.calm >= 10; },
+    /** Stopped by the cap: `cap` steps since the points changed and still creeping, too slowly to see. */
+    get capped() { return m.calm < 10 && m.since >= m.cap; },
     predict: () => 0,
     rebuild: (x) => AE.rebuild(m.ae, x),
     ouchOf: (x) => AE.ouch(m.ae, x),
@@ -441,13 +450,15 @@ export function autoencoderModel({ start, rate = 0.3 }) {
       m.prev = m.loss;
       m.loss = AE.step(m.ae, points, m.rate);
       m.steps++;
+      m.since++;
       const fell = m.prev - m.loss;
-      m.calm = Number.isFinite(fell) && fell >= 0 && fell < 1e-7 * m.loss ? m.calm + 1 : 0;
+      // tiny relative to the ouch, or tiny outright (a very thin cloud has almost no ouch left)
+      m.calm = Number.isFinite(fell) && fell >= 0 && (fell < 1e-7 * m.loss || fell < 1e-12) ? m.calm + 1 : 0;
       return { kind: "step", loss: m.loss };
     },
-    done: (points) => points.length > 0 && m.calm >= 10,
+    done: (points) => points.length > 0 && (m.settled || m.capped),
     mistakes: () => 0,
-    onPoints(points) { m.points = points; m.prev = NaN; m.calm = 0; },
+    onPoints(points) { m.points = points; m.prev = NaN; m.calm = 0; m.since = 0; },
     summary: (points) => `Average rebuild ouch ${m.avgOuch(points).toFixed(4)}.`,
     numbers: () => [],
   };

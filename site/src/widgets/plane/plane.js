@@ -452,7 +452,8 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
         summary.textContent = `${S.points.length} points.${S.model.summary ? " " + S.model.summary(S.points) : ""}`;
       } else {
         const wrong = S.model.mistakes(S.points);
-        const verdict = !S.showModel ? "" : wrong === 0 ? " Every point is on its own side." : ` ${wrong} on the wrong side.`;
+        // a model may word its own verdict (a three-kind model before any guess, say)
+        const verdict = !S.showModel ? "" : S.model.summary ? ` ${S.model.summary(S.points)}` : wrong === 0 ? " Every point is on its own side." : ` ${wrong} on the wrong side.`;
         if (names.length > 2) {
           const counts = names.map((nm, k) => `${S.points.filter((p) => p.c === k).length} ${nm}`);
           summary.textContent = `${S.points.length} points: ${counts.join(", ")}.${verdict}`;

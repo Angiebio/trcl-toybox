@@ -1,5 +1,5 @@
 // world.js · Toy 3.2's little world: things Siggy chases, naps on, or runs away from.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder) (v0.2: a near-tie has a ceiling too, TIE_MAX)
 //
 // Practical: a point is { x: [moves, loud], c } with c = 0 nap on it, 1 chase it, 2 run away.
 // (Kinds 0 and 1 keep the plane's usual purple square and orange circle; kind 2 is a green
@@ -48,6 +48,8 @@ export const WATCH_STEPS = 300;
  * but findable by dragging the probe. At 0.3 it would be under a hundredth: too fiddly on a phone.)
  */
 export const TIE = 0.25;
+/** …and no kind more than this, so 50% / 25% / 25% (a clear winner) doesn't count (GPT's review). */
+export const TIE_MAX = 0.4;
 
 /** Train softmax from zeros until solved (or give up); returns { solved, steps, c }. */
 export function trainSoftmax(points, { rate = NET.rate, lambda = NET.lambda, patience = 5000 } = {}) {

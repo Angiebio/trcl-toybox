@@ -1,5 +1,9 @@
 // toy.js · the bench for Toy 3.2, "More Than Two Kinds": three scores, three territories, one probe.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2 (GPT's review): "no island" means something stays wrong (the hidden thing, or a neighbour
+//   given up for it), and Siggy says which; the near-tie has a ceiling (no kind above TIE_MAX);
+//   the gap between "every thing right" (step 9) and "solved" (step 335) is explained when it
+//   happens; the perceptron's read-out says its scores aren't turned into percentages.
 //
 // Practical: two brains on one map through the plane widget (models.js):
 //   softmax      softmaxModel: one score per kind, gradient descent on log ouch (rate, λ in world.js)
@@ -7,9 +11,10 @@
 // Territories and borders are exact polygons (models.js territories()). The probe brush reads the
 // map without adding a point; the shares there show as bars. The challenge:
 //   sort    softmax, trained by the learner, solves the points (all right, average ouch < SOLVED_LOSS)
-//   tie     with softmax solved, the probe sits where every kind's share is at least TIE
+//   tie     with softmax solved, the probe sits where every kind's share is between TIE and TIE_MAX
 //   island  a thing sits inside another kind's rubber band and softmax has trained WATCH_STEPS
-//           steps since the points last changed (it can't fix that thing: territories are convex)
+//           steps since the points last changed: something stays wrong (territories are convex, so
+//           it can't get that thing AND everything around it right)
 // Presets never train (a fresh brain has 0 steps), so every tick is the learner's.
 //
 // Philosophical: the probe is the honest instrument here. It lets a learner put a finger anywhere
@@ -20,7 +25,8 @@ import { createPlane } from "../../widgets/plane/plane.js";
 import { softmaxModel, mcPerceptronModel } from "../../widgets/plane/models.js";
 import { hull, insideHull } from "../../widgets/plane/geometry.js";
 import { scores } from "../../widgets/plane/softmax.js";
-import { NAMES, SHORT, POINTS, NET, SOLVED_LOSS, WATCH_STEPS, TIE, percents } from "./world.js";
+import { NAMES, SHORT, POINTS, NET, SOLVED_LOSS, WATCH_STEPS, TIE, TIE_MAX, percents } from "./world.js";
+import { isWrong } from "../../widgets/plane/softmax.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 
@@ -124,7 +130,7 @@ function render() {
     $("i", row).style.width = q ? `${(q[k] * 100).toFixed(2)}%` : "0%";
     $("output", row).textContent = !s ? "–" : isSoft ? (tied ? "1/3" : `${pc[k]}%`) : fmt(s[k]);
   });
-  need("#share-head").textContent = isSoft ? "Softmax's shares" : "The perceptron's three scores (it has no shares: the biggest score just wins)";
+  need("#share-head").textContent = isSoft ? "Softmax's shares" : "The perceptron's three scores (it doesn't turn them into percentages; the biggest wins)";
   const win = s ? s.indexOf(Math.max(...s)) : -1;
   need("#probe-verdict").textContent = !s ? "" : tied ? "A dead heat: every score is the same." : `Here ${NAMES[win]} wins${isSoft && q ? ` (with ${pc[win]}%)` : ""}.`;
 
@@ -140,7 +146,7 @@ function render() {
   const d = state.done;
   const kinds = new Set(pts.map((p) => p.c)).size;
   if (isSoft && solved && kinds === 3) d.sort = true;
-  if (isSoft && solved && q && Math.min(...q) >= TIE) d.tie = true;
+  if (isSoft && solved && q && Math.min(...q) >= TIE && Math.max(...q) <= TIE_MAX) d.tie = true;
   if (isSoft && state.touched && B.hidden >= 0 && sinceChange() >= WATCH_STEPS && wrong >= 1) d.island = true;
   const n = Object.values(d).filter(Boolean).length;
   for (const k of Object.keys(d)) {
@@ -158,7 +164,9 @@ function render() {
     : `${n} of 3 done.`;
   const saved = tour.load();
   if (JSON.stringify(saved.done || {}) !== JSON.stringify(d) || (n === 3 && !saved.solved)) tour.save({ done: { ...d }, ...(n === 3 ? { solved: true } : {}) });
-  cardNow = { isSoft, solved, trained, wrong, tied, q, hidden: B.hidden, since: sinceChange(), settled: !isSoft && m.done(pts), steps: isSoft ? m.steps : 0, pc };
+  const wrongNames = pts.filter((p) => isWrong(m.c, p));
+  cardNow = { isSoft, solved, trained, wrong, tied, q, hidden: B.hidden, since: sinceChange(), settled: !isSoft && m.done(pts), steps: isSoft ? m.steps : 0, pc,
+    hiddenWrong: B.hidden >= 0 && isWrong(m.c, pts[B.hidden]), others: wrongNames.filter((p) => pts.indexOf(p) !== B.hidden).map((p) => p.name || ["a nap thing", "a chase toy", "a run-away thing"][p.c]) };
 }
 
 let cardNow = {};
@@ -166,10 +174,15 @@ function card({ mode, step }) {
   const c = cardNow;
   if (mode === "tour" && step.id === "scores" && c.tied && c.q) return { face: "blep", say: "A third, a third, a third. All my numbers are still zero, so every kind's score is zero everywhere, and softmax splits it evenly. I haven't learned a thing yet." };
   if (mode === "tour" && step.id === "train" && c.solved) return { face: "blep", say: `Solved in ${c.steps} steps: all twelve in their own territories, and sure enough that my average ouch is under ${SOLVED_LOSS}. Three straight borders, meeting at one spot.` };
+  if (mode === "tour" && step.id === "train" && c.isSoft && c.trained && c.wrong === 0 && !c.solved) return { face: "happy", say: `Every thing is already in its own territory, after ${c.steps} steps. So why keep going? My ouch measures how little share the right answers get, even when they're already winning. I'll stop when my average ouch drops under ${SOLVED_LOSS}.` };
   if (mode === "tour" && (step.id === "borders" || step.id === "shares") && !c.trained) return { face: "puzzled", say: "I haven't been trained yet, so there are no borders to find. Go back a step and press Play, or press Play here." };
-  if (mode === "tour" && step.id === "shares" && c.solved && c.q && Math.min(...c.q) >= TIE) return { face: "amazed", say: `There: ${c.pc.join("%, ")}%. Right next to where my three borders meet. Here I'm torn three ways.` };
-  if (mode === "tour" && step.id === "island" && c.hidden >= 0 && c.since >= WATCH_STEPS && c.wrong >= 1) return { face: "puzzled", say: "See? I keep training and that toy stays wrong. To give it an island, my nap territory would need a hole, and a territory made of straight-line scores can't have one." };
-  if (mode === "tour" && step.id === "perceptron" && c.settled) return { face: "happy", say: "Settled: no mistakes in a whole round, so the perceptron stops. Its borders are straight, but they sit wherever its first working sort happened to land, and it has no shares to give, only a winner." };
+  if (mode === "tour" && step.id === "shares" && c.solved && c.q && Math.min(...c.q) >= TIE && Math.max(...c.q) <= TIE_MAX) return { face: "amazed", say: `There: ${c.pc.join("%, ")}%. Right next to where my three borders meet. Here I'm torn three ways.` };
+  if (mode === "tour" && step.id === "island" && c.hidden >= 0 && c.since >= WATCH_STEPS && c.wrong >= 1) {
+    return { face: "puzzled", say: c.hiddenWrong
+      ? "See? I keep training and the hidden thing stays wrong. To give it an island, a territory would need a hole, and a territory made of straight-line scores can't have one."
+      : `I got the hidden thing right, but only by giving up ${c.others.join(" and ")}. Something always stays wrong here: a territory made of straight-line scores can't have a hole.` };
+  }
+  if (mode === "tour" && step.id === "perceptron" && c.settled) return { face: "happy", say: "Settled: no mistakes in a whole round, so the perceptron stops. Its borders are straight, but they sit wherever its first working sort happened to land. Its probe shows raw scores, not percentages." };
   if (mode !== "free" && step.id !== "challenge") return {};
   const face = c.solved || (c.trained && c.wrong === 0) ? "blep" : "happy";
   if (mode !== "free") return { face };

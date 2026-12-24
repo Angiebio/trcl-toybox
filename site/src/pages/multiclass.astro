@@ -1,7 +1,11 @@
 ---
 // multiclass.astro · Toy 3.2, "More Than Two Kinds": a softmax classifier carves the map into three
 // territories (chase it, nap on it, run away); the multiclass perceptron for comparison.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2 (GPT's review): the limit is straight-line scores, not one score per kind; borders are
+//   ties for the lead; "no island" means something stays wrong; a near-tie has a ceiling; the
+//   shares are estimates (a score, not a promise, until checked); erasing a kind doesn't make a
+//   two-score model; the perceptron shows raw scores; one-versus-the-rest said fairly.
 //
 // Practical: the toy page's parts (BUILDING-A-TOY.md); no history drawer this time (the one
 // well-sourced candidate was second-hand and thin). The plane widget draws exact territories;
@@ -17,14 +21,14 @@ import TourCard from "../components/TourCard.astro";
 import Plane from "../widgets/plane/Plane.astro";
 import "../styles/widgets/plane.css";
 import { STEPS } from "../toys/multiclass/steps.js";
-import { AXES, NAMES, POINTS, NET, SOLVED_LOSS, WATCH_STEPS, TIE } from "../toys/multiclass/world.js";
+import { AXES, NAMES, POINTS, NET, SOLVED_LOSS, WATCH_STEPS, TIE, TIE_MAX } from "../toys/multiclass/world.js";
 import { facts, GOAL } from "../toys/multiclass/guide.js";
 import code from "../widgets/plane/softmax.js?raw";
 
 const f = facts();
 if (!f.soft.solved || !f.junction || !f.perc.settled) throw new Error(`WIRING FAILURE: Toy 3.2's world no longer behaves as the page says: ${JSON.stringify({ steps: f.soft.steps, j: f.junction, perc: f.perc })}`);
 const codeLines = code.trimEnd().split("\n").length;
-const pct = Math.round(TIE * 100);
+const pct = Math.round(TIE * 100), pctMax = Math.round(TIE_MAX * 100);
 const pick = (keys: string[]) => keys.map((k) => POINTS.find((p) => p.key === k)!);
 const GROUPS = [
   { head: "CHASE IT", things: pick(["laser", "mouse"]) },
@@ -33,9 +37,9 @@ const GROUPS = [
 ];
 ---
 <ToyShell slug="multiclass"
-  together="Playing together? One of you puts the probe down and guesses the shares out loud; the other reads them off."
+  together="Playing together? After training, one of you points near a border and guesses which kind wins there, and by how much; the other taps the spot to check. Then swap."
   goal={GOAL}
-  lead="On the way you'll meet the softmax classifier: one score for each kind, the biggest wins, and the map splits into territories with straight borders."
+  lead="On the way you'll meet the softmax classifier: one straight-line score for each kind, the biggest wins, and the map splits into territories with straight borders."
   description="A free toy about sorting into more than two kinds: a softmax classifier (multinomial logistic regression) carves the map into territories, and the multiclass perceptron does it its own way.">
   <div slot="goal" class="goal-card label" aria-label="The goal: sort things into chase it (the laser pointer, the toy mouse), nap on it (a box, a cushion) and run away (the robot vacuum, a bee)">
     {GROUPS.map((g) => (
@@ -49,7 +53,7 @@ const GROUPS = [
     <div class="bench__in">
       <div class="stage-col">
         <Plane x={AXES.x} y={AXES.y} points={POINTS} names={NAMES} fig={1}
-          caption="Siggy's three-way map. Each kind's territory is washed in its colour; the purple ink is where two kinds' scores tie. The crosshair is the probe: tap with “Read the map” on to see her shares there.">
+          caption="Siggy's three-way map. The shapes are the answers she was told; she sees only the two numbers. After training, each territory is washed in its kind's colour, and the purple ink is where two kinds tie for the lead. The crosshair is the probe: tap with “Read the map” on to see her shares there.">
           <div class="plane-status" aria-live="off">
             <strong id="st-mistakes">…</strong>
             <span class="k" id="st-more"></span>
@@ -111,7 +115,7 @@ const GROUPS = [
           <fieldset class="group" data-group="bands">
             <legend>Rubber bands <span>· around each kind's things</span></legend>
             <p class="points-acts" style="margin-top:2px"><label><input type="checkbox" id="show-bands" /> show each kind's rubber band (dashed)</label></p>
-            <p class="rule">A rubber band stretched around all of one kind's things. Since every territory is one piece with no holes, a thing inside another kind's band can't be sorted right without getting some other thing wrong.</p>
+            <p class="rule">A rubber band stretched around all of one kind's things, the answers she was told, wherever her guesses land. Since every territory is one piece with no holes, a thing inside another kind's band can't be sorted right without getting some other thing wrong.</p>
           </fieldset>
           <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
         </div>
@@ -129,26 +133,26 @@ const GROUPS = [
           <div class="trow plane-row" role="listitem" data-row="sort">
             <p class="num" aria-hidden="true">1</p>
             <div><p class="name">Sort all three kinds</p>
-              <p class="how">With the softmax brain, press Play until every thing sits in its own territory and her average ouch is under {SOLVED_LOSS}. On the starting points that takes {f.soft.steps} steps; any points with all three kinds will do.</p></div>
+              <p class="how">With the softmax brain, press Play until every thing sits in its own territory and her average ouch is under {SOLVED_LOSS}. On the starting points every thing is right after {f.firstRight} steps, but she keeps going until she's sure enough: {f.soft.steps} steps in all. (With other points a perfect sort can be impossible.)</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow plane-row" role="listitem" data-row="tie">
             <p class="num" aria-hidden="true">2</p>
-            <div><p class="name">Find the three-way tie</p>
-              <p class="how">With softmax solved, put the probe where every kind gets at least {pct}%. Drag it slowly and watch the bars.</p></div>
+            <div><p class="name">Find a near-tie</p>
+              <p class="how">With softmax solved, put the probe where every kind gets between {pct}% and {pctMax}%. Drag it slowly and watch the bars. Can you get closer still to a third each?</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow plane-row" role="listitem" data-row="island">
             <p class="num" aria-hidden="true">3</p>
             <div><p class="name">No island</p>
-              <p class="how">Put a thing inside a different kind's rubber band, then let softmax train {WATCH_STEPS} steps. It never gets that thing right. (Switch the rubber bands on to see them.)</p></div>
+              <p class="how">Put a thing inside a different kind's rubber band, then let softmax train {WATCH_STEPS} steps. Something stays wrong: the thing you hid, or a neighbor she gives up for it. (Switch the rubber bands on to see them.)</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
         </div>
         <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
-          <li>Erase every run-away thing. Now there are two kinds. Is softmax's one border the same kind of line as Toy 3.1's logistic regression? (It is: with two kinds, softmax's share is the S-shaped curve of the difference between the two scores.)</li>
+          <li>Erase every run-away thing and train. Does “run away” still get any share, or any territory? (A whisper of share everywhere, and no territory: this softmax keeps all three scores, and nothing pulls the third one up. A softmax built with only two scores is exactly Toy 3.1's logistic regression; the science below shows why.)</li>
           <li>Train softmax, then drag the bee toward the chase toys, slowly. Where does its territory let it go before something goes wrong?</li>
           <li>Train the perceptron, then softmax, from the starting points. Do their borders land in the same places? Which one leaves more room around the things nearest a border?</li>
           <li>Put the probe far out in a corner, deep in one territory, then train longer. Does the share keep creeping toward 100%? What would that number mean for a brand-new thing that landed there?</li>
@@ -161,16 +165,16 @@ const GROUPS = [
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">One score per kind, and the map sorts itself.</h2>
-        <p style="margin-top:14px">A single line can only say yes or no. To say which of three, Siggy kept three scores, one per kind, each built the same way as before: a pull for each feature plus a mood. Whichever score is biggest wins the spot, and softmax turns the three scores into shares that add up to 100%. Training nudged each kind's numbers toward its own things and away from the others', by as much share as each kind had wrongly claimed.</p>
-        <p>The territories it drew have two properties that come straight from the math. Their borders are straight, because a border is where two straight-line scores tie. And each territory is one piece with no dents or holes, which is why a toy hidden in the middle of the nap things can't get an island of its own. The shares are scores, not promises: a big share means one score beat the others by a lot, not that Siggy would be right that often. The multiclass perceptron drew straight borders too, but stopped at its first working sort and gave no shares at all.</p>
+        <p style="margin-top:14px">A single line can only say yes or no. To say which of three, Siggy kept three scores, one per kind, each built the same way as before: a pull (weight) for each feature plus a mood (bias). Whichever score is biggest wins the spot, and softmax turns the three scores into shares that add up to 100%. Each training step combined every thing's ask (more share for its own kind, less for the kinds that wrongly claimed it) into one nudge.</p>
+        <p>The territories it drew have two properties that come straight from the scores being straight-line scores. Their borders are straight, because a border is where two kinds tie for the lead. And each territory is one piece with no dents or holes, which is why a thing hidden inside another kind's rubber band always costs her something: the hidden thing, or a neighbor. The shares are her estimates: a score, not a promise, until they're checked on new things. The multiclass perceptron drew straight borders too, but stopped at its first working sort and showed raw scores instead of percentages.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>a kind</td><td>k = 0, 1, 2</td><td>a class</td></tr>
-            <tr><td>one score per kind</td><td>sₖ = wₖ · x + bₖ</td><td>a linear score (a logit)</td></tr>
+            <tr><td>one straight-line score per kind</td><td>sₖ = wₖ · x + bₖ</td><td>a linear score (a logit)</td></tr>
             <tr><td>the shares</td><td>e^sₖ / Σⱼ e^sⱼ</td><td>softmax outputs</td></tr>
             <tr><td>a territory</td><td>where sₖ is biggest</td><td>a decision region</td></tr>
-            <tr><td>a border</td><td>sₖ = sⱼ</td><td>a decision boundary</td></tr>
+            <tr><td>a border</td><td>sₖ = sⱼ, both ahead of the third</td><td>a decision boundary</td></tr>
             <tr><td>ouch</td><td>−log(share of the right kind)</td><td>cross-entropy (log loss)</td></tr>
             <tr><td>a rubber band</td><td></td><td>the convex hull</td></tr>
             <tr><td>one piece, no dents or holes</td><td></td><td>convex</td></tr>
@@ -187,12 +191,12 @@ const GROUPS = [
         <p style="margin-top:12px">You don't need any of this to play.</p>
         <details class="deep">
           <summary>Borders are straight, territories are whole</summary>
-          <p>Kind k's score is sₖ = wₖ₁x₁ + wₖ₂x₂ + bₖ. The border between kinds k and j is where sₖ = sⱼ, that is (wₖ − wⱼ) · x + (bₖ − bⱼ) = 0: one straight line. Take two spots A and B in k's territory, so sₖ beats every other score at both. Every spot on the straight path between them has scores that are a weighted average of the scores at A and B, so sₖ still beats every other score there. That's why each territory is one convex piece. Christopher Bishop's textbook puts it in a sentence: “The decision regions of such a discriminant are always singly connected and convex.”</p>
-          <p>That's also the proof behind the rubber-band challenge: if all of one kind's things are inside its territory, so is their whole rubber band, so a different kind's thing inside the band has to be wrong. (Some arrangements are impossible even without that, but the toy only claims this one.)</p>
+          <p>Kind k's score is sₖ = wₖ₁x₁ + wₖ₂x₂ + bₖ. The border between kinds k and j is where they tie for the lead, sₖ = sⱼ with both ahead of the third kind. That's part of the straight line (wₖ − wⱼ) · x + (bₖ − bⱼ) = 0. (Scores of 8, 2 and 2 contain a tie, but not one that matters.) Take two spots A and B in k's territory, so sₖ beats every other score at both. Every spot on the straight path between them has scores that are a weighted average of the scores at A and B, so sₖ still beats every other score there. That's why each territory is one convex piece. Christopher Bishop's textbook puts it in a sentence: “The decision regions of such a discriminant are always singly connected and convex.”</p>
+          <p>That's also the proof behind the rubber-band challenge: if all of one kind's things were sorted right, their whole rubber band would be inside that kind's territory, so a different kind's thing inside the band would be sorted wrong. Either way, something is wrong: the hidden thing, or one of the things around it. (Some arrangements are impossible even without a thing inside another kind's band, but the toy only claims this one.) None of this limits networks whose scores bend: it comes from the scores being straight-line scores of these two features.</p>
         </details>
         <details class="deep">
           <summary>Why not three yes-or-no lines?</summary>
-          <p>You could train one yes-or-no line per kind, “chase or not”, “nap or not”, “run or not”, and let them vote. The trouble is the spots where two lines both say yes, or none does: nobody owns them. Bishop's Figure 4.2 shows these ambiguous regions, a point he credits to Duda and Hart's 1973 textbook. One score per kind with the biggest winning has no such gaps: every spot belongs to someone (ties happen only on the borders themselves).</p>
+          <p>You could train one yes-or-no line per kind, “chase or not”, “nap or not”, “run or not”, and let them vote. The trouble is the spots where two lines both say yes, or none does: nobody owns them. Bishop's Figure 4.2 shows these ambiguous regions, a point he credits to Duda and Hart's 1973 textbook. Comparing the three yes-or-no scores and letting the biggest win removes the gaps, and with straight-line scores that's one score per kind again. Every spot then belongs to someone, except exactly on a border, where two kinds tie for the lead and the toy counts it as nobody's.</p>
         </details>
         <details class="deep">
           <summary>How softmax learns, in symbols</summary>
@@ -201,11 +205,11 @@ const GROUPS = [
         </details>
         <details class="deep">
           <summary>Shares, sureness and calibration</summary>
-          <p>Softmax's shares are shaped like probabilities: positive, adding up to 1. Whether they deserve to be read as chances is a separate question called calibration: of all the spots where it says 90%, is it right about 90% of the time? That depends on the training and has to be checked on new things. Deep inside a territory the shares keep creeping toward 100% as the scores pull apart, even far from any thing the toy has ever seen. A share there says how much one score beats the others, not how much anyone should trust it.</p>
+          <p>Softmax's shares are its estimated chances: in statistics, multinomial logistic regression's predicted probabilities. Whether they deserve trust as chances is a separate question called calibration: of all the times it says 90%, is it right about 90% of the time? That depends on the training and has to be checked on new things. Deep inside a territory the shares keep creeping toward 100% as the scores pull apart, even far from any thing the toy has ever seen. A share there says how much one score beats the others, not how much anyone should trust it.</p>
         </details>
         <details class="deep">
           <summary>The multiclass perceptron</summary>
-          <p>It keeps the same three scores. When the right kind's score isn't strictly the biggest, it adds the thing to the right kind's pulls (and 1 to its mood) and subtracts it from the kind that wrongly scored highest. Koby Crammer and Yoram Singer call this the “max update”, since it “changes only two of the prototypes on each round”. Like Rosenblatt's rule, it settles if some one-score-per-kind sort gets every thing right: Crammer and Singer prove a bound of 2R²/γ² mistakes, which shrinks to the ordinary perceptron's bound with two kinds. On the starting points it settles after {f.perc.nudges} nudges, in {f.perc.rounds} rounds.</p>
+          <p>It keeps the same three scores. When the right kind's score isn't strictly the biggest, it adds the thing to the right kind's pulls (and 1 to its mood) and subtracts it from the kind that wrongly scored highest. Koby Crammer and Yoram Singer call this the “max update”, since it “changes only two of the prototypes on each round”. Like Rosenblatt's rule, it settles if some sort with one straight-line score per kind gets every thing right: Crammer and Singer prove a bound of 2R²/γ² mistakes, which shrinks to the ordinary perceptron's bound with two kinds. On the starting points it settles after {f.perc.nudges} nudges, in {f.perc.rounds} rounds.</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>

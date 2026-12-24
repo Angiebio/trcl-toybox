@@ -110,7 +110,7 @@ with sync_playwright() as p:
     print("perceptron:", pg.inner_text("#st-mistakes"), "|", pg.inner_text("#st-more"))
     check(pg.inner_text("#st-more").startswith("settled"), "the multiclass perceptron settles")
     tap(pg, 0.5, 0.5)
-    check("no shares" in pg.inner_text("#share-head") and "%" not in "".join(shares(pg)), "it reports scores, not shares")
+    check("percentages" in pg.inner_text("#share-head") and "%" not in "".join(shares(pg)), "it reports raw scores, not percentages")
 
     # free play: switch brains, add a run-away thing with the keyboard
     pg.click("#tour-free"); pg.wait_for_timeout(80)
