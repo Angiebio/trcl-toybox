@@ -1,0 +1,31 @@
+[
+  {
+    "tool": "codex exec",
+    "seconds": 198,
+    "tokens": "82,358",
+    "label": "technical-gpt",
+    "model": "codex default",
+    "date": "2026-12-23 20:13"
+  },
+  {
+    "tool": "agy -p",
+    "seconds": 341,
+    "label": "technical-gemini",
+    "model": "gemini-4-carbon-high",
+    "date": "2026-12-23 20:13"
+  },
+  {
+    "label": "naive-nursing",
+    "model": "gemini-4-hydrogen-low",
+    "tool": "agy -p",
+    "seconds": 18,
+    "date": "2026-12-23 20:13"
+  },
+  {
+    "label": "naive-teen",
+    "model": "gemini-4-hydrogen-low",
+    "tool": "agy -p",
+    "seconds": 19,
+    "date": "2026-12-23 20:13"
+  }
+]
