@@ -1,0 +1,26 @@
+[
+  {
+    "file": "thing-treat.webp",
+    "source": "thing-treat-gemini-nano-banana-2.1-005027-2",
+    "model": "google/gemini-nano-banana-2.1",
+    "date": "2026-12-24T05:50:27+00:00",
+    "cost_usd": 0.038838,
+    "prompt": "A single small crunchy cat treat shaped like a little fish, golden brown, with a tiny eye and a few biscuit crumbs, drawn large and centred, cheerful and appetising. Just the one treat. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image."
+  },
+  {
+    "file": "thing-bowl.webp",
+    "source": "thing-bowl-gemini-nano-banana-2.1-005042-2",
+    "model": "google/gemini-nano-banana-2.1",
+    "date": "2026-12-24T05:50:42+00:00",
+    "cost_usd": 0.040911,
+    "prompt": "A round ceramic cat food bowl, cream with a purple rim, heaped high with small golden fish-shaped cat treats, a couple of treats spilled beside it. Seen from slightly above. A feast for a kitten. No writing, no name, no paw print on the bowl. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image."
+  },
+  {
+    "file": "thing-jar.webp",
+    "source": "thing-jar-gemini-nano-banana-2.1-005107-2",
+    "model": "google/gemini-nano-banana-2.1",
+    "date": "2026-12-24T05:51:07+00:00",
+    "cost_usd": 0.038868,
+    "prompt": "A plain round glass cookie jar with a simple rounded glass lid with a knob on top, half full of small golden fish-shaped cat treats, seen straight on from the front. The jar is clear glass with a soft highlight. No label, no ribbon, no writing, nothing on the jar. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image."
+  }
+]

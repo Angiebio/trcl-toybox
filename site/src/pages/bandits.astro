@@ -1,0 +1,294 @@
+---
+// bandits.astro · Toy 11.1, "Which Treat Jar?": four treat jars, explore or exploit, one kitten and 200.
+// v0.2 · 24DEC2026 · Flame Johnson (rl builder; fact desk: research/toy-11-facts.md)
+//   v0.2 (GPT's and Gemini's reviews, reviews/bandits-v1/): the goal is treats, not a jar; missed
+//   treats are expected and hidden until the lids lift; UCB1 scores printed; no winning bands below.
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the new rl widget (src/widgets/rl/).
+// toy.js wires the bench; this file lays it out. Every number the copy states (the story kitten's
+// stuck run, the 200-kitten averages, the challenge's working dial settings, the late-summer costs)
+// is computed here at build time from the same files the bench runs, and the page refuses to build
+// if one of them stops being true. Greedy's and UCB1's many-kitten curves don't depend on the dial,
+// so they're computed once here and handed to the bench in #kitten-data.
+//
+// Philosophical: the explore-or-exploit puzzle is one everybody already lives (the usual restaurant
+// or a new one?), and one that medicine met first: the first paper on it was about patients. So the
+// page keeps it human, and keeps the honest answer in view: no rule wins every summer.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import Jars from "../widgets/rl/Jars.astro";
+import PlayBar from "../widgets/rl/PlayBar.astro";
+import "../styles/widgets/rl.css";
+import { STEPS } from "../toys/bandits/steps.js";
+import { BEST, CHALLENGE_KITTEN, EPS, GOALS, JARS, KITTENS, RATES, SHORT_RUN, STORY, SUMMERS, favorite } from "../toys/bandits/world.js";
+import { kittens } from "../toys/bandits/kittens.js";
+import { run } from "../widgets/rl/bandit.js";
+import { EMBLEMS } from "../widgets/rl/emblems.js";
+import code from "../widgets/rl/bandit.js?raw";
+
+const n = (v: number) => v.toLocaleString("en-US");
+const one = (v: number) => v.toFixed(1);
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+// the many-kitten runs that don't depend on the dial (greedy, UCB1), for both summers
+const BUILT = Object.fromEntries((["short", "long"] as const).map((s) => [s, {
+  greedy: kittens("greedy", SUMMERS[s]), ucb: kittens("ucb", SUMMERS[s]),
+}]));
+// the dial settings that clear each summer's line (the challenge), at every stop of the dial
+const stops: number[] = [];
+for (let e = EPS.min; e <= EPS.max + 1e-9; e += EPS.step) stops.push(Math.round(e * 100) / 100);
+const means = Object.fromEntries((["short", "long"] as const).map((s) => [s, stops.map((e) => kittens("epsilon", SUMMERS[s], e, { points: 1 }).mean)]));
+const clears = (s: "short" | "long") => stops.filter((_, i) => means[s][i] < GOALS[s]);
+const okShort = clears("short"), okLong = clears("long");
+const tourEps = { short: kittens("epsilon", SUMMERS.short, EPS.tour), long: kittens("epsilon", SUMMERS.long, EPS.tour) };
+const story = { greedy: run(RATES, "greedy", SHORT_RUN, STORY, 0), curious: run(RATES, "epsilon", SHORT_RUN, STORY, EPS.tour) };
+const challengeKit = run(RATES, "greedy", SHORT_RUN, CHALLENGE_KITTEN, 0);
+const contiguous = (xs: number[]) => xs.every((x, i) => i === 0 || Math.abs(x - xs[i - 1] - EPS.step) < 1e-9);
+const claims = {
+  story: favorite(story.greedy.beliefs) !== BEST && story.greedy.beliefs.tries[BEST] === 1 && story.greedy.beliefs.treats[BEST] === 0,
+  curious: favorite(story.curious.beliefs) === BEST,
+  challengeKitten: favorite(challengeKit.beliefs) === BEST,
+  bands: okShort.length > 0 && okLong.length > 0 && contiguous(okShort) && contiguous(okLong) && !okShort.includes(0) && !okLong.includes(0) && !okShort.includes(EPS.tour) && !okLong.includes(EPS.tour),
+  longSmaller: okLong[okLong.length - 1] < okShort[okShort.length - 1] && okLong[0] < okShort[0],
+  ucbNoWin: BUILT.short.ucb.mean > Math.min(...means.short) && BUILT.long.ucb.mean > Math.min(...means.long) && BUILT.short.ucb.mean >= GOALS.short && BUILT.long.ucb.mean >= GOALS.long,
+  ucbCheapLate: BUILT.long.ucb.lastStretch < tourEps.long.lastStretch && BUILT.long.ucb.lastStretch < BUILT.long.greedy.lastStretch,
+  ucbAllBest: BUILT.short.ucb.bestShare > 0.95,
+  greedyEqualsZero: means.short[0] === BUILT.short.greedy.mean && means.long[0] === BUILT.long.greedy.mean,
+};
+const broken = Object.entries(claims).filter(([, ok]) => !ok).map(([k]) => k);
+if (broken.length) throw new Error(`WIRING FAILURE: the page's claims no longer hold: ${broken.join(", ")}`);
+const gS = BUILT.short.greedy, uS = BUILT.short.ucb, gL = BUILT.long.greedy, uL = BUILT.long.ucb;
+const codeLines = code.trimEnd().split("\n").length;
+const moon = JARS[BEST];
+---
+<ToyShell slug="bandits"
+  together="Playing together? One of you taps 20 dips. Then, on the count of three, both point at the jar you think is best, and lift the lids. Whose jar has the higher chance?"
+  goal="help Siggy get as many treats as she can from four look-alike jars, when only dipping in can show which jar is best. Press Start, then tap a jar."
+  lead="It's the puzzle of the usual restaurant or a new one: keep going back to what's worked, or try something that might be better? Machine learners call it a multi-armed bandit, and it's the simplest piece of reinforcement learning, where a learner improves by trying things and counting rewards. You'll watch three ways of choosing, on one kitten and on two hundred."
+  description="A free toy about the explore-or-exploit puzzle (the multi-armed bandit): help Siggy the lab kitten find the best treat jar, and compare greedy, curious (ε-greedy) and benefit-of-the-doubt (UCB1) choosing over one kitten and 200, with missed treats (regret) stated plainly.">
+  <div slot="goal" class="goal-card label rl-goal" aria-label="The goal: four treat jars that look alike apart from their labels, fish, star, moon and heart. Get as many treats as you can; only dipping in shows which jar gives treats most often.">
+    <div class="goal-group"><b>FOUR JARS, ONLY THE LABELS DIFFER</b>
+      <div class="goal-pics">{JARS.map((j) => (
+        <figure style={`--tag:${j.color}`}><span class="rl-goaljar"><img src="/art/thing-jar.webp" width="240" height="240" alt="" /><svg class="rl-tag" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.2" /><path d={EMBLEMS[j.key]} /></svg></span><figcaption>{j.short.toLowerCase()}</figcaption></figure>
+      ))}</div>
+    </div>
+    <div class="goal-group"><b>WHICH GIVES THE MOST?</b>
+      <p class="rl-goal-how"><img src="/art/thing-treat.webp" width="240" height="240" alt="" /> Each jar gives a treat some of the time. Only dipping in tells you how often, and every dip counts.</p>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig rl-stage">
+          <div class="rl-status">
+            <img id="face" src="/art/siggy-face-happy.webp" width="240" height="240" alt="" />
+            <p id="status" aria-live="off">Tap a jar to give me a dip.<small>{SHORT_RUN} dips left for this kitten.</small></p>
+          </div>
+          <dl class="rl-tally">
+            <div><dt>Dips</dt><dd id="t-dips">0 of {SHORT_RUN}</dd></div>
+            <div><dt>Treats</dt><dd id="t-treats">0</dd></div>
+            <div><dt>Missed treats</dt><dd id="t-missed">0.0</dd></div>
+          </dl>
+          <Jars jars={JARS} />
+          <PlayBar label="Siggy's dips">
+            <button class="link-btn" type="button" id="replay">Replay</button>
+            <button class="link-btn" type="button" id="next-kitten">Next kitten</button>
+          </PlayBar>
+          <p class="rl-meta">Kitten no. <b id="kitten-no">7</b> · each kitten gets {SHORT_RUN} dips · bars: her guess · <span class="rl-key-doubt">stripes: her bonus</span> · green line: the real chance</p>
+          <div class="rl-tracker" data-group="cases">
+            <span class="k">Find</span>
+            {["stuck", "short", "long"].map((k, i) => <span class="rl-badge" data-case-key={k} data-found="false" role="img" aria-label="not yet"><i aria-hidden="true"></i>{i + 1}</span>)}
+            <b id="case-count">0 of 3</b>
+          </div>
+          <figcaption><b>Fig. 1.</b> Four jars and one kitten. Under each jar, the purple bar is Siggy's guess: the share of her dips into it that gave a treat. Missed treats, worked out from the hidden chances (so they show once the lids are lifted), add up what each dip into a worse jar costs on average. Siggy herself never sees them.</figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="lids">
+            <legend>The lids <span>· the hidden chances</span></legend>
+            <label class="rl-check"><input type="checkbox" id="lids" /> Lift the lids (show each jar's real chance)</label>
+          </fieldset>
+          <fieldset class="group" data-group="rule">
+            <legend>How Siggy chooses <span>· the strategy, or policy</span></legend>
+            <div class="acts">
+              {[["you", "You pick"], ["greedy", "Greedy"], ["epsilon", "Curious"], ["ucb", "Benefit of the doubt"]].map(([v, t]) => (
+                <label><input type="radio" name="rule" value={v} /><span>{t}</span></label>
+              ))}
+            </div>
+            <p class="rule">Greedy: always the best average so far. Curious: the same, but now and then a jar picked at random from all four. Benefit of the doubt: the highest score, the average plus a bonus for jars tried less (UCB1). Each tastes every jar once first. Changing the rule replays this kitten from the start, with the same luck.</p>
+          </fieldset>
+          <fieldset class="group" data-group="eps">
+            <legend>Curiosity <span>· how often she picks a random jar (exploration rate, ε)</span></legend>
+            <div class="row" id="eps-row">
+              <label for="eps">Curiosity</label>
+              <input id="eps" type="range" min={EPS.min} max={EPS.max} step={EPS.step} value={EPS.tour} />
+              <output id="eps-out" for="eps">{EPS.tour.toFixed(2)}</output>
+            </div>
+            <p class="ends" aria-hidden="true"><span>never (greedy)</span><span>about 1 in 3</span></p>
+            <p class="rule">Used by the curious rule (choose Curious above). At 0.25, about one dip in four goes to a jar picked at random from all four, which is sometimes the one she'd have picked anyway.</p>
+          </fieldset>
+          <figure class="group fig rl-fig" data-group="kittens">
+            <div class="rl-runbar">
+              <div class="acts" role="radiogroup" aria-label="How many dips each kitten gets">
+                <label><input type="radio" name="summer" value="short" checked /><span>{n(SUMMERS.short)} dips</span></label>
+                <label><input type="radio" name="summer" value="long" /><span>{n(SUMMERS.long)} dips</span></label>
+              </div>
+              <button class="btn orange" type="button" id="run-kittens">Run {n(KITTENS)} kittens</button>
+            </div>
+            <p class="rl-progress" id="kitten-progress" aria-live="polite">Not run yet.</p>
+            <svg id="kitten-chart" role="img" aria-label="The chart is empty until you run the kittens."></svg>
+            <table class="rl-table" id="kitten-table" hidden>
+              <thead><tr><th scope="col">Rule</th><th scope="col">Missed treats (average)</th><th scope="col">Favorite is the best jar</th><th scope="col">Last stretch: missed per 1,000 dips</th></tr></thead>
+              <tbody id="kitten-rows"></tbody>
+            </table>
+            <figcaption><b>Fig. 2.</b> {n(KITTENS)} kittens (kittens no. 1 to {KITTENS}), each with the same four jars and her own luck, for a summer of {n(SUMMERS.short)} or {n(SUMMERS.long)} dips. The lines are the average missed treats so far: each dip into a worse jar adds the gap between its chance and the best jar's. Her favorite is the jar she dipped into most. The last stretch counts missed treats over the summer's final tenth, as a rate per 1,000 dips: what each rule still pays once it has had time to learn.</figcaption>
+          </figure>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <script type="application/json" id="kitten-data" set:html={JSON.stringify(BUILT)}></script>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Three things <em>to find.</em></h2>
+        <p class="lead">Take Siggy's tour first; it's practice. From its last step on, and in free play, each one you find gets a tick that stays.</p>
+        <div class="challenge" role="list">
+          <div class="trow rl-row-case" role="listitem" data-case-row="stuck">
+            <span class="rl-casen" aria-hidden="true">1</span>
+            <div><p class="name">Greedy gets stuck</p><p class="clues">Find a kitten whose greedy run ends with a worse jar as her favorite after {SHORT_RUN} dips. (Kitten no. {CHALLENGE_KITTEN} doesn't; use Next kitten.)</p></div>
+            <p class="verdict"><small></small></p><p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow rl-row-case" role="listitem" data-case-row="short">
+            <span class="rl-casen" aria-hidden="true">2</span>
+            <div><p class="name">A short summer</p><p class="clues">Choose Curious, move the dial, pick {n(SUMMERS.short)} dips and press Run {n(KITTENS)} kittens: can you get their average missed treats below {GOALS.short}?</p></div>
+            <p class="verdict"><small></small></p><p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow rl-row-case" role="listitem" data-case-row="long">
+            <span class="rl-casen" aria-hidden="true">3</span>
+            <div><p class="name">A long summer</p><p class="clues">The same with {n(SUMMERS.long)} dips: below {GOALS.long}.</p></div>
+            <p class="verdict"><small></small></p><p class="check" data-check aria-label="not yet">·</p>
+          </div>
+        </div>
+        <p class="status" id="case-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Go back to tour step 4 (kitten no. {STORY}), choose “You pick” (the same kitten, the same luck) and play 100 dips yourself. Did you get more treats than greedy Siggy ({story.greedy.treats}) or curious Siggy ({story.curious.treats})? How did you decide when to stop exploring?</li>
+          <li>Is there one curiosity setting that clears both summers? Why does the long summer want less curiosity?</li>
+          <li>Set the dial all the way up, to 0.30. What happens to missed treats over the long summer, and why doesn't more curiosity help?</li>
+          <li>Run greedy on ten kittens in a row. After 100 dips, how often is a worse jar her favorite? (Fig. 2's kittens get 1,000 or 10,000 dips, so expect a different count.)</li>
+          <li>Watch the benefit of the doubt on one kitten. Which jar has the highest score after 100 dips? Which has the biggest bonus, and why?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You met the explore-or-exploit <em>puzzle.</em></h2>
+        <p style="margin-top:14px">Every dip was a choice between using what Siggy knew (exploiting) and finding out more (exploring). Greedy Siggy never explored after her first taste, so one unlucky empty dip could hide the best jar forever: across {n(KITTENS)} kittens with {n(SUMMERS.short)} dips each, {Math.round((1 - gS.bestShare) * KITTENS)} of them ({pct(1 - gS.bestShare)}) ended up favoring a worse jar.</p>
+        <p>Curious Siggy escaped by sometimes picking at random, but a fixed curiosity never stops costing: she keeps checking jars she already knows are worse. That's why the right setting depended on the summer: the long summer wanted less curiosity than the short one. The benefit of the doubt (UCB1) explored where she knew least, and explored less as she grew sure. It didn't win either summer on missed treats here, but it needed no dial, {pct(uS.bestShare)} of its kittens ended up favoring the best jar, and by the end of the long summer each 1,000 dips cost it only {one(uL.lastStretch)} missed treats, against {one(tourEps.long.lastStretch)} for curiosity at {EPS.tour.toFixed(2)}.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a treat jar</td><td>an arm (a slot machine's lever), an action</td></tr>
+            <tr><td>a treat</td><td>a reward (here 1 or 0)</td></tr>
+            <tr><td>her guess for a jar</td><td>the estimated value of an action (a sample average)</td></tr>
+            <tr><td>using the best-looking jar · checking a jar at random</td><td>exploiting · exploring</td></tr>
+            <tr><td>greedy (after tasting each jar once)</td><td>the greedy policy</td></tr>
+            <tr><td>curious, with its dial</td><td>ε-greedy, with exploration rate ε</td></tr>
+            <tr><td>the benefit of the doubt</td><td>an upper confidence bound (UCB1)</td></tr>
+            <tr><td>missed treats</td><td>regret</td></tr>
+            <tr><td>a kitten</td><td>one run (one random seed)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the formulas and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the formulas, the history or the fine print.</p>
+        <details class="deep">
+          <summary>The formulas</summary>
+          <p>Siggy's guess for jar j after n<sub>j</sub> dips is its average: treats from j ÷ n<sub>j</sub>. Greedy picks the jar with the biggest average. Curious (ε-greedy) does the same, except that with probability ε it picks a jar uniformly at random. UCB1 picks the jar with the biggest</p>
+          <p class="math">average<sub>j</sub> + √(2 ln n ÷ n<sub>j</sub>)</p>
+          <p>where n is her total dips so far. That's the rule as Peter Auer, Nicolò Cesa-Bianchi and Paul Fischer published it in 2002 (their Figure 1): play each machine once, then always the one with the biggest sum. Their analysis assumes every reward lies between 0 and 1, as a treat (1) or an empty dip (0) does.</p>
+          <p>Missed treats are what textbooks call regret. After n dips this bench adds up n × (best chance) − Σ (chance of each jar she picked): the treats she can expect to have lost by not always using the best jar (strictly, the version called pseudo-regret, which uses the chances rather than the treats that happened to fall). It's measured against the best jar's average, not against the luckiest possible dips: a dip into the heart jar adds 0.15 even when it gives a treat. Siggy can't see this number while she learns; it needs the hidden chances.</p>
+        </details>
+        <details class="deep">
+          <summary>Which rule is best? It depends</summary>
+          <p>Honestly, no rule wins every time. Auer and colleagues proved that UCB1's regret grows no faster than the logarithm of the number of dips, at every point in time, not just in the long run. They also showed that a fixed ε makes regret grow in a straight line, and that letting ε shrink over time can fix that. In their own experiments a well-tuned shrinking-ε rule “performs almost always best”, while untuned its performance “degrades rapidly”. This bench's dial doesn't shrink during a summer, but the lesson is related: a setting tuned for one summer beat UCB1 there, and the best setting for a short summer was not the best for a long one.</p>
+          <p>In the standard textbook, Richard Sutton and Andrew Barto test greedy and ε-greedy on 2,000 made-up 10-armed problems. Greedy “often got stuck performing suboptimal actions”; it found the best action in only about a third of the problems (Sutton and Barto, 2nd ed., pp. 29–30). On their test problems UCB generally did better than ε-greedy, though they note it's hard to use beyond bandits.</p>
+          <p>Is there a limit to how well any rule can do? Tze Leung Lai and Herbert Robbins (1985) showed that a rule which does reasonably well on every possible set of jars must, in the long run, give up an amount that keeps growing at least like the logarithm of the number of dips; how fast depends on how hard the jars are to tell apart. (A rule that always picks the fish jar has no regret when the fish jar happens to be best; the limit is for rules that must work whatever the jars are.)</p>
+        </details>
+        <details class="deep">
+          <summary>How this toy's numbers are made</summary>
+          <p>The jars' chances are {JARS.map((j, i) => `${j.short.toLowerCase()} ${pct(RATES[i])}`).join(", ")}. Each kitten is a random seed. Every jar has its own stream of luck, so a kitten's fifth dip into the moon jar turns out the same whichever rule got her there, and every rule is compared on the same luck. Siggy has her own coin, separate from the jars' luck, for breaking ties and for exploring. With the dial at 0 the curious rule never makes a random check, so it chooses exactly as greedy does, ties included. A random check picks from all four jars, so at 0.25 about 3 dips in 16 go to a jar other than the one she'd otherwise pick.</p>
+          <p>The {n(KITTENS)}-kitten averages use kittens no. 1 to {KITTENS}, the same ones every time, so the numbers on this page don't change when you reload it. Over {n(SUMMERS.short)} dips: greedy {one(gS.mean)} missed treats, curiosity at {EPS.tour.toFixed(2)} {one(tourEps.short.mean)}, UCB1 {one(uS.mean)}. Over {n(SUMMERS.long)}: greedy {one(gL.mean)}, curiosity at {EPS.tour.toFixed(2)} {one(tourEps.long.mean)}, UCB1 {one(uL.mean)}. With other jars, other numbers: rules that win here can lose elsewhere.</p>
+        </details>
+        <details class="deep">
+          <summary>Why “bandit”?</summary>
+          <p>A slot machine used to be called a one-armed bandit, for its lever and because it takes your money. In the 1950s Robert Bush and Frederick Mosteller studied how people learn with a machine they called a “two-armed bandit”, with two choices to make, and the name stuck: Sutton and Barto's k-armed bandit is a slot machine with k levers (Lattimore and Szepesvári's <i>Bandit Algorithms</i>, Chapter 1, tells the story).</p>
+        </details>
+        <details class="deep">
+          <summary>Where this goes in deep learning</summary>
+          <p>In this bandit every dip faces the same four jars with the same chances. Other bandits give a clue before each choice (contextual bandits). Full reinforcement learning adds situations that the learner's own moves change, so today's move decides where she can go next, with rewards that may come much later. Toy 11.2, Siggy's Maze, adds both. Deep reinforcement learning then uses a neural network to estimate values for situations too many to list. Aggarwal's §11.2, “Stateless Algorithms: Multi-Armed Bandits”, starts his chapter here for the same reason. Bandit ideas come back in §11.7, Monte Carlo tree search, the planning method behind AlphaGo.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. §11.2, p. 391. The histories below are this toy's own sources, not the book's.</li>
+            <li>Peter Auer, Nicolò Cesa-Bianchi and Paul Fischer, “Finite-time analysis of the multiarmed bandit problem,” <i>Machine Learning</i> 47 (2002): 235–256, <a href="https://doi.org/10.1023/A:1013689704352">doi:10.1023/A:1013689704352</a>. UCB1, and why a fixed ε grows regret in a straight line.</li>
+            <li>Richard S. Sutton and Andrew G. Barto, <i>Reinforcement Learning: An Introduction</i>, 2nd ed. (MIT Press, 2018), <a href="http://incompleteideas.net/book/RLbook2020.pdf">free online</a>. Chapter 2.</li>
+            <li>William R. Thompson, “On the likelihood that one unknown probability exceeds another in view of the evidence of two samples,” <i>Biometrika</i> 25 (1933): 285–294, <a href="https://doi.org/10.1093/biomet/25.3-4.285">doi:10.1093/biomet/25.3-4.285</a>. Splitting patients between two treatments while learning which is better (see the history drawer).</li>
+            <li>Herbert Robbins, “Some aspects of the sequential design of experiments,” <i>Bulletin of the American Mathematical Society</i> 58 (1952): 527–535, <a href="https://doi.org/10.1090/S0002-9904-1952-09620-8">doi:10.1090/S0002-9904-1952-09620-8</a>. The problem restated for statistics.</li>
+            <li>Robert R. Bush and Frederick Mosteller, “A stochastic model with applications to learning,” <i>Annals of Mathematical Statistics</i> 24 (1953): 559–585, <a href="https://doi.org/10.1214/aoms/1177728914">doi:10.1214/aoms/1177728914</a>. The “two-armed bandit” experiments.</li>
+            <li>T. L. Lai and Herbert Robbins, “Asymptotically efficient adaptive allocation rules,” <i>Advances in Applied Mathematics</i> 6 (1985): 4–22, <a href="https://doi.org/10.1016/0196-8858(85)90002-8">doi:10.1016/0196-8858(85)90002-8</a>.</li>
+            <li>Tor Lattimore and Csaba Szepesvári, <i>Bandit Algorithms</i> (Cambridge, 2020), <a href="https://tor-lattimore.com/downloads/book/book.pdf">free online</a>. Chapter 1 and §4.9 for the history.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The jars and the rules, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: plain JavaScript you can read top to bottom. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="bandit.js, the code the toy runs"><code>{code}</code></pre>
+            <figcaption><b>Fig. 3.</b> <code>bandit.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1933</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The first treat-jar puzzle was about patients.</h2>
+          <p style="margin-top:8px">In 1933 William R. Thompson, of Yale's pathology department, asked a question doctors still face: with two treatments and no certainty which is better, how should you split the next patients between them? Rather than decide once and for all, he suggested giving each treatment to a share of patients that grows as the evidence for it grows. The payoff, he wrote, would be “a considerable saving of individuals otherwise sacrificed to the inferior treatment.”</p>
+          <p>Nearly twenty years later the statistician Herbert Robbins restated the problem in 1952 and made it a standard puzzle in statistics. The name came from psychology labs of the 1950s, where people learned on a machine called a “two-armed bandit”. A popular way of choosing today, Thompson sampling, is named after that 1933 paper.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/bandits/toy.js";
+</script>

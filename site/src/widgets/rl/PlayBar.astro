@@ -1,0 +1,16 @@
+---
+// widgets/rl/PlayBar.astro · the rl widget's clock buttons: Step, Play, Fast-forward, plus any
+// toy-specific buttons in the slot (Replay, Next kitten, New Siggy).
+// v0.1 · 24DEC2026 · Flame Johnson (rl builder)
+// Practical: clock.js's wireBar() finds the three buttons by data attribute; `fast` is the
+// fast-forward button's words and `short` its phone label (the clock swaps in "Pause" while it
+// runs, then puts them back).
+interface Props { fast?: string; short?: string; label?: string }
+const { fast = "Fast-forward", short = "Fast", label = "Play controls" } = Astro.props;
+---
+<div class="rl-play" role="group" aria-label={label} data-group="play">
+  <button class="btn" type="button" data-rl-step>Step</button>
+  <button class="btn orange" type="button" data-rl-play aria-pressed="false">Play</button>
+  <button class="btn ghosty" type="button" data-rl-fast aria-pressed="false"><span class="rl-long">{fast}</span><span class="rl-short" aria-hidden="true">{short}</span></button>
+  <slot />
+</div>
