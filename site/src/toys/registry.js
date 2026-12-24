@@ -13,7 +13,7 @@
 
 export const CHAPTERS = [
   { n: 1, title: "An Introduction to Neural Networks", plain: "One neuron, then a few" },
-  { n: 2, title: "The Backpropagation Algorithm", plain: "How a network finds who to blame" },
+  { n: 2, title: "The Backpropagation Algorithm", plain: "How a network finds which way to change" },
   { n: 3, title: "Machine Learning with Shallow Neural Networks", plain: "Lines, classes, squeezes and words" },
   { n: 4, title: "Deep Learning: Principles and Training Algorithms", plain: "Why deep is hard, and the fixes" },
   { n: 5, title: "Teaching Deep Learners to Generalize", plain: "Learning the lesson, not the answers" },
@@ -47,7 +47,7 @@ export const TOYS = [
   { n: "1.6", chapter: 1, slug: "loss", status: "live", widget: "curves", minutes: 8, book: "§1.3.3",
     title: "The Ouch Meter", em: "Ouch Meter",
     blurb: "How wrong was she? Squared, hinge and log loss each say 'ouch' differently." },
-  { n: "1.7", chapter: 1, slug: "layers", status: "planned", widget: "net", book: "§1.4",
+  { n: "1.7", chapter: 1, slug: "layers", status: "live", widget: "net", minutes: 12, book: "§1.4",
     title: "Layers of Whiskers", em: "of Whiskers",
     blurb: "Stack neurons into layers and watch clues flow forward through a small network." },
   { n: "1.8", chapter: 1, slug: "xor", status: "live", widget: "plane", minutes: 12, book: "§1.5",
@@ -58,12 +58,12 @@ export const TOYS = [
     blurb: "Draw a number and watch a tiny network read it: see the 64 numbers it looks at, and why strangers' handwriting is the honest test." },
 
   // ---- Chapter 2 ----
-  { n: "2.1", chapter: 2, slug: "blame", status: "planned", widget: "graph", book: "§2.2–2.3",
+  { n: "2.1", chapter: 2, slug: "blame", status: "live", widget: "graph", minutes: 12, book: "§2.2–2.3",
     title: "Pass the Blame", em: "the Blame",
-    blurb: "A relay of tiny calculations: nudge one, see who feels it, and meet the chain rule." },
-  { n: "2.2", chapter: 2, slug: "backprop", status: "planned", widget: "net", book: "§2.4",
+    blurb: "A relay of tiny calculations: nudge one, see how far the ouch moves, and meet the chain rule." },
+  { n: "2.2", chapter: 2, slug: "backprop", status: "live", widget: "net", minutes: 15, book: "§2.4",
     title: "Backprop by Hand", em: "by Hand",
-    blurb: "Walk a mistake backward through a small network, one weight at a time." },
+    blurb: "Work out, by hand, how much each weight would move the ouch, layer by layer back through a small network, then take a step." },
   { n: "2.3", chapter: 2, slug: "downhill", status: "live", widget: "landscape", minutes: 10, book: "§2.6",
     title: "Downhill in the Fog", em: "in the Fog",
     blurb: "Gradient descent: feel the slope under your paws and step downhill. How strongly should she follow it?" },
