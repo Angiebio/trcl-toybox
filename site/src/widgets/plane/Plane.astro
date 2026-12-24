@@ -1,6 +1,8 @@
 ---
 // Plane.astro · the plane widget's markup: a map of two features, its training bar and its caption.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2: three kinds (a green triangle for kind 2), unlabeled maps (no kinds, no mistakes, for the
+//   autoencoder), a "legend" slot for a toy's own marks. Two-kind maps render exactly as in v0.1.
 //
 // Practical: draws the parts that never move (graph paper, axes, the words at the ends of each
 // axis) and the starting points, so the page reads before any script runs. plane.js takes over
@@ -10,17 +12,19 @@
 // the learner's machine; both kinds of mark have to look like they belong on the page.
 import { BOX } from "./geometry.js";
 
-interface Pt { x: number[]; c: number; key?: string; name?: string }
+interface Pt { x: number[]; c?: number; key?: string; name?: string }
 interface Props {
   x: { label: string; low: string; high: string };
   y: { label: string; low: string; high: string };
   points: Pt[];
   fig: number;
   caption: string;
-  names: [string, string]; // [class 0, class 1], e.g. ["not a toy", "a toy"]
+  names: string[];         // [class 0, class 1, (class 2)], e.g. ["not a toy", "a toy"]; one name for an unlabeled map
   hand?: boolean;          // show the hand-line buttons (flip, bring back)
+  unlabeled?: boolean;     // points have no kinds (drawn neutral; no "mistake" in the key)
 }
-const { x, y, points, fig, caption, names, hand = false } = Astro.props;
+const { x, y, points, fig, caption, names, hand = false, unlabeled = false } = Astro.props;
+const tri = (cx: number, cy: number) => `${cx},${cy - 11} ${cx + 10},${cy + 7.5} ${cx - 10},${cy + 7.5}`;
 const X = (v: number) => BOX.left + v * BOX.size;
 const Y = (v: number) => BOX.top + (1 - v) * BOX.size;
 const grid = Array.from({ length: 11 }, (_, i) => i / 10);
@@ -52,8 +56,12 @@ const grid = Array.from({ length: 11 }, (_, i) => i / 10);
       <g data-layer="boundary"></g>
       <g data-layer="knobs"></g>
       <g data-layer="points">
-        {points.map((p) => p.c === 1
+        {points.map((p) => unlabeled
+          ? <circle class="pt neu" cx={X(p.x[0])} cy={Y(p.x[1])} r="8" />
+          : p.c === 1
           ? <circle class="pt pos" cx={X(p.x[0])} cy={Y(p.x[1])} r="9" />
+          : p.c === 2
+          ? <polygon class="pt k2" points={tri(X(p.x[0]), Y(p.x[1]))} />
           : <rect class="pt neg" x={X(p.x[0]) - 8} y={Y(p.x[1]) - 8} width="16" height="16" />)}
       </g>
       <g data-layer="marker"></g>
@@ -82,8 +90,12 @@ const grid = Array.from({ length: 11 }, (_, i) => i / 10);
   <slot />
   <figcaption>
     <b>Fig. {fig}.</b> {caption}
-    <span class="pl-legend"><span class="sw pos" aria-hidden="true"></span>{names[1]} <span class="sw neg" aria-hidden="true"></span>{names[0]} <span class="sw wrong" aria-hidden="true"></span>a mistake (wrong side, or right on the line)</span>
+    <span class="pl-legend">{unlabeled
+      ? <><span class="sw neu" aria-hidden="true"></span>{names[0]}</>
+      : names.length > 2
+      ? <>{names.map((nm, k) => <><span class={`sw ${k === 1 ? "pos" : k === 2 ? "k2" : "neg"}`} aria-hidden="true"></span>{nm} </>)}<span class="sw wrong" aria-hidden="true"></span>a mistake</>
+      : <><span class="sw pos" aria-hidden="true"></span>{names[1]} <span class="sw neg" aria-hidden="true"></span>{names[0]} <span class="sw wrong" aria-hidden="true"></span>a mistake (wrong side, or right on the line)</>}<slot name="legend" /></span>
   </figcaption>
-  <p class="sr" id="plane-keys">Keyboard: arrow keys move a cursor (hold Shift for small moves); Enter adds a point there, or removes one when the eraser is on; Delete removes the nearest point.{hand && " When the line shows round knobs, comma and period turn it, and minus and equals slide it (unless it's stuck at the corner)."}</p>
+  <p class="sr" id="plane-keys">Keyboard: arrow keys move a cursor (hold Shift for small moves); Enter adds a point there, or removes one when the eraser is on; Delete removes the nearest point; G picks up the point nearest the cursor, the arrow keys carry it, and G or Enter puts it down.{hand && " When the line shows round knobs, comma and period turn it, and minus and equals slide it (unless it's stuck at the corner)."}</p>
   <p class="sr" id="plane-summary" aria-live="polite"></p>
 </figure>
