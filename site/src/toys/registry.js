@@ -98,9 +98,9 @@ export const TOYS = [
     blurb: "Train word2vec on Siggy's tiny diary and watch words that keep the same company end up pointing the same way." },
 
   // ---- Chapter 4 ----
-  { n: "4.1", chapter: 4, slug: "depth", status: "planned", widget: "pixels", book: "§4.2",
+  { n: "4.1", chapter: 4, slug: "depth", status: "live", widget: "curves", minutes: 12, book: "§4.2",
     title: "Why Go Deep?", em: "Go Deep?",
-    blurb: "Edges make shapes, shapes make whiskers: features built on features." },
+    blurb: "Each layer of two neurons folds a line in half and doubles its zigzag; one wide layer pays a neuron for every straight piece. Then jiggle the weights and watch the pattern fall apart." },
   { n: "4.2", chapter: 4, slug: "fading", status: "live", widget: "graph", minutes: 12, book: "§4.3.2",
     title: "The Fading Signal", em: "Fading Signal",
     blurb: "Pass a learning signal back through many layers and watch it fade away, or explode." },
@@ -228,9 +228,9 @@ export const TOYS = [
   { n: "12.3", chapter: 12, slug: "temperature", status: "live", widget: "bars", minutes: 10, book: "§12.2.6",
     title: "Next Word, Please", em: "Please",
     blurb: "How a language model picks its next word, and what the temperature dial really does." },
-  { n: "12.4", chapter: 12, slug: "adversarial", status: "planned", widget: "pixels", book: "§12.4",
+  { n: "12.4", chapter: 12, slug: "adversarial", status: "live", widget: "pixels", minutes: 12, book: "§12.4",
     title: "Fool the Reader", em: "the Reader",
-    blurb: "A few careful pixel changes and the digit reader is sure of the wrong answer." },
+    blurb: "A few careful square changes and the digit reader is sure of the wrong answer. Hunt for the fewest by hand, then let one calculation push every square at once." },
   { n: "12.5", chapter: 12, slug: "gan", status: "live", widget: "gan", minutes: 12, book: "§12.5",
     title: "Forger and Detective", em: "and Detective",
     blurb: "A generative adversarial network: a forger learns to fake Siggy's naps from a detective's scores alone. Sometimes it learns both kinds; often it fakes one kind and hops." },

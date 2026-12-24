@@ -67,6 +67,7 @@ const testRight = (100 * facts.test.right / facts.test.digits).toFixed(1);
 <ToyShell slug="adversarial"
   goal={GOAL}
   lead={LEAD}
+  bookWords="adversarial examples · the fast gradient sign method (FGSM)"
   together="Playing together? One of you taps squares; the other says, honestly, which digit they see. Did you fool the reader, or just change the digit?"
   description="A free toy about adversarial examples: change as few squares of a handwritten digit as you can until a small neural network misreads it, then watch the fast gradient sign method push every square at once.">
   <div slot="goal" class="goal-card label" aria-label={`The goal, pictured: a handwritten 6 that the reader reads as 6. With one square inked, it reads 8, with a share of ${pct(g6v1.top)}. Now make it sure.`}>

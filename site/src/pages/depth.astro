@@ -69,6 +69,7 @@ const codeLines = foldSrc.trimEnd().split("\n").length;
 <ToyShell slug="depth"
   goal={GOAL}
   lead={LEAD}
+  bookWords="why depth helps · Telgarsky's sawtooth (2016) · ReLU · linear regions"
   together="Playing together? One of you folds a real strip of paper in half while the other presses Fold. Open the paper and count the creases against the strip on screen."
   description="A free toy about why neural networks go deep: fold a line into a zigzag with layers of two neurons, try to copy it with one wide layer, read the bill, then jiggle the weights.">
   <div slot="goal" class="goal-card label" aria-label={`The goal, pictured: the same 4-tooth zigzag made two ways. Stacked in 3 layers it costs ${d3.neurons} neurons; one wide layer needs ${wideNeeds(3)}.`}>

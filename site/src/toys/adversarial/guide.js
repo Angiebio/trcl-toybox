@@ -11,7 +11,7 @@ import { EXAMPLES, GOODFELLOW_EPS, MAX_EPS, firstFool } from "./world.js";
 import { fewest, triedBelow } from "./search.js";
 
 export const GOAL = "change as few squares of a handwritten digit as you can until the digit reader from Toy 1.9 reads it wrong, then make it sure of the wrong answer (a share of 90% or more).";
-export const LEAD = "A digit changed slightly and carefully so a network misreads it, while a person still sees the original, is called an adversarial example. You'll hunt for them by hand, a square at a time, then watch the gradient find one in a single step. Press Start, then tap a square.";
+export const LEAD = "Change a digit slightly and carefully, and a network can misread it while a person still sees the original. You'll hunt for those changes by hand, a square at a time, then watch one quick calculation push every square at once. Press Start, then tap a square.";
 export const BLURB = "A few careful square changes and the digit reader is sure of the wrong answer. Hunt for the fewest by hand, then let the gradient push every square at once.";
 
 /** The records for all twenty digits (about three seconds of searching, done once per build). */
