@@ -192,3 +192,10 @@ html.instructor .rl-status p { font-size: 22px; }
   .rl-stage .rl-route { font-size: 12px; }
 }
 html.instructor .rl-maze svg { max-width: 760px; }
+
+/* ---------- toy 11.4 ---------- */
+.rl-maze--small svg { max-width: 460px; }
+.rl-deal { margin-top: 2px; font: 400 13px/1.4 var(--mono); color: var(--ink); }
+.rl-deals { margin: 6px 0 0; padding-left: 1.1em; font: 400 13px/1.5 var(--sans); color: var(--ink); }
+.rl-acts-wrap { row-gap: 6px; }
+@media (max-width: 560px) { .rl-stage .rl-deal { display: none; } }
