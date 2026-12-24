@@ -53,7 +53,7 @@ const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
   description="A free toy about word2vec (skip-gram with negative sampling): train a map of the words in a kitten's diary, watch words that keep the same company drift together, and give a made-up word a meaning by the company it keeps.">
   <div slot="goal" class="goal-card label" aria-label={`The goal: Siggy's diary of ${DIARY.length} lines becomes a map where words that keep the same company end up together, then a made-up word, blorp, gets placed by its company.`}>
     <div class="goal-group"><b>HER DIARY</b>
-      <p class="w2v-goal-lines">I ate the tuna<br />I chased the mouse<br />I napped in the box<br />… and blorp?</p>
+      <div class="goal-with-pic"><img src="/art/thing-notebook.webp" width="220" height="220" alt="" /><p class="w2v-goal-lines">I ate the tuna<br />I chased the mouse<br />I napped in the box<br />… and blorp?</p></div>
     </div>
     <div class="goal-group"><b>BECOMES A MAP</b>
       <div class="w2v-goal-maps">

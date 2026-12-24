@@ -140,3 +140,7 @@
   .w2v-map-table td:nth-child(2) { white-space: normal; }
 }
 html.instructor .w2v-map { max-width: 640px; }
+
+/* the goal card: a small picture beside the words */
+.goal-with-pic { display: flex; align-items: center; gap: 10px; }
+.goal-with-pic img { width: 56px; height: 56px; flex: none; }

@@ -171,3 +171,7 @@ html.instructor .att-compass-box { width: min(100%, 560px); }
   .sa-clock svg { width: 24px; height: 24px; }
   .sq-score { width: 44px; }
 }
+
+/* the goal card: a small picture beside the words */
+.goal-with-pic { display: flex; align-items: center; gap: 10px; }
+.goal-with-pic img { width: 56px; height: 56px; flex: none; }

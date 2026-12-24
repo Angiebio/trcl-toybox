@@ -47,7 +47,7 @@ const fmt = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1);
   description="A free toy about attention: aim the word “it”'s query so it looks at the word it means, watch dot-product scores become softmax shares, and see what it takes away: a weighted mix of the values.">
   <div slot="goal" class="goal-card label" aria-label="The goal: in three versions of one sentence, make the word it pay attention to the mouse, to Siggy, or to both.">
     <div class="goal-group"><b>ONE SENTENCE</b>
-      <p class="att-goal-s">Siggy chased the mouse<br />because <span class="att-goal-it">it</span> …</p>
+      <div class="goal-with-pic"><img src="/art/thing-mouse.webp" width="220" height="220" alt="" /><p class="att-goal-s">Siggy chased the mouse<br />because <span class="att-goal-it">it</span> …</p></div>
     </div>
     <div class="goal-group"><b>THREE ENDINGS: WHO'S “IT”?</b>
       <ul class="att-goal-list">{ENDINGS.map((e) => <li>… {e.words.slice(6).join(" ")}</li>)}</ul>
