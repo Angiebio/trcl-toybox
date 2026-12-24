@@ -66,6 +66,29 @@ export function drawFit(svg, { points, line, lit = null, ages = [4, 12], grams =
 }
 
 /**
+ * The trace: one number per step (Toy 2.4: her typical miss), with a dashed line at `line` and,
+ * optionally, a shaded stretch of steps [from, to] where the walk should stay under it.
+ */
+export function drawTrace(svg, { values, steps, max, line, band = null, label = "typical miss (g)" }) {
+  const pad = { l: 36, r: 10, t: 14, b: 24 };
+  const X = (t) => pad.l + (t / steps) * (W - pad.l - pad.r);
+  const Y = (v) => H - pad.b - (Math.min(v, max) / max) * (H - pad.t - pad.b);
+  svg.replaceChildren();
+  if (band) svg.append(el("rect", { class: "tr-band", x: X(band[0]), y: Y(line), width: X(band[1]) - X(band[0]), height: H - pad.b - Y(line) }));
+  const g = el("g", { class: "fit-axes" });
+  g.append(el("line", { x1: pad.l, x2: W - pad.r, y1: H - pad.b, y2: H - pad.b }));
+  g.append(el("line", { x1: pad.l, x2: pad.l, y1: pad.t, y2: H - pad.b }));
+  for (let t = 0; t <= steps; t += 20) g.append(el("text", { x: X(t), y: H - pad.b + 13, "text-anchor": "middle" }, String(t)));
+  g.append(el("text", { x: W - pad.r, y: H - 2, "text-anchor": "end" }, "step →"));
+  g.append(el("text", { x: pad.l + 4, y: pad.t - 3 }, label));
+  for (let v = 100; v <= max; v += 100) g.append(el("text", { x: pad.l - 5, y: Y(v) + 4, "text-anchor": "end" }, String(v)));
+  svg.append(g);
+  svg.append(el("line", { class: "tr-line", x1: pad.l, x2: W - pad.r, y1: Y(line), y2: Y(line) }));
+  if (values.length > 1) svg.append(el("path", { class: "tr-path", d: values.map((v, t) => `${t ? "L" : "M"}${X(t).toFixed(1)} ${Y(v).toFixed(1)}`).join(" ") }));
+  if (values.length) svg.append(el("circle", { class: "sec-now", cx: X(values.length - 1), cy: Y(values[values.length - 1]), r: 4.5 }));
+}
+
+/**
  * The cross-section: the ouch along the line through `w` in direction `dir` (a unit vector in
  * weight space), from −span to +span. `land` is how far along it this step lands.
  */

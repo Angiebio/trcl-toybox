@@ -1,0 +1,275 @@
+---
+// minibatch.astro · Toy 2.4, "A Few at a Time": mini-batch descent, and shrinking steps to settle.
+// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-2.3-2.4-2.6-facts.md)
+//
+// Practical: the same hill and map as Toy 2.3, walked a handful of weigh-ins at a time. The bench
+// adds a batch-size slider, shrinking steps, a shuffle number, two arrows (this handful vs. the whole
+// litter) and Fig. 3, the typical miss step by step. The rates in "What we found" and the guide come
+// from search.js at build time (200 shuffles of every setting), never from the browser.
+//
+// Philosophical: the noisy walk is the honest one. Real training never sees all its data at once,
+// and the page lets a learner feel both the bargain (cheap steps) and its bill (the jitters).
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import Landscape from "../widgets/landscape/Landscape.astro";
+import HillThumb from "../widgets/landscape/HillThumb.astro";
+import "../styles/widgets/landscape.css";
+import { STEPS } from "../toys/minibatch/steps.js";
+import { HILL, STEP_SIZES, BATCH_SIZES, DECAY, RULES } from "../toys/minibatch/world.js";
+import { search } from "../toys/minibatch/search.js";
+import { CUSHION, CUSHION_MISS, GROUNDING, KITTENS } from "../toys/litter.js";
+import { MARKS } from "../widgets/landscape/charts.js";
+import batchSrc from "../widgets/landscape/batch.js?raw";
+import hillSrc from "../widgets/landscape/hill.js?raw";
+
+const found = search();
+// The page says shrinking steps are what make the challenge doable. If that stops being true, stop the build.
+if (!(found.bestShrinking.rate >= 0.8 && found.bestConstant.rate <= 0.3 && found.thrifty.median < found.fullFewestLooks)) {
+  throw new Error(`WIRING FAILURE: minibatch's claims no longer hold: ${JSON.stringify({ c: found.bestConstant, s: found.bestShrinking, t: found.thrifty })}`);
+}
+const pct = (r: number) => `${(r * 100).toFixed(1).replace(/\.0$/, "")}%`;
+const first = STEPS[0].set;
+const small = BATCH_SIZES.filter((b) => b <= RULES.maxBatch);
+const bestFor = (b: number, d: boolean) => found.rows.filter((r) => r.batch === b && r.decay === d).reduce((a, r) => (r.rate > a.rate ? r : a));
+const codeLines = batchSrc.trimEnd().split("\n").length;
+const kitMark = (k: number) => {
+  const m = MARKS[k];
+  if (m === "circle") return `<circle cx="6" cy="6" r="4.4"/>`;
+  if (m === "square") return `<rect x="1.8" y="1.8" width="8.4" height="8.4"/>`;
+  if (m === "triangle") return `<path d="M6 1L11 10H1Z"/>`;
+  return `<path d="M6 0.6L11.2 6L6 11.4L0.8 6Z"/>`;
+};
+const CHECKS = [
+  { key: "small", name: `${RULES.maxBatch} or fewer a step`, short: `≤${RULES.maxBatch}` },
+  { key: "reached", name: `on her cushion at step ${RULES.by}`, short: `@${RULES.by}` },
+  { key: "stay", name: `still there every step to ${RULES.through}`, short: `→${RULES.through}` },
+];
+---
+<ToyShell slug="minibatch"
+  goal={`get Siggy onto her cushion by step ${RULES.by} and keep her there through step ${RULES.through}, looking at only ${RULES.maxBatch} or fewer weigh-ins each step.`}
+  lead="Each step, she feels the slope from a small random handful of her litter's weigh-ins instead of all 36. Cheaper steps, but wobblier. On the way you'll meet mini-batches and the trick that calms them down: shrinking steps."
+  description="A free toy about mini-batch gradient descent: help Siggy the lab kitten settle onto her cushion while looking at only a few data points per step, and find out why shrinking steps help.">
+  <div slot="goal" class="goal-hill label" aria-label={`The goal: ${RULES.maxBatch} or fewer weigh-ins a step, on the cushion at step ${RULES.by}, and still there every step through ${RULES.through}`}>
+    <HillThumb surface={HILL} ring={CUSHION} label="The hill: oval contour lines around a dashed orange cushion ring, with a paw print where Siggy starts." />
+    <p><b>THE GOAL</b>{RULES.maxBatch} or fewer weigh-ins a step.<br />On the cushion at step {RULES.by}.<br />Still there every step to {RULES.through}.</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage ls-stage fig">
+          <Landscape id="map" surface={HILL} label="The hill of guesses. Tap a spot, or use the arrow keys, to choose where Siggy starts." />
+          <figcaption class="ls-foot">
+            <span class="read"><span class="k">Step</span><b id="r-step">0 of {RULES.through}</b></span>
+            <span class="read"><span class="k">Typical miss</span><b id="r-miss">… g</b></span>
+            <span class="read"><span class="k">Weigh-ins looked at</span><b id="r-looked">0</b></span>
+            <span class="read wide-only"><span class="k">Step size now</span><b id="r-size">{first.size}</b></span>
+            <strong class="walk-status" id="walk-status" data-state="ready">Ready</strong>
+            <span class="notes" aria-label="The settle-down checklist">
+              <span class="k">Checklist</span>
+              {CHECKS.map((c) => <span class="note" data-check-item={c.key} data-name={c.name} data-done="" role="img" aria-label={`${c.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{c.name}</span><span class="ns" aria-hidden="true">{c.short}</span></span>)}
+              <b class="count" id="check-count">0 of 3</b>
+            </span>
+            <span class="ls-legend"><b>Fig. 1.</b> The same hill as Toy 2.3. <span class="sw ring"></span>her cushion (typical miss {CUSHION_MISS} g or less) · <span class="sw"></span>her path · <span class="sw batch"></span>her last step, from this handful · <span class="sw whole"></span>where all 36 would have sent her.</span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="walk">
+            <legend>Walk <span>· one step at a time, or let her go</span></legend>
+            <div class="walk-btns">
+              <button class="btn ghost" id="step-btn" type="button">Step</button>
+              <button class="btn orange" id="walk-btn" type="button" aria-pressed="false">Walk</button>
+              <button class="btn ghost" id="shuffle-btn" type="button">New shuffle</button>
+              <span class="kv">shuffle no. <b id="seed-out">{first.seed}</b></span>
+            </div>
+            <p style="margin-top:8px"><button class="link-btn" id="paw-btn" type="button">Back to the paw print</button></p>
+          </fieldset>
+          <fieldset class="group" data-group="batch">
+            <legend>Batch size <span>· weigh-ins dealt each step (the mini-batch)</span></legend>
+            <div class="row">
+              <label for="batch">Batch size</label>
+              <input id="batch" type="range" min="0" max={BATCH_SIZES.length - 1} step="1" value={BATCH_SIZES.indexOf(first.batch)} aria-valuetext={`${first.batch} weigh-ins`} />
+              <output id="batch-out" for="batch">{first.batch}</output>
+            </div>
+            <p class="ends" aria-hidden="true"><span>one at a time</span><span>all 36</span></p>
+          </fieldset>
+          <fieldset class="group" data-group="size">
+            <legend>Step size <span>· how far each step goes (the learning rate, η)</span></legend>
+            <div class="row">
+              <label for="size">Step size</label>
+              <input id="size" type="range" min="0" max={STEP_SIZES.length - 1} step="1" value={STEP_SIZES.indexOf(first.size)} aria-valuetext={String(first.size)} />
+              <output id="size-out" for="size">{first.size}</output>
+            </div>
+            <p class="ends" aria-hidden="true"><span>tiny steps</span><span>giant leaps</span></p>
+          </fieldset>
+          <fieldset class="group" data-group="decay">
+            <legend>Shrinking steps <span>· learning-rate decay</span></legend>
+            <label class="toggle"><input type="checkbox" id="decay" /> Shrink her steps as she goes</label>
+            <p class="size-note">Step <b>t</b> uses <b>step size ÷ (1 + {DECAY} × t)</b>: half size by step 10, a third by step 20.</p>
+          </fieldset>
+          <figure class="group fig mini-fig" data-group="fit">
+            <svg id="fit" viewBox="0 0 320 200" role="img" aria-labelledby="fit-cap"></svg>
+            <div class="kit-key" aria-hidden="true">{KITTENS.map((k, i) => <span><svg viewBox="0 0 12 12" class="fit-dots"><g class={`k${i}`} set:html={kitMark(i)} /></svg>{k.name}</span>)}</div>
+            <figcaption id="fit-cap"><b>Fig. 2.</b> The growth chart. The orange marks are the handful dealt for her last step: <span class="v" id="fit-line"></span>. The orange line is the guess where she stands now.</figcaption>
+          </figure>
+          <figure class="group fig mini-fig" data-group="trace">
+            <svg id="trace" viewBox="0 0 320 200" role="img" aria-labelledby="trace-cap"></svg>
+            <figcaption id="trace-cap"><b>Fig. 3.</b> Her typical miss, step by step. The dashed line is the cushion ({CUSHION_MISS} g); to meet the challenge she stays under it all through the green stretch, steps {RULES.by} to {RULES.through}.</figcaption>
+          </figure>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Settle down, <em>a few at a time.</em></h2>
+        <p class="lead">From the paw print, with settings you choose: a batch of {RULES.maxBatch} or fewer, on her cushion at step {RULES.by}, and still on it at every step through step {RULES.through}. The checklist under the map ticks as she walks.</p>
+        <div class="challenge" role="list">
+          {CHECKS.map((c) => (
+            <div class="trow note-row" role="listitem">
+              <div>
+                <p class="name">{c.name[0].toUpperCase() + c.name.slice(1)}</p>
+                <p class="clues">{c.key === "small" ? "Set the batch size beside Siggy." : c.key === "reached" ? "Checked at step 20." : "Checked every step from 20 to 80; one hop off and it's a no."}</p>
+              </div>
+              <span class="note" data-check-item={c.key} data-name={c.name} data-done="" role="img" aria-label={`${c.name}: not yet`}><i aria-hidden="true"></i></span>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <div class="surprise label" id="found" hidden>
+          <img src="/art/siggy-face-blep.webp" width="240" height="240" alt="" />
+          <div>
+            <p class="k"><b>What we found</b></p>
+            <h3>Shrinking steps make the difference.</h3>
+            <p>We tried every step size with every batch of {RULES.maxBatch} or fewer, {found.shuffles} shuffles each. With a constant step size, the best any setting managed was {pct(found.bestConstant.rate)} of shuffles (a batch of {found.bestConstant.batch} at {found.bestConstant.size}). With shrinking steps, {pct(found.bestShrinking.rate)} (a batch of {found.bestShrinking.batch} at {found.bestShrinking.size}). A constant step either gets there too slowly or never stops jittering.</p>
+            <details class="deep">
+              <summary>Every batch, best settings</summary>
+              <table class="map">
+                <thead><tr><th>Batch</th><th>Constant steps</th><th>Shrinking steps</th></tr></thead>
+                <tbody>
+                  {small.map((b) => { const c = bestFor(b, false), s = bestFor(b, true); return <tr><td>{b}</td><td>{pct(c.rate)} at {c.size}</td><td>{pct(s.rate)} at {s.size}</td></tr>; })}
+                </tbody>
+              </table>
+              <p style="margin-top:10px">And the bargain: with the whole litter every step, the fewest weigh-ins that reach the cushion is {found.fullFewestLooks} ({found.fullFewestSteps} steps of 36). Four at a time with shrinking steps at {found.thrifty.size}, the median walk got there after {found.thrifty.median}.</p>
+            </details>
+          </div>
+        </div>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Keep your settings and press New shuffle five times. How different are the paths? Do they all settle?</li>
+          <li>Try a batch of 1 at a step size of 0.1. Where does she go, and why would one weigh-in make such a wild step?</li>
+          <li>Try a batch of 1 with shrinking steps. Can you keep her on the cushion? What makes it hard?</li>
+          <li>Set the batch to all 36 and turn shrinking off. Does she jitter? Why not?</li>
+          <li>Find settings that reach the cushion having looked at as few weigh-ins as possible.</li>
+          <li>Playing together? One of you picks the settings; the other bets on whether she'll stay on her cushion to step 80.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You trained with mini-batches.</h2>
+        <p style="margin-top:14px">Instead of feeling the slope from every weigh-in before each step, Siggy felt it from a small random handful. Each handful gave a rough, cheap idea of downhill: noisy, but right on average. That's how neural networks are trained on large datasets, a few examples at a time.</p>
+        <p>The noise has a cost. Near the bottom the true slope fades to nothing, but a handful's slope doesn't, so with a constant step size she keeps hopping around. Shrinking the steps as she goes lets her cover ground early and settle late. People call this learning-rate decay, and it's a standard part of training.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a handful of weigh-ins</td><td>B</td><td>a mini-batch (its size: the batch size)</td></tr>
+            <tr><td>the handful's slope</td><td>∇L<sub>B</sub></td><td>a stochastic gradient (a noisy estimate)</td></tr>
+            <tr><td>one pass through the deck</td><td></td><td>an epoch</td></tr>
+            <tr><td>a step with a handful</td><td>w ← w − η ∇L<sub>B</sub></td><td>a mini-batch SGD update</td></tr>
+            <tr><td>shrinking steps</td><td>η<sub>t</sub> = η₀ / (1 + kt)</td><td>learning-rate decay (inverse decay)</td></tr>
+            <tr><td>the jitters</td><td></td><td>gradient noise; fluctuating around the minimum</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section if you want to know why a handful is a fair guess, and why the steps have to shrink.</p>
+        <details class="deep">
+          <summary>A handful is a fair guess</summary>
+          <p>The slope from a random handful is a noisy estimate of the whole litter's slope, and on average it's exactly right. Goodfellow, Bengio and Courville: “it is possible to obtain an unbiased estimate of the gradient by taking the average gradient on a minibatch.”</p>
+          <p>Bigger handfuls are steadier, but with diminishing returns: the noise falls like one over the square root of the batch size. In their example, 100 times more examples “reduces the standard error of the mean only by a factor of 10.” Our deck is small and dealt without putting cards back, so a batch of all 36 has no noise at all: it's Toy 2.3's walk exactly.</p>
+          <p>Small handfuls want small steps. One weigh-in from a 12-week-old can make the hill look far steeper than it is, and a step size that's fine for the whole litter throws her off the map. Goodfellow and colleagues note that training with a very small batch “might require a small learning rate to maintain stability.”</p>
+        </details>
+        <details class="deep">
+          <summary>Why the steps have to shrink</summary>
+          <p>Near the bottom, the whole litter's slope fades to zero, so plain descent can keep one step size forever. A handful's slope doesn't fade: the noise “does not vanish even when we arrive at a minimum,” so “it is necessary to gradually decrease the learning rate over time” (Goodfellow et al.). LeCun and colleagues add that the size of the jitter around the bottom grows with the step size.</p>
+          <p class="math">η<sub>t</sub> = η₀ / (1 + {DECAY} t)</p>
+          <p>A classic sufficient condition is that the steps add up to infinity, so she can always get anywhere, while their squares add up to something finite, so the noise dies down. This schedule meets both: its steps shrink like 1/t, whose sum grows without end (slowly, like a logarithm), while the sum of 1/t² is finite.</p>
+        </details>
+        <details class="deep">
+          <summary>An idea from 1951, for noisy experiments</summary>
+          <p>Those step-size conditions trace back to Herbert Robbins and Sutton Monro, at the University of North Carolina. They weren't training networks; the word “gradient” never appears in their paper. They wanted to find the setting of an experiment that gives a target response when every measurement is noisy, and one of their examples was bioassay, where you only learn whether each subject responded. Their steps shrank like 1/n. They were modest about it: “No claim is made that the procedure to be described has any optimum properties.”</p>
+        </details>
+        <details class="deep">
+          <summary>Words people use</summary>
+          <p>Aggarwal calls this mini-batch stochastic gradient descent and keeps “stochastic gradient descent” for one example at a time. Many people now say SGD for both. A batch of 36 here, every example every step, is plain (batch) gradient descent. {GROUNDING}</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. §2.6.1 is Mini-Batch Stochastic Gradient Descent, §2.6.2 Learning Rate Decay, and §3.2.2.1 Widrow-Hoff Learning. (The 1st edition numbers these differently.)</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), §8.1.3 and §8.3.1, <a href="https://www.deeplearningbook.org/contents/optimization.html">free online</a>.</li>
+            <li>Yann LeCun, Léon Bottou, Genevieve B. Orr and Klaus-Robert Müller, “Efficient BackProp,” in <i>Neural Networks: Tricks of the Trade</i>, LNCS 1524 (Springer, 1998), 9–50, <a href="https://doi.org/10.1007/3-540-49430-8_2">doi:10.1007/3-540-49430-8_2</a>. §4.1 is stochastic versus batch learning.</li>
+            <li>Herbert Robbins and Sutton Monro, “A stochastic approximation method,” <i>Annals of Mathematical Statistics</i> 22 (1951): 400–407, <a href="https://doi.org/10.1214/aoms/1177729586">doi:10.1214/aoms/1177729586</a>.</li>
+            <li>Bernard Widrow and Marcian E. Hoff, “Adaptive switching circuits,” <i>IRE WESCON Convention Record</i>, Part 4 (1960): 96–104, <a href="https://isl.stanford.edu/~widrow/papers/c1960adaptiveswitching.pdf">scan from Widrow's Stanford page</a>; and Bernard Widrow, “Thinking about thinking: the discovery of the LMS algorithm,” <i>IEEE Signal Processing Magazine</i> 22 (2005): 100–106, <a href="https://doi.org/10.1109/MSP.2005.1407720">doi:10.1109/MSP.2005.1407720</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Shuffle, deal, step: <em>{codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs to shuffle the weigh-ins, deal them out and feel a handful's slope. The step itself, and the shrinking, are in hill.js, the same file Toy 2.3 runs. You don't need either to play.</p>
+        <details class="deep">
+          <summary>Show batch.js</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="batch.js, the code the toy runs"><code>{batchSrc}</code></pre>
+            <figcaption><b>Fig. 4.</b> <code>batch.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+        <details class="deep">
+          <summary>Show hill.js</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="hill.js, the code the toy runs"><code>{hillSrc}</code></pre>
+            <figcaption><b>Fig. 5.</b> <code>hill.js</code>: the guess, the ouch, the slope, the step and the shrink.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1959</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A batch of one, built over a weekend.</h2>
+          <p style="margin-top:8px">On a Friday afternoon in the fall of 1959, at Stanford, Bernard Widrow was at his office blackboard explaining a trainable neuron to a PhD student he'd just met, Ted Hoff. As Widrow later recalled, a new idea “popped up”: instead of averaging the squared error over many examples, use the square of just one. Learn from one example at a time, a batch of 1. Within half an hour, Hoff had it running on a room-sized analog computer across the hall.</p>
+          <p>The stockroom was closed for the weekend, so the next day they bought parts at an electronics shop in Palo Alto, and “by late Sunday afternoon” their single neuron, ADALINE, was built and working. Their 1960 paper says the machine was “about the size of a lunch pail.” A year or so later another of Widrow's students named the rule LMS, for least mean square. Hoff went on to Intel, where he was part of the team behind the 4004, the first commercial microprocessor.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/minibatch/toy.js";
+</script>

@@ -51,6 +51,9 @@
 .note[data-done="true"] { border-color: var(--green-lg); color: var(--green-ink); }
 .note[data-done="true"] i { border-color: var(--green-lg); color: var(--green-ink); }
 .note[data-done="true"] i::after { content: "\2713"; }
+.note[data-done="false"] { border-color: var(--orange-lg); color: var(--orange-lg); }
+.note[data-done="false"] i { border-color: var(--orange-lg); color: var(--orange-lg); }
+.note[data-done="false"] i::after { content: "\2717"; }
 .notes .count { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
 .note .ns { display: none; }
 .challenge .note-row { grid-template-columns: minmax(0, 1fr) 44px; }
@@ -88,6 +91,9 @@
 .sec-hop { fill: none; stroke: var(--green-lg); stroke-width: 2; stroke-dasharray: 5 4; }
 .sec-now { fill: var(--orange); stroke: #fff; stroke-width: 2; }
 .sec-land { fill: #fff; stroke: var(--orange-lg); stroke-width: 2.5; }
+.tr-band { fill: rgba(91, 181, 69, .14); }
+.tr-line { stroke: var(--orange-lg); stroke-width: 1.8; stroke-dasharray: 6 4; }
+.tr-path { fill: none; stroke: var(--purple); stroke-width: 2; stroke-linejoin: round; }
 .mini-fig figcaption .v { font: 700 13.5px var(--mono); color: var(--green-ink); }
 .kit-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 400 12px var(--mono); color: var(--ink-soft); margin-top: 6px; }
 .kit-key svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 3px; overflow: visible; }
