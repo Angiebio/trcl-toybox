@@ -38,6 +38,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scrub_paths import scrub  # noqa: E402  (reviews cite screenshots by absolute path)
+
 ROOT = Path(sys.argv[sys.argv.index("--root") + 1]).resolve() if "--root" in sys.argv else Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 # Antigravity's CLI: $AGY, else on PATH, else its default Windows install folder.
@@ -174,7 +177,10 @@ def agy(prompt: str, model: str, cwd: Path) -> tuple[str, dict]:
     if not AGY.exists():
         raise SystemExit(f"WIRING FAILURE: no Antigravity CLI at {AGY}")
     t0 = time.time()
-    r = subprocess.run([str(AGY), "-p", prompt, "--model", model, "--mode", "plan", "--print-timeout", "1500s"],
+    # --add-dir: Antigravity sometimes works from its own scratch folder instead of cwd, and then a
+    # reader can't find the screenshot it's asked about (two v1 naive reads were blind that way).
+    r = subprocess.run([str(AGY), "-p", prompt, "--model", model, "--mode", "plan", "--print-timeout", "1500s",
+                        "--add-dir", str(cwd)],
                        cwd=cwd, capture_output=True, text=True, encoding="utf-8", timeout=1800)
     if r.returncode != 0 or not r.stdout.strip():
         raise RuntimeError(f"agy {model} failed rc={r.returncode}: {r.stderr[-800:]}")
@@ -209,7 +215,7 @@ def main() -> None:
     def tech_gpt():
         f = out / "technical-gpt.md"
         rec = codex(brief, [cap["shots"][k] for k in ("first-screen", "sigmoid-step", "challenge", "phone")], packet, f)
-        f.write_text("# technical · GPT via codex exec (model from ~/.codex/config.toml)\n\n" + f.read_text(encoding="utf-8"), encoding="utf-8")
+        f.write_text(scrub("# technical · GPT via codex exec (model from ~/.codex/config.toml)\n\n" + f.read_text(encoding="utf-8")), encoding="utf-8")
         return dict(rec, label="technical-gpt", model="codex default")
 
     def tech_gemini():
@@ -235,15 +241,25 @@ def main() -> None:
             text, rec = agy(gbrief + "\n\n(No screenshots this time: review from the text above. Use no tools at all.)",
                             GEMINI_TECH, blank)
             text = "*Text-only review: the screenshot pass was refused a tool and retried without images.*\n\n" + text
-        (out / "technical-gemini.md").write_text(f"# technical · {GEMINI_TECH} via agy\n\n{text}\n", encoding="utf-8")
+        (out / "technical-gemini.md").write_text(scrub(f"# technical · {GEMINI_TECH} via agy\n\n{text}\n"), encoding="utf-8")
         return dict(rec, label="technical-gemini", model=GEMINI_TECH)
+
+    blind = re.compile(r"(couldn't|could not|can't|cannot|unable to) (find|see|locate|open)|wasn't found|not found|no such file", re.I)
+
+    def look(prompt, folder):
+        """Ask the naive reader; a reader that couldn't see the picture gets one more try, then fails loud."""
+        for attempt in (1, 2):
+            text, rec = agy(prompt, GEMINI_NAIVE, folder)
+            if not blind.search(text[:600]):
+                return text, rec
+        raise RuntimeError(f"naive reader couldn't see the screenshots in {folder.name} after two tries")
 
     def naive(name):
         persona = PERSONAS[name]
-        a, r1 = agy(NAIVE_FIRST.format(persona=persona), GEMINI_NAIVE, first_dir)
-        b, r2 = agy(NAIVE_REST.format(persona=persona, first=a), GEMINI_NAIVE, rest_dir)
-        (out / f"naive-{name}.md").write_text(f"# naive reader ({name}) · {GEMINI_NAIVE} via agy\n\n"
-                                              f"## First screen only\n\n{a}\n\n## After playing\n\n{b}\n", encoding="utf-8")
+        a, r1 = look(NAIVE_FIRST.format(persona=persona) + f"\n\n(The file is {first_dir / 'first-screen.png'}.)", first_dir)
+        b, r2 = look(NAIVE_REST.format(persona=persona, first=a), rest_dir)
+        (out / f"naive-{name}.md").write_text(scrub(f"# naive reader ({name}) · {GEMINI_NAIVE} via agy\n\n"
+                                              f"## First screen only\n\n{a}\n\n## After playing\n\n{b}\n"), encoding="utf-8")
         return {"label": f"naive-{name}", "model": GEMINI_NAIVE, "tool": "agy -p", "seconds": r1["seconds"] + r2["seconds"]}
 
     jobs = []
