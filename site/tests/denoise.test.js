@@ -184,7 +184,9 @@ describe("the AI-helper guide", () => {
   it("describes this page: goal, tour, code, numbers, no undefined", () => {
     const md = agentsMd(denoiseGuide("export function clean() {}"));
     expect(md).toContain("Clean Up the Picture");
-    expect(md).toContain("see if the cleaner can clean it up");
+    expect(md).toContain("see if the cleaner can get it back");
+    expect(md).toContain("rubbing out its bottom stroke");
+    expect(md).not.toContain("the challenge's 3");
     expect(md).toContain("export function clean");
     expect(md).toContain("77.5%");
     expect(md).toContain("86.4%");

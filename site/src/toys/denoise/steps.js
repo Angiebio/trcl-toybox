@@ -1,5 +1,8 @@
 // steps.js · the guided tour of Toy 5.8, "Clean Up the Picture", as data.
-// v0.1 · 24DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (GPT's and Gemini's reviews, reviews/denoise-v1/): the cleaner draws and a separate reader
+//   guesses; it never saw labels; it redraws with its links, it doesn't look digits up; glows are
+//   graded; the tied links are a choice, not an undoing; challenge 2 is "tip it into another digit".
 //
 // Practical: each step says what Siggy says, what to try, which parts of the bench show (`show`),
 // which sits first under the card (`focus`), and what to set on arrival (`set`):
@@ -17,8 +20,8 @@ export const STEPS = [
     id: "smudge",
     title: "Spoil a digit",
     face: "amazed",
-    say: "This 3 was written by someone the cleaner never met. The cleaner is a small network that learned what clean handwriting looks like by fixing thousands of smudged digits. Mess this one up, and let's see what it makes of the mess.",
-    task: "Scribble on the 3 with the pen, rub bits out with the eraser, or press Specks. Watch the cleaned picture on the right, and what the digit reader makes of each.",
+    say: "This 3 was written by someone the cleaner never met. The cleaner is a small network that learned what clean handwriting looks like by fixing thousands of smudged digits; nobody ever told it which digit was which. It only draws. Under the pictures, a second network, the digit reader from Toy 1.9, guesses which digit each one is. It can be wrong, so look for yourself too.",
+    task: "Press Specks once. Can you still see a 3 on the left? Now look at the right, and compare the reader's two guesses.",
     show: [],
     set: { example: [3, 0], plain: false },
   },
@@ -36,8 +39,8 @@ export const STEPS = [
     id: "inside",
     title: "Squeeze, then rebuild",
     face: "blep",
-    say: "Inside, 256 squares are squeezed into 64 hidden units, and then the picture is rebuilt from those 64, through the very same links read the other way. Like the autoencoder in Toy 3.3, except this one was never asked to copy. It was asked to fix.",
-    task: "Smudge the digit and watch the tiles: each is one hidden unit's links, and the ones lit up are what the cleaner is using to rebuild your picture.",
+    say: "Inside, 256 squares are squeezed into 64 hidden units, and then the picture is rebuilt from those 64. To save numbers, this cleaner reuses the same grid of links for the rebuilding, read the other way; that's a shortcut, not an undoing. Like the autoencoder in Toy 3.3, except this one was never asked to copy. It was asked to fix.",
+    task: "Smudge the digit and watch the tiles. Each shows one unit's links, which stay put; your picture changes how strongly the unit responds. A glow means its response is above zero, and the stronger it is, the more that unit's pattern, ink-adding and ink-blocking alike, shapes the rebuilt picture.",
     focus: "inside",
     show: ["strangers", "inside"],
     set: {},
@@ -56,8 +59,8 @@ export const STEPS = [
     id: "plain",
     title: "What if it had never seen a smudge?",
     face: "amazed",
-    say: "Here's a twin: the same network, the same digits, but trained to copy clean digits and never shown a smudge. Switch to it. A copier is happy to copy your smudges too.",
-    task: "Smudge the digit, then switch between the two cleaners. Which one gets rid of the mess?",
+    say: "Here's a twin: the same network, the same digits, but trained to copy clean digits and never shown a smudge. Switch to it. Does practice at copying teach it to clean?",
+    task: "Smudge the digit, then switch between the two. Which marks survive each one?",
     focus: "plain",
     show: ["strangers", "diff", "plain"],
     set: { example: [5, 0], plain: false },
@@ -66,8 +69,8 @@ export const STEPS = [
     id: "doodle",
     title: "Something that isn't a digit",
     face: "puzzled",
-    say: "Digits are all it knows. So what happens to a heart, or a little house? It can't say “that's not a digit”. It pulls whatever you draw toward the nearest thing it knows how to draw.",
-    task: "Draw a heart, a face or a house on the empty pad. Below, see how far your drawing is from the closest real digit it learned from, and how far the cleaned one is.",
+    say: "Digits are all it ever learned to draw. So what happens to a heart, or a little house? It has no way to say “that's not a digit”. It stores no digits to look up, only links, and it redraws whatever you give it. See if a heart comes out looking digit-like. (Even the empty pad gets a faint picture: its biases draw something with no ink at all.)",
+    task: "Draw a heart, a face or a house on the empty pad. Below, as an outside ruler, we measure how far your drawing and the cleaned one each are from the closest of 1,000 real digits it learned from.",
     focus: "near",
     show: ["strangers", "diff", "near"],
     set: { blank: true, plain: false },
@@ -76,7 +79,7 @@ export const STEPS = [
     id: "challenge",
     title: "Your turn",
     face: "happy",
-    say: "Three things to find. Rescue a digit: smudge it until the reader gets it wrong, and the cleaned one right. Fool the cleaner: smudge a digit so it cleans it into a different digit. And turn a doodle into a digit: draw something on an empty pad that the cleaner moves at least 10 squares closer to a real digit.",
+    say: "Three things to find. Rescue a digit: smudge it until the reader gets it wrong, and the cleaned one right. Tip it into another digit: smudge one so the reader reads the cleaned picture as a different digit than the stranger wrote. And make a doodle more digit-like, by our ruler: draw something on an empty pad whose cleaned picture is at least 10 squares closer to a real digit.",
     task: "The tracker under the pictures ticks each one. Stuck? Rub out the bottom stroke of this 2 with the eraser. Or press the 5 button and draw a line down the right side of that 5.",
     focus: "strangers",
     show: SHOW_ALL,

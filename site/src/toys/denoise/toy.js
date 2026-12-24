@@ -1,5 +1,6 @@
 // toy.js · the bench for "Clean Up the Picture": a smudged digit in, a cleaned one out.
-// v0.1 · 24DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: the reviews' wording; Clean again in the toolbar; the
+//   ruler's figure stays blank until there's a drawing, and shows both closest digits)
 //
 // Practical: the pad (widgets/pixels/pad.js, 16 × 16) holds the learner's picture, usually a
 // stranger's real digit they smudge; every change runs cleaner.js (the same file the page shows)
@@ -85,7 +86,7 @@ function render() {
   need("#cleaner-lab").textContent = state.plain ? "by the twin" : "by the cleaner";
 
   // the status: what the reader makes of each, and how far each is from the original or a digit
-  const line1 = blank ? "Draw something, or put a stranger's digit on the pad."
+  const line1 = blank ? "Draw something, or put a stranger's digit on the pad. (Even a blank pad gets a faint picture: the cleaner's biases draw something with no ink given.)"
     : `Yours: the reader reads ${L.rs.digit} (${pct(L.rs.share)}). ${state.plain ? "The twin's copy" : "Cleaned"}: ${L.rc.digit} (${pct(L.rc.share)}).`;
   let line2 = "";
   if (!blank && state.from) {
@@ -121,12 +122,12 @@ function render() {
   // the difference map: what the cleaner changed
   paintGrid(need("#diff"), gridOf(L.cleaned.map((c, i) => c - L.x[i])), { cell: 10, signed: true, max: 1, lines: false });
   const added = L.cleaned.filter((c, i) => c - L.x[i] > 0.5).length, removed = L.cleaned.filter((c, i) => L.x[i] - c > 0.5).length;
-  need("#diff-cap").textContent = `It added ink to ${added} squares and took ink away from ${removed} (counting changes of more than half a square).`;
+  need("#diff-cap").textContent = `It added ink to ${added} squares and took ink away from ${removed} (counting changes in darkness of more than 0.5, on a scale of 0 to 1).`;
 
-  // the closest real digit to the cleaned picture
-  paintGrid(need("#near"), gridOf(L.nearC.v), { cell: 10, lines: false });
+  // the closest real digit to the cleaned picture (an outside ruler; blank until there's a drawing)
+  paintGrid(need("#near"), gridOf(blank ? new Array(N).fill(0) : L.nearC.v), { cell: 10, lines: false });
   need("#near-cap").textContent = blank ? "Draw something first."
-    : `The real ${L.nearC.digit} from its lessons that's closest to the cleaned picture: ${L.nearC.dist} squares different. Your picture's closest was ${L.nearS.dist} away.`;
+    : `Shown: the real ${L.nearC.digit} closest to the cleaned picture, ${L.nearC.dist} squares different. Your own picture's closest real digit is a ${L.nearS.digit}, ${L.nearS.dist} squares different.`;
 
   // the tracker and the challenge
   const p = state.progress;
@@ -140,7 +141,7 @@ function render() {
   const n = solvedCount(p);
   need("#goal-count").textContent = `${n} of 3`;
   need("#challenge-status").textContent = n === 3
-    ? "All three found. Siggy is delighted: you've seen a cleaner rescue a digit, invent one, and get one wrong."
+    ? "All three found. Siggy is delighted: you've seen a cleaner rescue a digit, tip one into another, and redraw a doodle."
     : `${n} of 3 found so far.`;
   bench.dataset.solved = String(n === 3);
 }
@@ -161,7 +162,7 @@ function card({ mode, step }) {
 function saveProgress() { tour.save({ found: state.progress, ...(solvedCount(state.progress) === 3 ? { solved: true } : {}) }); }
 
 // Judge the picture as it stands, after a stroke, a smudge, or a change of cleaner.
-const words = { rescued: "A rescue: ticked.", fooled: "The cleaner was fooled: ticked.", doodle: "A doodle turned digit: ticked." };
+const words = { rescued: "A rescue: ticked.", fooled: "Tipped into another digit: ticked.", doodle: "A doodle made more digit-like: ticked." };
 function judgeNow() {
   measure();
   const L = state.last;

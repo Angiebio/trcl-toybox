@@ -82,7 +82,7 @@ with sync_playwright() as p:
     pg.check('input[name="tool"][value="pen"]', force=True)
     pg.click('[data-example="5"]'); pg.wait_for_timeout(100)
     stroke(pg, [[12, 2], [12, 14]])
-    check(done(pg, "fooled"), f"a line down a 5's right side fools the cleaner: {pg.inner_text('#status')}")
+    check(done(pg, "fooled"), f"a line down a 5's right side tips it into another digit: {pg.inner_text('#status')}")
     check(pg.inner_text("#goal-count") == "3 of 3" and "All three" in pg.inner_text("#challenge-status"), f"all three found: {pg.inner_text('#goal-count')}")
     pg.click("#again"); pg.wait_for_timeout(120)
     check(pg.inner_text("#status").startswith("Yours:"), "Clean again puts the cleaned picture back on the pad")

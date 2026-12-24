@@ -1,6 +1,9 @@
 ---
 // denoise.astro · Toy 5.8, "Clean Up the Picture": a denoising autoencoder cleans smudged digits.
-// v0.1 · 24DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (GPT's and Gemini's reviews, reviews/denoise-v1/): the cleaner draws, the reader guesses;
+//   no lookup of digits; the goal card shows a real rescue; the theorem's conditions; the test-set
+//   caveat by the numbers; two counting rules named apart; challenge 2 renamed; 1987's bit flips.
 //
 // Practical: the nine-part page from BUILDING-A-TOY.md around the pixel widget: the goal (a real
 // smudged digit and what the cleaner makes of it, computed at build time), Siggy's tour, your
@@ -36,18 +39,24 @@ if (!allCloser || !(mix.readCleaned > mix.readSmudged) || !(mix.readPlain < mix.
 }
 const doodleName = { heart: "heart", smiley: "smiley face", cat: "cat face", house: "house", star: "star", letterA: "letter A" };
 
-// The goal card: a stranger's real 3, smudged (a fixed seed), and the cleaned picture.
+// The goal card: a stranger's real 3 smudged (the first seed, counting up, whose smudge the reader
+// misreads and the cleaner rescues), and the cleaned picture. A real rescue, found, not drawn.
 const ex = examplesOf(3)[0];
-const smudged = SMUDGES.scribble(SMUDGES.specks(ex.grid, seeded(5)), seeded(6));
-const cleanedEx = cleanPicture(smudged.v).cleaned;
+let seed = 1, smudged = ex.grid, cleanedEx = cleanPicture(ex.grid.v).cleaned;
+for (; seed < 500; seed++) {
+  const s = SMUDGES.scribble(SMUDGES.specks(ex.grid, seeded(seed)), seeded(seed + 1000));
+  const c = cleanPicture(s.v).cleaned;
+  if (readPicture(s.v).digit !== 3 && readPicture(c).digit === 3) { smudged = s; cleanedEx = c; break; }
+}
+if (seed >= 500) throw new Error("WIRING FAILURE: no rescue found for the goal card");
 const rects = (v: ArrayLike<number>) => Array.from(v).map((x, i) => (x > 0.04 ? `<rect x="${i % 16}" y="${Math.floor(i / 16)}" width="1" height="1" fill-opacity="${Math.min(1, x).toFixed(2)}"/>` : "")).join("");
 const goalRead = { smudged: readPicture(smudged.v), cleaned: readPicture(cleanedEx) };
 const codeLines = cleanerSrc.trimEnd().split("\n").length;
 const rows = [["specks", "Specks (salt and pepper)"], ["rubout", "Rubbed-out strokes"], ["strokes", "Stray pen strokes"], ["mix", "A mix of them"]] as const;
 ---
 <ToyShell slug="denoise"
-  goal="smudge a handwritten digit, and see if the cleaner can clean it up."
-  lead="The cleaner is a denoising autoencoder: a small network that learned what clean handwriting looks like by fixing thousands of smudged digits. Press Start and scribble on the digit. Later you'll catch it rescuing digits, redrawing them, and turning a heart into something like a digit."
+  goal="smudge a handwritten digit, and see if the cleaner can get it back."
+  lead="The cleaner is a denoising autoencoder: a small network that learned what clean handwriting looks like by fixing thousands of smudged digits. Press Start and smudge the digit. A second network, a digit reader, then guesses what each picture shows. Can the cleaner help it get the digit right? And can you catch the cleaner changing the handwriting along the way?"
   together="Playing together? One of you smudges; the other guesses what the cleaner will make of it, and what the digit reader will say. Then swap."
   description="A free toy about denoising autoencoders: smudge real handwritten digits and watch a small network clean them, rescue some, get some wrong, and pull doodles toward digits.">
   <div slot="goal" class="goal-card label mm-goal" aria-label={`The goal: smudge a handwritten digit and see if the cleaner can clean it. Pictured: a stranger's real 3, smudged, and the cleaner's version.`}>
@@ -58,7 +67,7 @@ const rows = [["specks", "Specks (salt and pepper)"], ["rubout", "Rubbed-out str
         <figure><svg viewBox="0 0 16 16" aria-hidden="true" set:html={rects(cleanedEx)} /><figcaption>cleaned</figcaption></figure>
       </div>
     </div>
-    <p class="mm-goal-note">A real 3 by a stranger, smudged. The digit reader reads the smudged one as {goalRead.smudged.digit} and the cleaned one as {goalRead.cleaned.digit}.</p>
+    <p class="mm-goal-note">A real 3 by a stranger, smudged. A separate digit reader reads the smudged one as {goalRead.smudged.digit} and the cleaned one as {goalRead.cleaned.digit}.</p>
   </div>
 
   <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
@@ -90,6 +99,7 @@ const rows = [["specks", "Specks (salt and pepper)"], ["rubout", "Rubbed-out str
             <button class="btn mm-btn" type="button" id="undo">Undo</button>
             <button class="btn mm-btn" type="button" id="original">Original</button>
             <button class="btn mm-btn" type="button" id="blank">Empty pad</button>
+            <button class="btn mm-btn" type="button" id="again">Clean again</button>
           </div>
           <figcaption class="mm-foot">
             <p class="mm-status dn-status" id="status" aria-live="off"></p>
@@ -97,7 +107,7 @@ const rows = [["specks", "Specks (salt and pepper)"], ["rubout", "Rubbed-out str
             <span class="mm-track" role="list" aria-label="The challenge">
               <span class="k"><span class="wide-label">Find:</span></span>
               <span class="mm-chip" role="listitem" data-item="rescued">rescue <i data-check aria-label="not yet">·</i></span>
-              <span class="mm-chip" role="listitem" data-item="fooled">fool it <i data-check aria-label="not yet">·</i></span>
+              <span class="mm-chip" role="listitem" data-item="fooled">tip it <i data-check aria-label="not yet">·</i></span>
               <span class="mm-chip" role="listitem" data-item="doodle">doodle <i data-check aria-label="not yet">·</i></span>
               <b id="goal-count">0 of 3</b>
             </span>
@@ -112,11 +122,11 @@ const rows = [["specks", "Specks (salt and pepper)"], ["rubout", "Rubbed-out str
 
         <div class="controls">
           <fieldset class="group" data-group="strangers">
-            <legend>Strangers' digits <span>· by 13 people the cleaner never saw (held-out)</span></legend>
+            <legend>Strangers' digits <span>· by 13 people who gave the cleaner no lessons</span></legend>
             <div class="dn-ex" role="group" aria-label="Put a stranger's digit on the pad">
               {DIGITS.map((d) => <button type="button" class="dn-exbtn" data-example={d} aria-label={`A stranger's ${d}`}>{d}</button>)}
             </div>
-            <p class="rule">Each button holds two real digits; press it again for the other. <button class="link-btn" type="button" id="again">Clean again</button> puts the cleaned picture back on the pad to clean once more.</p>
+            <p class="rule">Each button holds two real digits; press it again for the other.</p>
           </fieldset>
           <fieldset class="group" data-group="inside">
             <legend>Inside <span>· 64 hidden units (the code, h)</span></legend>
@@ -124,7 +134,7 @@ const rows = [["specks", "Specks (salt and pepper)"], ["rubout", "Rubbed-out str
               <div class="dn-tiles">
                 {Array.from({ length: 64 }, (_, j) => <span class="dn-tile" data-tile={j} role="img" aria-label={`Hidden unit ${j + 1}'s links`}><canvas aria-hidden="true"></canvas></span>)}
               </div>
-              <figcaption><b>Fig. 1.</b> Each tile is one hidden unit's links to the 256 squares: orange where ink pushes it up, lilac where ink holds it back. The same links rebuild the picture. A tile glows when its unit's total is above zero for your picture. <span id="lit"></span></figcaption>
+              <figcaption><b>Fig. 1.</b> Each tile is one hidden unit's links to the 256 squares: orange where ink pushes it up, lilac where ink holds it back. The patterns never change. A tile glows when its unit's response to your picture is above zero, brighter for stronger, and rebuilding, the same links add ink where they're orange and hold it back where they're lilac. <span id="lit"></span></figcaption>
             </figure>
           </fieldset>
           <fieldset class="group" data-group="diff">
@@ -143,10 +153,10 @@ const rows = [["specks", "Specks (salt and pepper)"], ["rubout", "Rubbed-out str
             <p class="rule" id="plain-cap"></p>
           </fieldset>
           <fieldset class="group" data-group="near">
-            <legend>The closest real digit <span>· from the digits it learned from</span></legend>
+            <legend>The closest real digit <span>· an outside ruler</span></legend>
             <figure class="fig dn-fig">
               <canvas id="near" class="px-view dn-small" aria-labelledby="near-cap" role="img"></canvas>
-              <figcaption><b>Fig. 3.</b> <span id="near-cap"></span> “Squares different” rounds both pictures to ink or paper and counts where they disagree.</figcaption>
+              <figcaption><b>Fig. 3.</b> <span id="near-cap"></span> An outside ruler: the cleaner never looks at these digits. “Squares different” counts squares that are on different sides of the halfway mark of darkness in the two pictures. The 1,000 are the first 100 of each digit by the 30 people it learned from.</figcaption>
             </figure>
           </fieldset>
           <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
@@ -159,7 +169,7 @@ const rows = [["specks", "Specks (salt and pepper)"], ["rubout", "Rubbed-out str
     <section class="band alt" id="try" aria-labelledby="try-h">
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
-        <h2 class="h2" id="try-h" style="margin-top:6px">Rescue it, fool it, <em>make one up.</em></h2>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Rescue it, tip it, <em>redraw a doodle.</em></h2>
         <p class="lead">Three things to find. Each checks itself, here and in the tracker under the pictures, once you've changed the picture yourself, with the cleaner trained on smudges.</p>
         <div class="challenge" role="list">
           <div class="trow mm-trow" role="listitem" data-item="rescued">
@@ -169,12 +179,12 @@ const rows = [["specks", "Specks (salt and pepper)"], ["rubout", "Rubbed-out str
           </div>
           <div class="trow mm-trow" role="listitem" data-item="fooled">
             <span class="mm-num" aria-hidden="true">2</span>
-            <div><p class="name">Fool the cleaner</p><p class="hp-rule">Smudge a stranger's digit so the cleaned picture is read as a different digit.</p></div>
+            <div><p class="name">Tip it into another digit</p><p class="hp-rule">Smudge a stranger's digit so the reader reads the cleaned picture as a different digit than the one the stranger wrote. (The reader can be wrong too; look for yourself.)</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow mm-trow" role="listitem" data-item="doodle">
             <span class="mm-num" aria-hidden="true">3</span>
-            <div><p class="name">Turn a doodle into a digit</p><p class="hp-rule">On an empty pad, draw something that isn't a digit, so the cleaned picture is at least {CLOSER} squares closer to a real digit than your drawing.</p></div>
+            <div><p class="name">Make a doodle more digit-like</p><p class="hp-rule">On an empty pad, draw something that isn't a digit (that part is on your honour: the toy can't tell), so that, by our ruler, the cleaned picture is at least {CLOSER} squares closer to a real digit than your drawing.</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
         </div>
@@ -185,7 +195,7 @@ const rows = [["specks", "Specks (salt and pepper)"], ["rubout", "Rubbed-out str
           <li>Put a stranger's digit on the pad and press Original, unsmudged. Does the cleaner leave it alone?</li>
           <li>Rub out the whole bottom half of a digit. Can the cleaner guess the rest? Try a 4, then a 9.</li>
           <li>Press Specks five times. When does the cleaner give up?</li>
-          <li>Switch to the twin that never saw a smudge and press Specks. Who copies the specks?</li>
+          <li>In free play, switch to the twin that never saw a smudge and press Specks. Which specks survive?</li>
         </ul>
       </div>
     </section>
@@ -194,19 +204,20 @@ const rows = [["specks", "Specks (salt and pepper)"], ["rubout", "Rubbed-out str
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">A network that learned what clean looks like.</h2>
-        <p style="margin-top:14px">Nobody told the cleaner what a smudge is. It was shown thousands of smudged digits and asked, every time, for the clean digit back, so it learned the one thing that stays the same: what handwritten digits look like. Show it a smudged one and it redraws a digit that fits what it sees.</p>
-        <p>That makes it useful, and opinionated. On {n(F.test.digits)} digits by 13 people it never saw, each with a mix of smudges, the digit reader read {pct(mix.readSmudged, mix.digits)}% of the smudged digits right and {pct(mix.readCleaned, mix.digits)}% of the cleaned ones. But it redraws even clean digits, and it pulls anything you give it, a heart or a house, toward the nearest digit-like shape it knows.</p>
+        <p style="margin-top:14px">Nobody told the cleaner what a smudge is. It was shown thousands of smudged digits and asked, every time, for the clean digit back, so it learned the one thing that stays the same: what handwritten digits look like. Nobody ever told it which digit a picture showed; it learned from pictures alone. Show it a smudged one and it redraws a digit-like picture that fits what it sees.</p>
+        <p>That makes it useful, and opinionated. On {n(F.test.digits)} digits by 13 people who gave it no lessons, each with a mix of smudges, the digit reader read {pct(mix.readSmudged, mix.digits)}% of the smudged digits right and {pct(mix.readCleaned, mix.digits)}% of the cleaned ones. (We did look at an earlier version's results on these digits while building it; the science below says how.) But it redraws even clean digits, and a heart or a house comes out more digit-like too.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>your smudged picture</td><td>x̃</td><td>the corrupted input</td></tr>
             <tr><td>the original digit</td><td>x</td><td>the clean target</td></tr>
             <tr><td>specks, rub-outs, stray strokes</td><td>x̃ ~ q(x̃ | x)</td><td>the corruption process (salt-and-pepper, masking, and more)</td></tr>
+            <tr><td>the digit reader</td><td></td><td>a separate classifier (Toy 1.9), used only to test readability</td></tr>
             <tr><td>squeeze</td><td>h = ReLU(W x̃ + b₁)</td><td>the encoder, and the code h</td></tr>
             <tr><td>rebuild</td><td>y = σ(Wᵀ h + b₂)</td><td>the decoder (here with tied weights)</td></tr>
             <tr><td>the cleaner</td><td></td><td>a denoising autoencoder</td></tr>
             <tr><td>the twin</td><td></td><td>an ordinary autoencoder</td></tr>
-            <tr><td>pulled toward digits</td><td></td><td>projected back toward the data manifold</td></tr>
+            <tr><td>coming out more digit-like</td><td></td><td>in the idealized picture, being projected back toward the data manifold</td></tr>
           </tbody>
         </table>
       </div>
@@ -221,12 +232,13 @@ const rows = [["specks", "Specks (salt and pepper)"], ["rubout", "Rubbed-out str
           <summary>The cleaner, in symbols</summary>
           <p>A picture x̃ is 256 squares, each 0 to 1. The cleaner computes</p>
           <p class="math">h = ReLU(W x̃ + b₁) &nbsp;&nbsp;({F.model.hidden} hidden units)<br />y = σ(Wᵀ h + b₂) &nbsp;&nbsp;(256 squares of ink, 0 to 1)</p>
-          <p>with one matrix W of {F.model.hidden} × 256 links used both to squeeze and, read the other way, to rebuild. With its two sets of biases that's {n(F.model.parameters)} numbers. It was trained to make y close to the clean digit x, scored by cross-entropy, square by square, while it only ever saw a smudged copy x̃ of x.</p>
+          <p>with one matrix W of {F.model.hidden} × 256 links used both to squeeze and, transposed (Wᵀ, the same grid read the other way), to rebuild; tied links are a choice that saves numbers, not an inverse. ReLU passes positive totals and turns negative ones into zero; σ, the sigmoid, turns any total into ink from 0 to 1; b₁ and b₂ are biases, starting values added before each step, which is why even an empty pad comes out with a faint picture. That's {n(F.model.parameters)} numbers. It was trained to make y close to the clean digit x, scored by cross-entropy (a penalty that grows the more confidently a square's ink is wrong), while it only ever saw a smudged copy x̃ of x.</p>
         </details>
         <details class="deep">
           <summary>How it learned, and how we tested it</summary>
-          <p>Its lessons were the {n(F.train.digits)} training digits of the UCI handwritten-digits set, written by {F.train.writers} people, shrunk from 32 by 32 to 16 by 16 squares of grey. Every round, each digit got a fresh smudge: some squares set to paper or full ink at random (specks), one or two strokes rubbed out, one or two stray pen strokes, or a mix. It studied for {F.model.epochs} rounds (Adam, {F.model.batch} digits at a time). We tried 32, 64 and 128 hidden units on a slice of the training writers' digits and kept {F.model.hidden}, the smallest within 3% of the best.</p>
-          <p>Then we tested it on the {n(F.test.digits)} digits by {F.test.writers} other people, smudged with a fixed seed, using the rounded weights your browser runs. A note for the record: our first version (different hidden units, separate rebuilding links) also printed these test numbers before we settled the recipe on the training writers' slice, so the strangers' digits were seen once in development.</p>
+          <p>Its lessons were the {n(F.train.digits)} training digits of the UCI handwritten-digits set, written by {F.train.writers} people, shrunk from 32 by 32 to 16 by 16 squares of grey. Every round, each digit got a fresh smudge: some squares set to paper or full ink at random (specks), one or two strokes rubbed out, one or two stray pen strokes, or a mix. It studied for {F.model.epochs} rounds, {F.model.batch} digits at a time, with Adam (a popular way of choosing each step's size). We tried 32, 64 and 128 hidden units on a slice of the training writers' digits and kept {F.model.hidden}, the smallest within 3% of the best.</p>
+          <p>Then we tested it on the {n(F.test.digits)} digits by {F.test.writers} other people, smudged with a fixed seed, using the rounded weights your browser runs. These 13 writers gave it no lessons. A note for the record: an earlier prototype (different hidden units, separate rebuilding links) was checked once on these 1,797 digits before we picked the settings on the training writers' slice, so they were seen once in development.</p>
+          <p>“Squares wrong” counts squares on the other side of the halfway mark of darkness from the original.</p>
           <table class="map dn-table">
             <thead><tr><th>Smudge</th><th>Reader right: smudged → cleaned (twin)</th><th>Squares wrong: smudged → cleaned (twin)</th></tr></thead>
             <tbody>
@@ -238,17 +250,17 @@ const rows = [["specks", "Specks (salt and pepper)"], ["rubout", "Rubbed-out str
           <p>The reader reads {pct(S.mix.readClean, S.mix.digits)}% of the unsmudged digits right. Notice the rub-outs and the stray strokes: after cleaning, more squares differ from the original than before, yet the reader reads far more of them right. The cleaner doesn't put back the exact ink you rubbed out; it redraws a tidy digit, about {F.test.cleanOff.toFixed(0)} squares different from the original even when nothing was smudged. Tidier, not truer.</p>
         </details>
         <details class="deep">
-          <summary>Why it pulls things toward digits</summary>
-          <p>Pascal Vincent and colleagues described it in 2008 with a picture: real digits lie close to a thin “manifold”, a surface in the space of all possible pictures, and “the corrupted examples will be much more likely to be outside and farther from the manifold than the uncorrupted ones.” Learning to undo the smudges, the network learns to “project them back” onto it. Guillaume Alain and Yoshua Bengio later showed that, for small amounts of a certain kind of noise and a well-trained network, the change the cleaner makes points toward where digits are likelier; they also warned that far from the training examples it can behave in “undesirable” ways.</p>
-          <p>A heart is far from every digit. We drew six things that aren't digits and measured how many squares each is from the closest of 1,000 real digits the cleaner learned from, before and after cleaning:</p>
+          <summary>Why things come out more digit-like</summary>
+          <p>Pascal Vincent and colleagues described it in 2008 with a picture: real digits lie close to a thin “manifold”, a surface in the space of all possible pictures, and “the corrupted examples will be much more likely to be outside and farther from the manifold than the uncorrupted ones.” Learning to undo the smudges, the network learns to “project them back” onto it. Guillaume Alain and Yoshua Bengio later showed that for an idealized cleaner, trained with tiny amounts of one kind of noise (Gaussian) and scored by squared error, the change it makes points, locally, toward more probable pictures; they also warned that far from the training examples it can behave in “undesirable” ways. Ours is trained with other noises and another score, so we measured what it actually does.</p>
+          <p>A heart is far from every digit. We drew six things that aren't digits and measured, as an outside ruler (the cleaner never looks at these), how many squares each is from the closest of 1,000 real digits the cleaner learned from, before and after cleaning:</p>
           <ul class="refs">
             {doodles.map((d) => <li>{doodleName[d.name]}: {d.before} → {d.after} squares (closest after cleaning: a {d.digit})</li>)}
           </ul>
-          <p>Every one moved toward a digit. Which digit, and how cleanly, it doesn't promise.</p>
+          <p>All six came out closer to a real digit. That's six drawings, not a guarantee, and fewer squares different isn't the same as looking like a digit; which digit, and how cleanly, nothing promises.</p>
         </details>
         <details class="deep">
           <summary>Fixing, not copying</summary>
-          <p>The twin is the same network trained on the same digits to copy them, never shown a smudge: an ordinary autoencoder, like Toy 3.3's but with a bend in it. Given smudged digits, it mostly copies the smudges too: with a mix of smudges, the reader reads {pct(mix.readPlain, mix.digits)}% of its pictures right, about the same as the {pct(mix.readSmudged, mix.digits)}% for the smudged pictures themselves. Vincent and colleagues' idea was that asking a network to undo damage makes it learn more useful features than asking it to copy. They used one kind of damage: “a fixed number νd of components are chosen at random, and their value is forced to 0”; specks and other noises came later.</p>
+          <p>The twin is the same network trained on the same digits to copy them, never shown a smudge: an ordinary autoencoder, like Toy 3.3's but with a bend in it. On our mixed-smudge test, its pictures were about as easy for the reader to read as the smudged pictures themselves ({pct(mix.readPlain, mix.digits)}% against {pct(mix.readSmudged, mix.digits)}%); which smudges survive, you can see for yourself on the bench. Vincent and colleagues' idea was that asking a network to undo damage makes it learn more useful features than asking it to copy. In 2008 they used one kind of damage, setting a random fraction ν of each picture's d inputs to zero: “a fixed number νd of components are chosen at random, and their value is forced to 0.” Their 2010 experiments added salt-and-pepper specks and Gaussian noise (and the 1987 networks in Rummage's drawer had flipped bits).</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>
