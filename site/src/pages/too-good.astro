@@ -1,0 +1,285 @@
+---
+// too-good.astro · Toy 5.1, "Too Good to Be True": overfitting, underfitting, bias and variance.
+// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-5.1-5.2-5.4-facts.md)
+//
+// Practical: the anatomy of every toy (BUILDING-A-TOY.md): the goal first, Siggy's tour beside the
+// bench, try this (four field notes that tick themselves), what just happened, the science below,
+// the code, and Rummage's drawer (the elephant, 1953). The bench is the fit widget: the paper of
+// dots pinned on the left (on phones, pinned at the top), the tour and the controls on the right.
+// Every number in the prose is computed at build time by search.js.
+//
+// Philosophical: the most dangerous result in science is the one that's too good. A curve through
+// every dot feels like success; the hollow dots it never saw are how Siggy finds out it isn't.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import FitPlot from "../widgets/fit/FitPlot.astro";
+import "../styles/widgets/fit.css";
+import { STEPS } from "../toys/too-good/steps.js";
+import { NOTES, RULES, DEGREES, FIRST_DAY, PRACTICE_HOURS, dayOf, DAY } from "../toys/too-good/world.js";
+import { GOAL } from "../toys/too-good/guide.js";
+import { search } from "../toys/too-good/search.js";
+import { GROUNDING, NOISE } from "../toys/zoomies.js";
+import { fitter } from "../widgets/fit/measure.js";
+import fitSrc from "../widgets/fit/fit.js?raw";
+
+const F = search();
+const top = F.top;
+const d1 = F.day1;
+// The page's sentences depend on these; if the world ever changes under them, fail the build loudly.
+if (F.best1 !== 6 || d1[top].practice > RULES.perfect || !(d1[top].hidden > d1[0].hidden) || F.perfectWorseThanFlat < 900 || F.bvBest !== 6) {
+  throw new Error(`WIRING FAILURE: too-good's claims no longer hold: ${JSON.stringify({ best1: F.best1, worse: F.perfectWorseThanFlat, bvBest: F.bvBest })}`);
+}
+const r2 = (n: number) => n.toFixed(2);
+const n0 = (n: number) => n.toLocaleString("en-US");
+const sixToEight = F.bestCount[6] + F.bestCount[7] + F.bestCount[8];
+const underFour = F.bestCount.slice(0, 4).reduce((a, b) => a + b, 0);
+const codeLines = fitSrc.trimEnd().split("\n").length;
+
+// The goal card's picture: day 1, the wild perfect-practice curve and a well-chosen one.
+const day = dayOf(FIRST_DAY);
+const GW = 170, GH = 96;
+const gx = (x: number) => 4 + (x / 24) * (GW - 8), gy = (y: number) => GH - 4 - (y / 10) * (GH - 8);
+const path = (f: (x: number) => number) => {
+  let d = "";
+  for (let k = 0; k <= 200; k++) { const x = (k / 200) * 24; const y = Math.max(-3, Math.min(13, f(x))); d += `${k ? "L" : "M"}${gx(x).toFixed(1)} ${gy(y).toFixed(1)}`; }
+  return d;
+};
+const wild = fitter({ degree: top, domain: DAY })(day.practice);
+const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
+---
+<ToyShell slug="too-good"
+  goal={GOAL}
+  lead="Siggy is studying her own zoomies. On the way you'll meet overfitting, when a model memorizes its practice examples instead of learning the pattern, and the two ways a model goes wrong: bias and variance."
+  together="Playing together? One of you sets the wiggle; the other guesses the hidden miss before you look."
+  description="A free toy about overfitting: fit a curve to Siggy the lab kitten's busy day, watch a perfect practice score fail on hidden checks, and see bias and variance by refitting on fresh days.">
+  <div slot="goal" class="goal-fit label" aria-label="The goal: a curve that guesses the hollow hidden dots well, not just the filled practice dots. A wild orange curve passes through every filled dot but swoops away from the hollow ones; a calmer green dashed curve follows both.">
+    <svg viewBox={`0 0 ${GW} ${GH}`} aria-hidden="true">
+      <defs><clipPath id="gfclip"><rect x="0" y="0" width={GW} height={GH} /></clipPath></defs>
+      <g clip-path="url(#gfclip)">
+        <path class="gf-good" d={path(good.predict)} />
+        <path class="gf-curve" d={path(wild.predict)} />
+        {day.hidden.map((p) => <circle class="gf-hid" cx={gx(p.x)} cy={gy(p.y)} r="2.8" />)}
+        {day.practice.map((p) => <circle class="gf-dot" cx={gx(p.x)} cy={gy(p.y)} r="3" />)}
+      </g>
+    </svg>
+    <p><b>THE GOAL</b>A curve that guesses the <span class="v">hollow</span> dots, not just the filled ones.<br />You choose one thing: how wiggly it is.<br />Orange: perfect practice, wild between. Green dashes: what you're after.</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage fit-stage fig">
+          <FitPlot id="plot" editable label="Siggy's day on graph paper: filled dots are practice checks, hollow dots are hidden checks, and the orange line is the curve. Tap to add a practice dot, drag one to move it, drag it off the paper to remove it; or focus here and use the arrow keys." x="time of day" y="liveliness (0 very quiet, 10 very lively)" />
+          <figcaption class="fit-foot">
+            <span class="read"><span class="k"><span class="kl">Practice miss</span><span class="ks">Practice</span></span><b id="r-prac">–</b></span>
+            <span class="read hid"><span class="k"><span class="kl">Hidden miss</span><span class="ks">Hidden</span></span><b id="r-hid">–</b></span>
+            <strong class="fit-word" id="fit-word"></strong>
+            <span class="fit-warn" id="fit-warn" role="status"></span>
+            <span class="notes" aria-label="Siggy's field notes">
+              <span class="k">Field notes</span>
+              {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
+              <b class="count" id="notes-count">0 of {NOTES.length}</b>
+              <span class="notes-rule">Your own moves count, even during the tour. The tour's own settings don't.</span>
+            </span>
+            <span class="fit-legend"><b>Fig. 1.</b> One day of checks (made up: synthetic). <span class="sw dot"></span>practice · <span class="sw hollow"></span>hidden · <span class="sw line"></span>the curve · grey ticks: each miss · <span class="sw ghost"></span>earlier days · <span class="sw truth"></span>her real rhythm · <span class="sw mean"></span>average curve over every possible day · orange arrows: where the curve leaves the paper (those guesses still count).</span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="wiggle">
+            <legend>Wiggle <span>· how bendy the curve may be (the polynomial's degree, d)</span></legend>
+            <div class="row">
+              <label for="wiggle">Wiggle</label>
+              <input id="wiggle" type="range" min={DEGREES[0]} max={top} step="1" value="0" />
+              <output id="wiggle-out" for="wiggle">0</output>
+            </div>
+            <p class="ends" aria-hidden="true"><span>stiff</span><span>wild</span></p>
+            <p class="fit-hint">0 is a flat line, 1 a straight line, 2 can bend once, 3 twice, and so on.</p>
+          </fieldset>
+          <fieldset class="group" data-group="dots">
+            <legend>Dots <span>· the practice checks are yours to move</span></legend>
+            <p class="fit-hint"><b>Tap</b> the paper to add a practice dot, <b>drag</b> one to move it, drag it <b>off the paper</b> to remove it.</p>
+            <div class="fit-btns">
+              <button class="btn ghost" id="reset-dots" type="button">Back to day 1</button>
+              <button class="link-btn" id="clear-dots" type="button">Clear the practice dots</button>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="days">
+            <legend>Days <span>· same hours, fresh wobble</span></legend>
+            <div class="fit-btns">
+              <button class="btn orange" id="day-btn" type="button">New day</button>
+              <button class="btn ghost" id="days-btn" type="button">Ten more days</button>
+              <button class="link-btn" id="clear-days" type="button">Clear the faint days</button>
+            </div>
+            <p class="fit-hint" id="day-out" aria-live="off">day {FIRST_DAY}</p>
+            <label class="toggle"><input type="checkbox" id="truth" /> Show her real rhythm, and the average curve over every possible day</label>
+          </fieldset>
+          <figure class="group fig mini-fig" data-group="chart">
+            <svg id="chart" viewBox="0 0 320 200" role="img" aria-labelledby="chart-cap"></svg>
+            <div class="chart-key" aria-hidden="true"><span><span class="sw"></span>practice miss</span><span><span class="sw hid"></span>hidden miss</span></div>
+            <figcaption id="chart-cap"><b>Fig. 2.</b> The typical miss at every wiggle, on the dots on the paper now. The shaded band is your wiggle; an arrow at the top means off the chart.</figcaption>
+          </figure>
+          <figure class="group fig mini-fig" data-group="bv">
+            <svg id="bv" viewBox="0 0 320 200" role="img" aria-labelledby="bv-cap"></svg>
+            <div class="chart-key" aria-hidden="true"><span><span class="sw box noise"></span>wobble (no curve can remove it)</span><span><span class="sw box bias"></span>bias²</span><span><span class="sw box var"></span>variance</span></div>
+            <figcaption id="bv-cap"><b>Fig. 3.</b> What a curve at each wiggle would miss by at a random time on a new day, split into its three parts (squared misses add up; typical misses don't). Your wiggle: <span class="v" id="bv-read"></span>.</figcaption>
+          </figure>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Four field notes, <em>one wiggle slider.</em></h2>
+        <p class="lead">Collect Siggy's four field notes with the controls beside the paper. They tick themselves, here and under the paper. Your own moves count, even during the tour; the tour's own settings don't.</p>
+        <div class="challenge" role="list">
+          {NOTES.map((n) => (
+            <div class="trow note-row" role="listitem" data-note-row={n.key} data-right="false">
+              <div>
+                <p class="name">{n.name}</p>
+                <p class="clues">Find {n.says}.</p>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <div class="surprise label" id="found" hidden>
+          <img src="/art/siggy-face-amazed.webp" width="240" height="240" alt="" />
+          <div>
+            <p class="k"><b>What we found</b></p>
+            <h3>The perfect curve is usually the worst one.</h3>
+            <p>We made {n0(F.days)} days at these same hours and fitted every wiggle to each. The wiggle-{top} curve, perfect on practice every time, missed the hidden dots by more than a flat line on {n0(F.perfectWorseThanFlat)} of them, and was the worst of all {DEGREES.length} wiggles on {n0(F.perfectWorstOfAll)}. The hidden miss was lowest at a wiggle of 6, 7 or 8 on {n0(sixToEight)} days, and below 4 on only {underFour}.</p>
+            <p>But notice what you just did: you picked the sweet spot by looking at the hidden dots. Doesn't that make them a little less hidden? Toy 5.2 is about exactly that.</p>
+            <details class="deep">
+              <summary>Which wiggle won, day by day</summary>
+              <table class="map">
+                <thead><tr><th>Wiggle</th><th>Lowest hidden miss on</th><th>Typical hidden miss (median day)</th></tr></thead>
+                <tbody>{DEGREES.map((d) => <tr><td>{d}</td><td>{n0(F.bestCount[d])} days</td><td>{r2(F.medianHidden[d])}</td></tr>)}</tbody>
+              </table>
+            </details>
+          </div>
+        </div>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>At a wiggle of 11, drag the practice dot at 7:15 am up by one notch. How far does the curve move near midnight? Now try the same at a wiggle of 3.</li>
+          <li>Clear the practice dots and tap in five of your own. What's the biggest wiggle the toy will draw? Why that one?</li>
+          <li>Press Ten more days at a wiggle of 6. Do the faint curves agree more in the middle of the day or at its ends?</li>
+          <li>Turn on her real rhythm at a wiggle of 1. Is the average curve (purple dots) close to it? Would more days help?</li>
+          <li>Press New day ten times at a wiggle of 11, then at 6, keeping an eye on the hidden miss. How often does 11 win? (Compare with "What we found" once you've solved it.)</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You caught a model memorizing.</h2>
+        <p style="margin-top:14px">Siggy wanted a curve that predicts how lively she is at any hour. A curve that's too stiff can't make her two busy times, so it misses everywhere. A curve with enough wiggle to hit every practice dot copies one day's wobble along with her rhythm, and it swoops wildly between the checks it saw: on day 1, going from a wiggle of {F.best1} to {top} made practice perfect and the hidden miss {F.day1Ratio.toFixed(1)} times worse. That's the evidence of overfitting, and only the hidden dots could show it, because the practice score never stops rewarding more wiggle.</p>
+        <p>One catch. The moment you used the hidden dots to pick your sweet spot, they stopped being a fair final test: they became a quiz, and the winner's quiz score flatters it a little. A fair final grade needs checks nobody used to choose. That's Toy 5.2.</p>
+        <p>Fresh days showed why. A stiff curve is wrong in the same way every day (bias). A very wiggly one is closer on average but different every day (variance). The best wiggle balances the two, and nothing removes the third part, the day-to-day wobble in Siggy herself. Neural networks face exactly this trade: a bigger network is like more wiggle, and the hidden dots are why people test on data the network never trained on.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>practice dots</td><td>(xᵢ, yᵢ)</td><td>the training data</td></tr>
+            <tr><td>hidden dots</td><td></td><td>the test data (held out); once used to choose, a validation set</td></tr>
+            <tr><td>wiggle</td><td>d</td><td>the polynomial's degree (model complexity)</td></tr>
+            <tr><td>the curve</td><td>ŷ = b + w₁u + w₂u² + … + w_d u^d</td><td>the fitted model</td></tr>
+            <tr><td>typical miss</td><td>√(average of miss²)</td><td>root mean squared error (RMSE)</td></tr>
+            <tr><td>practice miss / hidden miss</td><td></td><td>training error / test error</td></tr>
+            <tr><td>too stiff</td><td></td><td>underfitting (high bias)</td></tr>
+            <tr><td>too good to be true</td><td></td><td>overfitting (high variance)</td></tr>
+            <tr><td>her real rhythm</td><td>f(x)</td><td>the true function</td></tr>
+            <tr><td>the day-to-day wobble</td><td>σ²</td><td>noise (irreducible error)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the formulas, or the history.</p>
+        <details class="deep">
+          <summary>How the curve is chosen</summary>
+          <p>The hour is first squeezed into u, running from −1 at midnight to 1 at the next midnight, so no term starts out huge. A curve with wiggle d is a starting level plus a weight times each term:</p>
+          <p class="math">ŷ = b + w₁u + w₂u² + … + w_d u^d</p>
+          <p>Least squares picks the weights that make the average squared miss on the practice dots as small as possible. The typical miss on screen is the square root of that average, back in liveliness points. With 12 practice dots at 12 different times, a wiggle of 11 has 12 numbers to choose, exactly enough to pass through all 12 dots. (In the code, each power of u is first recentered and rescaled, so the leash in Toy 5.4 can treat every term evenly; it's the same curve, written with different numbers.)</p>
+          <p>Why can't the practice miss go up as you add wiggle? Every curve with wiggle 5 is also a curve with wiggle 6 (with the u⁶ weight at zero), so the best wiggle-6 curve can always do at least as well on the practice dots. That's why the practice score can never choose the wiggle for you.</p>
+        </details>
+        <details class="deep">
+          <summary>Bias, variance and the wobble</summary>
+          <p>For squared misses there's an exact split. Average over every day you might have been given, and the squared miss at a new check is:</p>
+          <p class="math">bias² + variance + noise</p>
+          <p><b>Bias</b> is how far the average curve (over all those days) sits from the real rhythm. <b>Variance</b> is how much one day's curve strays from that average. <b>Noise</b> is the spread of the checks themselves around the real rhythm, here {NOISE} point; no curve can remove it, so even Siggy's real rhythm would have a typical miss of {NOISE} on new checks. Stuart Geman, Elie Bienenstock and René Doursat brought this to neural networks in 1992: “whereas incorrect models lead to high bias, truly model-free inference suffers from high variance.” They wrote that there is “often” a trade-off between the two, and that's the honest word: it's a pattern, not a law.</p>
+          <p>Fig. 3 is worked out exactly, not estimated. A least-squares curve is a weighted sum of the dots' heights, so the average curve over all days is the curve fitted to the real rhythm itself, and its day-to-day spread follows from the wobble's size. On these hours, bias² falls from a wiggle of 3 to 8 while variance rises at every step, and their total (plus the wobble) is lowest at a wiggle of {F.bvBest}. Past 8 the bias creeps up again near midnight, where the curve has the fewest checks to hold it.</p>
+          <p>Aggarwal's own slides make the same point with five points and two models, a straight line and a fourth-degree polynomial: “Zero error on training data but wildly varying predictions.” And they tie it to networks: “Choosing a neural network with fewer units per layer enforces economy.”</p>
+        </details>
+        <details class="deep">
+          <summary>Polynomials and neural networks</summary>
+          <p>A polynomial is the simplest model with a complexity dial, which is why the textbooks start here. Geman and colleagues said the same of networks in 1992: with enough hidden units “the network will interpolate the data,” and “there is then the danger of a significant variance contribution.”</p>
+          <p>One modern twist. Very large networks are now often trained until they fit their training data exactly, and many still do well on new data. Mikhail Belkin and colleagues (2019) found that past the point where a model can just fit every training example, test error can fall again, a “double descent” curve. Our slider stops exactly at that point, a wiggle of {top} for {PRACTICE_HOURS.length} dots, where the classic U-shape is the right story.</p>
+          <p>A cousin worth knowing: Runge's phenomenon. Forcing a high-degree polynomial through evenly spaced points, even with no wobble at all, can make it swing wildly near the ends. Carl Runge made that famous in 1901 (Charles Méray had noticed it earlier). Our checks are noisy and unevenly spaced, so it's a cousin of what happens here, not the same thing. Near the ends of the day small changes swing the curve enormously, and the hidden check at 11:45 pm even asks it to guess past the last practice check, at 11:30.</p>
+        </details>
+        <details class="deep">
+          <summary>The data, and the numbers behind the warnings</summary>
+          <p>{GROUNDING} Each check is Siggy's real rhythm plus a wobble drawn from a bell curve with a spread of {NOISE} point, from a seeded generator, so day 1 is the same day for everyone. Day 1 is simply the first day the generator made; our tests check it's typical. One more honest limit: our curves don't know that midnight comes round again, so the two ends of the day can disagree. Its wiggle-{top} curve misses the hidden dots {F.day1Ratio.toFixed(1)} times as badly as its best wiggle does; on the middle half of {n0(F.days)} days, that ratio ran from {F.ratioQuartiles[0].toFixed(1)} to {F.ratioQuartiles[2].toFixed(1)}.</p>
+          <p>High-degree polynomials are numerically delicate: their terms (u, u³, u⁵ …) look almost alike. The toy solves least squares through a singular value decomposition rather than the textbook shortcut, which would square the problem's sensitivity, and it measures how close to the edge each fit is. If you squeeze dots together or ask for more wiggle than the dots can pin down, it says “shaky” or refuses to draw rather than drawing nonsense.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. §5.1 Introduction, §5.1.2 Example: Polynomial Regression, §5.2 The Bias-Variance Trade-Off. (The 1st edition numbers these 4.1–4.2.) His slides are at <a href="http://www.charuaggarwal.net/neural.htm">charuaggarwal.net</a>.</li>
+            <li>Stuart Geman, Elie Bienenstock and René Doursat, “Neural networks and the bias/variance dilemma,” <i>Neural Computation</i> 4 (1992): 1–58, <a href="https://doi.org/10.1162/neco.1992.4.1.1">doi:10.1162/neco.1992.4.1.1</a>.</li>
+            <li>Trevor Hastie, Robert Tibshirani and Jerome Friedman, <i>The Elements of Statistical Learning</i>, 2nd ed. (Springer, 2009), §7.3, <a href="https://hastie.su.domains/ElemStatLearn/">free online</a>.</li>
+            <li>Mikhail Belkin, Daniel Hsu, Siyuan Ma and Soumik Mandal, “Reconciling modern machine-learning practice and the classical bias–variance trade-off,” <i>PNAS</i> 116 (2019): 15849–15854, <a href="https://doi.org/10.1073/pnas.1903070116">doi:10.1073/pnas.1903070116</a>.</li>
+            <li>Lloyd N. Trefethen, <i>Approximation Theory and Approximation Practice</i> (SIAM, 2013), ch. 13, on Runge's phenomenon.</li>
+            <li>Freeman Dyson, “A meeting with Enrico Fermi,” <i>Nature</i> 427 (2004): 297, <a href="https://doi.org/10.1038/427297a">doi:10.1038/427297a</a>; Jürgen Mayer, Khaled Khairy and Jonathon Howard, “Drawing an elephant with four complex parameters,” <i>American Journal of Physics</i> 78 (2010): 648–649, <a href="https://doi.org/10.1119/1.3254017">doi:10.1119/1.3254017</a>.</li>
+            <li>Marine Parker and colleagues, “Daily rhythms in food intake and locomotor activity in a colony of domestic cats,” <i>Animal Biotelemetry</i> 7 (2019): 25, <a href="https://doi.org/10.1186/s40317-019-0188-0">doi:10.1186/s40317-019-0188-0</a>; and “Comparison of locomotor and feeding rhythms between indoor and outdoor cats living in captivity,” <i>Animals</i> 12 (2022): 2440, <a href="https://doi.org/10.3390/ani12182440">doi:10.3390/ani12182440</a>. Where our made-up day borrows its shape.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Fitting a curve, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs to fit a curve and score it, with no machine-learning library. This toy uses <code>polyTerms</code>, <code>fitCurve</code> with no leash, and <code>miss</code>; the leash parts are Toy 5.4's. The matrix arithmetic sits beside it in <code>svd.js</code>, on GitHub. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="fit.js, the code the toy runs"><code>{fitSrc}</code></pre>
+            <figcaption><b>Fig. 4.</b> <code>fit.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1953</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">With four parameters, an elephant.</h2>
+          <p style="margin-top:8px">In the spring of 1953 a young physicist, Freeman Dyson, rode the bus from Ithaca to Chicago with a package of graphs. His team's calculations of mesons scattering off protons matched Enrico Fermi's measurements, and he hoped Fermi would be impressed. Fermi wasn't: the theory, he said, had neither a clear physical picture nor a precise mathematical formalism. When Dyson pointed to the agreement with the measurements, Fermi asked how many arbitrary parameters they had used. Four, said Dyson.</p>
+          <p>“I remember my friend Johnny von Neumann used to say,” Fermi replied, “with four parameters I can fit an elephant, and with five I can make him wiggle his trunk.” With that, Dyson wrote fifty years later, the conversation was over. The saying travels secondhand (von Neumann's words, as Fermi remembered them, as Dyson told it), but the point stands: agreement with the data you tuned on proves little. In 2010 three scientists actually drew the elephant, from four complex numbers, eight numbers in all.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/too-good/toy.js";
+</script>
