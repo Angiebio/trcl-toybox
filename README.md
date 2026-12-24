@@ -41,7 +41,10 @@ being reviewed, so search engines are asked to wait.
 | 2.6 | Squash the Valley: Here, centering and scaling the clues turn a long thin valley into a round bowl, and the walk downhill gets easy. | §2.7.2 | [play](https://toybox.therealcat.ai/scaling/) | [code](site/src/toys/scaling/) | [agents.md](https://toybox.therealcat.ai/scaling/agents.md) |
 | 4.2 | The Fading Signal: Pass a learning signal back through many layers and watch it fade away, or explode. | §4.3.2 | [play](https://toybox.therealcat.ai/fading/) | [code](site/src/toys/fading/) | [agents.md](https://toybox.therealcat.ai/fading/agents.md) |
 | 4.5 | Skip the Queue: Skip connections give the signal a shortcut through a deep network. | §4.4.3 | [play](https://toybox.therealcat.ai/skip/) | [code](site/src/toys/skip/) | [agents.md](https://toybox.therealcat.ai/skip/agents.md) |
+| 5.1 | Too Good to Be True: A wiggly curve that passes through every dot, and fails on the next one: overfitting, bias and variance. | §5.1–5.2 | [play](https://toybox.therealcat.ai/too-good/) | [code](site/src/toys/too-good/) | [agents.md](https://toybox.therealcat.ai/too-good/agents.md) |
+| 5.2 | Hide Some Answers: Hold-out and cross-validation: test on what the model never saw. | §5.3 | [play](https://toybox.therealcat.ai/holdout/) | [code](site/src/toys/holdout/) | [agents.md](https://toybox.therealcat.ai/holdout/agents.md) |
 | 5.3 | Judging a Model: Accuracy can lie. Base rates, sensitivity, specificity, ROC curves and calibration, on a synthetic health check. | §5.3 | [play](https://toybox.therealcat.ai/judging/) | [code](site/src/toys/judging/) | [agents.md](https://toybox.therealcat.ai/judging/agents.md) |
+| 5.4 | Shrink the Weights: L2 and L1 regularization: a gentle leash, and a leash that drops whole terms. | §5.4 | [play](https://toybox.therealcat.ai/shrink/) | [code](site/src/toys/shrink/) | [agents.md](https://toybox.therealcat.ai/shrink/agents.md) |
 <!-- toys:end -->
 
 More are on the way, chapter by chapter (the full map is on the home page and in `site/src/toys/registry.js`). Run `python tools/readme-toys.py` after a toy goes live.
