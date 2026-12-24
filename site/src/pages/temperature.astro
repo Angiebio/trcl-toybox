@@ -1,0 +1,250 @@
+---
+// temperature.astro · Toy 12.3, "Next Word, Please": how a language model picks its next word, with a
+// made-up word table eleven words wide, the dice, the temperature dial, and the cuts.
+// v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder; fact desk: research/toy-4.8-12.3-5.6-facts.md)
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the bars widget (fixed scores, Toy
+// 1.5's temperature slider). toy.js wires the bench; this file lays it out. Every rate the copy
+// states ("over a thousand dice seeds…") is computed here at build time from writeSentence, the
+// same code the bench runs, and the page refuses to build if the story stops being true.
+//
+// Philosophical: a chatbot's temperature setting sounds like a mood dial. It's a dice rule. Showing
+// the ruler, the dart and the seed takes the mystery out without taking the fun out.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/bars.css";
+import "../styles/widgets/bars-checks.css";
+import "../styles/widgets/bars-temperature.css";
+import { STEPS } from "../toys/temperature/steps.js";
+import { FIRST, LONG_SHOT, RANGES, SETTINGS0, HOT, TIDY_WORDS, writeSentence, sentenceText, greedySentence, repeats, rates } from "../toys/temperature/world.js";
+import { GOAL } from "../toys/temperature/guide.js";
+import code from "../widgets/bars/sampler.js?raw";
+
+const g = greedySentence();
+const R = rates();
+if (g.finished || !repeats(g.picks) || R.hotNone.tidy > 0.05 || R.hotK2.tidy < 0.3 || R.warm1.wild > 0.15 || R.hotNone.wild < 0.5) {
+  throw new Error(`WIRING FAILURE: Toy 12.3's word table no longer behaves as the page says: ${JSON.stringify(R)}`);
+}
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+const stuck = sentenceText(g.picks.slice(0, 9)) + "…";
+const wild = sentenceText(writeSentence(4, { ...SETTINGS0, temperature: 4 }).picks);
+const right = sentenceText(writeSentence(3, SETTINGS0).picks);
+const codeLines = code.trimEnd().split("\n").length;
+---
+<ToyShell slug="temperature"
+  together="Playing together? One of you sets the temperature; the other predicts the next word before the dice roll."
+  goal={GOAL}
+  lead="Underneath is how a language model picks each next word: always the top choice, or a roll of the dice weighted by softmax's shares; a temperature dial that sharpens or evens out those shares; and cuts that trim off the unlikely tail. Siggy's word table is tiny and made up. The decisions are the real ones."
+  description="A free toy about how a language model picks its next word: greedy versus sampling, the temperature dial, top-k and nucleus cuts, and seeded dice you can replay, with a tiny made-up word table.">
+  <div slot="goal" class="goal-card label nw-goal" aria-label={`The goal: not stuck, like "${stuck}"; not wild, like "${wild}"; just right, like "${right}"`}>
+    <div class="goal-group"><b>NOT STUCK</b><p class="nw-goal-s">{stuck}</p></div>
+    <div class="goal-group"><b>NOT WILD</b><p class="nw-goal-s">{wild}</p></div>
+    <div class="goal-group"><b>JUST RIGHT</b><p class="nw-goal-s nw-goal-ok">{right}</p></div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig nw-stage">
+          <p class="k nw-k">Siggy's sentence</p>
+          <p class="nw-sentence" id="sentence" aria-live="off"><span class="w">{FIRST}</span></p>
+          <p class="nw-status" id="nw-status"></p>
+          <div class="nw-ruler-wrap" data-group="ribbon">
+            <p class="nw-roll" id="roll">The next word's ruler: each word owns its share of it.</p>
+            <div class="nw-ruler" id="ruler" role="img" aria-label="The ruler of shares.">
+              <span class="nw-dart" id="dart" hidden aria-hidden="true"></span>
+            </div>
+            <p class="nw-scale" aria-hidden="true"><span>0</span><span>0.5</span><span>1</span></p>
+          </div>
+          <div class="tracker nw-tracker" data-group="challenge" aria-label="Try this: three sentences to write">
+            <a class="k" href="#try">Try this</a>
+            <span class="tick" data-tick="fresh"><i></i>out of the loop</span>
+            <span class="tick" data-tick="runaway"><i></i>runaway</span>
+            <span class="tick" data-tick="tidy"><i></i>hot but tidy</span>
+            <b id="tracker-count">0 of 3</b>
+          </div>
+          <figcaption><b>Fig. 1.</b> Siggy's sentence so far, and the ruler her last word was rolled on: each word owns a stretch as long as its share, and the dart is where the dice landed. Long shots, words with a share under {LONG_SHOT} at temperature 1, are underlined with dots.</figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+        <div class="controls">
+          <fieldset class="group" data-group="words">
+            <legend>Her word table <span>· a score for every word, after <b id="after-word">“{FIRST}”</b></span></legend>
+            <div id="bars" class="nw-bars"></div>
+            <p class="rule" id="sum-note">Shares add up to 1, as printed. A cut word owns none of the ruler.</p>
+          </fieldset>
+          <fieldset class="group" data-group="next">
+            <legend>Write <span>· one word at a time</span></legend>
+            <p class="nw-acts"><button class="btn orange" id="next" type="button">Next word</button>
+              <button class="btn" id="finish" type="button">Finish the sentence</button>
+              <button class="btn ghosty" id="again" type="button">Start over</button></p>
+          </fieldset>
+          <fieldset class="group" data-group="by">
+            <legend>Pick by <span>· greedy or sampling</span></legend>
+            <div class="acts tight" role="radiogroup" aria-label="How Siggy picks each word">
+              <label><input type="radio" name="by" value="top" /><span>Always the top</span></label>
+              <label><input type="radio" name="by" value="dice" /><span>Roll the dice</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="seed">
+            <legend>The dice <span>· seeded, so a run can be replayed</span></legend>
+            <p class="nw-acts"><span class="nw-seed">Dice seed <b id="seed">3</b></span>
+              <button class="btn" id="new-dice" type="button">New dice</button></p>
+            <p class="rule">“Start over” keeps the seed: same seed and same settings, same sentence.</p>
+          </fieldset>
+          <fieldset class="group" data-group="cut">
+            <legend>Keep <span>· cut the tail before rolling (top-k, nucleus)</span></legend>
+            <div class="acts tight" role="radiogroup" aria-label="Which words to keep before rolling">
+              <label><input type="radio" name="cut" value="none" /><span>Every word</span></label>
+              <label><input type="radio" name="cut" value="k" /><span>The top k</span></label>
+              <label><input type="radio" name="cut" value="p" /><span>The nucleus (top-p)</span></label>
+            </div>
+            <div class="row" id="k-row"><label for="k">k, words kept</label><input id="k" type="range" min={RANGES.k.min} max={RANGES.k.max} step={RANGES.k.step} value={SETTINGS0.k} /><output id="k-out" for="k">{SETTINGS0.k}</output></div>
+            <div class="row" id="p-row"><label for="p">p, share kept</label><input id="p" type="range" min={RANGES.p.min} max={RANGES.p.max} step={RANGES.p.step} value={SETTINGS0.p} /><output id="p-out" for="p">{SETTINGS0.p.toFixed(2)}</output></div>
+            <p class="rule" id="cut-note"></p>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Three sentences: <em>fresh, runaway, tidy.</em></h2>
+        <p class="lead">Write each one with the controls next to Siggy. They count from the tour's last step on, or in free play, and stay ticked once written.</p>
+        <div class="challenge" role="list">
+          <div class="trow num-row" role="listitem" data-row="fresh">
+            <p class="num" aria-hidden="true">1</p>
+            <div><p class="name">Out of the loop</p>
+              <p class="how">Finish a sentence (it ends with a full stop) with no long shots in it, that always-the-top could never write.</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow num-row" role="listitem" data-row="runaway">
+            <p class="num" aria-hidden="true">2</p>
+            <div><p class="name">Runaway</p>
+              <p class="how">Write a sentence with two or more long shots in it.</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow num-row" role="listitem" data-row="tidy">
+            <p class="num" aria-hidden="true">3</p>
+            <div><p class="name">Hot but tidy</p>
+              <p class="how">With every word rolled at a temperature of {HOT} or hotter, finish a sentence at least {TIDY_WORDS} words long (counting “Siggy”) with no long shots. Over a thousand dice seeds with nothing cut, only {pct(R.hotNone.tidy)} of sentences at {HOT} manage it. Something on the bench changes that.</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Set “Keep the top k” to k = 1 and roll the dice. Who does that remind you of?</li>
+          <li>Keep the nucleus at 0.5, then turn the temperature from 1 up to 5. Watch how many words the nucleus keeps after “the”. Why does it grow?</li>
+          <li>Turn the temperature down to 0.2 and roll. Does Siggy always write the loop now? (Look at “and”: “chased” and “napped” are close, and cold only sharpens a gap that's there.)</li>
+          <li>Find a dice seed that writes “Siggy chased the moon.” at temperature 1. How unlikely was “moon” after “the”?</li>
+          <li>Playing together: agree on a seed and settings, then each press “Finish the sentence” on your own device. Do you get the same sentence?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You were the part of a chatbot <em>that picks.</em></h2>
+        <p style="margin-top:14px">At each step Siggy's word table scored every word she knows, and softmax turned the scores into shares. Then something had to pick one word. Always taking the top share (greedy) is predictable, and here it fell into a loop. Rolling dice weighted by the shares (sampling) gave variety: the top word still won most often, but runners-up got their turn. The dice followed a seed, so any run could be replayed exactly.</p>
+        <p>Temperature reshaped the shares before the roll: cold made the top words win more of the rolls, hot gave the long shots more chances. At temperature 1 with nothing cut, {pct(R.warm1.wild)} of a thousand sentences had two or more long shots; at {HOT}, {pct(R.hotNone.wild)} did. The cuts trimmed the unlikely tail before rolling: keeping the top 2 words, {pct(R.hotK2.tidy)} of sentences at {HOT} came out finished and tidy, against {pct(R.hotNone.tidy)} with nothing cut. None of these knobs changed what Siggy knows. They only changed how her picks were drawn from the same scores.</p>
+        <table class="map nw-map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>her word table</td><td>z = f(context)</td><td>the language model's logits for the next token</td></tr>
+            <tr><td>a word's share</td><td>p<sub>i</sub> = softmax(z / T)<sub>i</sub></td><td>the next-token probability distribution</td></tr>
+            <tr><td>always the top</td><td>argmax p</td><td>greedy decoding</td></tr>
+            <tr><td>roll the dice</td><td>i ~ p</td><td>sampling (ancestral sampling)</td></tr>
+            <tr><td>temperature</td><td>T</td><td>temperature (T → 0 approaches greedy)</td></tr>
+            <tr><td>keep the top k</td><td>k</td><td>top-k sampling</td></tr>
+            <tr><td>the nucleus</td><td>p</td><td>nucleus (top-p) sampling</td></tr>
+            <tr><td>the dice seed</td><td></td><td>the random seed</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the rules, and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the formulas or the history.</p>
+        <details class="deep">
+          <summary>The rules, exactly</summary>
+          <p>Given scores z₁ … z<sub>V</sub> for every word in the vocabulary and temperature T, the shares are p<sub>i</sub> = e<sup>z<sub>i</sub>/T</sup> / Σ<sub>j</sub> e<sup>z<sub>j</sub>/T</sup>, the softmax of Toy 1.5. Greedy picks the largest p<sub>i</sub>. Sampling draws a number u evenly between 0 and 1 and picks the first word whose running total of shares passes u, so word i is picked with probability exactly p<sub>i</sub>.</p>
+          <p>Top-k keeps the k largest shares and divides each by their total. The nucleus keeps “the smallest set such that” the kept shares add up to at least p, then does the same (Holtzman and colleagues' definition). Here, as in the Hugging Face library, the temperature comes first and the cut second, so a hot temperature makes the nucleus hold more words. Other software may order the steps differently.</p>
+          <p>A temperature of exactly 0 would mean dividing by zero. Services that offer “temperature 0” treat it as greedy. As T gets close to 0, sampling gets close to greedy, but only where there's a real gap: Siggy's table has near ties (after “and”, “chased” and “napped” score 2.4 and 2.1), so even at 0.2 she sometimes leaves the loop.</p>
+        </details>
+        <details class="deep">
+          <summary>Why not always take the top?</summary>
+          <p>In 2020, Ari Holtzman, Jan Buys, Li Du, Maxwell Forbes and Yejin Choi studied how text comes out of a large language model (GPT-2). They found that choosing the likeliest words leads to “output text that is bland, incoherent, or gets stuck in repetitive loops”, and that sampling straight from the shares goes wrong the other way, because of “the unreliable tail of the probability distribution”: tens of thousands of unlikely words that add up to a lot. Their fix was the nucleus. Earlier, in 2018, Angela Fan, Mike Lewis and Yann Dauphin had generated stories by sampling “from the k = 10 most likely candidates”, top-k.</p>
+          <p>Holtzman's team also pointed out a weakness of a fixed k: sometimes the shares are spread across many reasonable words, and sometimes one word has nearly all of them, so no single k suits both. The nucleus adapts, keeping one word in a peaked moment and many in a flat one. You can see that here: at temperature 1, a nucleus of 0.8 keeps only “the” after “chased”, but three words after “the”.</p>
+        </details>
+        <details class="deep">
+          <summary>Temperature isn't a creativity knob</summary>
+          <p>Temperature is often described as making a chatbot “more creative”. A 2024 study (Max Peeperkorn, Tom Kouwenhoven, Dan Brown and Anna Jordanous) tested that on story writing and found temperature “weakly correlated with novelty, and unsurprisingly, moderately correlated with incoherence”. That fits what you saw: heat gives long shots more chances, and some long shots are delightful (“Siggy chased the moon.”) while more are nonsense. Temperature adds no knowledge; it reshapes the same shares.</p>
+          <p>And the shares themselves are a score, not a promise. They say what tends to come next in text like the model's training data, not how likely a word is to be true. Toy 1.5 makes the same point about softmax.</p>
+        </details>
+        <details class="deep">
+          <summary>Seeds, and why chatbots still vary</summary>
+          <p>Siggy's dice are a little program that turns a seed into a long, fixed list of numbers that look random. The same seed gives the same list, so the same settings write the same sentence: the toy's replay. Real services are less tidy. OpenAI's own documentation says of its seed setting: “Determinism is not guaranteed.” In 2025, researchers at Thinking Machines Lab asked one model for the same reply 1,000 times at temperature 0, which should mean greedy every time, and got 80 different completions. The cause was how the servers group many people's requests together: the arithmetic changed slightly with the size of the group. Their example of an operation whose answer depends on its neighbours is batch normalization, from Toy 4.8.</p>
+        </details>
+        <details class="deep">
+          <summary>Words, tokens, and how big real models are</summary>
+          <p>Real models don't pick whole words. They pick tokens: “a character, part of a word, a whole word, or punctuation”, in OpenAI's words, with vocabularies of tens of thousands or more. And their scores don't come from a table of “after this word, that word”: a large network reads everything written so far and scores every token afresh. Siggy's table looks only at her last word, a little like the word-by-word chains Claude Shannon built by hand in 1948 (see the history drawer below). The picking, though, is the same.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Transformer-based pre-trained language models are §12.2.6 (p. 451; GPT-n, §12.2.6.1); an RNN language model predicting the next word is §8.2.1; softmax §1.3.2.</li>
+            <li>Ari Holtzman, Jan Buys, Li Du, Maxwell Forbes and Yejin Choi, “The curious case of neural text degeneration,” ICLR 2020, <a href="https://arxiv.org/abs/1904.09751">arXiv:1904.09751</a>.</li>
+            <li>Angela Fan, Mike Lewis and Yann Dauphin, “Hierarchical neural story generation,” ACL 2018, <a href="https://doi.org/10.18653/v1/P18-1082">doi:10.18653/v1/P18-1082</a>.</li>
+            <li>Max Peeperkorn, Tom Kouwenhoven, Dan Brown and Anna Jordanous, “Is temperature the creativity parameter of large language models?” (2024), <a href="https://arxiv.org/abs/2405.00492">arXiv:2405.00492</a>.</li>
+            <li>Horace He and Thinking Machines Lab, “Defeating nondeterminism in LLM inference” (2025), <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/">Connectionism blog</a>.</li>
+            <li>Claude E. Shannon, “A mathematical theory of communication,” <i>Bell System Technical Journal</i> 27 (1948): 379–423, <a href="https://doi.org/10.1002/j.1538-7305.1948.tb01338.x">doi:10.1002/j.1538-7305.1948.tb01338.x</a>.</li>
+            <li>Rico Sennrich, Barry Haddow and Alexandra Birch, “Neural machine translation of rare words with subword units” (2016), <a href="https://arxiv.org/abs/1508.07909">arXiv:1508.07909</a>. Where word-piece tokens come from.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Picking a word, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: plain JavaScript you can read top to bottom. The made-up word table is in <code>toys/temperature/world.js</code>. You don't need either to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="sampler.js, the code the toy runs"><code>{code}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>sampler.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1948</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">Next word, by hand, from a book.</h2>
+          <p style="margin-top:8px">In 1948 Claude Shannon, at Bell Labs, wanted to show how text could be built one piece at a time from chances alone. For letters, he wrote, “one opens a book at random and selects a letter at random on the page. This letter is recorded. The book is then opened to another page and one reads until this letter is encountered. The succeeding letter is then recorded.” Each next letter came up as often as it really follows the last one: sampling, with a book for dice. He did the same with words.</p>
+          <p>His word-by-word sample begins “THE HEAD AND IN FRONTAL ATTACK ON AN ENGLISH WRITER THAT THE CHARACTER OF THIS POINT IS THEREFORE ANOTHER METHOD FOR THE LETTERS…”. Not sense, but closer to English than a jumble, and the stretch “attack on an English writer that the character of this”, he noted, “is not at all unreasonable.” Seventy-odd years later, chatbots still pick their next piece by rolling dice on the shares. Their shares are just much, much better.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/temperature/toy.js";
+</script>

@@ -1,0 +1,243 @@
+// toy.js · the bench for Toy 12.3, "Next Word, Please": a word table, a ruler of shares, seeded dice.
+// v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+//
+// Practical: one state object, one render(). The rows are the bars widget with fixed scores (the
+// table gives them) and Toy 1.5's temperature slider; its transform is sampler.js (temperature,
+// then the cut), the code the page shows. Each pick takes the next roll of seeded(seed), even when
+// picking the top, so the bench writes exactly what world.js's writeSentence writes for the same
+// seed and settings (a test checks the pair). The stage shows the sentence and the ruler the last
+// word was rolled on, with the dart where the roll landed.
+// The challenge (world.js judge()) counts only sentences written in the tour's last step or free
+// play: fresh (finished, no long shots, not always-the-top's), runaway (two or more long shots),
+// tidy (every pick at HOT or hotter, finished, TIDY_WORDS+ words, no long shots).
+//
+// Philosophical: the dart is the whole secret of sampling, so it's drawn, not described. A word
+// that owns a long stretch of the ruler gets hit often; a sliver gets hit rarely, but sometimes.
+
+import { createBars } from "../../widgets/bars/bars.js";
+import { roundShares } from "../../widgets/bars/display.js";
+import { softmax, cut } from "../../widgets/bars/sampler.js";
+import { seeded } from "../../widgets/plane/mlp.js";
+import { WORDS, FIRST, END, MAX_WORDS, TEMPS, SETTINGS0, scoresAfter, pickAfter, longShot, sentenceText, judge, finished, longCount, repeats } from "./world.js";
+import { STEPS, SHOW_ALL, START_SEED } from "./steps.js";
+import { createTour } from "../../lib/tour.js";
+
+const KEY = "trcl-toys:temperature";
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const need = (sel) => {
+  const el = $(sel);
+  if (!el) throw new Error(`toy.js: the page is missing ${sel}`);
+  return el;
+};
+const f2 = (v) => v.toFixed(2);
+const q = (w) => `\u201c${w}\u201d`;
+const NAMES = { fresh: "out of the loop", runaway: "runaway", tidy: "hot but tidy" };
+/** A word as Siggy says it out loud: the full stop by name. */
+const spoken = (i) => (i === END ? "the full stop" : WORDS[i].label);
+
+const state = {
+  s: { ...SETTINGS0 },
+  seed: START_SEED,
+  rnd: seeded(START_SEED),
+  picks: [],
+  prev: null,           // the last sentence finished, with its seed and settings (for the replay step)
+  done: { fresh: false, runaway: false, tidy: false },
+  event: null,
+};
+const cutOf = (s) => ({ k: s.cut === "k" ? s.k : null, p: s.cut === "p" ? s.p : null });
+const lastKey = () => (state.picks.length ? WORDS[state.picks.at(-1).index].key : FIRST);
+const over = () => finished(state.picks) || state.picks.length >= MAX_WORDS;
+/** The table row on show: the one after the last word, or, once the full stop is down, the one it was rolled from. */
+const tableKey = () => (finished(state.picks) ? state.picks.at(-1).after : lastKey());
+const nextShares = () => cut(softmax(scoresAfter(tableKey()), state.s.temperature), cutOf(state.s));
+const hunting = () => tour.mode === "free" || tour.step.id === "challenge";
+const sig = () => JSON.stringify({ seed: state.seed, ...state.s });
+
+// ---------- the bars ----------
+/** Shares as printed: two decimals adding up to 1.00 (largest remainder), and "cut" for a cut word. */
+const printShares = (vals) => roundShares(vals, 2).map((v, i) => (vals[i] === 0 ? "cut" : f2(v)));
+const bars = createBars(need("#bars"), {
+  items: WORDS.map((w) => ({ key: w.key, label: w.label })),
+  scores: scoresAfter(FIRST), range: { min: -4, max: 4, step: 0.5 },
+  temperature: 1, tempRange: { values: TEMPS, label: "Temperature", low: "cooler: sharper", high: "warmer: more even" },
+  transform: (scores, T) => cut(softmax(scores, T), cutOf(state.s)),
+  format: printShares,
+  left: { label: "Score · from her table", digits: 1 },
+  right: { label: "Share · of the next ruler", digits: 2, min: 0, max: 1 },
+  pickLabel: "top", tieLabel: "tied", idPrefix: "nw", editable: false,
+  onTemp: (t) => { state.s.temperature = t; state.event = null; tour.draw(); },
+});
+
+// ---------- writing ----------
+function pickOne() {
+  if (over()) return;
+  const u = state.rnd(); // the k-th pick always takes the k-th roll, top or dice
+  const after = lastKey();
+  const r = pickAfter(after, state.s, u);
+  state.picks.push({ after, u, index: r.index, shares: r.shares, long: longShot(after, r.index), by: state.s.by, temperature: state.s.temperature });
+  if (over()) sentenceDone();
+  if (hunting()) {
+    const j = judge(state.picks);
+    for (const k of Object.keys(j)) if (j[k] && !state.done[k]) finish(k);
+  }
+}
+function sentenceDone() {
+  const text = sentenceText(state.picks);
+  if (state.event?.kind !== "done") state.event = state.prev && state.prev.sig === sig() ? { kind: "replayed", same: state.prev.text === text } : { kind: "ended" };
+  state.prev = { sig: sig(), text };
+}
+function finish(k) {
+  state.done[k] = true;
+  state.event = { kind: "done", k };
+  const n = Object.values(state.done).filter(Boolean).length;
+  need("#announce").textContent = `Written: ${NAMES[k]}. ${n} of 3.`;
+  tour.save({ done: { ...state.done }, ...(n === 3 ? { solved: true } : {}) });
+}
+function startOver() { state.picks = []; state.rnd = seeded(state.seed); }
+
+// ---------- render ----------
+function render() {
+  const show = tour.mode === "free" ? SHOW_ALL : tour.step.show;
+  $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
+  need('[data-group="challenge"]').hidden = !hunting();
+  const last = tableKey(), picks = state.picks;
+
+  // the bars: every word's score after the last word, and its share of the next ruler
+  bars.set({ scores: scoresAfter(last), temperature: state.s.temperature, showTemp: show.includes("temp") });
+  const nx = nextShares();
+  WORDS.forEach((w, i) => {
+    const row = need(`.bars__row[data-key="${w.key}"]`);
+    row.dataset.cut = String(nx[i] === 0);
+    row.dataset.long = String(longShot(last, i));
+  });
+  need("#after-word").textContent = q(last === FIRST ? FIRST : WORDS.find((w) => w.key === last).label);
+
+  // the sentence
+  const sent = need("#sentence");
+  sent.replaceChildren();
+  const word = (text, cls) => { const s = document.createElement("span"); s.className = cls; s.textContent = text; return s; };
+  sent.append(word(FIRST, "w"));
+  picks.forEach((p) => {
+    if (p.index === END) { sent.append(word(".", "w")); return; }
+    sent.append(" ");
+    const s = word(WORDS[p.index].label, `w${p.long ? " long" : ""}`);
+    if (p.long) { s.title = "a long shot"; s.append(word(" (long shot)", "sr")); }
+    sent.append(s);
+  });
+  const nLong = longCount(picks);
+  need("#nw-status").textContent = finished(picks) ? `Finished, ${picks.length} picks.${nLong ? ` ${nLong} long ${nLong === 1 ? "shot" : "shots"}.` : " No long shots."}`
+    : picks.length >= MAX_WORDS ? `Stopped at ${MAX_WORDS} words, still going.${repeats(picks) ? " It's repeating itself." : ""}`
+    : picks.length ? `${picks.length} ${picks.length === 1 ? "word" : "words"} so far${nLong ? `, ${nLong} long ${nLong === 1 ? "shot" : "shots"}` : ""}.` : "Not started.";
+
+  // the ruler: the last pick's, with the dart; or, before any pick, the next one's
+  const lp = picks.at(-1);
+  const sh = lp ? lp.shares : nx, ctx = lp ? lp.after : last;
+  const ruler = need("#ruler"), dart = need("#dart");
+  ruler.querySelectorAll(".nw-seg").forEach((e) => e.remove());
+  WORDS.forEach((w, i) => {
+    if (sh[i] <= 0) return;
+    const seg = document.createElement("span");
+    seg.className = `nw-seg${longShot(ctx, i) ? " long" : ""}${lp && lp.index === i ? " hit" : ""}`;
+    seg.style.width = `${sh[i] * 100}%`;
+    seg.textContent = sh[i] >= 0.09 ? (w.text || w.label) : "";
+    ruler.insertBefore(seg, dart);
+  });
+  const ctxLabel = ctx === FIRST ? FIRST : WORDS.find((w) => w.key === ctx).label;
+  const shown = WORDS.map((w, i) => [w, sh[i]]).filter(([, v]) => v > 0);
+  ruler.setAttribute("aria-label", `The ruler after ${q(ctxLabel)}: ${shown.map(([w, v]) => `${w.text || w.label} ${f2(v)}`).join(", ")}.`);
+  dart.hidden = !(lp && lp.by === "dice");
+  if (lp && lp.by === "dice") dart.style.left = `${lp.u * 100}%`;
+  const hitW = lp ? spoken(lp.index) : "";
+  need("#roll").textContent = !lp ? `The ruler for the next word, after ${q(ctxLabel)}. Each word owns a stretch as long as its share.`
+    : lp.by === "dice" ? `After ${q(ctxLabel)}, the dice rolled ${f2(lp.u)}: the dart landed in ${lp.index === END ? hitW : q(hitW)}, which owns ${f2(lp.shares[lp.index])} of the ruler.`
+    : `After ${q(ctxLabel)}, always the top: ${lp.index === END ? hitW : q(hitW)}, with ${f2(lp.shares[lp.index])} of the ruler.`;
+
+  // the controls
+  $$('input[name="by"]').forEach((r) => { r.checked = r.value === state.s.by; });
+  $$('input[name="cut"]').forEach((r) => { r.checked = r.value === state.s.cut; });
+  need("#k-row").hidden = state.s.cut !== "k";
+  need("#p-row").hidden = state.s.cut !== "p";
+  need("#k").value = String(state.s.k); need("#k-out").textContent = String(state.s.k);
+  need("#p").value = String(state.s.p); need("#p-out").textContent = f2(state.s.p);
+  const kept = nx.filter((v) => v > 0).length;
+  need("#cut-note").textContent = state.s.cut === "none" ? "Every word keeps its share of the ruler." : `${finished(picks) ? "For that last roll" : "For the next roll"}, ${kept} of ${WORDS.length} words are kept; they share the whole ruler.`;
+  need("#seed").textContent = String(state.seed);
+  need("#next").disabled = over();
+  need("#finish").disabled = over();
+  need("#sum-note").textContent = nx.some((v) => v === 0)
+    ? "Shares add up to 1, as printed. A cut word owns none of the ruler."
+    : "Shares add up to 1, as printed (a 0.00 is a sliver, never zero).";
+
+  // the challenge
+  const d = state.done, n = Object.values(d).filter(Boolean).length;
+  for (const k of Object.keys(d)) {
+    $$(`[data-tick="${k}"]`).forEach((el) => { el.dataset.done = String(d[k]); });
+    const row = $(`[data-row="${k}"]`);
+    if (row) {
+      row.dataset.right = String(d[k]);
+      $("[data-check]", row).textContent = d[k] ? "\u2713" : "\u00b7";
+      $("[data-check]", row).setAttribute("aria-label", d[k] ? "done" : "not yet");
+    }
+  }
+  need("#tracker-count").textContent = `${n} of 3`;
+  need("#challenge-status").textContent = n === 3 ? "All three. You can steer a language model's dice: that's what the temperature and the cuts are for." : `${n} of 3 written.`;
+  need("[data-bench]").dataset.solved = String(n === 3);
+}
+
+// ---------- Siggy's card, where it depends on what just happened ----------
+function card({ mode, step }) {
+  const e = state.event, picks = state.picks, lp = picks.at(-1);
+  const id = mode === "free" ? "free" : step.id;
+  const hitW = lp ? spoken(lp.index) : "";
+  if (e?.kind === "done" && (id === "challenge" || id === "free")) {
+    const n = Object.values(state.done).filter(Boolean).length;
+    const said = {
+      fresh: "Out of the loop! A sensible sentence my always-the-top self could never write.",
+      runaway: "Runaway! Long shots everywhere. That's what a hot temperature with nothing cut can do.",
+      tidy: "Hot but tidy! Plenty of heat, and the cut kept the long shots off the ruler.",
+    };
+    return { face: "amazed", say: `${said[e.k]} ${n === 3 ? "That's all three!" : `${n} of 3.`}` };
+  }
+  if (!lp) return {};
+  if (id === "next") return { face: "happy", say: `I picked ${q(hitW)}: it had the biggest share after ${q(lp.after === FIRST ? FIRST : WORDS.find((w) => w.key === lp.after).label)}, ${f2(lp.shares[lp.index])}.${repeats(picks) ? " Hang on, haven't I said this before?" : ""}` };
+  if (id === "loop" && repeats(picks)) return { face: "puzzled", say: `There it is: ${q("chased the yarn and")} again, and again. Always taking the top word, the same word always follows the same word, so once I'm in the loop I can't get out. ${picks.length >= MAX_WORDS ? `I stopped at ${MAX_WORDS} words, or I'd go on forever.` : ""}` };
+  if ((id === "dice" || id === "seed") && lp.by === "dice" && e?.kind !== "replayed") return { face: "amazed", say: `The dice rolled ${f2(lp.u)} and the dart landed in ${q(hitW)}, which owns ${f2(lp.shares[lp.index])} of the ruler.${lp.shares[lp.index] < 0.3 ? " Not the top word this time!" : ""}` };
+  if (id === "seed" && e?.kind === "replayed") return e.same
+    ? { face: "blep", say: `Same seed (${state.seed}), same settings, and the very same sentence, roll for roll. Press ${q("New dice")} for a different one.` }
+    : { face: "puzzled", say: "A different sentence with the same seed? Something else must have changed: the temperature, the cut, or how I pick." };
+  if (id === "temp" && finished(picks)) {
+    const n = longCount(picks);
+    return { face: n ? "puzzled" : "happy", say: `At temperature ${state.s.temperature}, that sentence has ${n || "no"} long ${n === 1 ? "shot" : "shots"}.${state.s.temperature >= 2 ? " Heat evens out the shares, so the long shots win more rolls." : state.s.temperature < 1 ? " Cold sharpens the shares, so my top words win more of the rolls." : ""}` };
+  }
+  if (id === "cut" && state.s.cut !== "none") {
+    const n = nextShares().filter((v) => v > 0).length;
+    return { face: "happy", say: `With the cut, ${n} ${n === 1 ? "word is" : "words are"} left on my next ruler, sharing all of it. ${longCount(picks) ? `This sentence still caught ${longCount(picks)} long ${longCount(picks) === 1 ? "shot" : "shots"}: at a hot temperature a long shot can sneak into the top few.` : "No long shots so far."}` };
+  }
+  if (id === "free") return { face: "happy", say: "Everything's on the bench. Write me something lively that still makes sense." };
+  return {};
+}
+
+// ---------- a tour step's presets ----------
+function apply(step) {
+  const set = step.set || {};
+  state.s = { ...SETTINGS0, ...(set.by ? { by: set.by } : {}) };
+  state.seed = START_SEED;
+  state.prev = null;
+  startOver();
+  state.event = null;
+}
+
+// ---------- wiring ----------
+need("#next").addEventListener("click", () => { state.event = null; pickOne(); tour.draw(); });
+need("#finish").addEventListener("click", () => { state.event = null; while (!over()) pickOne(); tour.draw(); });
+need("#again").addEventListener("click", () => { state.event = null; startOver(); tour.draw(); });
+need("#new-dice").addEventListener("click", () => { state.event = null; state.seed++; startOver(); tour.draw(); });
+$$('input[name="by"]').forEach((r) => r.addEventListener("change", () => { state.s.by = r.value; state.event = null; tour.draw(); }));
+$$('input[name="cut"]').forEach((r) => r.addEventListener("change", () => { state.s.cut = r.value; state.event = null; tour.draw(); }));
+need("#k").addEventListener("input", (e) => { state.s.k = Number(e.target.value); state.event = null; tour.draw(); });
+need("#p").addEventListener("input", (e) => { state.s.p = Number(e.target.value); state.event = null; tour.draw(); });
+
+const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
+for (const [k, v] of Object.entries(tour.load().done || {})) if (k in state.done) state.done[k] = Boolean(v);
+tour.start();
