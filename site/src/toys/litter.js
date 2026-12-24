@@ -48,7 +48,7 @@ export const CUSHION = CUSHION_MISS ** 2;
 // how age is measured, so this guess sits at (450, 0) on all four hills.
 export const FIRST_LINE = [450, 0]; // [grams at birth, grams per week]
 
-// Each hill's map window spans the same distance on both axes (600), so a round bowl looks round
+// Each hill's map window spans the same distance on both axes, so a round bowl looks round
 // and "downhill" looks square to the contour lines, as it truly is (tests/landscape.test.js).
 export const VIEWS = {
   birth: {
@@ -69,7 +69,8 @@ export const VIEWS = {
   both: {
     center: true, scale: true, name: "Age from 8 weeks, in spreads",
     labels: { x: "base: weight at 8 weeks (g)", y: "gain per spread (g)" },
-    window: { x: [300, 900], y: [-100, 500] },
+    // a little wider (660): a step of 0.8 overshoots far but still settles, and stays on the map
+    window: { x: [280, 940], y: [-110, 550] },
   },
 };
 
