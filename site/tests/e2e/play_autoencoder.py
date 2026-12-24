@@ -107,6 +107,31 @@ with sync_playwright() as p:
     after = pg.evaluate("[...document.querySelectorAll('.pt-g')].map(g => g.getAttribute('transform')).join('|')")
     check(before != after, "keyboard: G, arrows, G moves a thing")
 
+    # a saddle: two things stacked one above the other, from the flat first guess, get "Stuck"
+    pg.click("#restore-points"); pg.wait_for_timeout(80)
+    pg.check('input[name="brush"][value="erase"]', force=True); pg.wait_for_timeout(50)
+    for x in [(0.18, 0.19), (0.26, 0.28), (0.35, 0.35), (0.42, 0.43), (0.5, 0.49), (0.57, 0.58), (0.66, 0.65), (0.74, 0.76), (0.82, 0.81), (0.8, 0.22)]:
+        tap(pg, *x)
+    check(pg.locator(".pt-g").count() == 2, "erased down to two things")
+    pg.check('input[name="brush"][value="probe"]', force=True); pg.wait_for_timeout(50)  # (with the eraser on, a drag would erase)
+    # stack them exactly (a knife edge a hand can't hit): the keyboard drag moves in steps of 0.05
+    pg.focus(".plane-svg"); pg.wait_for_timeout(50)
+    keys = lambda k, n: [pg.keyboard.press(k) for _ in range(n)]
+    keys("ArrowLeft", 20); keys("ArrowDown", 20)          # the cursor to the corner (it stops at 0.02)
+    keys("ArrowRight", 2); keys("ArrowUp", 2)             # near the mouse at (0.1, 0.12)
+    pg.keyboard.press("g"); keys("ArrowRight", 8); keys("ArrowUp", 3); pg.keyboard.press("g")   # mouse to (0.5, 0.27)
+    keys("ArrowRight", 8); keys("ArrowUp", 13)            # near the dog at (0.9, 0.9)
+    pg.keyboard.press("g"); keys("ArrowLeft", 8); keys("ArrowDown", 3); pg.keyboard.press("g")  # dog to (0.5, 0.75)
+    pg.wait_for_timeout(100)
+    for _ in range(7): pg.click("#new-start"); pg.wait_for_timeout(30)  # back round to the flat first guess
+    play_until(pg, "['Stuck', 'Settled'].includes(document.querySelector('#st-mistakes').textContent)", 10000)
+    print("stacked pair:", pg.inner_text("#st-mistakes"), "|", pg.inner_text("#st-more")[:90], "| card:", pg.inner_text("#tour-say")[:40])
+    check(pg.inner_text("#st-mistakes") == "Stuck" and pg.inner_text("#tour-say").startswith("Stuck!"), "a saddle start says Stuck")
+    pg.click("#new-start"); pg.wait_for_timeout(50)
+    play_until(pg, SETTLED, 20000)
+    print("turned first guess:", pg.inner_text("#st-mistakes"), "|", pg.inner_text("#st-more")[:70])
+    check(pg.inner_text("#st-mistakes") == "Settled", "a turned first guess gets off the saddle")
+
     r = pg.request.get(U + "/autoencoder/agents.md")
     check(r.ok and "Squeeze and Rebuild" in r.text() and "Pearson" in r.text(), "agents.md serves the guide")
     print("errors:", errs)

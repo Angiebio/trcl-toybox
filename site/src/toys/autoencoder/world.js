@@ -1,5 +1,8 @@
 // world.js · Toy 3.3's little world: things that mostly weigh what their size suggests, and one box.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2 (GPT's review): bestOuch() (the smallest average squared miss any one-number line can
+//   reach, Pearson's), so the toy can tell "settled" from "stuck on a saddle"; startNumber(k), a
+//   different first guess for each press of "Start the squeezer over".
 //
 // Practical: a point is { x: [big, heavy] } with no kind at all (an autoencoder has no answers to
 // learn, only the points). Eleven things sit close to one diagonal, so one number can rebuild
@@ -55,6 +58,32 @@ export function pearson(points) {
   const P = pca(points);
   const w = [-P.dir[1], P.dir[0]];
   return { ...P, w, b: -(w[0] * P.mean[0] + w[1] * P.mean[1]) };
+}
+
+/**
+ * The smallest average squared miss any one-number squeeze can reach on these points: the squared
+ * straight-across distances to Pearson's line, averaged (the spread across it, per point).
+ */
+export function bestOuch(points) {
+  const n = points.length;
+  if (n < 2) return 0;
+  const m = [0, 1].map((k) => points.reduce((s, p) => s + p.x[k], 0) / n);
+  const total = points.reduce((s, p) => s + (p.x[0] - m[0]) ** 2 + (p.x[1] - m[1]) ** 2, 0);
+  return (total * (1 - pca(points).kept)) / n;
+}
+
+/**
+ * First guess number k: START for k = 0; then the same kind of guess (squeeze along a direction
+ * through the middle of the map, rebuild along it) turned 25° more each time, back to START on the
+ * seventh. A first guess can sit exactly on a saddle, where every slope is zero; a turned one won't
+ * sit on the same saddle.
+ */
+export const STARTS = 7;
+export function startNumber(k) {
+  k = ((k % STARTS) + STARTS) % STARTS;
+  if (k === 0) return structuredClone(START);
+  const t = (k * 25 * Math.PI) / 180, d = [Math.cos(t), Math.sin(t)];
+  return { e: [...d], c: -(d[0] * 0.5 + d[1] * 0.5), d: [...d], a: [0.5, 0.5] };
 }
 
 /** Each point's miss: the distance from it to its rebuild. */

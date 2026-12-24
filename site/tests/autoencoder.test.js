@@ -5,7 +5,7 @@
 // points, and the masking story is a measurement too: three odd things don't swing it, four do.
 
 import { describe, expect, it } from "vitest";
-import { AXES, POINTS, BOX, START, RATE, CAP, CLOSE_DEG, SWING_DEG, lineAngle, pearson, worst, misses } from "../src/toys/autoencoder/world.js";
+import { AXES, POINTS, BOX, START, RATE, CAP, CLOSE_DEG, SWING_DEG, lineAngle, pearson, worst, misses, bestOuch, startNumber, STARTS } from "../src/toys/autoencoder/world.js";
 import { STEPS, SHOW_ALL } from "../src/toys/autoencoder/steps.js";
 import { facts, settle, autoencoderGuide, GOAL, CROWD } from "../src/toys/autoencoder/guide.js";
 import { agentsMd } from "../src/lib/agents.js";
@@ -61,6 +61,48 @@ describe("steps 3 and 4: it settles on Pearson's line", () => {
   it("Pearson's line keeps the share of the spread the page prints", () => {
     expect(pca(POINTS).kept).toBeCloseTo(f.kept, 12);
     expect(f.kept).toBeGreaterThan(0.85);
+  });
+});
+
+describe("settled isn't proof (GPT's review): a saddle start is caught, and a turned start escapes it", () => {
+  const STACK = [{ x: [0.5, 0.25] }, { x: [0.5, 0.75] }];
+  it("two things stacked one above the other, from the flat first guess: every slope is zero, it 'settles' 90° off, and its misses are well above the best", () => {
+    const m = autoencoderModel({ start: START, rate: RATE, cap: CAP });
+    m.onPoints(STACK);
+    let t = 0;
+    while (!m.done(STACK) && t < 100) { m.tick(STACK); t++; }
+    expect(m.settled).toBe(true);
+    expect(lineAngle(m.ae.d, [0, 1])).toBeCloseTo(90, 6);
+    expect(m.avgOuch(STACK)).toBeGreaterThan(bestOuch(STACK) + 0.01); // the toy calls this "Stuck"
+  });
+  it("from the next first guess (turned 25°) it settles on the vertical line with nothing left to miss", () => {
+    const m = autoencoderModel({ start: startNumber(1), rate: RATE, cap: CAP });
+    m.onPoints(STACK);
+    let t = 0;
+    while (!m.done(STACK) && t < 4 * CAP) { m.tick(STACK); t++; }
+    expect(m.done(STACK)).toBe(true);
+    expect(m.avgOuch(STACK)).toBeLessThan(bestOuch(STACK) + 1e-6);
+  });
+  it("the first guesses turn 25° at a time and come back to flat on the seventh", () => {
+    expect(startNumber(0)).toEqual(START);
+    expect(lineAngle(startNumber(1).d, START.d)).toBeCloseTo(25, 9);
+    expect(startNumber(STARTS)).toEqual(START);
+    expect(STARTS).toBe(7);
+  });
+  it("bestOuch is the average squared straight-across distance to Pearson's line", () => {
+    const d2 = POINTS.map((p) => ((p.x[0] - P0.mean[0]) * P0.dir[1] - (p.x[1] - P0.mean[1]) * P0.dir[0]) ** 2);
+    expect(bestOuch(POINTS)).toBeCloseTo(d2.reduce((a, v) => a + v, 0) / POINTS.length, 12);
+    const m = settle(POINTS);
+    expect(m.avgOuch(POINTS)).toBeLessThan(bestOuch(POINTS) * 1.001); // the starting things aren't stuck
+  });
+  it("at the moment it says Settled, every rebuild is within a thousandth of its perpendicular foot", () => {
+    const m = settle(POINTS);
+    for (const p of POINTS) {
+      const u = [p.x[0] - P0.mean[0], p.x[1] - P0.mean[1]];
+      const k = u[0] * P0.dir[0] + u[1] * P0.dir[1];
+      const r = rebuild(m.ae, p.x);
+      expect(Math.hypot(r[0] - (P0.mean[0] + k * P0.dir[0]), r[1] - (P0.mean[1] + k * P0.dir[1]))).toBeLessThan(0.001);
+    }
   });
 });
 

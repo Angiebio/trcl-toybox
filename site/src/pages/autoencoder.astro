@@ -1,7 +1,11 @@
 ---
 // autoencoder.astro · Toy 3.3, "Squeeze and Rebuild": a linear autoencoder squeezes two numbers into
 // one and rebuilds them; it finds Pearson's line; its misses find the odd one out, until a crowd hides.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2 (GPT's review): "settled" isn't proof (a saddle can stop it; the toy now says "Stuck");
+//   the best line is unique only when one direction has the most spread; the biggest miss is a
+//   first candidate, not a verdict; masking and swamping told apart; scales matter; one offset
+//   would do; the goal card no longer gives the answer away; the history in order.
 //
 // Practical: the toy page's nine parts (BUILDING-A-TOY.md). The plane widget draws the map with no
 // kinds and no wash; widgets/plane/autoencoder.js is the network; toys/autoencoder/toy.js wires the
@@ -16,7 +20,8 @@ import TourCard from "../components/TourCard.astro";
 import Plane from "../widgets/plane/Plane.astro";
 import "../styles/widgets/plane.css";
 import { STEPS } from "../toys/autoencoder/steps.js";
-import { AXES, POINTS, START, RATE, CAP, CLOSE_DEG, SWING_DEG } from "../toys/autoencoder/world.js";
+import { AXES, POINTS, START, RATE, CAP, CLOSE_DEG, SWING_DEG, startNumber } from "../toys/autoencoder/world.js";
+import { lineAngle } from "../toys/autoencoder/world.js";
 import { facts, GOAL, CROWD } from "../toys/autoencoder/guide.js";
 import code from "../widgets/plane/autoencoder.js?raw";
 
@@ -27,18 +32,21 @@ if (!f.settled || f.angle >= 0.1 || POINTS[f.worst]?.key !== "box" || f.crowd4.s
 const codeLines = code.trimEnd().split("\n").length;
 const nm = (i: number) => POINTS[i]?.name || "an ordinary thing";
 const box = POINTS.find((p) => p.key === "box")!;
+const pick = (keys: string[]) => keys.map((k) => POINTS.find((p) => p.key === k)!);
+// "Start the squeezer over" turns the first guess 25° more each time (world.js startNumber)
+const turn1 = Math.round(lineAngle(startNumber(1).d, START.d));
 ---
 <ToyShell slug="autoencoder"
   together="Playing together? One of you guesses which thing will be rebuilt worst; the other presses Play and taps it to check."
   goal={GOAL}
   lead="On the way you'll meet the autoencoder, a network that learns to copy its input through a narrow gap, and find out which line it learns: one a statistician described in 1901."
   description="A free toy about a linear autoencoder: squeeze two numbers into one and rebuild them, watch it find the first principal component (PCA), and use its misses to spot the odd one out.">
-  <div slot="goal" class="goal-card label" aria-label="The goal: squeeze two numbers into one and rebuild them; the cardboard box, big but light, is the odd one">
+  <div slot="goal" class="goal-card label" aria-label="The goal: squeeze each thing's size and weight into one number, rebuild them, and find which thing won't fit">
     <div class="goal-group"><b>SQUEEZE</b>
-      <p class="goal-squeeze">big + heavy<br />→ one number →<br />big + heavy, rebuilt</p>
+      <p class="goal-squeeze">size, weight<br />→ one number →<br />size, weight (rebuilt)</p>
     </div>
-    <div class="goal-group"><b>FIND THE ODD ONE</b>
-      <div class="goal-pics"><figure><img src="/art/thing-box.webp" width="220" height="220" alt="" /><figcaption>box?</figcaption></figure></div>
+    <div class="goal-group"><b>WHO WON'T FIT?</b>
+      <div class="goal-pics">{pick(["mouse", "box", "dog"]).map((t) => <figure><img src={`/art/thing-${t.key}.webp`} width="220" height="220" alt="" /><figcaption>{t.key}</figcaption></figure>)}</div>
     </div>
   </div>
 
@@ -87,9 +95,11 @@ const box = POINTS.find((p) => p.key === "box")!;
           <fieldset class="group" data-group="numbers">
             <legend>My squeeze <span>· what training has done</span></legend>
             <dl class="nums">
-              <dt>steps downhill</dt><dd id="n-steps">0</dd>
+              <dt>training steps</dt><dd id="n-steps">0</dd>
               <dt>average squared miss (ouch)</dt><dd id="n-ouch">–</dd>
+              <dt>the best any one-number line can do</dt><dd id="n-best">–</dd>
               <dt>angle from Pearson's line</dt><dd id="n-angle">–</dd>
+              <dt>turn from the starting things' line (challenge 3: {SWING_DEG}°)</dt><dd id="n-turn">–</dd>
               <dt>share of the spread along Pearson's line</dt><dd id="n-kept">–</dd>
             </dl>
           </fieldset>
@@ -107,7 +117,7 @@ const box = POINTS.find((p) => p.key === "box")!;
             </div>
             <p class="points-acts"><span class="k">Drag any thing to move it.</span>
               <button class="link-btn" type="button" id="restore-points">Put the starting things back</button>
-              <button class="link-btn" type="button" id="new-start">Start the squeezer over</button></p>
+              <button class="link-btn" type="button" id="new-start">Start the squeezer over (a new first guess)</button></p>
           </fieldset>
           <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
         </div>
@@ -137,7 +147,7 @@ const box = POINTS.find((p) => p.key === "box")!;
           <div class="trow plane-row" role="listitem" data-row="swing">
             <p class="num" aria-hidden="true">3</p>
             <div><p class="name">Swing the line</p>
-              <p class="how">Add odd things until my settled line sits at least {SWING_DEG}° from where it settles on the starting things. Then look at who I rebuild worst.</p></div>
+              <p class="how">Add odd things until my settled line sits at least {SWING_DEG}° from where it settles on the starting things (the “turn” reading under My squeeze). Then look at who I rebuild worst.</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
         </div>
@@ -148,7 +158,7 @@ const box = POINTS.find((p) => p.key === "box")!;
           <li>Make a round cloud: things scattered evenly in a circle. How much of the spread lies along Pearson's line now? (Close to half: there's no good single direction, so one number can't rebuild much.) Training creeps here, because every direction is nearly as good as every other.</li>
           <li>Read the same thing before and after training: its one number changes, and so does its rebuild. Now imagine doubling every number in the squeezer and halving the rebuilder's pulls: each one number would double, and not a single rebuild would move. (The tests check it.) That's why the one number's size never matters on its own.</li>
           <li>The crowd: in our test, adding {CROWD.length - 1} odd things near the other diagonal's corners swung the line only {f.crowd3.swing.toFixed(0)}°, and {CROWD.length} swung it {f.crowd4.swing.toFixed(0)}°. Can you swing it with fewer, by putting them in better places?</li>
-          <li>Erase every thing but two. Where does the line go? How big are the misses?</li>
+          <li>Rare but real: a first guess can sit exactly balanced on a saddle, where every slope is zero and nothing moves. Two things exactly one above the other, with my flat first guess, is one such spot; by hand you'll almost never land exactly on it, and the slightest tilt lets me roll off. If it ever happens I'll say “Stuck”, and “Start the squeezer over” (which turns my first guess {turn1}° more with each press, back to flat on the seventh) gets me off it.</li>
         </ul>
       </div>
     </section>
@@ -157,8 +167,8 @@ const box = POINTS.find((p) => p.key === "box")!;
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">One number told the pattern, and the misses told the rest.</h2>
-        <p style="margin-top:14px">Siggy squeezed each thing's two numbers into one and rebuilt the two from it. Training nudged the squeezer and the rebuilder together to shrink the average squared miss, and the line every rebuild lands on turned until it ran along the cloud. Trained until it settled, it ended {f.angle.toFixed(2)}° from the line Karl Pearson described in 1901 as closest to all the points, the first line of what's now called PCA, and it rebuilt each thing at the foot of a straight-across line to it. That isn't luck for this kind of network: a linear squeezer trained on squared misses has Pearson's line as its one best answer.</p>
-        <p>Things that fit the pattern rebuilt well. The {box.name?.replace(/^a /, "")} didn't: big but light, it missed by {f.boxMiss.toFixed(2)}, {f.ratio.toFixed(1)} times as far as the next worst, which is why a long miss is a good first hint that something's odd. But squared misses let far things pull hard. A crowd of odd things swung the line over to themselves, until {nm(f.crowd4.worst)} looked like the odd one instead. Statisticians call that masking.</p>
+        <p style="margin-top:14px">Siggy squeezed each thing's two numbers into one and rebuilt the two from it. Training nudged the squeezer and the rebuilder together to shrink the average squared miss, and the line every rebuild lands on turned until it ran along the cloud. Trained until it settled, it ended {f.angle.toFixed(2)}° from the line Karl Pearson described in 1901 as closest to all the points, the first line of what's now called PCA, and it rebuilt each thing at the foot of a straight-across line to it, to within a thousandth of the map's width. That isn't luck: when one direction has the most spread, Pearson's line is the best a squeezer like this can possibly do. (When every direction ties, as in a perfectly round cloud, many lines do equally well.)</p>
+        <p>Things that fit the pattern rebuilt well. The {box.name?.replace(/^a /, "")} didn't: big but light, it missed by {f.boxMiss.toFixed(2)}, {f.ratio.toFixed(1)} times as far as the next worst. A long miss makes a thing a first candidate to investigate, not a verdict: every bunch of things has a biggest miss. And squared misses let far things pull hard. A crowd of odd things swung the line over to themselves and hid their own oddness (masking), until {nm(f.crowd4.worst)} looked like the odd one instead (swamping).</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -169,8 +179,9 @@ const box = POINTS.find((p) => p.key === "box")!;
             <tr><td>ouch</td><td>average of ‖x′ − x‖²</td><td>mean squared error</td></tr>
             <tr><td>Pearson's line</td><td></td><td>the first principal component (PCA)</td></tr>
             <tr><td>share of the spread along it</td><td>λ₁ / (λ₁ + λ₂)</td><td>explained variance ratio</td></tr>
-            <tr><td>the odd one</td><td>the biggest miss</td><td>an outlier, by reconstruction error</td></tr>
+            <tr><td>the odd one</td><td>the biggest miss</td><td>the first outlier candidate, by reconstruction error</td></tr>
             <tr><td>a crowd that hides</td><td></td><td>masking</td></tr>
+            <tr><td>ordinary things looking odd</td><td></td><td>swamping</td></tr>
           </tbody>
         </table>
       </div>
@@ -184,22 +195,23 @@ const box = POINTS.find((p) => p.key === "box")!;
         <details class="deep">
           <summary>The network, in symbols</summary>
           <p>The squeezer is h = e₁x₁ + e₂x₂ + c and the rebuilder is x′ = (d₁h + a₁, d₂h + a₂). No bends anywhere: it's linear. Every rebuild is a + h · d, so every rebuild lies on the line through a in direction d. Training is plain gradient descent on the average of ‖x′ − x‖², all things at once, step size {RATE}, starting from the guess h = big − 0.5, rebuilt as (h + 0.5, 0.5): keep the size, guess a middling weight. That first guess rebuilds {nm(f.firstWorst[0])} and {nm(f.firstWorst[1])} worst.</p>
-          <p>“Settled” means ten steps in a row that each lower the average squared miss by less than a ten-millionth of itself (or by less than 10⁻¹²). If {CAP.toLocaleString("en-US")} steps go by after the things last changed without that, the toy pauses and says it's still creeping. (A step size of 0.5 is at the edge of stable here: the ouch sometimes rises for a step, so the toy uses {RATE}.)</p>
+          <p>“Settled” means ten steps in a row that each lower the average squared miss by less than a ten-millionth of itself (or by less than 10⁻¹²): my misses have stopped shrinking. That isn't proof of the best line. The toy also works out the best any one-number line can do, straight from Pearson's line, and if I've settled well short of it, it says “Stuck” instead. If {CAP.toLocaleString("en-US")} steps go by after the things last changed without settling, the toy pauses and says it's still creeping. (A step size of 0.5 is at the edge of stable here: the ouch sometimes rises for a step, so the toy uses {RATE}. Even at {RATE} a step can overshoot on some arrangements; steps aim downhill, they don't promise it.)</p>
+          <p>While I'm learning, a gap needn't be the shortest way from a thing to my line; once I've settled on Pearson's line, it is, to within a thousandth of the map's width.</p>
         </details>
         <details class="deep">
           <summary>Why it lands on Pearson's line</summary>
           <p>In 1989 Pierre Baldi and Kurt Hornik mapped the whole landscape for linear networks trained on squared error: “We show that E has a unique minimum corresponding to the projection onto the subspace generated by the first principal vectors of a covariance matrix associated with the training patterns. All the additional critical points of E are saddle points.” With one number in the middle, that subspace is Pearson's line. Hervé Bourlard and Yves Kamp had reached the best answer a year earlier by linear algebra, with the singular value decomposition.</p>
-          <p>“Unique” means the rebuilds, not the weights. As Baldi and Hornik put it, the weight matrices “are never unique since they can always be multiplied by appropriate invertible matrices”. Here that means doubling the squeezer and halving the rebuilder changes nothing you can see. And “its one best answer” is about where training can end up, not how fast: when the cloud is nearly round, the best line is barely better than any other, and descent creeps. On the starting things, the toy's squeezer settles {f.angle.toFixed(2)}° from Pearson's line, and its rebuilds sit at the perpendicular feet; the tests check both. On a round cloud the toy's “settled” can stop a degree or so short.</p>
-          <p>Two conditions matter. The network needs its offsets (c and a): without them the best line would be pinned through the corner of the map, the same pin Toy 1.3 shows for a line with no bias. And it has to be linear: with bends and more layers, autoencoders can learn curved squeezes (Aggarwal §3.4.2), and the link to PCA no longer holds.</p>
+          <p>“Unique” means the rebuilds, not the weights. As Baldi and Hornik put it, the weight matrices “are never unique since they can always be multiplied by appropriate invertible matrices”. Here that means doubling the squeezer and halving the rebuilder changes nothing you can see. It also needs one direction to have more spread than the other: in a perfectly round cloud every line through the middle ties, and which one training lands on is down to where it started. And it's about where training can end up, not that it will. The saddles are real places: a first guess can sit exactly on one (two things stacked one above the other, with the flat first guess, does it), every slope there is zero, and nothing moves. And when the cloud is nearly round, the best line is barely better than its neighbours, so descent creeps and the toy's “settled” can stop a degree or so short. On the starting things, the squeezer settles {f.angle.toFixed(2)}° from Pearson's line with its rebuilds at the perpendicular feet; the tests check both.</p>
+          <p>Two more conditions. The line needs an offset so it can sit away from the corner of the map: without any, it would be pinned through the corner, the same pin Toy 1.3 shows for a line with no bias. (The rebuilder's offset a alone would do; the squeezer's c can be folded into it.) And the network has to be straight-line throughout, the kind usually called a linear autoencoder: with bends and more layers, autoencoders can learn curved squeezes (Aggarwal §3.4.2), and the link to PCA no longer holds.</p>
         </details>
         <details class="deep">
           <summary>Pearson's line, and PCA</summary>
-          <p>Karl Pearson's 1901 paper starts from a practical worry: the usual regression line depends on which number you treat as the one to predict. His fix was to measure each point's gap straight across to the line, not up or down: “a good fit will clearly be obtained if we make the sum of the squares of the perpendiculars from the system of points upon the line or plane a minimum.” He showed the best line “goes through the centroid of the system” and runs along the long axis of the cloud. Harold Hotelling's 1933 paper, with “principal components” in its title, took the other view: the direction along which the points spread the most. The two views give the same line.</p>
+          <p>Karl Pearson's 1901 paper starts from a practical worry: the usual regression line depends on which number you treat as the one to predict. His fix was to measure each point's gap straight across to the line, not up or down: “a good fit will clearly be obtained if we make the sum of the squares of the perpendiculars from the system of points upon the line or plane a minimum.” He showed the best line “goes through the centroid of the system” and runs along the long axis of the cloud. Treating both numbers alike depends on their scales, though. Here size and weight both run from 0 to 1, so a miss of 0.1 counts the same either way; measure weight in grams instead of kilograms and the best line would swing toward the weight axis. Harold Hotelling's 1933 paper, with “principal components” in its title, took the other view: the direction along which the points spread the most. The two views give the same line.</p>
         </details>
         <details class="deep">
           <summary>Misses as an alarm, and how a crowd hides</summary>
-          <p>Using the rebuild miss to spot the unusual is an old, practical idea. In 1995 Nathalie Japkowicz, Catherine Myers and Mark Gluck trained an autoencoder on normal examples and flagged the ones it rebuilt badly, testing it on helicopter gearbox fault detection. Their reason: in machine fault diagnosis, normal recordings are plentiful, while examples of failures would mean “causing the machine to break down in each manner in which future failure is possible”. Aggarwal's §3.4.4 is about exactly this use.</p>
-          <p>The catch is the square. Squared misses let a far point pull the line toward itself, shrinking its own miss. One odd thing barely tilts the line here, but a crowd can swing it: statisticians have long warned that classical PCA's components “are often attracted toward outlying points, and may not capture the variation of the regular observations” (Hubert, Rousseeuw and Vanden Branden, 2005). When the fitted line hides the very points that bent it, that's masking; robust methods exist to resist it. In the toy, {CROWD.length - 1} odd things swung the line {f.crowd3.swing.toFixed(0)}° and {CROWD.length} swung it {f.crowd4.swing.toFixed(0)}°, after which {nm(f.crowd4.worst)} was the worst rebuilt.</p>
+          <p>Using the rebuild miss to spot the unusual is an old, practical idea. In 1995 Nathalie Japkowicz, Catherine Myers and Mark Gluck trained an autoencoder on normal examples only and then flagged new examples it rebuilt badly, testing it on helicopter gearbox fault detection. This toy does something simpler: it trains on every thing and ranks those same things, so its biggest miss is a candidate to look at, not an alarm. Their reason: in machine fault diagnosis, normal recordings are plentiful, while examples of failures would mean “causing the machine to break down in each manner in which future failure is possible”. Aggarwal's §3.4.4 is about exactly this use.</p>
+          <p>The catch is the square. Squared misses let a far point pull the line toward itself, shrinking its own miss. One odd thing barely tilts the line here, but a crowd can swing it: statisticians have long warned that classical PCA's components “are often attracted toward outlying points, and may not capture the variation of the regular observations” (Hubert, Rousseeuw and Vanden Branden, 2005). Peter Rousseeuw and Mia Hubert name both halves of what happened in step 6: outliers can affect a fit so strongly that it “may not allow to detect the deviating observations. This is called the masking effect. Additionally, some good data points might even appear to be outliers, which is known as swamping.” Robust methods exist to resist both. In the toy, {CROWD.length - 1} odd things swung the line {f.crowd3.swing.toFixed(0)}° and {CROWD.length} swung it {f.crowd4.swing.toFixed(0)}°, after which {nm(f.crowd4.worst)} was the worst rebuilt.</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>
@@ -209,7 +221,7 @@ const box = POINTS.find((p) => p.key === "box")!;
             <li>Hervé Bourlard and Yves Kamp, “Auto-association by multilayer perceptrons and singular value decomposition,” <i>Biological Cybernetics</i> 59 (1988): 291–294, <a href="https://doi.org/10.1007/BF00332918">doi:10.1007/BF00332918</a>.</li>
             <li>Karl Pearson, “On lines and planes of closest fit to systems of points in space,” <i>Philosophical Magazine</i> 2 (1901): 559–572, <a href="https://doi.org/10.1080/14786440109462720">doi:10.1080/14786440109462720</a>.</li>
             <li>Nathalie Japkowicz, Catherine Myers and Mark Gluck, “A novelty detection approach to classification,” <i>IJCAI-95</i>, 518–522, <a href="https://www.ijcai.org/Proceedings/95-1/Papers/068.pdf">free online</a>.</li>
-            <li>Mia Hubert, Peter J. Rousseeuw and Karlien Vanden Branden, “ROBPCA: a new approach to robust principal component analysis,” <i>Technometrics</i> 47 (2005): 64–79, <a href="https://doi.org/10.1198/004017004000000563">doi:10.1198/004017004000000563</a>.</li>
+            <li>Mia Hubert, Peter J. Rousseeuw and Karlien Vanden Branden, “ROBPCA: a new approach to robust principal component analysis,” <i>Technometrics</i> 47 (2005): 64–79, <a href="https://doi.org/10.1198/004017004000000563">doi:10.1198/004017004000000563</a>; and Peter J. Rousseeuw and Mia Hubert, “Anomaly detection by robust statistics,” <i>WIREs Data Mining and Knowledge Discovery</i> 8 (2018): e1236, <a href="https://doi.org/10.1002/widm.1236">doi:10.1002/widm.1236</a>.</li>
             <li>The fact packet behind this page: <a href="https://github.com/Angiebio/trcl-toybox/blob/main/research/toy-3.1-3.2-3.3-facts.md">research/toy-3.1-3.2-3.3-facts.md</a>.</li>
           </ul>
         </details>
@@ -238,7 +250,7 @@ const box = POINTS.find((p) => p.key === "box")!;
           <p class="k"><b>From Rummage's history drawer</b> · 1901</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">Legs, height, and the line in between.</h2>
           <p style="margin-top:8px">In 1901 Karl Pearson noticed something awkward about the regression lines everyone used. Fit height from leg length and you get one line; fit leg length from height and you get another. His example: “the most probable stature of a man with a given length of leg l being s, the most probable length of leg for a man of stature s will not be l.” In biology, he pointed out, the “independent” number is often measured with just as much error as the other.</p>
-          <p>So he asked for a different line, one that treats both numbers fairly: the line that makes “the sum of the squares of the perpendiculars from the system of points upon the line” as small as possible. It's the line Siggy's squeezer found by trial and error, long before anyone proved that a network like hers would land there. The statistician Jan de Leeuw, writing its history, put the usual credit to Hotelling plainly: PCA “is often attributed to Hotelling [1933], but that is surely incorrect.”</p>
+          <p>So he asked for a different line, one that treats both numbers alike: the line that makes “the sum of the squares of the perpendiculars from the system of points upon the line” as small as possible. Nearly ninety years later, Bourlard and Kamp (1988) and Baldi and Hornik (1989) showed why that same line is the best fit for networks like the one Siggy trained. The statistician Jan de Leeuw, writing its history, put the usual credit to Hotelling plainly: PCA “is often attributed to Hotelling [1933], but that is surely incorrect.”</p>
         </div>
       </div>
     </section>
