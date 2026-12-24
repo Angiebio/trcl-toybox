@@ -1,10 +1,14 @@
 // toy.js · the bench for Toy 1.2, "Siggy's Perceptron": a map, a line, and Rosenblatt's rule.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2 (outside reviews): the map is locked when a step needs the original points; "squeeze"
+//   now means halving the widest empty street (what the theorem is about), with the street and
+//   the nudge forecast shown under the map while you drag; the family line names this toy's
+//   own buttons (ToyShell's default mentions a slider, which this page doesn't have).
 //
 // Practical: the plane widget (src/widgets/plane/) draws the map and runs the training; this file
 // keeps Toy 1.2's world, the tour's presets, the read-outs and the three-part challenge:
 //   zero     train until a whole round passes with no mistakes
-//   squeeze  change the points so a line still fits but it takes ≥ 2× the starting nudges
+//   squeeze  narrow the widest empty street to at most half its starting width, line still fits, then train to settle
 //   broken   make the points unsplittable and watch BREAK_ROUNDS rounds without settling
 // Credit only for what the learner did: tour presets clear the "trained" and "touched" flags, no
 // preset solves anything (tests/perceptron.test.js), and earned ticks are kept on this device.
@@ -15,8 +19,8 @@
 
 import { createPlane } from "../../widgets/plane/plane.js";
 import { perceptronModel } from "../../widgets/plane/models.js";
-import { bestLine, clip } from "../../widgets/plane/lines.js";
-import { AXES, NAMES, POINTS, START, RATE, BREAK_ROUNDS, settle } from "./world.js";
+import { bestLine, clip, widestGap } from "../../widgets/plane/lines.js";
+import { NAMES, POINTS, START, RATE, BREAK_ROUNDS, GAP0, SQUEEZE, settle } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 
@@ -43,12 +47,12 @@ const state = {
 };
 
 // ---------- the world's facts, remembered per arrangement of points ----------
-let memo = { sig: "", split: true, best: 0, sim: null };
+let memo = { sig: "", split: true, best: 0, sim: null, gap: null };
 function facts(points) {
   const sig = points.map((p) => `${p.x[0].toFixed(4)},${p.x[1].toFixed(4)},${p.c}`).join(";");
   if (sig !== memo.sig) {
     const best = bestLine(points).mistakes;
-    memo = { sig, split: best === 0, best, sim: best === 0 ? settle(points) : null };
+    memo = { sig, split: best === 0, best, sim: best === 0 ? settle(points) : null, gap: widestGap(points) };
   }
   return memo;
 }
@@ -84,6 +88,7 @@ function render() {
   const show = tour.mode === "free" ? SHOW_ALL : tour.step.show;
   $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
   plane.showModel = show.includes("line");
+  plane.editable = show.includes("points");
   plane.draw();
 
   const pts = plane.points;
@@ -102,10 +107,11 @@ function render() {
   need("#last-nudge").textContent = !ln ? "No nudges yet. Press Step."
     : `Wrong about ${nameOf(ln.point)}, so: pull of wiggle ${signed(ln.after.w[0] - ln.before.w[0])}, pull of size ${signed(ln.after.w[1] - ln.before.w[1])}, mood ${signed(ln.after.b - ln.before.b)}.`;
 
-  // the squeeze read-out: nudges to settle from her first guess, on these points
-  need("#settle-line").innerHTML = !pts.length ? "Add some points first."
-    : f.split ? `From my first guess, these points take <b>${f.sim.nudges}</b> nudges to settle (the starting points take ${N0}).`
-    : `No straight line can split these points (the best any line can do is ${f.best} wrong), so I'd never settle.`;
+  // the squeeze read-out, under the map: the street's width, and the nudges it would take
+  const target = SQUEEZE * GAP0;
+  need("#settle-line").innerHTML = !pts.length || f.gap === null ? "Put at least one toy and one not-toy on the map."
+    : f.split ? `Widest street <b>${f.gap.toFixed(2)}</b> (squeeze to ${target.toFixed(2)} or less) · <b>${f.sim.nudges}</b> nudges to settle<span class="wide-only"> from my first guess (the starting map: ${N0})</span>`
+    : `No straight line can split these points: the best any line can do is ${f.best} wrong, so I'd never settle.`;
 
   // the status line under the map
   const st = need("#st-mistakes");
@@ -118,7 +124,7 @@ function render() {
   // the challenge (ticks are kept once earned)
   const d = state.done;
   if (state.trained && settled && f.split) d.zero = true;
-  if (state.trained && settled && f.split && state.touched && f.sim.nudges >= 2 * N0) d.squeeze = true;
+  if (state.trained && settled && f.split && state.touched && f.gap !== null && f.gap <= target) d.squeeze = true;
   if (state.touched && !f.split && state.breakAt !== null && model.passes - state.breakAt >= BREAK_ROUNDS) d.broken = true;
   const n = Object.values(d).filter(Boolean).length;
   for (const k of Object.keys(d)) {
@@ -147,7 +153,7 @@ function card({ mode, step }) {
     return { face: "puzzled", say: "There it is. No straight line can split these now. Watch me: every round, at least one thing is wrong, so I nudge, and nudge again. I'll never settle." };
   }
   if (mode === "tour" && step.id === "run" && c.settled && c.wrong === 0) {
-    return { face: "blep", say: "Settled! A whole round with no mistakes. Every toy on the orange side, every not-toy on the lilac side. I didn't plan the line. I just kept being wrong a little less." };
+    return { face: "blep", say: "Settled! A whole round with no mistakes. Every toy on the orange side, every not-toy on the lilac side. I didn't plan the line. I just kept nudging toward whatever I'd got wrong." };
   }
   if (mode !== "free" && step.id !== "challenge") return {};
   const face = !c.split ? "puzzled" : c.settled ? "blep" : "happy";
@@ -171,6 +177,10 @@ function apply(step) {
 }
 
 // ---------- wiring ----------
+// The shared page head suggests "the other moves the slider"; this toy has no slider, so say what
+// it does have. (ToyShell will take a `together` prop; until then, the words are set here.)
+const together = $(".together");
+if (together) together.textContent = "Playing together? One of you predicts which way the line will flinch; the other presses Step.";
 $$('input[name="brush"]').forEach((r) => r.addEventListener("change", () => { if (r.checked) plane.brush = r.value; }));
 need("#clear-points").addEventListener("click", () => {
   plane.setPoints([]);

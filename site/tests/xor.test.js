@@ -28,6 +28,23 @@ describe("Toy 1.8's world is XOR", () => {
   it("one line can't: the best any line can do is 9 of 12 (the heartbreak step)", () => {
     expect(bestLine(POINTS).mistakes).toBe(3);
   });
+  it("why 9 is the most: every way of grouping one point per corner into fours makes three little XORs", () => {
+    const corners = ["still-quiet", "wiggly-quiet", "still-noisy", "wiggly-noisy"].map((c) => POINTS.filter((p) => corner(p) === c));
+    const perms = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+    let groupings = 0;
+    for (const a of perms) for (const b of perms) for (const c of perms) {
+      const order = [[0, 1, 2], a, b, c];
+      for (let g = 0; g < 3; g++) {
+        const four = corners.map((pts, k) => pts[order[k][g]]);
+        expect(bestLine(four).mistakes).toBeGreaterThanOrEqual(1);
+      }
+      groupings++;
+    }
+    expect(groupings).toBe(216);
+    // and a line that cuts off just the vacuum's corner gets the other nine right
+    expect(lineMistakes([-1, -1], 1.45, POINTS)).toBe(3);
+    expect(POINTS.filter((p) => -p.x[0] - p.x[1] + 1.45 <= 0).every((p) => corner(p) === "wiggly-noisy")).toBe(true);
+  });
   it("the one line starts worse than its best (6 wrong), so the first tick needs the learner", () => {
     expect(lineMistakes(LINE_START.w, LINE_START.b, POINTS)).toBe(6);
   });
@@ -40,7 +57,7 @@ describe("a hidden layer with a bend can", () => {
     expect(mistakes(r.net, POINTS)).toBe(0);
     expect(lossOf(r.net, POINTS)).toBeLessThan(SOLVED_LOSS);
   });
-  it("from start no. 7, one helper fences off the sock's corner and the other the vacuum's (the tour says so)", () => {
+  it("from start no. 7, one helper's zero line runs across the sock's corner and the other's across the vacuum's (the tour says so)", () => {
     const { net } = trainNet(POINTS, { hidden: 2, seed: NET.seed });
     const fenced = net.units.map((u) => {
       const side = (p) => u.w[0] * p.x[0] + u.w[1] * p.x[1] + u.b > 0;
@@ -54,7 +71,25 @@ describe("a hidden layer with a bend can", () => {
     });
     expect(fenced.sort()).toEqual(["still-quiet", "wiggly-noisy"]);
   });
-  it("small networks sometimes get stuck, and more helpers get stuck less (More to try's numbers)", () => {
+  it("one bent helper alone still makes a straight border (it takes helpers AND a bend)", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const net = makeNet({ hidden: 1, bend: "tanh", seed });
+      for (let t = 0; t < 400; t++) step(net, POINTS, NET.rate);
+      const grid = [];
+      for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) {
+        const x = [i / 12, j / 12];
+        grid.push({ x, c: run(net, x).a > 0.5 ? 1 : 0 });
+      }
+      expect(bestLine(grid).mistakes).toBe(0); // its yes/no answers over the map can be split by one line
+    }
+  });
+  it("start no. 177 misses the 6,000-step deadline but solves later: a deadline can't tell slow from stuck", () => {
+    expect(trainNet(POINTS, { hidden: 2, seed: 177 }).solved).toBe(false);
+    const late = trainNet(POINTS, { hidden: 2, seed: 177, patience: 4 * PATIENCE });
+    expect(late.solved).toBe(true);
+    expect(late.steps).toBe(11850);
+  });
+  it("small networks sometimes miss the deadline, and more helpers miss it less (More to try's numbers)", () => {
     const s = stuckStats();
     expect(s.starts).toBe(200);
     expect(s.patience).toBe(PATIENCE);

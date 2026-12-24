@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import * as P from "../src/widgets/plane/perceptron.js";
 import * as N from "../src/widgets/plane/mlp.js";
-import { bestLine, bestPinned, lineMistakes, separable, clip } from "../src/widgets/plane/lines.js";
+import { bestLine, bestPinned, lineMistakes, separable, clip, widestGap } from "../src/widgets/plane/lines.js";
 import { halfPlane, contour, toSvg, fromSvg, clampPt, BOX } from "../src/widgets/plane/geometry.js";
 import { perceptronModel, mlpModel, lossOf } from "../src/widgets/plane/models.js";
 
@@ -108,6 +108,35 @@ describe("the best any line can do (lines.js)", () => {
   });
   it("two different labels on one spot can never both be right", () => {
     expect(bestLine([pt(0.5, 0.5, 1), pt(0.5, 0.5, 0)]).mistakes).toBe(1);
+  });
+  it("handles points in a row (Gemini's worry): two different points split; toy–not–toy in a row can't", () => {
+    expect(bestLine([pt(0.2, 0.2, 1), pt(0.8, 0.8, 0)]).mistakes).toBe(0);
+    expect(bestLine([pt(0.2, 0.2, 1), pt(0.5, 0.5, 0), pt(0.8, 0.8, 1)]).mistakes).toBe(1);
+    expect(bestLine([pt(0.2, 0.2, 1), pt(0.5, 0.5, 1), pt(0.8, 0.8, 0)]).mistakes).toBe(0);
+  });
+  it("the widest street: exact for two points, never beaten by any line, and nearly reached by the best", () => {
+    expect(widestGap([pt(0.2, 0.2, 1), pt(0.5, 0.6, 0)])).toBeCloseTo(0.5, 12);
+    expect(widestGap([pt(0.2, 0.2, 1)])).toBeNull();
+    expect(widestGap([pt(0, 0, 0), pt(1, 1, 0), pt(0, 1, 1), pt(1, 0, 1)])).toBe(0);
+    const rnd = N.seeded(21);
+    let checked = 0;
+    for (let trial = 0; trial < 300 && checked < 25; trial++) {
+      const pts = randomPoints(rnd, 4 + Math.floor(rnd() * 6));
+      const g = widestGap(pts);
+      if (!g) continue;
+      checked++;
+      // for a direction u the best street is (min over toys of u·x − max over not-toys of u·x), either way round
+      let widest = 0;
+      for (let k = 0; k < 20000; k++) {
+        const a = (2 * Math.PI * k) / 20000, u = [Math.cos(a), Math.sin(a)];
+        const ups = pts.filter((p) => p.c === 1).map((p) => u[0] * p.x[0] + u[1] * p.x[1]);
+        const downs = pts.filter((p) => p.c !== 1).map((p) => u[0] * p.x[0] + u[1] * p.x[1]);
+        widest = Math.max(widest, Math.min(...ups) - Math.max(...downs));
+      }
+      expect(widest).toBeLessThanOrEqual(g + 1e-9);
+      expect(widest).toBeGreaterThan(g - 1e-3);
+    }
+    expect(checked).toBeGreaterThanOrEqual(15);
   });
   it("a point on the origin is always wrong for a pinned line", () => {
     expect(bestPinned([pt(0, 0, 1)]).mistakes).toBe(1);

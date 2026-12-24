@@ -1,6 +1,6 @@
 # Facts packet: Toys 1.2, 1.3 and 1.8 ("Siggy's Perceptron", "Why Bias?", "The XOR Heartbreak")
 
-*v1.0 · 23 Dec 2026 · Flame Johnson (plane builder). This file holds sources, not copy. Every fact
+*v1.1 · 23 Dec 2026 (v1.1: section 8, what the outside reviews corrected) · v1.0 · 23 Dec 2026 · Flame Johnson (plane builder). This file holds sources, not copy. Every fact
 below was checked against the source named, on 23 Dec 2026, unless its confidence line says
 otherwise. The Rosenblatt and Mark I facts that Toy 1.1's packet already verified are cited there
 (`research/toy-01-facts.md`, §3) and re-checked where marked.*
@@ -299,3 +299,65 @@ Perceptron", ID 1987.0819.01.
 - The exact page in *Perceptrons* where XOR or parity of two inputs is discussed.
 - Efron (1964) boundedness report.
 - What patterns the Mark I was trained on in its 1960 demonstrations (letters, shapes): not checked.
+
+---
+
+## 8. Corrections and additions after the outside reviews (v1.1)
+
+Reviews: `reviews/{perceptron,bias,xor}-v1/` (GPT, Gemini, two naive readers). Each item below
+is now true on the pages and checked by a test or computed at build time.
+
+- **A nudge's promise.** A nudge moves the missed point's own score toward the right side, by
+  rate × (‖x‖² + 1) > 0. It doesn't promise to fix that point in one go, or to leave others alone:
+  on Toy 1.2's starting map, some nudges leave the point still wrong and some raise the total
+  mistakes. ("A wrong toy always pulls the line toward itself" was wrong: the line can overshoot.)
+- **Ties and the (y − ŷ) form.** The toy counts a score of exactly 0 as a mistake for either class
+  and nudges. With ŷ ∈ {−1, +1}, (y − ŷ) is 0 or ±2 away from ties; many write-ups pick a side at
+  0, so a tie gets no nudge. Doubling the step traces the same lines only from a zero start.
+- **Novikoff's γ** is the margin in the augmented space (bias as a constant input), not the street
+  on the map; the feature-space margin bounds it from above (γ_aug ≤ γ_map), so a narrow street
+  forces a small γ. On the map, the best line's margin is half the widest street.
+- **The widest street** = the distance between the two classes' convex hulls (rubber bands); 0 when
+  they touch or overlap. `lines.js widestGap`, tested against 20,000 directions per random set.
+  Rubber-band picture of separability: Boyd & Vandenberghe, *Convex Optimization*, §8.6 (cited by
+  GPT; standard).
+- **Squeeze.** Toy 1.2's squeeze now measures the street (halve it), and the nudge count is the
+  observation: of 217 single-toy placements that halve the street, all 217 needed more nudges than
+  the starting map's 31 (`tests/perceptron.test.js` asserts > 90%). More nudges can also come from
+  arrangements that don't narrow the street (GPT's (0.85, 0.36) example), which is why the
+  challenge no longer counts nudges.
+- **Toy 1.2's start** is the same line with 3× the pulls, (0, 3, −1.5), so no nudge on the starting
+  map throws the line off the map (was 7 of 14); 31 nudges, about 12 rounds. The not-toy at
+  (0.30, 0.50) moved to (0.30, 0.56) so no starting point sits exactly on the first line.
+- **Toy 1.3's rule** is "toys wiggle more than halfway" (every not-toy wiggles a little, up to 0.44).
+  Why no line through the corner beats 3 wrong: in order of direction from the corner the first
+  nine things run toy, not-toy, toy three times; one cut can't get any run fully right (GPT's
+  flashlight argument; page Fig. 3; tested for every cut).
+- **Toy 1.3's fix** is the bias letting the line slide as well as turn; training then finds pulls
+  and a bias together. (At the starting pulls no bias alone can work: one toy scores −0.668, one
+  not-toy +0.002.)
+- **XOR takes helpers AND a bend.** One tanh helper followed by a sigmoid is monotone in one linear
+  score, so its border is straight (tested on 20 trained one-helper nets). The green lines are
+  where each helper's answer crosses zero; they're not decision borders (GPT: at seed 7, (0.70,
+  0.70) lies past a green line and still scores 0.554).
+- **Why exactly 9 of 12.** Every grouping of one point per corner into three fours gives three
+  little XORs, so every line misses at least 3; cutting off the vacuum's corner gets 9 (tested for
+  all 216 groupings).
+- **"Stuck" vs slow.** Of the 59 two-helper starts that miss 6,000 steps, start no. 177 solves at
+  11,850; the other 58 still hadn't at 30,000 (computed 23 Dec 2026). The pages say "hadn't solved
+  it within 6,000 steps", not "local minimum". Gemini's claim that standard XOR has no finite local
+  minima (Hamey 1998) was not checked and isn't used.
+- **RHW comparison.** They report two local-minimum cases in hundreds of runs, both with two hidden
+  units; they don't report a failure-rate trend by width, so the page says only that in our runs
+  wider networks missed the deadline less often.
+- **Neuroscience.** Dropped "for decades XOR-like problems were thought to need several layers"
+  (earlier single-neuron models existed: GPT cites a 1993 model, Gemini Mel 1992 and Poirazi 2003;
+  not checked, so not cited). Kept: Beniaguev et al. 2021 (5–8 layer network to mimic a detailed
+  single-neuron model) and Gidon et al. 2020, both from Toy 1.1's packet F6.2. Gemini's description
+  of the dCaAP response as peaking at threshold and falling for stronger input was not checked
+  here and isn't on the page.
+- **1969–1986.** "Out of fashion and out of funding" softened to "fell away in mainstream AI ...
+  though some of its researchers carried the ideas into other fields" (Bottou 2017: "Compelled to
+  change fields, perceptron researchers applied their unfashionable ideas wherever they went").
+- **McCulloch–Pitts.** The threshold sentence now includes the inhibitory veto and "no learning
+  rule" (F2.2 of Toy 1.1's packet).

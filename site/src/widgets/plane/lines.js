@@ -154,6 +154,34 @@ export function bestPinned(points) {
 /** Can some straight line put every point on its own side? */
 export const separable = (points) => bestLine(points).mistakes === 0;
 
+// distance from point p to the segment a–b (a point, if a and b coincide)
+function toSegment(p, a, b) {
+  const d = sub(b, a), dd = dot(d, d);
+  const t = dd < EPS ? 0 : Math.max(0, Math.min(1, dot(sub(p, a), d) / dd));
+  return Math.hypot(p[0] - a[0] - t * d[0], p[1] - a[1] - t * d[1]);
+}
+
+/**
+ * The widest empty street a straight line can leave between the two kinds: the distance between
+ * rubber bands stretched around each kind (their convex hulls). 0 when no line can split them;
+ * null when one kind is missing. The best line runs down the middle of the street, so its margin
+ * (line to nearest point) is half this. In 2D the closest pair of two separate hulls always has
+ * a corner of one hull on it, so checking every point against every segment of the other kind's
+ * points finds it: O(n³), fine for a toy.
+ */
+export function widestGap(points) {
+  const A = points.filter((p) => p.c === 1).map((p) => p.x), B = points.filter((p) => p.c !== 1).map((p) => p.x);
+  if (!A.length || !B.length) return null;
+  if (!separable(points)) return 0;
+  let best = Infinity;
+  for (const [P, Q] of [[A, B], [B, A]]) {
+    for (const p of P) for (let i = 0; i < Q.length; i++) for (let j = i; j < Q.length; j++) {
+      best = Math.min(best, toSegment(p, Q[i], Q[j]));
+    }
+  }
+  return best;
+}
+
 /**
  * The segment of w·x + b = 0 inside the box [x0, x1] × [y0, y1], as [[xa, ya], [xb, yb]], ordered
  * so that turning from a to b by 90° to the left points to the positive side. null if it misses.

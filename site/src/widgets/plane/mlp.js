@@ -2,8 +2,8 @@
 // Heartbreak". Two features in, a few hidden units, one answer
 // out, trained by plain gradient descent. No libraries.
 //
-// A point is { x: [wiggle, noise], c } where c is 1 for a toy
-// and 0 for not a toy.
+// A point is { x: [wiggle, noise], c } where c is 1 for the
+// answer Siggy should say yes to (here: fun) and 0 for no.
 
 // Random numbers you can replay: the same seed always gives the
 // same "random" start (the mulberry32 recipe).
@@ -18,8 +18,10 @@ export function seeded(seed) {
 }
 
 // The bend: what each hidden unit does to its total. "tanh"
-// bends it into an S. "none" passes it through unchanged.
-// `slope` is how much the output moves when the total does.
+// squashes it through an S that levels off at -1 and 1. "none"
+// passes it through unchanged. `slope` is how much the answer
+// moves when the total does; it takes the bent answer h, since
+// for tanh that slope is just 1 - h * h.
 export const bends = {
   tanh: { f: Math.tanh, slope: (h) => 1 - h * h },
   none: { f: (z) => z, slope: () => 1 },
@@ -29,7 +31,8 @@ export const bends = {
 const squash = (z) => 1 / (1 + Math.exp(-z));
 
 // A fresh network with small random weights. Each hidden unit
-// is a line (two pulls and a mood); the output adds them up.
+// scores like a straight line (two pulls and a bias); the
+// output weighs their answers and adds its own bias.
 export function makeNet({ hidden = 2, bend = "tanh", seed = 1 } = {}) {
   if (!bends[bend]) throw new Error(`No bend called "${bend}"`);
   const rnd = seeded(seed);
@@ -49,7 +52,7 @@ export function run(net, x) {
     f(u.w[0] * x[0] + u.w[1] * x[1] + u.b));
   // the output weighs the hidden answers and adds its own mood
   const z = h.reduce((sum, hi, i) => sum + net.v[i] * hi, net.c);
-  return { h, z, a: squash(z) }; // a above 0.5 means "toy"
+  return { h, z, a: squash(z) }; // a above 0.5 means "yes"
 }
 
 // One step downhill. For each point, compare the answer with
@@ -58,6 +61,7 @@ export function run(net, x) {
 export function step(net, points, rate = 1) {
   const slope = bends[net.bend].slope;
   const n = points.length;
+  if (n === 0) return NaN; // no points, nothing to learn from
   const gu = net.units.map(() => ({ w: [0, 0], b: 0 }));
   const gv = net.v.map(() => 0);
   let gc = 0;

@@ -1,6 +1,11 @@
 ---
 // perceptron.astro · Toy 1.2, "Siggy's Perceptron": a line that learns one mistake at a time.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2 (outside reviews: GPT, Gemini, two naive readers): a jargon-free goal that names all three
+//   tasks; the street (not a nudge count) is what the squeeze measures; ties, the (y − ŷ) form and
+//   Novikoff's margin said exactly; the "no line can do it" check explained in full (rubber bands,
+//   then the exact method); the code's real settings stated; "a wrong toy pulls the line toward
+//   itself" (false: it can overshoot) replaced by what's true.
 //
 // Practical: the toy page's nine parts (BUILDING-A-TOY.md): the goal, Siggy's tour, free play, try
 // this, what just happened, the science below, the code, Rummage's history drawer, and the
@@ -15,7 +20,7 @@ import TourCard from "../components/TourCard.astro";
 import Plane from "../widgets/plane/Plane.astro";
 import "../styles/widgets/plane.css";
 import { STEPS } from "../toys/perceptron/steps.js";
-import { AXES, NAMES, POINTS, START, RATE, BREAK_ROUNDS, settle } from "../toys/perceptron/world.js";
+import { AXES, NAMES, POINTS, START, RATE, BREAK_ROUNDS, GAP0, SQUEEZE, settle } from "../toys/perceptron/world.js";
 import { bestLine } from "../widgets/plane/lines.js";
 import { mistakes } from "../widgets/plane/perceptron.js";
 import code from "../widgets/plane/perceptron.js?raw";
@@ -30,8 +35,8 @@ const codeLines = code.trimEnd().split("\n").length;
 const things = POINTS.filter((p) => p.key);
 ---
 <ToyShell slug="perceptron"
-  goal="train Siggy's line to sort the toys from the not-toys, one mistake at a time, then find the toy that breaks it."
-  lead="On the way you'll meet the perceptron, a 1950s learning machine, and the rule it learns by: when you're wrong, move a little toward right."
+  goal="teach Siggy's line to sort the toys from the not-toys, make the job twice as hard, then find a puzzle no straight line can solve."
+  lead="On the way you'll meet the perceptron, a 1950s learning machine, and the rule it learns by: when you're wrong, nudge your numbers toward right."
   description="A free toy about Rosenblatt's perceptron: drop toys and not-toys on a map and watch a line learn to split them, one mistake at a time, then break it.">
   <div slot="goal" class="goal-card label" aria-label="The goal: the toy mouse and the feather wand on the toy side; the sock, the robot vacuum and the big dog on the other">
     <div class="goal-group"><b>TOY SIDE</b>
@@ -46,13 +51,14 @@ const things = POINTS.filter((p) => p.key);
     <div class="bench__in">
       <div class="stage-col">
         <Plane x={AXES.x} y={AXES.y} points={POINTS} names={NAMES} fig={1}
-          caption="Siggy's map. Each spot is a thing she's met; the line is her guess. The orange wash is where she'd say “toy”.">
+          caption="Siggy's map. Each spot is a thing she's met. Her line is where her score is zero: on the orange side she'd say “toy”, on the lilac side “not a toy”.">
           <div class="plane-status" aria-live="off">
             <strong id="st-mistakes">…</strong>
             <span class="k" id="st-more"></span>
           </div>
+          <p class="rule gap-line" data-group="settle" id="settle-line"></p>
           <div class="tracker" aria-label="Try this: three things to do">
-            <span class="k">Try this</span>
+            <a class="k" href="#try">Try this</a>
             <span class="tick" data-tick="zero"><i></i>settle</span>
             <span class="tick" data-tick="squeeze"><i></i>squeeze</span>
             <span class="tick" data-tick="broken"><i></i>break</span>
@@ -79,22 +85,18 @@ const things = POINTS.filter((p) => p.key);
             <legend>Her line <span>· three numbers (weights w₁, w₂ and bias b)</span></legend>
             <dl class="nums">
               <dt>pull of wiggle (w₁)</dt><dd id="n-w1">0.00</dd>
-              <dt>pull of size (w₂)</dt><dd id="n-w2">1.00</dd>
-              <dt>mood (bias, b)</dt><dd id="n-b">−0.50</dd>
+              <dt>pull of size (w₂)</dt><dd id="n-w2">3.00</dd>
+              <dt>mood: her starting lean (bias, b)</dt><dd id="n-b">−1.50</dd>
               <dt>nudges so far</dt><dd id="n-nudges">0</dd>
               <dt>rounds so far</dt><dd id="n-rounds">0</dd>
             </dl>
             <p class="rule" id="last-nudge" aria-live="polite"></p>
           </fieldset>
-          <fieldset class="group" data-group="settle">
-            <legend>The gap <span>· how hard her job is</span></legend>
-            <p class="rule" id="settle-line" style="margin-top:2px"></p>
-          </fieldset>
           <fieldset class="group" data-group="rule">
             <legend>The rule <span>· Rosenblatt's error correction</span></legend>
             <p>Check one thing. <b>Right?</b> Change nothing. <b>Wrong?</b> Nudge every number:</p>
-            <p class="math">pull ← pull + {RATE} × answer × feature<br />mood ← mood + {RATE} × answer</p>
-            <p class="rule">“Answer” is the right answer as a sign: +1 for a toy, −1 for a not-toy. {RATE} is her nudge size.</p>
+            <p class="math">new pull = old pull + {RATE} × answer × (its wiggle, or its size)<br />new mood = old mood + {RATE} × answer</p>
+            <p class="rule">“Answer” is the right answer as a sign: +1 for a toy, −1 for a not-toy. {RATE} is her nudge size. A point right on the line counts as a mistake too.</p>
           </fieldset>
           <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
         </div>
@@ -117,14 +119,14 @@ const things = POINTS.filter((p) => p.key);
           </div>
           <div class="trow plane-row" role="listitem" data-row="squeeze">
             <p class="num" aria-hidden="true">2</p>
-            <div><p class="name">Squeeze the gap</p>
-              <p class="how">Add or move points so a line still fits, but she needs at least {2 * base.nudges} nudges to settle from her first guess (the starting points take {base.nudges}). The number under her pulls updates as you drag. Then press Reset and train her until she settles.</p></div>
+            <div><p class="name">Squeeze the street</p>
+              <p class="how">The widest empty street a line could run down between the toys and the not-toys starts {GAP0.toFixed(2)} wide. Add or move points until it's {(SQUEEZE * GAP0).toFixed(2)} or narrower, with a line still able to split them. The width shows under the map as you drag. Then press Reset and train her until she settles. Did she need more nudges than the starting {base.nudges}?</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow plane-row" role="listitem" data-row="broken">
             <p class="num" aria-hidden="true">3</p>
             <div><p class="name">Break her</p>
-              <p class="how">Add or move a point so that no straight line can split them, then let her train for {BREAK_ROUNDS} rounds. Watch her never settle.</p></div>
+              <p class="how">Add or move a point so that no straight line can split them (the line under the map says so when it's true), then watch her train for {BREAK_ROUNDS} rounds. Each round has a mistake in it, and it always will.</p></div>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
         </div>
@@ -132,10 +134,10 @@ const things = POINTS.filter((p) => p.key);
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Put the starting points back and train at Fast speed. Does she need the same number of nudges? (Here she always will: the rule has no dice in it.)</li>
-          <li>Put a toy and a not-toy on exactly the same spot. Could any line ever be right about both?</li>
+          <li>Put a toy and a not-toy on exactly the same spot. Could any line ever be right about both? Could any border at all, straight or curved? (No: if two things look identical on the map, she'd need another clue to tell them apart.)</li>
           <li>Clear the map and build one where her first guess is already right. How many nudges does she need then?</li>
-          <li>After she settles, add a new toy near the line, on the wrong side. Her line fit every point she'd seen, and it's still wrong about this one. Toy 5.1, Too Good to Be True, picks this up.</li>
-          <li>Watch the last nudge closely. A wrong toy always pulls the line toward itself. Can you predict which way the line will flinch before you press Step?</li>
+          <li>After she settles, add a new toy just over the line, on the lilac side. Her line was right about every thing she'd seen, and it's still wrong about this one. Settling on the first line that works leaves no room to spare (Toy 3.1 looks for the line with the most), and being right about what you've seen doesn't promise being right about what's next (Toy 5.1).</li>
+          <li>Watch a nudge closely. A missed toy's score goes up; a missed not-toy's goes down. Is one nudge always enough to fix that mistake? Can a nudge make some other thing turn wrong?</li>
         </ul>
       </div>
     </section>
@@ -144,8 +146,8 @@ const things = POINTS.filter((p) => p.key);
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You watched a machine learn.</h2>
-        <p style="margin-top:14px">Siggy's line is three numbers: two pulls and a mood, the same knobs as Toy 1.1. This time nobody set them by hand. She checked one point at a time, and every time she was wrong she moved each number a little in the direction that would have made her right. That's the perceptron's whole learning rule, and on points a line can split, it always settles.</p>
-        <p>Then you broke it. When no straight line can split the points, every round has at least one mistake in it, so the rule keeps nudging forever. That's not a bug in the code. It's the limit of a single straight line, and getting past it takes a bend: Toy 1.8, The XOR Heartbreak.</p>
+        <p style="margin-top:14px">Siggy's line is three numbers: two pulls and a mood, the same knobs as Toy 1.1. This time nobody set them by hand. She checked one thing at a time, and every time she was wrong she nudged her numbers so that thing's score moved toward the right side. That's the perceptron's whole learning rule, and on points a line can split, it always settles. A narrower street between the two kinds can make that take longer.</p>
+        <p>Then you broke it. When no straight line can split the points, every round has at least one mistake in it, so the rule keeps nudging forever. That's not a bug in the code. It's the limit of a single straight line; getting past it takes more than one line, bent together (Toy 1.8, The XOR Heartbreak). One thing no border can fix: two things that look identical on the map but have different answers.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -154,7 +156,8 @@ const things = POINTS.filter((p) => p.key);
             <tr><td>pull of wiggle, of size</td><td>w₁, w₂</td><td>the weights</td></tr>
             <tr><td>mood</td><td>b</td><td>the bias</td></tr>
             <tr><td>her line</td><td>w₁x₁ + w₂x₂ + b = 0</td><td>the decision boundary</td></tr>
-            <tr><td>a nudge</td><td>w ← w + α·y·x</td><td>the perceptron update (error correction)</td></tr>
+            <tr><td>a nudge</td><td>w ← w + α·y·x, b ← b + α·y</td><td>the perceptron update (error correction)</td></tr>
+            <tr><td>the widest street</td><td>2γ (on the map)</td><td>twice the margin</td></tr>
             <tr><td>nudge size</td><td>α = {RATE}</td><td>the learning rate</td></tr>
             <tr><td>a round</td><td></td><td>an epoch</td></tr>
             <tr><td>settled</td><td></td><td>converged</td></tr>
@@ -171,19 +174,20 @@ const things = POINTS.filter((p) => p.key);
         <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the math or the history.</p>
         <details class="deep">
           <summary>The rule, in symbols</summary>
-          <p>Write a point as x = (x₁, x₂) with label y = +1 (toy) or −1 (not). Siggy's score is w₁x₁ + w₂x₂ + b, and she says “toy” when it's above zero. A point is a mistake when y × score ≤ 0, so sitting exactly on the line counts as wrong. On a mistake:</p>
+          <p>Write a point as x = (x₁, x₂) with label y = +1 (toy) or −1 (not). Siggy's score is w₁x₁ + w₂x₂ + b, and she says “toy” when it's above zero. The score is a lean, not a probability. A point is a mistake when y × score ≤ 0, so a point sitting exactly on the line (a tie) counts as wrong for either kind, and she nudges there too. On a mistake:</p>
           <p class="math">w ← w + α·y·x<br />b ← b + α·y</p>
-          <p>Textbooks write this in a few equivalent ways; one common version uses (y − ŷ) in place of y, which is 0 when the guess ŷ is right and ±2 when it's wrong: the same rule, scaled. The bias is just a weight on an extra input that's always 1, which is how most proofs handle it.</p>
+          <p>Another common form uses (y − ŷ) in place of y, where ŷ is the guess, +1 or −1. Away from ties it's 0 when the guess is right and ±2 when it's wrong: the same rule with twice the nudge size. At a tie, write-ups differ: many pick a side for a score of exactly zero, so that point gets no nudge. And doubling the nudge size only traces the same lines if training starts from all zeros; from Siggy's first guess, a different nudge size takes a different path. The bias is a weight on an extra input that's always 1, which is how most proofs handle it.</p>
         </details>
         <details class="deep">
           <summary>The convergence theorem</summary>
-          <p>If some line puts every point strictly on its own side, the rule makes only a limited number of mistakes, from any starting line, and then stops changing. Albert Novikoff's version, from a 1962 talk written up as a 1963 report, has a neat bound: starting from zero, the number of mistakes is at most (R/γ)², where R is the length of the longest point and γ is the widest gap any line can leave (both measured with the bias counted as an extra feature fixed at 1). In his words, “a finite number of corrections will teach the perceptron to perform any given dichotomy of signals, if the dichotomy is within the capacity of the perceptron at all.”</p>
+          <p>If some line puts every point strictly on its own side, the rule makes only a limited number of mistakes, from any starting line, and then stops changing. Albert Novikoff's version, from a 1962 talk written up as a 1963 report, has a neat bound: starting from zero, the number of mistakes is at most (R/γ)², where R is the length of the longest point and γ is the margin: how far the best separating line can stay from the nearest point. Both are measured with the bias counted as an extra feature fixed at 1, so γ isn't exactly the street you see on the map, but a narrow street on the map forces a small γ. (On the map the best line runs down the middle of the widest street, so its margin there is half the street's width.) Siggy starts from her first guess, not from zero, which changes the bound a little but not the idea. In his words, “a finite number of corrections will teach the perceptron to perform any given dichotomy of signals, if the dichotomy is within the capacity of the perceptron at all.”</p>
           <p>Novikoff didn't claim to be first. He called it “among the first theorems proved by Rosenblatt and his collaborators” and “one of the most often re-proved results in the field”; his contribution was a short, clear proof.</p>
-          <p>Two catches. The bound grows as the gap shrinks: halve γ and it goes up four times. It's a ceiling, not a forecast: the real count also depends on the starting line and the order of the points, which is why the squeeze read-out jumps around as you drag. And the rule stops at the first line that works, not the best one: nothing in it prefers a line with room to spare. Picking the line with the widest gap is the job of the support vector machine (Toy 3.1).</p>
+          <p>Two catches. The bound grows as the margin shrinks: halve γ and it goes up four times. It's a ceiling, not a forecast: the real count also depends on the starting line and the order of the points, so a narrower street usually means more nudges, but not every time. And the rule stops at the first line that works, not the best one: nothing in it prefers a line with room to spare. Picking the line down the middle of the widest street is the job of the support vector machine (Toy 3.1).</p>
         </details>
         <details class="deep">
           <summary>When no line can do it</summary>
-          <p>If no line can split the points, every line gets at least one wrong, so every round makes at least one nudge, and the line never settles. It doesn't fly off, though: its numbers stay bounded while it wanders (Block and Levin proved this in 1970). The toy's “no line can split these” is computed, not guessed: an optimal line can always be slid and turned until it touches two of the points without changing which side any other point is on, so the toy checks every line through every pair.</p>
+          <p>If no line can split the points, every line gets at least one wrong, so every round makes at least one nudge, and the line never settles. It doesn't fly off, though: its numbers stay bounded while it wanders (Block and Levin proved this in 1970).</p>
+          <p>How does the toy know no line can do it? Picture a rubber band stretched around the toys and another around the not-toys. A straight line can split them exactly when the two rubber bands neither touch nor overlap, and the street between them is the widest a line can leave. The toy checks this exactly, in a way that also counts the fewest mistakes any line can make. Take any best line. Slide it until it touches one point, then turn it until it touches a second, without changing which side any other point is on. A tiny tilt then lets each touched point fall on whichever side it should (left exactly on the line, it would count as wrong). So the toy tries the line through every pair of points, both ways round, with every way a tilt can split the points lying on it. The tests check the checker: the line it reports really makes the count it claims, and thousands of random lines never beat it.</p>
         </details>
         <details class="deep">
           <summary>Euphoria, then disappointment</summary>
@@ -208,7 +212,7 @@ const things = POINTS.filter((p) => p.key);
       <div class="wrap prose">
         <p class="k"><b>Peek at the code</b></p>
         <h2 class="h2" id="code-h" style="margin-top:6px">The whole perceptron, <em>in {codeLines} lines.</em></h2>
-        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library. The map, the buttons and Siggy's face are in other files; the learning is all here. You don't need it to play.</p>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library. The map, the buttons and Siggy's face are in other files; the learning is all here. In this toy her line starts as <code>{`{ w: [${START.w.join(", ")}], b: ${START.b}, bias: true }`}</code>, and each thing in turn goes through <code>learn(line, point, {RATE})</code>. You don't need it to play.</p>
         <details class="deep">
           <summary>Show the code</summary>
           <figure class="fig">

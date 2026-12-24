@@ -25,6 +25,23 @@ describe("Toy 1.3's playroom", () => {
     expect(POINTS.filter((p) => p.c === 1).length).toBeGreaterThanOrEqual(MIN_EACH);
     expect(POINTS.filter((p) => p.c === 0).length).toBeGreaterThanOrEqual(MIN_EACH);
   });
+  it("the room's rule matches its data: toys wiggle more than halfway, not-toys less (GPT's review)", () => {
+    for (const p of POINTS) expect(p.c === 1 ? p.x[0] > 0.5 : p.x[0] < 0.5).toBe(true);
+  });
+  it("Fig. 3's argument: in direction order the things run toy, not-toy, toy three times, matching the best stuck line", () => {
+    const order = [...POINTS].sort((a, b) => Math.atan2(a.x[1], a.x[0]) - Math.atan2(b.x[1], b.x[0]));
+    expect(order.slice(0, 9).map((p) => p.c)).toEqual([1, 0, 1, 1, 0, 1, 1, 0, 1]);
+    // every single cut through the order, either way round, makes at least one mistake in each run
+    for (let cut = 0; cut <= order.length; cut++) for (const flatIsToy of [true, false]) {
+      let wrongInEveryRun = true;
+      for (const r of [0, 3, 6]) {
+        const wrong = [r, r + 1, r + 2].filter((i) => ((i < cut) === flatIsToy) !== (order[i].c === 1)).length;
+        if (wrong < 1) wrongInEveryRun = false;
+      }
+      expect(wrongInEveryRun).toBe(true);
+    }
+    expect(bestPinned(POINTS).mistakes).toBe(3);
+  });
   it("a free line can split it; a pinned line can't do better than 3 wrong", () => {
     expect(bestLine(POINTS).mistakes).toBe(0);
     expect(bestPinned(POINTS).mistakes).toBe(3);

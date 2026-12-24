@@ -1,5 +1,9 @@
 // toy.js · the bench for Toy 1.8, "The XOR Heartbreak": one line fails, a bend succeeds, no bend fails.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2 (outside reviews): the map locks while the early steps need the original twelve; the knob
+//   hint shows only when there are knobs; "every point right" and "solved" (also confident: log
+//   loss under 0.15) are told apart on screen; a long run without a solution is "not solved yet",
+//   not "stuck in a local minimum" (one of our timed-out starts finishes after 11,850 steps).
 //
 // Practical: three brains on one map, all through the plane widget's model shape (models.js):
 //   line   a perceptron with a bias, draggable (hand mode), trained by Rosenblatt's rule
@@ -7,7 +11,7 @@
 //   flat   the same network with the bend taken out (hidden units pass their totals through)
 // The hidden units' own lines are drawn as dashed green overlays. The challenge:
 //   bestline  one line at the best any line can do here (3 wrong of 12), moved by the learner
-//   bend      the bent network solves it (every point right, low loss), trained by the learner
+//   bend      the bent network solves it (every point right and log loss under SOLVED_LOSS), trained by the learner
 //   flat      the unbent network trained FLAT_STEPS steps from a fresh start, still straight
 // Presets never train (a fresh model has 0 steps), so every tick is the learner's.
 //
@@ -74,6 +78,10 @@ function render() {
   $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
   plane.showModel = show.includes("line");
   plane.hand = show.includes("hand") && state.mode === "line";
+  plane.editable = show.includes("points");
+  // the knob hint and Flip sides only make sense when there's one straight line to drag
+  const handBar = $('[data-group="hand"]');
+  if (handBar) handBar.hidden = !plane.hand;
   plane.draw();
 
   const pts = plane.points;
@@ -105,6 +113,7 @@ function render() {
   need("#st-more").textContent = !plane.showModel ? ""
     : !isNet ? (clip(m.line().w, m.line().b) ? "one straight line" : "her line is off the map, so everything's on one side")
     : solved ? `solved in ${m.steps} steps`
+    : wrong === 0 ? `every point right; getting surer (ouch ${m.loss.toFixed(2)}, solved under ${SOLVED_LOSS})`
     : `${state.mode === "bend" ? "with a bend" : "no bend"} · ${m.steps} steps`;
 
   // the challenge
@@ -135,16 +144,16 @@ let cardNow = {};
 function card({ mode, step }) {
   const c = cardNow;
   if (c.mode === "bend" && !c.solved && c.steps >= STUCK_AFTER && c.wrong > 0) {
-    return { face: "puzzled", say: "Hmm. I've been going downhill for thousands of steps and I'm still wrong about some. I think I'm stuck in a dip that isn't the bottom. Small networks do that. Try New start, or give me a third helper." };
+    return { face: "puzzled", say: "Hmm. Thousands of steps downhill and I'm still wrong about some. I might be crawling across a flat stretch, or caught in a dip that isn't the bottom. Small networks do that. Keep going, try New start, or give me a third helper." };
   }
   if (mode === "tour" && step.id === "line" && c.moved && c.best > 0 && c.wrong === c.best) {
     return { face: "puzzled", say: `${c.total - c.best} of ${c.total}. That's the best any straight line can do here; one corner is always on the wrong side. Something's wrong with lines, not with you.` };
   }
   if (mode === "tour" && step.id === "bend" && c.solved) {
-    return { face: "blep", say: "Solved! Every fun thing inside, every boring or scary thing outside. Look at my border: it isn't a line any more. It bends around the corners." };
+    return { face: "blep", say: "Solved! Every fun thing on the orange side, every boring or scary thing on the lilac side. Look at my purple border: it isn't one straight line any more." };
   }
   if (mode === "tour" && step.id === "flat" && c.mode === "flat" && c.steps >= FLAT_STEPS) {
-    return { face: "puzzled", say: "See? Two helpers, no bend, and my border is still dead straight. It even gives up and shrugs: a score near one half for everything. The bend was the whole trick." };
+    return { face: "puzzled", say: "See? Two helpers, no bend, and my border is still dead straight. Training even settles on a shrug: a score near one half for almost everything. Helpers alone weren't enough; they needed the bend." };
   }
   if (mode !== "free" && step.id !== "challenge") return {};
   const face = c.solved || (c.wrong === 0) ? "blep" : c.mode === "flat" ? "puzzled" : "happy";
@@ -181,6 +190,10 @@ need("#new-start").addEventListener("click", () => {
 });
 $$('input[name="brush"]').forEach((r) => r.addEventListener("change", () => { if (r.checked) plane.brush = r.value; }));
 need("#restore-points").addEventListener("click", () => { plane.setPoints(POINTS); setMode(state.mode); tour.draw(); });
+// The shared page head suggests "the other moves the slider"; this toy has knobs and buttons.
+// (ToyShell will take a `together` prop; until then, the words are set here.)
+const together = $(".together");
+if (together) together.textContent = "Playing together? One of you predicts where Siggy's border will go; the other drags a knob or presses Play.";
 
 tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
 const saved = tour.load();

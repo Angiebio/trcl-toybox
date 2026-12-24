@@ -1,15 +1,16 @@
 // tests/perceptron.test.js · the promises Toy 1.2's page makes about its world.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder) (v0.2: the street-based squeeze, the start that
+//   stays on the map, no ties at the start, and what a nudge really does, after the outside reviews)
 // Philosophical: the page says "her first guess makes 9 mistakes", "the starting points take 14
 // nudges", "no preset hands you the challenge", "a wrong toy pulls the line toward itself". Each
 // sentence is checked here against the code the page runs.
 
 import { describe, expect, it } from "vitest";
-import { AXES, NAMES, POINTS, START, RATE, BREAK_ROUNDS, settle } from "../src/toys/perceptron/world.js";
+import { AXES, NAMES, POINTS, START, RATE, BREAK_ROUNDS, GAP0, SQUEEZE, settle } from "../src/toys/perceptron/world.js";
 import { STEPS, SHOW_ALL } from "../src/toys/perceptron/steps.js";
 import { perceptronGuide } from "../src/toys/perceptron/guide.js";
 import { agentsMd } from "../src/lib/agents.js";
-import { bestLine } from "../src/widgets/plane/lines.js";
+import { bestLine, clip, widestGap } from "../src/widgets/plane/lines.js";
 import * as P from "../src/widgets/plane/perceptron.js";
 import { seeded } from "../src/widgets/plane/mlp.js";
 
@@ -33,39 +34,51 @@ describe("Toy 1.2's world", () => {
   it("a line can split the starting points", () => {
     expect(bestLine(POINTS).mistakes).toBe(0);
   });
-  it("her first guess is backwards: 9 mistakes (step 2's count)", () => {
+  it("her first guess is backwards: 9 mistakes, all strictly on the wrong side, no ties (step 2's count)", () => {
     expect(P.mistakes({ ...START, bias: true }, POINTS)).toBe(9);
+    for (const p of POINTS) expect(P.score(START, p.x)).not.toBe(0);
   });
-  it("from her first guess the starting points take 14 nudges to settle (the play-through relies on it)", () => {
+  it("from her first guess the starting points take 31 nudges to settle (the play-through relies on it)", () => {
     const s = settle(POINTS);
     expect(s.settled).toBe(true);
-    expect(s.nudges).toBe(14);
+    expect(s.nudges).toBe(31);
     expect(P.mistakes(s.line, POINTS)).toBe(0);
+  });
+  it("on the starting map, no nudge throws the line off the map (Gemini's review: 7 of 14 used to)", () => {
+    const line = { ...START, w: [...START.w], bias: true };
+    let streak = 0, i = 0, nudges = 0;
+    while (streak < POINTS.length) {
+      if (P.learn(line, POINTS[i++ % POINTS.length], RATE)) { nudges++; streak = 0; expect(clip(line.w, line.b)).not.toBeNull(); } else streak++;
+    }
+    expect(nudges).toBe(31);
   });
   it("the nudge size is a half (step 4 says 'half of its wiggle')", () => {
     expect(RATE).toBe(0.5);
   });
-  it("a toy added near the purple squares can squeeze her to 2× (the play-through's spot)", () => {
-    const s = settle([...POINTS, { x: [0.55, 0.45], c: 1 }]);
-    expect(s.settled).toBe(true);
-    expect(s.nudges).toBe(40);
-    expect(s.nudges).toBeGreaterThanOrEqual(2 * N0);
+  it("the starting street is about 0.27 wide, and the play-through's toy halves it (and takes 40 nudges)", () => {
+    expect(GAP0).toBeCloseTo(0.2725, 3);
+    const pts = [...POINTS, { x: [0.5, 0.28], c: 1 }];
+    expect(widestGap(pts)).toBeLessThanOrEqual(SQUEEZE * GAP0);
+    expect(widestGap(pts)).toBeGreaterThan(0);
+    expect(settle(pts).nudges).toBe(40);
   });
-  it("adding a toy somewhere near the not-toys often squeezes her to 2× (so the hunt is fair)", () => {
-    let fit = 0, big = 0;
-    for (let x = 0.4; x <= 0.9; x += 0.02) for (let y = 0.05; y <= 0.75; y += 0.02) {
-      const s = settle([...POINTS, { x: [x, y], c: 1 }]);
-      if (!s.settled) continue;
-      fit++;
-      if (s.nudges >= 2 * N0) big++;
+  it("a narrower street usually means more nudges (the page says 'usually', not 'always')", () => {
+    let halved = 0, more = 0;
+    for (let x = 0.4; x <= 0.95; x += 0.02) for (let y = 0.04; y <= 0.8; y += 0.02) {
+      const pts = [...POINTS, { x: [x, y], c: 1 }];
+      const g = widestGap(pts);
+      if (!(g > 0 && g <= SQUEEZE * GAP0)) continue;
+      halved++;
+      if (settle(pts).nudges > N0) more++;
     }
-    expect(big / fit).toBeGreaterThan(0.3);
+    expect(halved).toBeGreaterThan(50); // plenty of places to squeeze
+    expect(more / halved).toBeGreaterThan(0.9);
   });
   it("a toy among the not-toys breaks her: no line can split them (the play-through's spot)", () => {
     expect(bestLine([...POINTS, { x: [0.24, 0.62], c: 1 }]).mistakes).toBeGreaterThan(0);
     expect(settle([...POINTS, { x: [0.24, 0.62], c: 1 }], { cap: 500 }).settled).toBe(false);
   });
-  it("a wrong toy always pulls the line toward itself (More to try)", () => {
+  it("a nudge moves the missed point's own score toward the right side, and no more is promised (More to try)", () => {
     const rnd = seeded(5);
     for (let k = 0; k < 500; k++) {
       const line = { w: [rnd() * 4 - 2, rnd() * 4 - 2], b: rnd() * 2 - 1, bias: true };
@@ -76,6 +89,19 @@ describe("Toy 1.2's world", () => {
       P.learn(line, p, RATE);
       expect(y * P.score(line, p.x)).toBeGreaterThan(before); // its own score moved its way
     }
+    // ...but it isn't always fixed in one nudge, and other points can turn wrong (GPT's example)
+    const line = { ...START, w: [...START.w], bias: true };
+    let stillWrongAfter = 0, gotWorse = 0, before = P.mistakes(line, POINTS);
+    for (let r = 0; r < 12; r++) for (const p of POINTS) {
+      if (P.learn(line, p, RATE)) {
+        if (P.isWrong(line, p)) stillWrongAfter++;
+        const now = P.mistakes(line, POINTS);
+        if (now > before) gotWorse++;
+        before = now;
+      }
+    }
+    expect(stillWrongAfter).toBeGreaterThan(0);
+    expect(gotWorse).toBeGreaterThan(0);
   });
 });
 
@@ -98,8 +124,8 @@ describe("Toy 1.2's tour", () => {
     }
     // settled: her first guess is wrong about the starting points, so training is needed
     expect(P.mistakes({ ...START, bias: true }, POINTS)).toBeGreaterThan(0);
-    // squeeze: the starting points alone are below 2×
-    expect(settle(POINTS).nudges).toBeLessThan(2 * N0);
+    // squeeze: the starting street is wider than the target
+    expect(GAP0).toBeGreaterThan(SQUEEZE * GAP0);
     // broken: the starting points can be split
     expect(bestLine(POINTS).mistakes).toBe(0);
     expect(BREAK_ROUNDS).toBeGreaterThanOrEqual(2);
@@ -111,7 +137,7 @@ describe("Toy 1.2's guide for AI helpers", () => {
     const md = agentsMd(perceptronGuide("// code"));
     expect(md).toContain("Siggy's Perceptron");
     expect(md).toContain(`${N0} nudges`);
-    expect(md).toContain(`at least ${2 * N0} nudges`);
+    expect(md).toContain(`${(SQUEEZE * GAP0).toFixed(2)} or narrower`);
     expect(md).toContain("about 12 minutes");
     expect(md).toContain("// code");
   });

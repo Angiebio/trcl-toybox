@@ -74,7 +74,7 @@ const grid = Array.from({ length: 11 }, (_, i) => i / 10);
   </div>
   {hand && (
     <p class="hand-bar" data-group="hand">
-      <span class="k">Drag the round knobs to move the line yourself.</span>
+      <span class="k">Drag a round knob to move the line yourself.</span>
       <button class="link-btn" type="button" data-plane-flip>Flip sides</button>
       <button class="link-btn" type="button" data-plane-recenter hidden>Bring the line back</button>
     </p>
@@ -82,8 +82,8 @@ const grid = Array.from({ length: 11 }, (_, i) => i / 10);
   <slot />
   <figcaption>
     <b>Fig. {fig}.</b> {caption}
-    <span class="pl-legend"><span class="sw pos" aria-hidden="true"></span>{names[1]} <span class="sw neg" aria-hidden="true"></span>{names[0]} <span class="sw wrong" aria-hidden="true"></span>on the wrong side</span>
+    <span class="pl-legend"><span class="sw pos" aria-hidden="true"></span>{names[1]} <span class="sw neg" aria-hidden="true"></span>{names[0]} <span class="sw wrong" aria-hidden="true"></span>a mistake (wrong side, or right on the line)</span>
   </figcaption>
-  <p class="sr" id="plane-keys">Keyboard: arrow keys move a cursor (hold Shift for small moves); Enter adds a point there, or removes one when the eraser is on; Delete removes the nearest point. With the hand line on, comma and period turn the line, minus and equals slide it.</p>
+  <p class="sr" id="plane-keys">Keyboard: arrow keys move a cursor (hold Shift for small moves); Enter adds a point there, or removes one when the eraser is on; Delete removes the nearest point.{hand && " When the line shows round knobs, comma and period turn it, and minus and equals slide it (unless it's stuck at the corner)."}</p>
   <p class="sr" id="plane-summary" aria-live="polite"></p>
 </figure>

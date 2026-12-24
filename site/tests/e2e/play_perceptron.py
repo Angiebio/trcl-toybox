@@ -1,5 +1,6 @@
 # tests/e2e/play_perceptron.py · play Toy 1.2 end to end in Chromium, the way a learner would.
-# v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+# v0.2 · 23DEC2026 · Flame Johnson (plane builder) (v0.2: 31 nudges from the new start; the squeeze
+#   halves the street; step 1's map is locked)
 # Run: pnpm build, serve dist/ (python -m http.server 4401 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_perceptron.py [base-url]
 # It taps and drags on the map with the mouse (pointer events), so the widget's real input path
@@ -57,6 +58,9 @@ with sync_playwright() as p:
     pg.click("#reset"); pg.wait_for_timeout(100)
     check(pg.locator('[data-layer="boundary"] line').count() == 0, "step 1: no line yet")
     check(pg.is_hidden('[data-group="train"]'), "step 1: training bar hidden")
+    n0 = pg.locator('[data-layer="points"] .pt-g').count()
+    tap(pg, 0.5, 0.5)
+    check(pg.locator('[data-layer="points"] .pt-g').count() == n0, "step 1: the map is locked (a tap adds nothing)")
     pg.click("#tour-next"); pg.wait_for_timeout(80)
     m0 = pg.inner_text("#st-mistakes"); print("step 2:", m0)
     check(m0.startswith("9 mistakes"), "her first guess makes 9 mistakes")
@@ -75,15 +79,16 @@ with sync_playwright() as p:
     print("settled:", pg.inner_text("#st-mistakes"), "|", pg.inner_text("#st-more"))
     check(pg.inner_text("#st-mistakes") == "No mistakes", "she settles with no mistakes")
     check(pg.get_attribute('[data-tick="zero"]', "data-done") == "true", "tick 1 (settle)")
-    check("14 nudges" in pg.inner_text("#st-more"), "settling takes the 14 nudges the page promises")
+    check("31 nudges" in pg.inner_text("#st-more"), "settling takes the 31 nudges the page promises")
+    check(pg.locator('[data-layer="boundary"] line').count() == 1, "the line is on the map when she settles")
 
     # the challenge: squeeze, then break
     pg.click("#tour-free"); pg.wait_for_timeout(80)
     pg.click('#tour-back'); pg.wait_for_timeout(80)  # back to the challenge step (fresh points)
     print("challenge:", pg.inner_text("#tour-title"), "|", pg.inner_text("#challenge-status"))
     pg.check('input[name="brush"][value="1"]', force=True)
-    tap(pg, 0.60, 0.40)          # a new toy near the purple squares...
-    drag(pg, (0.60, 0.40), (0.55, 0.45))  # ...dragged closer (a spot the tests know takes 40 nudges)
+    tap(pg, 0.56, 0.22)                    # a new toy near the purple squares...
+    drag(pg, (0.56, 0.22), (0.50, 0.28))   # ...dragged closer: the street halves (tests: 0.11 wide, 40 nudges)
     print("squeeze read-out:", pg.inner_text("#settle-line"))
     pg.click("[data-plane-reset]")
     play_until(pg, "document.querySelector('#st-more').textContent.includes('settled')")

@@ -18,11 +18,12 @@ export function xorGuide(code) {
   return {
     toy,
     code,
-    goal: "Split the fun things (exactly one trick: wiggles OR makes noise) from the not-fun ones (neither, or both) on a two-feature map. First with one straight line, which can't do it (this is XOR); then with a hidden layer of two units with a tanh bend, which can; then with the same hidden layer and no bend, which can't, because a sum of straight-line scores is still a straight line.",
+    goal: "Sort the fun things (exactly one trick: wiggles OR makes noise) from the not-fun ones (neither, or both) on a two-feature map. First with one straight line, which can't do it (this is XOR); then with a hidden layer of two units with a tanh bend, which can; then with the same hidden layer and no bend, which can't, because a sum of straight-line totals is still a straight line. It takes several helpers AND a bend: one bent helper is still one straight cut.",
     tutoring: [
       "Ask before telling. \"Where would the line have to go to put both fun corners on one side?\" lets them discover the diagonal problem.",
-      `The three challenges: (1) with "One line", get the line to ${n - best} of ${n} right, the best any line can do here; (2) with "Hidden layer, with a bend", train until every point is right; (3) with "Hidden layer, no bend", train ${FLAT_STEPS} steps and watch the border stay straight.`,
-      `If the bent network gets stuck (it happens with two hidden units: ${stats.stuck[2]} of ${stats.starts} starts in our test), suggest New start or a third hidden unit.`,
+      `The three challenges: (1) with "One line", get the line to ${n - best} of ${n} right, the best any line can do here; (2) with "Hidden layer, with a bend", train until solved: all ${n} right AND log loss under 0.15 (the tick waits for both; the status line says "getting surer" in between); (3) with "Hidden layer, no bend", train ${FLAT_STEPS} steps and watch the border stay straight.`,
+      `If the bent network takes too long (with two hidden units, ${stats.stuck[2]} of ${stats.starts} starts hadn't solved it after ${PATIENCE} steps in our test; at least one of those, start no. 177, finishes later), suggest New start or a third hidden unit. Don't call it a local minimum: a deadline can't tell slow from stuck.`,
+      "Her score runs from 0 to 1; above 0.5 she says fun. The wash is paler near 0.5. The dashed green lines are where each hidden unit's own answer crosses zero; they are not decision borders. The purple line is the border.",
       "If they ask why the bend matters: with no bend, v1·(w1·x + b1) + v2·(w2·x + b2) + c is just another w·x + b. One line in disguise.",
       "History, if it comes up: Minsky and Papert's Perceptrons (1969) analyzed single-layer limits (parity, connectedness); they knew hidden units could recode XOR but judged many-layer machines likely \"sterile\". How much the book caused the 1970s slump is debated (Olazaran 1996). Don't say they \"proved neural networks can't do XOR\".",
       "Use their words. The toy says helpers, bend, ouch and steps downhill; the textbook words are hidden units, nonlinear activation, log loss and gradient descent.",
@@ -40,9 +41,10 @@ The best any straight line can do: ${n - best} of ${n} right. The network: 2 inp
     science: [
       "XOR is not linearly separable: b ≤ 0, w1 + b > 0, w2 + b > 0 and w1 + w2 + b ≤ 0 contradict each other.",
       "A hidden layer with no nonlinearity collapses: Σ vi(wi·x + bi) + c = (Σ vi wi)·x + (Σ vi bi + c). Rumelhart, Hinton & Williams (1986): \"hidden units with linear activation functions provide no advantage\". With no bend the toy's network settles at log loss ≈ 0.693 = ln 2 (a shrug).",
-      "With seed 7 and two tanh units, one unit's line fences off the (still, quiet) corner and the other the (wiggly, noisy) corner; the output says fun between them.",
-      "Small networks can get stuck in local minima; RHW reported two such cases in hundreds of XOR runs, both with two hidden units.",
-      "Gidon et al. (2020): dendritic responses in human cortical neurons; a model using them could solve a linearly non-separable problem.",
+      "With seed 7 and two tanh units, one unit's zero line runs across the (still, quiet) corner and the other's across the (wiggly, noisy) corner; their leveled-off answers combine into a fun stripe between them (its edge is the purple border, not the green lines).",
+      "tanh doesn't curve a unit's own line; it levels the unit's answer off near −1 and 1, which lets two answers combine into a curved border. One tanh unit alone still gives a straight border.",
+      "Small networks can train slowly or stall; RHW reported two local-minimum cases in hundreds of XOR runs, both with two hidden units (setups differ from this toy's).",
+      "Real neurons' dendrites compute; Beniaguev et al. (2021) needed a 5–8 layer network to mimic a detailed single-neuron model; Gidon et al. (2020) found dendritic responses in human cortical neurons, and a model using them could solve a linearly non-separable problem.",
     ],
     refs: [
       "Aggarwal, Neural Networks and Deep Learning: A Textbook, 2nd ed., Springer 2023, doi:10.1007/978-3-031-29642-0 (§1.4 multilayer networks, §1.5 the importance of nonlinearity, §1.5.1).",

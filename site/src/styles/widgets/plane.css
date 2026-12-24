@@ -18,6 +18,7 @@
 .plane-wash { position: absolute; left: 11%; top: 7.317%; width: 87%; height: 84.878%; image-rendering: auto; pointer-events: none; }
 .plane-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; touch-action: none; cursor: crosshair; -webkit-user-select: none; user-select: none; }
 .plane-svg:focus { outline: none; }
+.plane-svg.locked, .plane-svg.locked .pt-g { cursor: default; }  /* a tour step that keeps the original points */
 .plane-svg:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 
 .pl-grid line { stroke: rgba(155, 125, 173, 0.28); stroke-width: 1; }
@@ -81,6 +82,8 @@
 .plane-status strong { font-weight: 900; font-size: 19px; letter-spacing: -0.01em; color: var(--purple); }
 .plane-status strong[data-good="true"] { color: var(--green-ink); }
 .plane-status .k { font-size: 13px; }
+.gap-line { margin-top: 6px; font-size: 14px; }
+.gap-line b { font-family: var(--mono); color: var(--purple); }
 
 /* brushes and toggles reuse .acts; a little tighter here */
 .acts.tight span { padding: 7px 12px; font-size: 14.5px; }
@@ -89,6 +92,11 @@
 /* the challenge tracker under the map (like Toy 1's goal-mini) */
 .tracker { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 8px; font: 400 13px var(--mono); color: var(--ink-soft); }
 .tracker .k { font-weight: 700; color: var(--purple); }
+a.k { text-decoration: underline; text-underline-offset: 3px; }
+/* Toy 1.3's Fig. 3: the things in order of direction from the corner */
+.order-fig svg { width: 100%; max-width: 460px; height: auto; background: var(--paper); border: 1px solid var(--hair); margin-top: 18px; }
+.order-fig .bracket { fill: none; stroke: var(--green-ink); stroke-width: 2; }
+.order-fig text { font: 700 10px var(--mono); fill: var(--green-ink); }
 .tick { display: inline-flex; align-items: center; gap: 5px; }
 .tick i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--ink-soft); background: #fff; font: 900 12px/15px var(--sans); text-align: center; font-style: normal; color: var(--green-ink); }
 .tick[data-done="true"] i { border-color: var(--green-lg); }

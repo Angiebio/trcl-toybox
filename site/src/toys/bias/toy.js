@@ -1,5 +1,8 @@
 // toy.js · the bench for Toy 1.3, "Why Bias?": a line pinned to the corner, and the mood that frees it.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2 (outside reviews): the map locks when a step needs the original room; Siggy's words say
+//   what the mood really does (it lets the line slide; training then finds pulls that work), not
+//   "one number fixed it"; the family line names this toy's controls, not a slider.
 //
 // Practical: the plane widget draws the map, the pin and the knobs (hand mode) and runs training;
 // this file keeps the playroom, the mood switch, the read-outs and the three-part challenge:
@@ -58,6 +61,7 @@ function render() {
   $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
   plane.showModel = show.includes("line");
   plane.hand = show.includes("hand");
+  plane.editable = show.includes("points");
   plane.draw();
 
   const pts = plane.points;
@@ -109,10 +113,10 @@ let cardNow = {};
 function card({ mode, step }) {
   const c = cardNow;
   if (mode === "tour" && step.id === "pinned" && !c.bias && c.k > 0 && c.wrong === c.k) {
-    return { face: "puzzled", say: `That's it: ${c.k} wrong is the best any line through the pin can do here. Turn it however you like; it won't get better. Something's holding me back.` };
+    return { face: "puzzled", say: `That's it: ${c.k} wrong is the best any line through the pin can do here. The toy tried every line through the corner that could matter, so turning won't get it lower. Something's holding me back.` };
   }
   if (mode === "tour" && step.id === "unpin" && c.bias && c.wrong === 0) {
-    return { face: "blep", say: "Free! One extra number, and the line slides off the pin to exactly where the room splits. That's all a bias is: a starting score that lets the line go where it needs to." };
+    return { face: "blep", say: "Free! With a mood, my line can slide as well as turn, and that was enough to find a line that splits the room: a tilt from the pulls, a shift from the mood. That's what a bias is for." };
   }
   if (mode === "tour" && step.id === "harmless" && !c.bias && c.k === 0 && c.wrong === 0) {
     return { face: "blep", say: "No mood, no problem. When the split runs through the corner, the pin costs nothing." };
@@ -122,7 +126,7 @@ function card({ mode, step }) {
   if (mode !== "free") return { face };
   return {
     face,
-    say: c.bias ? "My mood is on: drag the knobs or press Play." : "My mood is off, so my line is pinned to the corner. Turn the knob, or switch the mood on.",
+    say: c.bias ? "My mood is on, so my line can slide: drag the knobs or press Play." : "My mood is off, so my line is stuck at the corner. Turn the knob, or switch the mood on.",
   };
 }
 
@@ -145,6 +149,10 @@ $$('input[name="mood"]').forEach((r) => r.addEventListener("change", () => {
   tour.draw();
 }));
 need("#restore-points").addEventListener("click", () => { plane.setPoints(POINTS); state.touched = false; tour.draw(); });
+// The shared page head suggests "the other moves the slider"; this toy has a knob, not a slider.
+// (ToyShell will take a `together` prop; until then, the words are set here.)
+const together = $(".together");
+if (together) together.textContent = "Playing together? One of you predicts which things will change sides; the other turns the knob.";
 
 tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
 const saved = tour.load();

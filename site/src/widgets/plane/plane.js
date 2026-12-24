@@ -18,6 +18,7 @@
 //   plane.points / plane.setPoints(ps)  // the live points (copied in)
 //   plane.model  / plane.setModel(m)
 //   plane.hand = true | false
+//   plane.editable = true | false       // may the learner add, move and erase points right now
 //   plane.brush = "1" | "0" | "erase"   // what a tap on empty map does (add class 1, class 0, erase)
 //   plane.speed = "slow" | "medium" | "fast"
 //   plane.step() · plane.play() · plane.pause() · plane.playing
@@ -81,6 +82,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     model,
     hand,
     showModel: true,         // false: just the points (a tour's first look at the map)
+    editable: true,          // false: points can't be added, moved or erased (a tour step that needs the originals)
     brush: "1",
     speed: "medium",
     playing: false,
@@ -437,6 +439,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     if (k >= 0) {
       S.drag = { kind: "knob", index: k, moved: false };
     } else {
+      if (!S.editable) return;
       const i = nearestPoint(s);
       if (i >= 0 && S.brush === "erase") {
         S.points.splice(i, 1);
@@ -496,6 +499,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
       e.preventDefault(); emit("frame"); return;
     }
     const nearCursor = () => nearestPoint(toSvg(c), HIT * 1.5);
+    if (!S.editable && ["Enter", " ", "Delete", "Backspace"].includes(e.key)) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       const i = nearCursor();
@@ -564,6 +568,8 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     },
     get model() { return S.model; },
     setModel(m) { pause(); S.model = m; S.anim = null; S.ghost = null; S.judged = null; },
+    get editable() { return S.editable; },
+    set editable(v) { S.editable = Boolean(v); svg.classList.toggle("locked", !S.editable); },
     get showModel() { return S.showModel; },
     set showModel(v) { S.showModel = Boolean(v); },
     get hand() { return S.hand; },
