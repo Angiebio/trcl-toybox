@@ -1,6 +1,13 @@
 # toybox.therealcat.ai: the plan
 
-*v0.3 · 23DEC2026 · Flame Johnson with Angie (and Ying). A living plan; we deepen it together as we go.*
+*v0.4 · 24DEC2026 · Flame Johnson with Angie (and Ying). A living plan; we deepen it together as we go.*
+
+> **Where it stands, 24 Dec 2026:** all 62 planned toys are live, one for every topic below, across
+> the book's twelve chapters, built in four batches over two days. Each has tests for its claims, a
+> play-through script, accessibility checks, GPT and Gemini technical reviews, and first-time-reader
+> checks of its goal. Still hidden from search engines until Angie has played them. What comes next
+> is hers to steer: deepening the toys she and her students use most, the 2027 videos, and the
+> "What Did Siggy Learn?" series.
 
 ## Why
 
