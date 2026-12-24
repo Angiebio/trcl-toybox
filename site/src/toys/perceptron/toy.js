@@ -177,10 +177,6 @@ function apply(step) {
 }
 
 // ---------- wiring ----------
-// The shared page head suggests "the other moves the slider"; this toy has no slider, so say what
-// it does have. (ToyShell will take a `together` prop; until then, the words are set here.)
-const together = $(".together");
-if (together) together.textContent = "Playing together? One of you predicts which way the line will flinch; the other presses Step.";
 $$('input[name="brush"]').forEach((r) => r.addEventListener("change", () => { if (r.checked) plane.brush = r.value; }));
 need("#clear-points").addEventListener("click", () => {
   plane.setPoints([]);

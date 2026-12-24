@@ -149,10 +149,6 @@ $$('input[name="mood"]').forEach((r) => r.addEventListener("change", () => {
   tour.draw();
 }));
 need("#restore-points").addEventListener("click", () => { plane.setPoints(POINTS); state.touched = false; tour.draw(); });
-// The shared page head suggests "the other moves the slider"; this toy has a knob, not a slider.
-// (ToyShell will take a `together` prop; until then, the words are set here.)
-const together = $(".together");
-if (together) together.textContent = "Playing together? One of you predicts which things will change sides; the other turns the knob.";
 
 tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
 const saved = tour.load();

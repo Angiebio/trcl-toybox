@@ -190,10 +190,6 @@ need("#new-start").addEventListener("click", () => {
 });
 $$('input[name="brush"]').forEach((r) => r.addEventListener("change", () => { if (r.checked) plane.brush = r.value; }));
 need("#restore-points").addEventListener("click", () => { plane.setPoints(POINTS); setMode(state.mode); tour.draw(); });
-// The shared page head suggests "the other moves the slider"; this toy has knobs and buttons.
-// (ToyShell will take a `together` prop; until then, the words are set here.)
-const together = $(".together");
-if (together) together.textContent = "Playing together? One of you predicts where Siggy's border will go; the other drags a knob or presses Play.";
 
 tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
 const saved = tour.load();
