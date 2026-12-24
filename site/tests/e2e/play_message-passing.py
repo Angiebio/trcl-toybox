@@ -88,8 +88,8 @@ with sync_playwright() as p:
             cat(pg, "Mochi"); pg.click("#mp-start-here"); press(pg, "#mp-one", 3)
             print("  Mochi, round 3:", status_has(pg, "have heard after round 3. Press One round."))
             press(pg, "#mp-ten")
-            print("  wrong:", status_has(pg, "Not yet: news from Mochi took"), "| stage line:", pg.inner_text(".stage-say"))
-            assert "the fastest takes 4" in pg.inner_text("#challenge-status")
+            print("  wrong:", status_has(pg, "Not yet: Mochi's news took 7 rounds"), "| stage line:", pg.inner_text(".stage-say"))
+            assert "the best is 4" in pg.inner_text("#challenge-status")
             # fastest gossip: start the news at Tofu, four rounds
             cat(pg, "Tofu"); pg.click("#mp-start-here"); press(pg, "#mp-one", 4)
             print("  gossip from Tofu:", wait_text(pg, "#mp-job-count", "1 of 3"), "| say:", pg.inner_text("#tour-say")[:70])
@@ -111,6 +111,7 @@ with sync_playwright() as p:
             print("  two groups, settling:", status_has(pg, "still settling"))
             press(pg, "#mp-fifty")
             print("  camps:", wait_text(pg, "#mp-job-count", "3 of 3"), "| settle:", pg.inner_text("#mp-settle")[:100])
+            pg.wait_for_selector("#win-banner", state="visible", timeout=3000)  # it shows a beat after the last find
             print("status:", pg.inner_text("#challenge-status"), "| banner:", pg.is_visible("#win-banner"))
             assert pg.is_visible("#win-banner")
         pg.click("#tour-next")

@@ -298,7 +298,7 @@ function verdict({ fr, nums, heardN, far, now }) {
     if (!news) return `Not yet: on this web every cat ends up agreeing. Two camps needs one friendship cut first. ${done}`;
     if (r === 0) return `Ready: news from ${src}. Press One round, or tap a cat and Start the news here.`;
     if (heardN < N) return `News from ${src}: ${waiting}`;
-    return `Not yet: news from ${src} took ${far} rounds; the fastest takes ${RADIUS}. Try a cat nearer the middle.`;
+    return `Not yet: ${src}'s news took ${far} rounds; the best is ${RADIUS}. Try a more central cat.`;
   }
   if (added.length === 1 && !cut.length) {
     const via = `With ${pair(added[0])}`;
@@ -308,7 +308,7 @@ function verdict({ fr, nums, heardN, far, now }) {
     return `${via}: ${waiting}`;
   }
   if (cut.length === 1 && !added.length) {
-    const without = `Without ${pair(cut[0])}`;
+    const without = `without ${pair(cut[0])}`;
     if (new Set(groups(fr)).size < 2) return `Not yet: ${without}, there's still a way around, so it's one group. Cut another friendship.`;
     if (!state.countSelf) return `Not yet: two groups, but Two camps needs each cat counting its own number: switch that back on.`;
     const s = settled(nums, fr), widest = Math.max(...s.parts.map((p) => p.hi - p.lo));
