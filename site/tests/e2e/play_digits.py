@@ -159,6 +159,15 @@ with sync_playwright() as p:
     ph.goto(U + "/digits/"); ph.evaluate("localStorage.clear()"); ph.reload(); ph.wait_for_timeout(400)
     ph.click("#tour-free"); ph.wait_for_timeout(150)
     ph.evaluate("document.querySelector('#play').scrollIntoView()"); ph.wait_for_timeout(150)
+    # Wait for the page to stop moving: Skip to free play starts the tour's smooth scroll, and on a
+    # busy machine it can still be gliding when the finger lands (24 Dec: one run in two failed).
+    last, still = None, 0
+    for _ in range(60):
+        yy = ph.evaluate("window.scrollY")
+        still = still + 1 if yy == last else 0
+        last = yy
+        if still >= 3: break
+        ph.wait_for_timeout(100)
     y0 = ph.evaluate("window.scrollY")
     check(ph.eval_on_selector("#pad", "el => getComputedStyle(el).touchAction") == "none", "the pad has touch-action: none")
     cdp = ctx.new_cdp_session(ph)

@@ -1,6 +1,6 @@
 # Building a toy
 
-*v1.2 · 24 Dec 2026 · Flame Johnson (v1.2: what batch 3 taught us; v1.1: batch 1's reviews). The guide every toy in Siggy's Toy Box is built from, by us,
+*v1.3 · 24 Dec 2026 · Flame Johnson (v1.3: right or not, in words, from a teen's playtest; v1.2: what batch 3 taught us; v1.1: batch 1's reviews). The guide every toy in Siggy's Toy Box is built from, by us,
 by agents we brief, and by anyone who'd like to contribute. Toy 1.1, To Pounce or Not to Pounce
 (`site/src/pages/pounce.astro`, `site/src/toys/pounce/`), is the reference: when in doubt, do
 what it does.*
@@ -168,6 +168,25 @@ again and again; check for them before the reviewers do.
   scrubs them, and `python tools/scrub_paths.py reviews/` cleans anything older.
 - **Play scripts take a port number as their first argument** (`python tests/e2e/play_<slug>.py 4391`),
   and click the tour's visible button (the skip link hides on the last step).
+
+## Right or not, in words (Angie's 14-year-old, 24 Dec)
+
+Her teen played Toy 1.1 and said: "I can't tell when I've won, got frustrated that they couldn't
+see plainly it was correct/incorrect solution." No model reviewer had caught it. An audit then found
+8 of 62 toys clear and 54 weak, and every one was fixed the same day. The rules:
+
+- **Every attempt gets a verdict in `#challenge-status`**: "Not yet: <what's wrong, by name>. n of m
+  done." / "✓ <the part>. n of m done. Next: <the next part>." / the win line. `tour.js` mirrors it
+  into the pinned stage ("Your turn: …") on the last step and in free play, so the player sees it
+  where they're looking. Two lines at most on a phone.
+- **Big confident words must not judge the toy when the player is asking about the challenge.**
+  "On her cushion!" after 16 steps, when the challenge needs 10, reads as a win. Say the challenge's
+  verdict beside it ("Home in 16 steps: the challenge is 10 or fewer"), and color it green only when
+  it's right.
+- **Say when an attempt doesn't count** ("The tour's own run doesn't count: press New run").
+- **The win banner is free**: the first `tour.save({ solved: true })` shows "You did it!", quoting
+  `#challenge-status`. Make the win line a sentence worth reading.
+- **Play scripts check the words**: after one wrong attempt, one partial one, and the win.
 
 ## What batch 3 added (21 toys, seven builders at once)
 
