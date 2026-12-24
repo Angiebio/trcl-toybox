@@ -1,0 +1,233 @@
+---
+// lstm.astro · Toy 8.4, "Gates for Remembering": an LSTM cell's belt and three gates, across forty rustly steps.
+// v0.1 · 24DEC2026 · Flame Johnson (facts from research/toy-8-facts.md)
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the tape widget: lstm.js does the math (one cell, a
+// belt, keep/write/show gates, and the walk back along the belt) and tape.js draws it, with the gates as chips on
+// the arrows. The learner sets five dials and tries to get five forty-step tapes right. Numbers in the prose are
+// computed here at build time from the same code the bench runs; the build fails loudly if a claim stops holding.
+//
+// Philosophical: the LSTM is usually drawn as a wiring diagram that scares people off. Underneath, it's a belt,
+// and three multiplications by numbers between 0 and 1. We draw the belt as a belt.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/tape.css";
+import { STEPS, SAID } from "../toys/lstm/steps.js";
+import { TAPES, HALF, U, SURE, SOLUTION_COUNT, hear, score } from "../toys/lstm/world.js";
+import { GOAL } from "../toys/lstm/guide.js";
+import { work } from "../toys/forgetting/world.js";
+import { sizeWords } from "../widgets/graph/words.js";
+import lstmSrc from "../widgets/tape/lstm.js?raw";
+
+const GOOD = { kS: 0, kR: 1, wS: 1, wR: 0, o: 1 };
+const best = hear(TAPES[0], GOOD), held = work({ length: 40, w: 1.5, first: 1 });
+const leak95 = 0.95 ** 39;
+if (score(GOOD) !== 5 || best.belt[0] !== 1 || score({ ...GOOD, kR: 0.95 }) === 5 || score({ ...GOOD, wR: 0.05 }) === 5 || score({ ...GOOD, kS: 1 }) === 5 || held.first > 1e-12) {
+  throw new Error("WIRING FAILURE: Toy 8.4's claims no longer hold");
+}
+const codeLines = lstmSrc.trimEnd().split("\n").length;
+const strip = (t: { sounds: number[] }) => {
+  // the tape's story in a few pictures: each squeak or woof, with the count of rustles between
+  const out: { img?: string; n?: number; alt: string }[] = [];
+  let run = 0;
+  for (const x of t.sounds) {
+    if (Math.abs(x) === 1) { if (run) out.push({ n: run, alt: `${run} rustles` }); run = 0; out.push({ img: x === 1 ? "/art/thing-mouse.webp" : "/art/thing-dog.webp", alt: x === 1 ? "squeak" : "woof" }); }
+    else run++;
+  }
+  if (run) out.push({ n: run, alt: `${run} rustles` });
+  return out;
+};
+---
+<ToyShell slug="lstm"
+  goal={GOAL}
+  lead="On the way you'll meet the LSTM (long short-term memory), a memory cell with a belt and three gates that decide what to keep, what to write and what to show. A six-step tour with Siggy, then five long tapes to get right."
+  together="Playing together? One of you sets the keep dials, the other the write dials, and you have to agree on show."
+  description="A free toy about LSTM memory cells: set the keep, write and show gates on Siggy's memory belt so she remembers the last squeak or woof across forty rustly steps.">
+  <div slot="goal" class="goal-card label" aria-label="The goal: a squeak, then forty steps of rustling grass. At the end, does Siggy still know the last noise was a squeak?">
+    <div class="goal-group"><b>A SQUEAK, THEN FORTY STEPS OF RUSTLING</b>
+      <div class="tp-goal"><img src="/art/thing-mouse.webp" width="220" height="220" alt="" />{[0, 1, 2, 3, 4].map(() => <img class="ls-grass" src="/art/thing-grass.webp" width="220" height="220" alt="" />)}<span class="ask">?</span></div>
+    </div>
+    <div class="goal-group"><b>THREE GATES: KEEP, WRITE, SHOW</b></div>
+  </div>
+
+  <section class="bench wrap tp-bench" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="tp-bench__in">
+      <div class="stage-col tp-stage-col">
+        <figure class="stage paper fig tp-stage">
+          <div id="ls-tape"></div>
+          <figcaption>
+            <div class="tp-read">
+              <div class="tp-answer" aria-live="polite">
+                <img id="ls-face" src="/art/siggy-face-happy.webp" width="240" height="240" alt="" />
+                <p id="ls-say">Listening…</p>
+              </div>
+            </div>
+            <div class="tp-tapes" role="group" aria-label="The five tapes">
+              <span class="k">Tapes</span>
+              {TAPES.map((t, i) => <button type="button" class="tp-tape" data-tape={i} aria-pressed="false">{i + 1}<i aria-hidden="true"></i></button>)}
+              <b id="tracker-count">0 of 5</b>
+            </div>
+            <p class="tp-key"><b>Fig. 1.</b> Forty sounds, left to right. The belt (the cell state) carries a number from step to step; each chip is a gate, a multiplication by a number from 0 (shut) to 1 (open), with a green fill to match. Write comes down onto the belt, keep sits on the belt between steps, show comes down to her answer. The tape scrolls sideways.</p>
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="tp-card"><TourCard steps={STEPS} /></div>
+
+      <div class="controls tp-controls">
+        <fieldset class="group ls-gate">
+          <legend>Keep <span>· the forget gate, f: 1 keeps it all, 0 forgets</span></legend>
+          <div class="row" data-group="kS"><label for="ls-kS">on a squeak or woof</label><input id="ls-kS" type="range" /><output id="ls-kS-out" for="ls-kS"></output></div>
+          <div class="row" data-group="kR"><label for="ls-kR">on a rustle</label><input id="ls-kR" type="range" /><output id="ls-kR-out" for="ls-kR"></output></div>
+        </fieldset>
+        <fieldset class="group ls-gate">
+          <legend>Write <span>· the input gate, i: how much of the new sound goes on</span></legend>
+          <div class="row" data-group="wS"><label for="ls-wS">on a squeak or woof</label><input id="ls-wS" type="range" /><output id="ls-wS-out" for="ls-wS"></output></div>
+          <div class="row" data-group="wR"><label for="ls-wR">on a rustle</label><input id="ls-wR" type="range" /><output id="ls-wR-out" for="ls-wR"></output></div>
+        </fieldset>
+        <fieldset class="group ls-gate">
+          <legend>Show <span>· the output gate, o: how much of the belt she answers with</span></legend>
+          <div class="row" data-group="o"><label for="ls-o">every step</label><input id="ls-o" type="range" /><output id="ls-o-out" for="ls-o"></output></div>
+        </fieldset>
+        <p class="hint">Each step: belt = keep × belt + write × tanh({U} × sound). Her answer = show × tanh(belt). A squeak is +1, a woof −1, a rustle a little either way.</p>
+        <div class="tp-inspect" data-group="look">
+          <p class="k"><b>One step, up close</b></p>
+          <div class="row"><label for="ls-look-max">Look at step</label><input id="ls-look-max" type="range" min="1" step="1" /><output id="ls-look-out" for="ls-look-max"></output></div>
+          <p class="tp-say" id="ls-look-say"></p>
+        </div>
+        <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Five long tapes, <em>three gates.</em></h2>
+        <p class="lead">Set the five dials so all five tapes come out right. Each row checks itself as you move the dials, and so does the tracker under the tape. Any setting you make yourself counts, during the tour or after it.</p>
+        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Take me to the challenge</button></p>
+        <div class="challenge" role="list">
+          {TAPES.map((t, i) => (
+            <div class="trow rn-trow" role="listitem" data-tape-row={i}>
+              <span class="rn-n">{i + 1}</span>
+              <div>
+                <p class="name">{t.title}</p>
+                <p class="clues rn-strip">{strip(t).map((p) => p.img ? <img src={p.img} width="220" height="220" alt={p.alt} /> : <span class="ls-run">{p.n} rustles</span>)}</p>
+                <button class="link-btn" type="button" data-load-tape={i}>Put it on the bench</button>
+              </div>
+              <p class="verdict">Siggy says <b data-says>…</b><small>answer <span data-mem>…</span> · should say {t.want}</small></p>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:850">More to try</h3>
+        <ul class="more">
+          <li>We tried every setting of the five dials, all {SOLUTION_COUNT.settings.toLocaleString("en-US")} of them. {SOLUTION_COUNT.solutions} get all five tapes right, and every one has keep on a rustle at exactly 1 and write on a rustle at exactly 0. Why do forty steps make those two so strict? (Keep at 0.95 would leave 0.95³⁹, about {leak95.toFixed(2)}, of the belt.)</li>
+          <li>With every tape right, look at the bottom row on tape 3 (a squeak, then a woof at step 20). Why does step 1 matter exactly 0 at the end? Is that a bug, or the forget gate doing its job?</li>
+          <li>Set show to 0.5. Can she ever be sure, however full the belt? (Her answer is show × tanh(belt), and tanh never reaches 1.)</li>
+          <li>Playing together? One of you hides one dial's value; the other has to work it out from the tape alone.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You ran an LSTM's gates by hand.</h2>
+        <p style="margin-top:14px">Siggy's memory was a belt carrying one number, with three gates, each a multiplication by a number between 0 and 1. Keep at 1 on a rustle let the memory ride through forty steps unchanged; write at 0 on a rustle kept the noise off the belt; write and show wide open put the squeak on and read it out. And keep turned low on a squeak or woof let a new noise replace the old one instead of piling on top of it.</p>
+        <p>The bottom row showed the part that makes this matter for learning. On the way back, the belt multiplies by keep and nothing else, so with keep at 1, step 1 still mattered exactly 1 after forty steps. Toy 8.3's memory, held by a pull of 1.5, passed back {sizeWords(held.first)} over the same forty steps. The belt is a road back that doesn't shrink, as long as keep stays at 1.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>the belt</td><td>c<sub>t</sub></td><td>the cell state</td></tr>
+            <tr><td>keep</td><td>f<sub>t</sub></td><td>the forget gate (1 means keep)</td></tr>
+            <tr><td>write</td><td>i<sub>t</sub></td><td>the input gate</td></tr>
+            <tr><td>show</td><td>o<sub>t</sub></td><td>the output gate</td></tr>
+            <tr><td>the new sound, ready to write</td><td>g<sub>t</sub> = tanh(…)</td><td>the candidate (cell input)</td></tr>
+            <tr><td>her answer</td><td>h<sub>t</sub> = o<sub>t</sub> · tanh(c<sub>t</sub>)</td><td>the hidden state (the cell's output)</td></tr>
+            <tr><td>the belt, step to step</td><td>c<sub>t</sub> = f<sub>t</sub> · c<sub>t−1</sub> + i<sub>t</sub> · g<sub>t</sub></td><td>the cell update</td></tr>
+            <tr><td>keep at 1, nothing written</td><td>∂c<sub>t</sub>/∂c<sub>t−1</sub> = 1</td><td>the constant error carousel (CEC)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.</p>
+        <details class="deep">
+          <summary>The cell, in symbols</summary>
+          <p>The usual (“vanilla”) LSTM, as Greff and colleagues lay it out, without the extra connections some versions add:</p>
+          <p class="math">f<sub>t</sub>, i<sub>t</sub>, o<sub>t</sub> = σ(W x<sub>t</sub> + R h<sub>t−1</sub> + b), one set of pulls each<br />g<sub>t</sub> = tanh(W<sub>g</sub> x<sub>t</sub> + R<sub>g</sub> h<sub>t−1</sub> + b<sub>g</sub>)<br />c<sub>t</sub> = f<sub>t</sub> · c<sub>t−1</sub> + i<sub>t</sub> · g<sub>t</sub><br />h<sub>t</sub> = o<sub>t</sub> · tanh(c<sub>t</sub>)</p>
+          <p>σ is the S curve from 0 to 1, which is why every gate is a number between 0 and 1. In a real network each of these is a list of numbers, and the multiplications are number by number. Aggarwal's slides use the same letters, i, f, o and c, and call the candidate the “cell increment”. (Other sources use other letters: in Goodfellow, Bengio and Courville's book, g is the input gate.)</p>
+        </details>
+        <details class="deep">
+          <summary>Why nothing fades along the belt</summary>
+          <p>From c<sub>t</sub> = f<sub>t</sub> · c<sub>t−1</sub> + i<sub>t</sub> · g<sub>t</sub>, a nudge to the belt at one step reaches the next multiplied by f<sub>t</sub>, and nothing else: there's no tanh slope on the belt's own road. So</p>
+          <p class="math">∂c<sub>T</sub>/∂c<sub>1</sub> = f<sub>2</sub> · f<sub>3</sub> · … · f<sub>T</sub></p>
+          <p>which is exactly 1 when every keep is 1. Aggarwal's slides: “Partial derivative of c<sub>t</sub> with respect to c<sub>t−1</sub> is f ⇒ multiply gradient flow with f!” Compare Toy 8.3, where each step multiplied by the pull times a tanh slope, and a memory held steady sat where that slope was small.</p>
+          <p>This doesn't make fading impossible. With keep at 0.95 the belt's road still shrinks, to {leak95.toFixed(3)} after 39 steps, and other roads through a real network (through the answer and back into the gates) can still fade. Aggarwal's own wording is careful: “less likely to cause vanishing gradients”. Gers and colleagues noted that error flowing outside the cells “tends to decay exponentially anyway”.</p>
+        </details>
+        <details class="deep">
+          <summary>Who added what</summary>
+          <p>Sepp Hochreiter and Jürgen Schmidhuber described long short-term memory in a 1995 technical report in Munich, and published it in <i>Neural Computation</i> in 1997. Their memory cell was built around a unit that passed its value to itself with weight 1.0, which they called the constant error carousel, guarded by two gates: “A multiplicative input gate unit is introduced to protect the memory contents stored in j from perturbation by irrelevant inputs, and a multiplicative output gate unit is introduced to protect other units from perturbation by currently irrelevant memory contents stored in j.” There was no forget gate. Its belt kept everything, and in their experiments it was reset before each new sequence.</p>
+          <p>Felix Gers, Jürgen Schmidhuber and Fred Cummins found that without those resets, on a long continuous stream, “the state may grow indefinitely and eventually cause the network to break down.” Their fix (ICANN 1999; <i>Neural Computation</i> 2000): “we replace standard LSTM's constant CEC weight 1.0 by the multiplicative forget gate activation.” They started it near 1, so the cell “will not explicitly forget anything until it has learned to forget.”</p>
+          <p>Later comparisons agreed it mattered. Greff and colleagues (2017) tried eight variants of the LSTM on three tasks and found “the forget gate and the output activation function to be its most critical components”. Jozefowicz, Zaremba and Sutskever (2015) found that starting the forget gate's bias at 1 “closes the gap between the LSTM and the GRU”, a simpler gated cell from Cho and colleagues (2014). The picture of the cell state as a conveyor belt is Christopher Olah's, from a 2015 blog post: “The cell state is kind of like a conveyor belt.”</p>
+        </details>
+        <details class="deep">
+          <summary>How this toy simplifies</summary>
+          <p>One cell, one number on the belt. In a real LSTM each gate is a little neuron of its own: it looks at the current input and the cell's last answer, h<sub>t−1</sub>, and works out how open to be, and learning sets its pulls. Here you set each gate's openness directly, once for a squeak or woof and once for a rustle (and show once). That's exactly what a gate neuron with one input, “is this a squeak or a woof?”, could produce, but nothing here looks at the last answer. The new sound to write is tanh({U} × sound), with no pulls to learn. And “sure past ±{SURE}” is our rule.</p>
+          <p>The bottom row measures how much a nudge to the belt at each step is still on the belt at the end, ∂c<sub>T</sub>/∂c<sub>t</sub>. That's the belt's own road. A learning signal for her answer would also pass through show and tanh at the end, the same for every step.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>: §8.5 “Long Short-Term Memory (LSTM)” and §8.6 “Gated Recurrent Units (GRUs)”. His first-edition teaching slides: <a href="http://www.charuaggarwal.net/Chap7slides.pdf">charuaggarwal.net</a>.</li>
+            <li>Sepp Hochreiter and Jürgen Schmidhuber, “Long short-term memory,” <i>Neural Computation</i> 9, no. 8 (1997): 1735–1780, <a href="https://doi.org/10.1162/neco.1997.9.8.1735">doi:10.1162/neco.1997.9.8.1735</a>.</li>
+            <li>Felix A. Gers, Jürgen Schmidhuber and Fred Cummins, “Learning to forget: continual prediction with LSTM,” <i>Neural Computation</i> 12, no. 10 (2000): 2451–2471, <a href="https://doi.org/10.1162/089976600300015015">doi:10.1162/089976600300015015</a>.</li>
+            <li>Klaus Greff, Rupesh K. Srivastava, Jan Koutník, Bas R. Steunebrink and Jürgen Schmidhuber, “LSTM: a search space odyssey,” <i>IEEE Transactions on Neural Networks and Learning Systems</i> 28, no. 10 (2017): 2222–2232, <a href="https://doi.org/10.1109/TNNLS.2016.2582924">doi:10.1109/TNNLS.2016.2582924</a>.</li>
+            <li>Rafal Jozefowicz, Wojciech Zaremba and Ilya Sutskever, “An empirical exploration of recurrent network architectures,” ICML 2015, <a href="https://proceedings.mlr.press/v37/jozefowicz15.html">PMLR 37:2342–2350</a>.</li>
+            <li>Kyunghyun Cho and colleagues, “Learning phrase representations using RNN encoder–decoder for statistical machine translation” (2014), <a href="https://arxiv.org/abs/1406.1078">arXiv:1406.1078</a>.</li>
+            <li>Christopher Olah, “Understanding LSTM Networks” (2015), <a href="https://colah.github.io/posts/2015-08-Understanding-LSTMs/">colah.github.io</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The whole cell, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library. <code>runCell</code> reads the tape forward; <code>backCell</code> walks back along the belt. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="lstm.js, the code the toy runs"><code>{lstmSrc}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>lstm.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1995 to 2000</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The gate that learned to forget.</h2>
+          <p style="margin-top:8px">In 1995 Sepp Hochreiter and Jürgen Schmidhuber wrote up long short-term memory as a technical report in Munich; the journal paper followed in 1997. At its heart was a unit that passed its value to itself with weight 1.0, so the learning signal could travel back through it without shrinking, guarded by an input gate and an output gate.</p>
+          <p>It had no way to let go. In their experiments, the memory was reset before each new sequence. Felix Gers, Schmidhuber and Fred Cummins asked what happens on one long stream with nobody to press reset. Their answer: the cells' states can grow without limit, until they saturate. In 1999 and 2000 they replaced the fixed 1.0 with a gate the network learns, the forget gate.</p>
+          <p>They started it near 1, so the cell “will not explicitly forget anything until it has learned to forget.” A large comparison of LSTM variants, published in 2017, found the forget gate one of its two most critical parts.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/lstm/toy.js";
+</script>
