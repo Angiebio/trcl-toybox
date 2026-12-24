@@ -28,6 +28,8 @@ const n2 = (v) => tapeNum(v);
 const num = (s) => Number(String(s).replace("\u2212", "-"));
 // a gate's value on a chip: "1", "0", "0.5", "0.95"
 const gnum = (v) => Number(v.toFixed(2)).toString();
+// a number as the second thing in a sum or product: in brackets when it's negative, "+ (\u22120.96)"
+const par = (v) => (num(n2(v)) < 0 ? `(${n2(v)})` : n2(v));
 
 const state = { tape: 0, ...HALF, look: 0, by: "tour", solved: false };
 const bench = need("[data-bench]");
@@ -54,11 +56,11 @@ function inspect(r, k) {
   need("#ls-look-out").textContent = `${k + 1} of ${r.steps.length}`;
   need("#ls-look-say").innerHTML =
     `<b>Step ${k + 1}</b> (${soundWords(s.x)}; the gates for ${isSound(s.x) ? "a squeak or woof" : "a rustle"}). ` +
-    `Kept: keep × belt = ${n2(s.f)} × ${n2(prev)} ${e1} <b>${n2(s.kept)}</b>. ` +
-    `The new sound, ready to write: tanh(${U} × ${n2(s.x)}) = ${n2(s.g)}; written: write × that = ${n2(s.i)} × ${n2(s.g)} ${e2} <b>${n2(s.i * s.g)}</b>. ` +
-    `Belt: ${n2(s.kept)} + ${n2(s.i * s.g)} ${e3} <b>${n2(s.c)}</b>. ` +
-    `Answer: show × tanh(belt) = ${n2(s.o)} × ${n2(Math.tanh(s.c))} ${e4} <b>${sureNum(s.h)}</b>. ` +
-    `This step's belt still matters at the end: <b class="g">${sizeWords(r.belt[k])}</b>.`;
+    `Kept: keep × belt = ${n2(s.f)} × ${par(prev)} ${e1} <b>${n2(s.kept)}</b>. ` +
+    `The new sound, ready to write: tanh(${U} × ${par(s.x)}) = ${n2(s.g)}; written: write × that = ${n2(s.i)} × ${par(s.g)} ${e2} <b>${n2(s.i * s.g)}</b>. ` +
+    `Belt: ${n2(s.kept)} + ${par(s.i * s.g)} ${e3} <b>${n2(s.c)}</b>. ` +
+    `Answer: show × tanh(belt) = ${n2(s.o)} × ${par(Math.tanh(s.c))} ${e4} <b>${sureNum(s.h)}</b>. ` +
+    `Signal along the belt to this step: <b class="g">${sizeWords(r.belt[k])}</b> (of a tiny bit added to the belt here, that much is still on the belt at the end).`;
 }
 
 let cardNow = { solved: false };
@@ -76,20 +78,20 @@ function render() {
     { type: "signed", look: "belt", name: "belt", sym: "c", key: ["write \u2193", "keep \u2192"], values: r.steps.map((s) => s.c), range: 2, start: "0",
       down: { text: (i) => `\u00d7${gnum(r.steps[i].i)}`, fill: (i) => r.steps[i].i, cls: "gate" },
       across: { text: (i) => `\u00d7${gnum(r.steps[i].f)}`, fill: (i) => r.steps[i].f, cls: "gate" } },
-    { type: "signed", name: "answer", sym: "h", key: "show \u2193", values: r.steps.map((s) => s.h), fmt: sureNum,
+    { type: "signed", name: "answer", sym: "h", key: "show \u2193", values: r.steps.map((s) => s.h), fmt: sureNum, lines: [0.5],
       down: { text: (i) => `\u00d7${gnum(r.steps[i].o)}`, fill: (i) => r.steps[i].o, cls: "gate" } },
   ];
-  if (show.includes("matters")) rows.push({ type: "log", name: "matters", sym: "at the end", values: r.belt });
+  if (show.includes("matters")) rows.push({ type: "log", name: "signal", sym: "along the belt", values: r.belt });
   tape.draw({
-    items: T.sounds.map((x) => x === 1 ? { kind: "squeak", img: "/art/thing-mouse.webp" } : x === -1 ? { kind: "woof", img: "/art/thing-dog.webp" } : { kind: "rustle", img: "/art/thing-grass.webp", sub: n2(x) }),
+    items: T.sounds.map((x) => x === 1 ? { kind: "squeak", img: "/art/thing-mouse.webp", sub: "+1.00" } : x === -1 ? { kind: "woof", img: "/art/thing-dog.webp", sub: n2(-1) } : { kind: "rustle", img: "/art/thing-grass.webp", sub: n2(x) }),
     rows, upTo: null, picked: show.includes("look") ? state.look : null, follow: null,
     aria: `Tape ${state.tape + 1}, ${T.title.toLowerCase()}. Gates: keep ${gnum(d.kS)} on a squeak or woof and ${gnum(d.kR)} on a rustle; write ${gnum(d.wS)} and ${gnum(d.wR)}; show ${gnum(d.o)}. ` +
-      `The belt ends at ${n2(r.steps[n - 1].c)} and her answer at ${sureNum(r.steps[n - 1].h)}. Step 1's belt still matters ${sizeWords(r.belt[0])} at the end.`,
+      `The belt ends at ${n2(r.steps[n - 1].c)} and her answer at ${sureNum(r.steps[n - 1].h)}. The signal along the belt to step 1: ${sizeWords(r.belt[0])}.`,
   });
 
   const last = r.steps[n - 1];
   need("#ls-face").src = `/art/siggy-face-${r.says === "unsure" ? "puzzled" : r.right ? "blep" : "puzzled"}.webp`;
-  need("#ls-say").innerHTML = `<b data-says="${r.says}">${SAYS[r.says]}</b> <span class="num">answer ${sureNum(last.h)} \u00b7 belt ${n2(last.c)}</span>` +
+  need("#ls-say").innerHTML = `At step ${n}: <b data-says="${r.says}">${SAYS[r.says]}</b> <span class="num">answer ${sureNum(last.h)} \u00b7 belt ${n2(last.c)}</span>` +
     (r.says === "unsure" ? "" : r.right ? " \u2713 right" : ` \u2717 the last noise was ${T.want === "squeak" ? "a squeak" : "a woof"}`);
 
   for (const k of DIALS) {

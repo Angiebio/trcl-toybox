@@ -5,7 +5,7 @@
 // every step it uses the SAME three numbers:
 //   w  memory pull: how hard the old memory pulls on the new one
 //   u  ear pull:    how hard this step's sound pulls on it
-//   b  mood:        a nudge it gives itself every step
+//   b  mood (bias): a fixed nudge added at every step
 
 const tanh = Math.tanh;
 

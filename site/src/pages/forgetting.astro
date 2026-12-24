@@ -1,6 +1,10 @@
 ---
 // forgetting.astro · Toy 8.3, "The Forgetting Problem": over a long quiet, how much the first step still matters.
-// v0.1 · 24DEC2026 · Flame Johnson (facts from research/toy-8-facts.md)
+// v0.2 · 24DEC2026 · Flame Johnson (facts from research/toy-8-facts.md)
+//   v0.2 (reviews/forgetting-v1/, GPT and Gemini): "how much step 1 still matters" became "the signal reaching
+//   step 1" (Toy 4.2's word), defined as a sensitivity, and a held memory shows a signal is not importance; a held
+//   memory doesn't freeze all learning; tanh taught before its slope, with a sketch; what explodes is the
+//   sensitivity, never the memory; mission 1's hint; the mission list styled here, not borrowed.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the tape widget: rnn.js does the math (Toy 8.1's
 // unit, run forward, then walked back) and tape.js draws it, with a row for how much each step still matters at
@@ -33,19 +37,19 @@ const codeLines = rnnSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="forgetting"
   goal={GOAL}
-  lead="On the way you'll meet the vanishing and exploding gradient problems in recurrent networks, and the trade-off at their heart: a memory that holds on tight is one learning can't reach. A six-step tour with Siggy, then four missions."
-  together="Playing together? One of you predicts how much step 1 still matters; the other drags the length slider to check."
+  lead="On the way you'll meet the vanishing and exploding gradient problems in recurrent networks, and the trade-off at their heart: a memory that holds on tight passes almost nothing back to where it started. A six-step tour with Siggy, then four missions."
+  together="Playing together? One of you predicts how much signal reaches step 1; the other drags the length slider on the bench to check."
   description="A free toy about the forgetting problem in recurrent networks: stretch a tape of sounds and watch how much the first step still matters, fade, hold or blow up.">
-  <div slot="goal" class="goal-card label" aria-label={`The goal: one squeak, then quiet. After 10 steps, step 1 still matters ${sizeWords(t10.first)}. How much after 30 steps, or 60? Keep it from fading away or blowing up.`}>
+  <div slot="goal" class="goal-card label" aria-label={`The goal: one squeak, then quiet. After 10 steps, a tiny nudge at step 1 still moves the end ${sizeWords(t10.first)} times as much. How much after 30 steps, or 60? Keep that signal from fading away or blowing up.`}>
     <div class="goal-group"><b>ONE SQUEAK, THEN QUIET</b>
       <div class="tp-goal"><img src="/art/thing-mouse.webp" width="220" height="220" alt="" /><span class="q"></span><span class="q"></span><span class="q"></span><span class="q"></span><span class="q"></span><span class="q"></span></div>
       <ul class="tp-goal-list">
-        <li><span>after 10 steps</span> <b>{sizeWords(t10.first)}</b></li>
+        <li><span>signal after 10 steps</span> <b>{sizeWords(t10.first)}</b></li>
         <li><span>after 30 steps</span> <b>?</b></li>
         <li><span>after 60 steps</span> <b>?</b></li>
       </ul>
     </div>
-    <div class="goal-group"><b>HOW MUCH STEP 1 STILL MATTERS</b></div>
+    <div class="goal-group"><b>THE SIGNAL REACHING STEP 1</b></div>
   </div>
 
   <section class="bench wrap tp-bench" id="play" data-bench data-mode="tour" aria-label="The toy">
@@ -63,7 +67,7 @@ const codeLines = rnnSrc.trimEnd().split("\n").length;
               {MISSIONS.map((m, i) => <span class="tp-tape fg-tk" data-mission={m.key} aria-label={`${m.title}: not yet`}>{i + 1}<i aria-hidden="true"></i></span>)}
               <b id="tracker-count">0 of 4</b>
             </div>
-            <p class="tp-key"><b>Fig. 1.</b> One sound at step 1, then quiet. Middle row: her memory after each step, with the same memory pull (w) on every arrow. Bottom row: how far her memory at the end would move per tiny nudge to her memory at each step, on a scale where each gridline is a thousand times smaller. The last step always matters exactly 1. × on the floor is exactly 0; ▼ is too small to show; ▲ is off the top.</p>
+            <p class="tp-key"><b>Fig. 1.</b> One sound at step 1, then quiet. Middle row: Siggy's memory after each step (the dashed marks are our ±0.5 line: at it or beyond, she's sure; our game rule), with the same memory pull (w) on every arrow. Bottom row, the signal, read from the right: if her memory at a step were nudged a tiny bit, how many times that nudge her memory at the end would move (a sensitivity, not how important the step was). At the last step it is exactly 1. Each gridline is a thousand times smaller than the one above. × on the floor is exactly 0; ▼ is too small to show; ▲ is off the top.</p>
           </figcaption>
         </figure>
       </div>
@@ -82,6 +86,7 @@ const codeLines = rnnSrc.trimEnd().split("\n").length;
           <p class="k"><b>One step, up close</b></p>
           <div class="row"><label for="fg-look">Look at step</label><input id="fg-look" type="range" min="1" step="1" /><output id="fg-look-out" for="fg-look"></output></div>
           <p class="tp-say" id="fg-look-say"></p>
+          <svg id="fg-sketch" role="img" aria-label="The tanh curve, with this step's total marked."></svg>
         </div>
         <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
       </div>
@@ -94,10 +99,10 @@ const codeLines = rnnSrc.trimEnd().split("\n").length;
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Four missions, <em>one multiplication.</em></h2>
         <p class="lead">Each one checks itself as you change the tape, and stays ticked once you've done it. Anything you set yourself counts, during the tour or after it.</p>
-        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Take me to the missions</button></p>
-        <ol class="missions" role="list">
+        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Go to the bench for the missions</button></p>
+        <ol class="tp-missions" role="list">
           {MISSIONS.map((m, i) => (
-            <li class="mission" data-mission-row={m.key}>
+            <li class="tp-mission" data-mission-row={m.key}>
               <span class="n">{i + 1}</span>
               <div>
                 <p class="name">{m.title}</p>
@@ -111,10 +116,11 @@ const codeLines = rnnSrc.trimEnd().split("\n").length;
         <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:850">More to try</h3>
         <ul class="more">
-          <li>With a memory pull of 0.9 and a full squeak, step 1 matters {sizeWords(t10.first)} after 10 steps, {sizeWords(t30.first)} after 30 and {sizeWords(t60.first)} after 60. Which steps matter most at the end, the early ones or the late ones? Look at the bottom row.</li>
-          <li>Set the memory pull to exactly 1 and the first sound to a full squeak. Her memory fades, but slowly. Does step 1's signal fade faster or slower than her memory?</li>
+          <li>With a memory pull of 0.9 and a full squeak, the signal reaching step 1 is {sizeWords(t10.first)} after 10 steps, {sizeWords(t30.first)} after 30 and {sizeWords(t60.first)} after 60. Which steps does the most signal reach, the early ones or the late ones? Look at the bottom row.</li>
+          <li>Set a memory pull of 1.5 and a full squeak, then a full woof. Step 1 decides whether she ends at +0.86 or −0.86, yet the signal reaching it is tiny. How can both be true? (A tiny nudge can't flip a held memory, and gradient learning runs on tiny nudges.)</li>
+          <li>Set the memory pull to exactly 1 and the first sound to a full squeak. Her memory fades, but slowly. Does the signal reaching step 1 fade faster or slower than her memory?</li>
           <li>Find the knife edge again with a memory pull of 2. How far can the first sound move from 0 before the blow-up is over by step 30?</li>
-          <li>Playing together? One of you sets the memory pull; the other has to guess whether her memory will last and whether step 1 will still matter, before the slider moves.</li>
+          <li>Playing together? One of you sets the memory pull; the other has to guess whether her memory will last and whether the signal will reach step 1, before the slider moves.</li>
         </ul>
       </div>
     </section>
@@ -123,12 +129,12 @@ const codeLines = rnnSrc.trimEnd().split("\n").length;
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You watched a recurrent network forget, and remember too well.</h2>
-        <p style="margin-top:14px">To learn from something that happened at step 1, a recurrent network needs a signal from the end of the tape back to step 1: how far the end would move if step 1 had been a little different. On the way back, each step multiplies that signal by the memory pull times tanh's slope there, and it's the same memory pull every time. Under 1, the signal shrinks away, like a power of 0.9. Over 1, it can grow, but only while the memory sits near 0, where tanh is steepest.</p>
-        <p>And the surprise: when the memory pull is big enough to hold a memory steady, the memory sits out on tanh's flat part, and the signal back to step 1 fades anyway. She remembers the squeak; she just can't learn from it. That's the forgetting problem, and the reason the next toy gives a memory a different road back.</p>
-        <table class="map">
+        <p style="margin-top:14px">To learn from something that happened at step 1, a recurrent network needs a signal from the end of the tape back to step 1: how far the end would move if step 1 had been a little different. On the way back, each step multiplies that signal by the memory pull times tanh's slope there, and it's the same memory pull every time. Under 1, the signal shrinks away, like a power of 0.9. Over 1, it can grow: a step makes a change bigger whenever memory pull × slope is more than 1, which is easiest near 0, where tanh is steepest. Once the memory moves out onto tanh's flat part, the factor drops.</p>
+        <p>And the surprise: when the memory pull is big enough to hold a memory steady, the memory sits out on tanh's flat part, and the signal back to step 1 fades anyway. She still remembers the squeak, but almost none of the feedback from the end of the tape reaches step 1, so learning anything that depends on step 1 gets almost no signal. That's the forgetting problem, and the reason the next toy gives a memory a different road back.</p>
+        <table class="map tp-map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
-            <tr><td>how much step 1 still matters</td><td>∂h<sub>T</sub>/∂h<sub>1</sub></td><td>the gradient through time (a sensitivity)</td></tr>
+            <tr><td>the signal reaching step 1</td><td>∂h<sub>T</sub>/∂h<sub>1</sub></td><td>the gradient through time (a sensitivity)</td></tr>
             <tr><td>memory pull × slope</td><td>w · tanh′(z<sub>t</sub>)</td><td>one step's local derivative (in a big network, a Jacobian)</td></tr>
             <tr><td>it fades away</td><td>∏ |w tanh′| → 0</td><td>vanishing gradients</td></tr>
             <tr><td>it blows up</td><td>∏ |w tanh′| → ∞</td><td>exploding gradients</td></tr>
@@ -146,7 +152,7 @@ const codeLines = rnnSrc.trimEnd().split("\n").length;
         <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.</p>
         <details class="deep">
           <summary>The multiplication, in symbols</summary>
-          <p>Each step computes z<sub>t</sub> = w·h<sub>t−1</sub> + x<sub>t</sub> and h<sub>t</sub> = tanh(z<sub>t</sub>). By the chain rule (Toy 2.1), how much step 1's memory matters at the end is a product with one factor per later step:</p>
+          <p>Each step computes z<sub>t</sub> = w·h<sub>t−1</sub> + x<sub>t</sub> and h<sub>t</sub> = tanh(z<sub>t</sub>). By the chain rule (Toy 2.1), the signal reaching step 1, how far her memory at the end moves per tiny nudge to her memory at step 1, is a product with one factor per later step:</p>
           <p class="math">∂h<sub>T</sub>/∂h<sub>1</sub> = ∏<sub>t=2..T</sub> w · tanh′(z<sub>t</sub>),   tanh′(z) = 1 − tanh²(z)</p>
           <p>tanh′ is largest at z = 0, where it's exactly 1. So each factor is at most |w|, and with a memory pull of 0.9, ten steps pass at most 0.9⁹ = {tapeNum(0.9 ** 9, 3)} (the toy checks every first sound: the best is a first sound of 0, which gets exactly that). In a real network the memory is a list of numbers and w is a matrix, and each factor becomes a matrix; Pascanu, Mikolov and Bengio (2013) write the same product with matrices.</p>
           <p>Aggarwal's teaching slides make the same point for a chain of one node per step: “Unless the values are exactly one, the partial derivatives will either continuously increase (explode) or decrease (vanish).” That's exactly true when every factor is the same; when the factors differ from step to step, their product decides.</p>
@@ -158,16 +164,17 @@ const codeLines = rnnSrc.trimEnd().split("\n").length;
         </details>
         <details class="deep">
           <summary>Remembering versus learning</summary>
-          <p>With a memory pull of 1.5 and a squeak, her memory settles at {tapeNum(held.last, 3)}, where tanh(1.5 × h) = h, and stays there through any amount of quiet. Every step back multiplies by 1.5 × (1 − {tapeNum(held.last, 3)}²) ≈ {tapeNum(1.5 * (1 - held.last ** 2), 3)}, so after 30 steps step 1 matters {sizeWords(held.first)}.</p>
-          <p>Yoshua Bengio, Patrice Simard and Paolo Frasconi called storing a bit like this “information latching”, and showed in 1994 that it's a trade-off, not bad luck: “either such a system is stable and resistant to noise or, alternatively, it is efficiently trainable by gradient descent, but not both.” A memory that holds steady sits where small nudges die out, and that includes the nudges learning needs.</p>
+          <p>With a memory pull of 1.5 and a squeak, her memory settles at {tapeNum(held.last, 3)}, where tanh(1.5 × h) = h, and stays there through any amount of quiet. Once settled, every step back multiplies by 1.5 × (1 − {tapeNum(held.last, 3)}²) ≈ {tapeNum(1.5 * (1 - held.last ** 2), 3)}, so after 30 steps the signal reaching step 1 is {sizeWords(held.first)}.</p>
+          <p>A signal is not importance. Here step 1 decides everything: a squeak ends at +{tapeNum(held.last, 2)}, a woof at −{tapeNum(held.last, 2)}. But a tiny nudge to step 1 can't flip a held memory, so the signal is tiny, and gradient descent learns from tiny nudges.</p>
+          <p>Yoshua Bengio, Patrice Simard and Paolo Frasconi called storing a bit like this “information latching”, and showed in 1994 that it's a trade-off, not bad luck: “either such a system is stable and resistant to noise or, alternatively, it is efficiently trainable by gradient descent, but not both.” A memory that holds steady sits where small nudges die out, and that includes the nudges learning needs. (It doesn't freeze all learning: the blame on the shared memory pull still gets shares from the later steps, as in Toy 8.1's green bars. What fades is the part that comes from step 1.)</p>
         </details>
         <details class="deep">
           <summary>How this toy simplifies</summary>
-          <p>One unit, one number of memory, one sound worth remembering, no bias, and an ear pull fixed at 1. The toy measures sensitivity only: it has no ouch and takes no learning steps. In training, the blame for anything at step 1 travels back along this product, so when the product is tiny, learning from step 1 crawls (Toy 8.1's learning started slowly for this reason). Real networks also clip a blown-up signal to a safe size (Pascanu and colleagues, 2013; Toy 4.3), and many use gated memories instead, like the LSTM in Toy 8.4.</p>
+          <p>One unit, one number of memory, one sound worth remembering, no bias (a fixed nudge added every step), and an input weight (Toy 8.1's ear pull) fixed at 1. The memory pull only goes from 0 to 3; a negative pull would flip the memory's sign each step, and what decides fading is its size, |w|. With new sounds arriving at every step and many units, real networks can keep their totals near steep places and blow up for real; here, with one unit and silence, a blow-up only lasts on the knife edge. The toy measures sensitivity only: it computes no ouch (no score for being wrong) and takes no learning steps. In training, the blame for anything at step 1 travels back along this product, so when the product is tiny, learning from step 1 crawls (Toy 8.1's learning started slowly for this reason). Real networks also clip a blown-up signal to a safe size (Pascanu and colleagues, 2013; Toy 4.3), and many use gated memories instead, like the LSTM in Toy 8.4.</p>
         </details>
         <details class="deep">
           <summary>Where the idea comes from</summary>
-          <p>The problem was worked out for recurrent networks first, because they make the longest chains of all. Sepp Hochreiter's 1991 diploma thesis in Munich, written in German, and the 1994 paper by Bengio, Simard and Frasconi each showed why the learning signal shrinks or grows exponentially as it travels back through many steps. The deep learning textbook by Goodfellow, Bengio and Courville says the problem “was independently discovered by separate researchers”, and adds that “Repeated application of the same parameters gives rise to especially pronounced difficulties.” Aggarwal's slides put it plainly: “Hidden states of recurrent networks are inherently short-term.”</p>
+          <p>The problem was worked out for recurrent networks first. Sepp Hochreiter's 1991 diploma thesis in Munich, written in German, and the 1994 paper by Bengio, Simard and Frasconi each showed why the learning signal shrinks or grows exponentially as it travels back through many steps. The deep learning textbook by Goodfellow, Bengio and Courville says the problem “was independently discovered by separate researchers”, and adds that “Repeated application of the same parameters gives rise to especially pronounced difficulties.” And as this toy shows, the hard part isn't always keeping a memory: it's learning across the gap, even when the memory lasts.</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>
@@ -205,7 +212,7 @@ const codeLines = rnnSrc.trimEnd().split("\n").length;
           <p class="k"><b>From Rummage's history drawer</b> · 1994</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">Hold it, or learn it.</h2>
           <p style="margin-top:8px">By the early 1990s, people had reported practical difficulties training recurrent networks on tasks where the things that mattered were far apart in time. In 1994 Yoshua Bengio, Patrice Simard and Paolo Frasconi published a paper whose title says what they found: “Learning long-term dependencies with gradient descent is difficult.”</p>
-          <p>They asked what a network needs to keep a bit of information for a long time, safe from noise, which they called “information latching”. Their answer was a trap. A memory that small disturbances can't knock over is, by the same token, one where small nudges die out on the way back, and learning is made of small nudges. “These results expose a trade-off between efficient learning by gradient descent and latching on information for long periods.”</p>
+          <p>They asked what a network needs to keep a bit of information for a long time, safe from noise, which they called “information latching”. Their answer was a trap. A memory that small disturbances can't knock over is, by the same token, one where small nudges die out on the way back, and learning by gradient descent is made of small nudges. “These results expose a trade-off between efficient learning by gradient descent and latching on information for long periods.”</p>
           <p>Sepp Hochreiter had found the fading signal three years earlier, in his diploma thesis in Munich; the textbook calls it independently discovered. Both lines of work pointed to the same need: a memory with a road back that doesn't shrink. That road is Toy 8.4.</p>
         </div>
       </div>

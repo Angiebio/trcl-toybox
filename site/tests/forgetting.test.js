@@ -98,7 +98,7 @@ describe("the missions", () => {
 describe("the guide", () => {
   it("says the page's goal, names its missions, and quotes the tape's numbers", () => {
     const g = forgettingGuide("// code");
-    expect(GOAL).toMatch(/^stretch a tape of sounds/);
+    expect(GOAL).toMatch(/^stretch a long quiet after one squeak/);
     expect(g.goal.toLowerCase().startsWith(GOAL.slice(0, 60).toLowerCase())).toBe(true);
     for (const m of MISSIONS) expect(g.world).toContain(m.title);
     expect(g.world).toContain(sizeWords(at({ length: 30 }).first));

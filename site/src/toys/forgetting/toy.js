@@ -12,6 +12,7 @@
 
 import { createTape, tapeNum, sureNum } from "../../widgets/tape/tape.js";
 import { slope } from "../../widgets/tape/rnn.js";
+import { createTanhSketch } from "../../widgets/tape/sketch.js";
 import { sizeWords } from "../../widgets/graph/words.js";
 import { RANGES, START, MISSIONS, SURE, U, work, meets } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
@@ -32,6 +33,7 @@ const num = (s) => Number(String(s).replace("\u2212", "-"));
 
 const state = { ...START, look: 1, touched: false, done: new Set() };
 const bench = need("[data-bench]");
+const sketch = createTanhSketch(need("#fg-sketch"));
 const tape = createTape(need("#fg-tape"), {
   label: "The tape: the first sound, the quiet after it, her memory at each step, and how much each step still matters at the end",
   onPick: (i) => { state.look = i; tour.draw(); },
@@ -44,7 +46,7 @@ function line(r) {
   const shown = f.length <= 6 ? f : [...f.slice(0, 3), null, ...f.slice(-2)];
   const cell = (x) => x ? `<span class="f">${p4(x.v)}<small>step ${x.k}</small></span>` : `<span class="op">\u2026 ${f.length - 5} more \u2026</span>`;
   const exact = f.every((x) => num(p4(x.v)) === x.v);
-  return `<span class="lead-in">Step 1 matters:</span> ` + shown.map(cell).join('<span class="op">\u00d7</span>') +
+  return `<span class="lead-in">Signal at step 1:</span> ` + shown.map(cell).join('<span class="op">\u00d7</span>') +
     `<span class="op">${exact ? "=" : "\u2248"}</span><b>${sizeWords(r.first)}</b>`;
 }
 
@@ -57,12 +59,13 @@ function inspect(r) {
   const eq = n2(sum) === n2(s.z) ? "=" : "\u2248";
   const fEq = p4(state.w * num(p4(sl))) === p4(r.factors[k]) ? "=" : "\u2248";
   need("#fg-look-say").innerHTML =
-    `<b>Step ${k + 1}</b>: total = ${n2(state.w)} × ${n2(s.before)} + ${k === 0 ? `1 × ${n2(s.x)}` : "1 × 0"} ${eq} <b>${n2(s.z)}</b>, ` +
+    `<b>Step ${k + 1}</b>: total = ${n2(state.w)} × ${num(n2(s.before)) < 0 ? `(${n2(s.before)})` : n2(s.before)} + ${k === 0 ? `1 × ${num(n2(s.x)) < 0 ? `(${n2(s.x)})` : n2(s.x)}` : "1 × 0"} ${eq} <b>${n2(s.z)}</b>, ` +
     `memory = tanh(${n2(s.z)}) = <b>${n2(s.h)}</b>. tanh's slope there: <b class="g">${p4(sl)}</b>. ` +
     (k === 0
       ? `Step 1 is where the walk back ends. `
       : `On the way back this step multiplies by memory pull × slope = ${n2(state.w)} × ${p4(sl)} ${fEq} <b class="g">${p4(r.factors[k])}</b>. `) +
-    `This step's memory still matters at the end: <b class="g">${sizeWords(r.matters[k])}</b>.`;
+    `Signal reaching this step from the end: <b class="g">${sizeWords(r.matters[k])}</b>.`;
+  sketch.draw({ total: s.z });
 }
 
 let cardNow = { solved: false };
@@ -78,17 +81,18 @@ function render() {
   tape.draw({
     items,
     rows: [
-      { type: "signed", name: "memory", sym: "h", key: "w\u2192", values: r.steps.map((s) => s.h), start: "0", fmt: sureNum, across: { text: () => `w ${n2(state.w)}` } },
-      { type: "log", name: "matters", sym: "at the end", values: r.matters },
+      { type: "signed", name: "memory", sym: "h", key: "w\u2192", values: r.steps.map((s) => s.h), start: "0", fmt: sureNum, lines: [SURE], across: { text: () => `w ${n2(state.w)}` } },
+      { type: "log", name: "signal", sym: "from the end", values: r.matters },
     ],
     upTo: null, picked: show.includes("look") ? state.look : null, follow: null,
     aria: `${state.length} steps: a first sound of ${n2(state.first)}, then quiet, with a memory pull of ${n2(state.w)} at every step. ` +
-      `Her memory at the end: ${n2(r.last)}. Step 1 still matters ${sizeWords(r.first)} at the end; the last step matters 1.`,
+      `Her memory at the end: ${n2(r.last)}. The signal reaching step 1 from the end: ${sizeWords(r.first)}; at the last step it is 1.`,
   });
-  need("#fg-big").innerHTML = `Step 1 still matters at the end: <b>${sizeWords(r.first)}</b> <span>after ${state.length} step${state.length === 1 ? "" : "s"}</span>`;
+  need("#fg-big").innerHTML = `Signal reaching step 1: <b>${sizeWords(r.first)}</b> <span class="tp-aside">after ${state.length} step${state.length === 1 ? "" : "s"}</span>`;
   const sure = Math.abs(r.last) >= SURE;
-  need("#fg-mem").innerHTML = `Her memory at the end: <b>${sureNum(r.last)}</b> ` +
-    `<span>${sure ? `(sure: ${r.last > 0 ? "squeak" : "woof"})` : "(not sure of anything)"}</span>`;
+  need("#fg-mem").innerHTML = `<span class="tp-wide">Her memory at the end</span><span class="tp-narrow">Memory at the end</span>: <b>${sureNum(r.last)}</b> ` +
+    `<span class="tp-aside"><span class="tp-wide">${sure ? `(past our ±0.5 line: sure it was a ${r.last > 0 ? "squeak" : "woof"})` : "(inside our ±0.5 line: not sure)"}</span>` +
+    `<span class="tp-narrow">${sure ? `(sure: ${r.last > 0 ? "squeak" : "woof"})` : "(not sure)"}</span></span>`;
   need("#fg-line").innerHTML = show.includes("line") ? line(r) : "";
   for (const id of Object.keys(RANGES)) {
     const sl = need(`#fg-${id}`);

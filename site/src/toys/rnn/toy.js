@@ -11,7 +11,7 @@
 // button and hear one. The memory is never shown all at once until they've watched it travel.
 
 import { createTape, tapeNum, sureNum } from "../../widgets/tape/tape.js";
-import { slope } from "../../widgets/tape/rnn.js";
+import { createTanhSketch } from "../../widgets/tape/sketch.js";
 import { SOUNDS, TAPES, RANGES, LEARN, SURE, hear, score, lesson, ouchAt, shares } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
@@ -28,6 +28,7 @@ const n2 = (v) => tapeNum(v);
 
 const state = { tape: 0, w: 0, u: 1, upTo: -1, look: 0, by: "tour", lessons: 0, solved: false, follow: null };
 const bench = need("[data-bench]");
+const sketch = createTanhSketch(need("#rn-sketch"));
 const tape = createTape(need("#rn-tape"), {
   label: "The tape: the sounds in order, and Siggy's memory after each one",
   onPick: (i) => { state.look = i; if (state.upTo !== null && i > state.upTo) state.upTo = i; tour.draw(); },
@@ -38,6 +39,8 @@ const SAYS = {
   woof: "Woof. The mouse ran off.",
   unsure: "Hmm. I can't remember.",
 };
+// inside the line she won't say, but her memory may still lean one way: say so
+const lean = (h) => (h > 0 ? " (it leans squeak, but not past my line)" : h < 0 ? " (it leans woof, but not past my line)" : "");
 const kindWords = (k) => SOUNDS[k].name;
 
 // The sum at one step, written out. "=" only when the numbers as shown give the total as shown.
@@ -47,9 +50,9 @@ function sumLine(steps, i) {
   const eq = n2(shown) === n2(s.z) ? "=" : "\u2248";
   const was = i === 0 ? "her starting memory 0" : `her memory ${n2(s.before)}`;
   return `<b>Step ${i + 1}</b> (${kindWords(k)}): total = memory pull × old memory + ear pull × sound = ` +
-    `${n2(state.w)} × ${n2(s.before)} + ${n2(state.u)} × ${s.x === 0 ? "0" : s.x > 0 ? "1" : "(\u22121)"} ${eq} <b>${n2(s.z)}</b>. ` +
+    `${n2(state.w)} × ${s.before < 0 && n2(s.before) !== "0.00" ? `(${n2(s.before)})` : n2(s.before)} + ${n2(state.u)} × ${s.x === 0 ? "0" : s.x > 0 ? "1" : "(\u22121)"} ${eq} <b>${n2(s.z)}</b>. ` +
     `Memory = tanh(${n2(s.z)}) = <b>${sureNum(s.h)}</b>. (Before this step: ${was}.) ` +
-    `The slope of tanh there is <b class="g">${tapeNum(slope(s.z), 3)}</b>.`;
+    `The sketch shows where that total sits on the S.`;
 }
 
 let cardNow = { solved: false };
@@ -68,7 +71,7 @@ function render() {
   const sh = learning ? shares(T, knobs) : null;
 
   const rows = [{
-    type: "signed", name: "memory", sym: "h", key: "u\u2193 w\u2192", values: hs, start: "0", fmt: sureNum,
+    type: "signed", name: "memory", sym: "h", key: "u\u2193 w\u2192", values: hs, start: "0", fmt: sureNum, lines: [SURE],
     down: { text: () => `u ${n2(state.u)}`, cls: "u" },
     across: { text: () => `w ${n2(state.w)}` },
   }];
@@ -77,7 +80,7 @@ function render() {
   const nowH = done ? hs[n - 1] : upTo >= 0 ? hs[upTo] : 0;
   state.look = Math.max(0, Math.min(n - 1, state.look));
   tape.draw({
-    items: T.sounds.map((k) => ({ kind: k, img: SOUNDS[k].img, sub: k === "quiet" ? "quiet" : "" })),
+    items: T.sounds.map((k) => ({ kind: k, img: SOUNDS[k].img, sub: k })),
     rows, upTo, picked: show.includes("look") ? state.look : null, follow: state.follow,
     aria: `Tape ${state.tape + 1}, ${T.title.toLowerCase()}: ${n} sounds. ` +
       (upTo === -1 ? "Nothing heard yet." : `Her memory after each sound heard: ${hs.slice(0, done ? n : upTo + 1).map(n2).join(", ")}.`) +
@@ -94,11 +97,11 @@ function render() {
     const v = hs[upTo];
     face.src = "/art/siggy-face-happy.webp";
     say.innerHTML = `Heard ${upTo + 1} of ${n}: ${kindWords(T.sounds[upTo])}. <span class="num">memory ${sureNum(v)}</span>` +
-      ` ${Math.abs(v) >= SURE ? `(sure: ${v > 0 ? "squeak" : "woof"})` : "(not sure)"}`;
+      ` ${Math.abs(v) >= SURE ? `(past my line: ${v > 0 ? "squeak" : "woof"})` : "(inside my line: not sure)"}`;
   } else {
     face.src = `/art/siggy-face-${heard.says === "unsure" ? "puzzled" : heard.right ? "blep" : "puzzled"}.webp`;
-    say.innerHTML = `<b data-says="${heard.says}">${SAYS[heard.says]}</b> <span class="num">memory ${sureNum(nowH)}</span>` +
-      (heard.says === "unsure" ? "" : heard.right ? " \u2713 right" : ` \u2717 the last noise was ${T.want === "squeak" ? "a squeak" : "a woof"}`);
+    say.innerHTML = `At the end: <b data-says="${heard.says}">${SAYS[heard.says]}</b> <span class="num">memory ${sureNum(nowH)}</span>` +
+      (heard.says === "unsure" ? lean(nowH) : heard.right ? " \u2713 right" : ` \u2717 the last noise was ${T.want === "squeak" ? "a squeak" : "a woof"}`);
   }
   need("#rn-next").disabled = done;
   need("#rn-all").disabled = done;
@@ -121,6 +124,7 @@ function render() {
     need("#rn-look-say").innerHTML = upTo !== null && state.look > upTo
       ? `<b>Step ${state.look + 1}</b>: she hasn't heard it yet. Press Hear the next sound, or tap it on the tape.`
       : sumLine(heard.steps, state.look);
+    sketch.draw({ total: heard.steps[state.look].z });
   }
 
   // learning

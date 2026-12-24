@@ -1,5 +1,8 @@
 // tape.js · the tape widget: a sequence laid out left to right, and one recurrent unit unrolled under it.
-// v0.1 · 24DEC2026 · Flame Johnson (batch 3; Toys 8.1, 8.3, 8.4)
+// v0.2 · 24DEC2026 · Flame Johnson (batch 3; Toys 8.1, 8.3, 8.4)
+//   v0.2 (the outside reviews): answer lines (lines: [0.5]) in signed rows; only the chip group that changed
+//   pulses; chips sit above their arrows; log rows name the last step's size too; row keys can be two lines;
+//   sureNum() so a value just under the line never prints as 0.50. sketch.js draws one step on the tanh curve.
 //
 // Practical: createTape(host, opts) fills `host` with a two-part strip: a fixed column of row names on the
 // left, and a scrolling SVG on the right with one column per step. A long sequence scrolls inside its own strip
@@ -11,7 +14,8 @@
 //     items   [{ kind, img?, text?, sub? }]  the sequence; kind is the toy's word (squeak, woof, quiet, rustle,
 //             clue); img is a picture path, text a glyph, sub a small caption under it
 //     rows    the unit's rows under the sequence, top to bottom, each one of:
-//             { type: "signed", name, sym, values, start?, look?: "box" | "belt", range?, fmt?, down?, across? }
+//             { type: "signed", name, sym, values, start?, look?: "box" | "belt", range?, lines?, fmt?, down?, across? }
+//                 lines: [0.5] marks ±0.5 in every box (dashed): the toy's answer line
 //                 a number per step drawn as a bar up (warm) or down (cool) from its middle line, value under it.
 //                 look "belt" draws a conveyor band through the columns (Toy 8.4's cell state).
 //             { type: "log", name, sym, values, top?, floor? }
@@ -27,7 +31,8 @@
 //     picked  a column to mark, or null
 //     follow  a column to scroll into view after drawing (the newest step), or null
 //     aria    the drawing's text equivalent (the toy writes it; it changes as the numbers do)
-// When any chip's text changes between draws, every chip pulses once, together (not with reduced motion).
+// When a group of chips (one row's arrows down, or across) changes its numbers, that group pulses once, together
+// (not with reduced motion): moving one knob lights up every copy of that knob, and only that knob.
 //
 // Philosophical: an unrolled recurrent network looks like a long row of different machines. It isn't. It's one
 // machine, drawn once per moment, and the chips with the same numbers on them are the proof. When you drag the
@@ -86,7 +91,7 @@ export function createTape(host, opts = {}) {
   strip.append(labels, scroller);
   host.append(strip);
 
-  let S = SHAPES.wide, shape = "wide", last = null, lastChips = "", lastAvail = 0;
+  let S = SHAPES.wide, shape = "wide", last = null, lastChips = {}, lastAvail = 0;
   const head = `tp-head-${Math.random().toString(36).slice(2, 8)}`; // one arrowhead per tape on the page
   const arrow = (attrs, parent) => el("line", { ...attrs, "marker-end": `url(#${head})` }, parent);
 
@@ -148,7 +153,8 @@ export function createTape(host, opts = {}) {
     if (picked !== null && picked >= 0 && picked < n) {
       el("rect", { x: xOf(picked) - col / 2 + 2, y: 2, width: col - 4, height: L.height - 4, class: "tp-col", rx: 4 }, gPick);
     }
-    const chipsNow = [];
+    const chipsNow = {}; // chip texts per group ("row 1, down"), to pulse only the groups that changed
+    const group = (g, key) => { chipsNow[key] = chipsNow[key] || []; return el("g", { class: "tp-chips", "data-k": key }, g); };
 
     for (const R of L.rows) {
       const g = el("g", { class: `tp-row tp-${R.type}` }, gBody);
@@ -197,6 +203,11 @@ export function createTape(host, opts = {}) {
           const c = el("g", { class: `tp-cell${on ? "" : " unseen"}` }, g);
           if (R.look !== "belt") el("rect", { x: x - bw / 2, y: top, width: bw, height: h, class: "tp-box" }, c);
           el("line", { x1: x - bw / 2, x2: x + bw / 2, y1: midY, y2: midY, class: "tp-zero" }, c);
+          // the answer lines (say, ±0.5): past them she answers, inside them she doesn't
+          for (const l of R.lines || []) for (const sgn of [1, -1]) {
+            const ly = midY - sgn * (l / (R.range || 1)) * half;
+            el("line", { x1: x - bw / 2 - 2, x2: x + bw / 2 + 2, y1: ly, y2: ly, class: "tp-cut" }, c);
+          }
           if (on && Number.isFinite(v)) {
             const len = Math.min(1, Math.abs(v) / (R.range || 1)) * half;
             if (len > 0.4) el("rect", { x: x - bw / 2 + 3, y: v > 0 ? midY - len : midY, width: bw - 6, height: len, class: v > 0 ? "tp-bar pos" : "tp-bar neg" }, c);
@@ -208,23 +219,26 @@ export function createTape(host, opts = {}) {
         });
         // arrows from the row above, each with its chip (the same pull at every step, or a gate's openness)
         if (R.down) {
-          const yA = R.gapTop + 2, yB = top - 2;
+          const yA = R.gapTop + 2, yB = top - 2, key = `${R.name}-down`, cg = group(g, key);
           R.values.forEach((_, i) => {
             const x = xOf(i);
             arrow({ x1: x, x2: x, y1: yA, y2: yB, class: `tp-arrow${seen(i) ? "" : " unseen"}` }, g);
             const t = R.down.text(i);
-            chipsNow.push(t);
-            chip(g, x, (yA + yB) / 2, t, R.down.fill?.(i), `${R.down.cls || ""}${seen(i) ? "" : " unseen"}`);
+            chipsNow[key].push(t);
+            chip(cg, x, (yA + yB) / 2, t, R.down.fill?.(i), `${R.down.cls || ""}${seen(i) ? "" : " unseen"}`);
           });
+          g.append(cg); // chips on top of their arrows
         }
         if (R.across) {
+          const key = `${R.name}-across`, cg = group(g, key);
           for (let i = 0; i < n - 1; i++) {
             const x1 = xOf(i) + bw / 2 + 1, x2 = xOf(i + 1) - bw / 2 - 1;
             if (R.look !== "belt") arrow({ x1, x2, y1: midY, y2: midY, class: `tp-arrow${seen(i + 1) ? "" : " unseen"}` }, g);
             const t = R.across.text(i + 1);
-            chipsNow.push(t);
-            chip(g, (x1 + x2) / 2, R.look === "belt" ? midY : midY - 0, t, R.across.fill?.(i + 1), `${R.across.cls || ""}${seen(i + 1) ? "" : " unseen"}`);
+            chipsNow[key].push(t);
+            chip(cg, (x1 + x2) / 2, midY, t, R.across.fill?.(i + 1), `${R.across.cls || ""}${seen(i + 1) ? "" : " unseen"}`);
           }
+          g.append(cg);
         }
         continue;
       }
@@ -262,14 +276,16 @@ export function createTape(host, opts = {}) {
           }
         });
         // the first step's size in words, and the picked one's
-        const say = new Set([0]);
+        const say = new Set([0, n - 1]);
         if (picked !== null && picked > 1) say.add(picked);
         for (const i of say) {
           const v = R.values[i];
           if (v === undefined || !seen(i)) continue;
           const y = v === 0 ? y1 : yOf(v);
           const below = y < (y0 + y1) / 2;
-          txt(g, xOf(i) + (i === 0 ? -col / 2 + 4 : 0), y + (below ? 15 : -8), Math.abs(v) > 10 ** lt ? "off the chart" : sizeWords(v), { class: `tp-lognote${i === 0 ? "" : " picked"}`, "text-anchor": i === 0 ? "start" : "middle", "font-size": S.font + 0.5 });
+          const end = i === n - 1 && i !== 0;
+          txt(g, xOf(i) + (i === 0 ? -col / 2 + 4 : end ? col / 2 - 4 : 0), y + (below ? 15 : -8), Math.abs(v) > 10 ** lt ? "off the chart" : sizeWords(v),
+            { class: `tp-lognote${i === 0 || end ? "" : " picked"}`, "text-anchor": i === 0 ? "start" : end ? "end" : "middle", "font-size": S.font + 0.5 });
         }
         continue;
       }
@@ -293,14 +309,14 @@ export function createTape(host, opts = {}) {
       hit.addEventListener("click", () => onPick(i));
     }
 
-    // every chip pulses together when any chip's number changes: one unit, reused
-    const sig = chipsNow.join("|");
-    if (lastChips && sig !== lastChips && !reducedMotion()) {
-      svg.classList.remove("tp-pulse");
-      void svg.getBoundingClientRect();
-      svg.classList.add("tp-pulse");
+    // a group's chips pulse together when its number changes: one knob, reused at every step
+    if (!reducedMotion()) {
+      for (const [key, texts] of Object.entries(chipsNow)) {
+        const sig = texts.join("|");
+        if (lastChips[key] !== undefined && lastChips[key] !== sig) svg.querySelector(`.tp-chips[data-k="${key}"]`)?.classList.add("tp-pulse");
+      }
     }
-    lastChips = sig;
+    lastChips = Object.fromEntries(Object.entries(chipsNow).map(([k, t]) => [k, t.join("|")]));
 
     if (follow !== null && follow >= 0 && follow < n) {
       const x = xOf(follow), view = scroller.clientWidth;
