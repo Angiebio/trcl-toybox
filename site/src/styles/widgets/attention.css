@@ -120,3 +120,54 @@ button.att-chip__w:hover { border-color: var(--purple); }
 }
 html.instructor .att-compass-box { width: min(100%, 560px); }
 @media (prefers-reduced-motion: reduce) { .att-chip__fill { transition: none; } }
+
+/* ---------- Toy 12.2: self-attention (sa-*) ---------- */
+.sa-stage { padding: 12px 14px 12px; }
+.sa-row-k { text-align: center; margin-bottom: 6px; }
+.sa-clocks { display: flex; justify-content: center; gap: 14px; margin: 8px 0 2px; }
+.sa-clocks[hidden] { display: none; }
+.sa-clock { display: inline-grid; justify-items: center; gap: 1px; }
+.sa-clock svg { width: 30px; height: 30px; }
+.sa-clock .face { fill: #fff; stroke: var(--purple); stroke-width: 1.4; }
+.sa-clock .hand { stroke: var(--green-ink); stroke-width: 2.4; stroke-linecap: round; }
+.sa-clock .pin { fill: var(--purple); }
+.sa-clock small { font: 400 11.5px var(--mono); color: var(--ink-soft); }
+.sa-grids { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 16px; margin-top: 10px; }
+.sa-grid[hidden] { display: none; }
+.sa-grid .att-heat__t tbody tr { cursor: pointer; }
+.sa-grid .att-heat__t td { width: 40px; height: 34px; }
+.sa-switch { margin: 8px 0 4px; font-size: 15.5px; color: var(--purple); font-weight: 650; }
+.sa-switch input { width: 18px; height: 18px; vertical-align: -3px; accent-color: var(--purple); }
+.sa-switch small { font-weight: 400; color: var(--ink-soft); }
+.sa-turn-out { font-size: 12.5px !important; line-height: 1.2; }
+.sa-qkv th { font: 600 14px var(--sans); color: var(--purple); white-space: normal; }
+.sa-matrix { border-collapse: collapse; margin-top: 4px; font: 700 13.5px var(--mono); color: var(--purple); }
+.sa-matrix td { border: 1px solid var(--hair); padding: 3px 8px; text-align: right; background: #fff; }
+.sq-table td:nth-child(2) { white-space: nowrap; }
+.sq-score { position: relative; display: inline-block; width: 70px; height: 10px; margin-right: 6px; vertical-align: middle; background: var(--lilac-pale); border: 1px solid var(--lilac); }
+.sq-score::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1.5px; background: var(--purple); }
+.sq-score i { position: absolute; top: 0; bottom: 0; background: var(--warm); }
+.sq-score i[data-sign="neg"] { background: var(--cool); }
+.sa-goal-grids { display: flex; gap: 10px; margin-top: 6px; }
+.sa-goal-grids svg { width: 56px; height: 56px; }
+.sa-goal-grids .on { fill: var(--purple); }
+.sa-goal-grids .off { fill: var(--lilac-pale); }
+@media (max-width: 960px) {
+  .sa-stage { display: block; padding: 6px 6px 6px; }
+  .sa-row-k { margin-bottom: 2px; font-size: 12.5px; }
+  .sa-grids { margin-top: 4px; gap: 6px 8px; }
+  .sa-stage figcaption { display: none; }
+}
+@media (max-width: 560px) {
+  /* two heads side by side on a phone: small cells, no corner label */
+  .sa-grids { flex-wrap: nowrap; gap: 6px; }
+  .att-heat__t { font-size: 10.5px; }
+  .sa-grid .att-heat__t td { width: 31px; height: 26px; }
+  .att-heat__t th { padding: 1px 2px; font-size: 10px; }
+  .att-heat__t .att-heat__corner { font-size: 0; padding: 0; }
+  .att-heat__cap { font-size: 10.5px; }
+  .sa-stage .att-chip__bar { height: 22px; }
+  .sa-clocks { gap: 8px; }
+  .sa-clock svg { width: 24px; height: 24px; }
+  .sq-score { width: 44px; }
+}
