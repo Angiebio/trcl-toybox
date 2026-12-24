@@ -1,6 +1,8 @@
 ---
 // maze.astro · Toy 11.2, "Siggy's Maze": Q-learning in a small room with a treat, a bowl and a vacuum.
-// v0.1 · 24DEC2026 · Flame Johnson (rl builder; fact desk: research/toy-11-facts.md)
+// v0.2 · 24DEC2026 · Flame Johnson (rl builder; fact desk: research/toy-11-facts.md)
+//   v0.2 (GPT's and Gemini's reviews, reviews/maze-v1/): Q-values as discounted points with best moves
+//   afterward; the steady line as a count; unreachable squares said; separate DQN networks; Thorndike.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the rl widget's maze (src/widgets/rl/).
 // toy.js wires the bench; this file lays it out. The numbers the copy states (the patience at which
@@ -46,9 +48,9 @@ const codeLines = code.trimEnd().split("\n").length;
 const minus = (v: number) => (v < 0 ? `\u2212${Math.abs(v)}` : `+${v}`);
 ---
 <ToyShell slug="maze"
-  together="Playing together? One of you sets the dials; the other predicts where the green route will go before you fast-forward. Swap after each trip of a hundred."
-  goal="teach Siggy her way to the big bowl of treats, just by letting her try. She starts knowing nothing. Start by pressing Step."
-  lead="This is Q-learning, a way of learning by trial and error that Chris Watkins introduced in 1989: no map and no teacher, only treats and scares. On Siggy's tour you'll meet the three dials every learner like her has: how much to explore, how patient to be, and how much one experience should change her mind."
+  together="Playing together? Take turns: one of you sets the dials, the other predicts where the green route will end. Fast-forward 100 trips, then swap."
+  goal="help Siggy learn her way to the big bowl of treats just by trying: she starts knowing nothing. Press Start, then Step."
+  lead="This is Q-learning, a way of learning by trial and error that Chris Watkins introduced in 1989: no map and no one showing her the way, only treats and scares. On Siggy's tour you'll meet the three dials every learner like her has: how much to explore, how patient to be, and how much one experience should change her mind."
   description="A free toy about Q-learning: watch Siggy the lab kitten learn a small maze by trial and error, with her guesses drawn on every square, and dials for exploring, patience (discount) and learning rate.">
   <div slot="goal" class="goal-card label rl-goal" aria-label={`The goal: find the bowl of treats, worth ${PAYS.B}. Also in the room: a single treat by the door, worth ${PAYS.t}, and the robot vacuum, worth ${PAYS.V}. Siggy starts knowing none of this.`}>
     <div class="goal-group"><b>WHAT'S IN THE ROOM</b>
@@ -59,7 +61,7 @@ const minus = (v: number) => (v < 0 ? `\u2212${Math.abs(v)}` : `+${v}`);
       </div>
     </div>
     <div class="goal-group"><b>WHAT SIGGY KNOWS</b>
-      <p class="rl-goal-how"><img src="/art/siggy-face-puzzled.webp" width="240" height="240" alt="" /> Nothing, not even where the walls are. She learns by trying moves.</p>
+      <p class="rl-goal-how"><img src="/art/siggy-face-puzzled.webp" width="240" height="240" alt="" /> Nothing. She never draws a map, not even of the walls; she only learns how good each move looks.</p>
     </div>
   </div>
 
@@ -78,18 +80,18 @@ const minus = (v: number) => (v < 0 ? `\u2212${Math.abs(v)}` : `+${v}`);
             <div><dt>Vacuum</dt><dd id="t-vac">0</dd></div>
           </dl>
           <div class="rl-maze"><svg id="maze" role="img" aria-label="The maze."></svg></div>
-          <p class="rl-route" id="route-out" data-group="route">Her route now, if she stopped exploring: round in circles.</p>
+          <p class="rl-route" id="route-out" data-group="route">Her route now (her favorite moves, no exploring, no slips): none yet: she has no favorite move at the door.</p>
           <PlayBar label="Siggy's moves">
             <button class="link-btn" type="button" id="replay">Replay</button>
             <button class="link-btn" type="button" id="new-siggy">New Siggy</button>
           </PlayBar>
-          <p class="rl-meta">Siggy no. <b id="siggy-no">{SEEDS.first}</b> · triangles: how good each move looks (<span class="rl-k-warm">orange</span> good, <span class="rl-k-cool">lilac</span> bad) · arrow: her favorite move · <span class="rl-k-route">green dashes</span>: her route now</p>
+          <p class="rl-meta">Siggy no. <b id="siggy-no">{SEEDS.first}</b> · triangles: how good each move looks (<span class="rl-k-warm">orange</span> good, <span class="rl-k-cool">lilac</span> bad) · arrow: her favorite move · <span class="rl-k-route">green dashes</span>: her route now (orange if it loops) · hatched: squares she can never reach</p>
           <div class="rl-tracker" data-group="cases">
             <span class="k">Teach</span>
             {["fast", "short", "steady"].map((k, i) => <span class="rl-badge" data-case-key={k} data-found="false" role="img" aria-label="not yet"><i aria-hidden="true"></i>{i + 1}</span>)}
             <b id="case-count">0 of 3</b>
           </div>
-          <figcaption><b>Fig. 1.</b> The room, 7 squares by 5. Each square is split into four triangles, one per move (up, right, down, left), shaded by how many treats Siggy expects that move to lead to: her Q-value for it. A trip ends at the treat, the bowl or the vacuum, or after 40 moves.</figcaption>
+          <figcaption><b>Fig. 1.</b> The room, 7 squares by 5. Each square is split into four triangles, one per move (up, right, down, left), shaded by her Q-value for it: the points she expects from that move if she follows her favorite moves afterward, later points counting a little less (+10 bowl, +3 treat, −10 vacuum). Blank means a guess of 0. A trip ends at the treat, the bowl or the vacuum, or after 40 moves. The hatched squares are cut off behind the treat and the vacuum, so she can never reach them.</figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
       </div>
@@ -104,7 +106,7 @@ const minus = (v: number) => (v < 0 ? `\u2212${Math.abs(v)}` : `+${v}`);
             <p class="ends" aria-hidden="true"><span>never</span><span>every move</span></p>
           </fieldset>
           <fieldset class="group" data-group="gamma">
-            <legend>Patience <span>· how much a treat one move later counts (discount, γ)</span></legend>
+            <legend>Patience <span>· how much each extra move of waiting shrinks a treat (discount, γ)</span></legend>
             <div class="row"><label for="gamma">Patience</label><input id="gamma" type="range" min={DIALS.gamma.min} max={DIALS.gamma.max} step={DIALS.gamma.step} value={START.gamma} /><output id="gamma-out" for="gamma">{START.gamma.toFixed(2)}</output></div>
             <p class="ends" aria-hidden="true"><span>only now counts</span><span>later counts almost fully</span></p>
           </fieldset>
@@ -148,18 +150,18 @@ const minus = (v: number) => (v < 0 ? `\u2212${Math.abs(v)}` : `+${v}`);
           </div>
           <div class="trow rl-row-case" role="listitem" data-case-row="steady">
             <span class="rl-casen" aria-hidden="true">3</span>
-            <div><p class="name">Steady on a mopped floor</p><p class="clues">On the mopped floor, her route reaches the bowl and her arrows hold steady: fewer than one square in two changes its favorite move per trip, over 20 trips.</p></div>
+            <div><p class="name">Steady on a mopped floor</p><p class="clues">On the mopped floor, her route reaches the bowl and her arrows hold steady: fewer than 10 arrow changes in all over her last 20 trips.</p></div>
             <p class="verdict"><small></small></p><p class="check" data-check aria-label="not yet">·</p>
           </div>
         </div>
         <p class="status" id="case-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
-          <li>Train her to the bowl, then set exploring to 0 and patience to 0.50 and keep playing. Does she change her route? How fast?</li>
+          <li>Train her to the bowl, then set exploring to 0 and patience to 0.50 and keep playing. Does she change her route? How fast? (Old guesses only change when she tries those moves again.)</li>
           <li>On the mopped floor with patience at 0.95, the exact answer key goes the long way, up and around the vacuum ({ROUTE_AROUND} moves instead of {ROUTE_SHORT}). Can you get her to learn that? Why is it so hard to tell the two routes apart by trying?</li>
           <li>Set the learning rate to 0.05. How many trips until her route reaches the bowl? Is slow always bad?</li>
-          <li>With exploring at 100%, watch which squares light up first. Why do squares far from everything stay pale longest?</li>
-          <li>Make her terrified: patience 0.99 and the mopped floor. Look at the squares next to the vacuum.</li>
+          <li>With exploring at 100%, watch which squares light up first. Which squares can she never reach before a trip ends? Of those she can reach, which take longest to learn, and why?</li>
+          <li>Make her very patient (0.99) on the mopped floor. Is a longer route worth taking to avoid a costly slip? Look at the squares next to the vacuum.</li>
         </ul>
       </div>
     </section>
@@ -168,8 +170,8 @@ const minus = (v: number) => (v < 0 ? `\u2212${Math.abs(v)}` : `+${v}`);
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You watched Q-learning <em>learn.</em></h2>
-        <p style="margin-top:14px">Siggy kept one guess for every move from every square: how many treats she expects it to lead to, counting later treats a little less. After each move she nudged that guess toward what just happened: the treat she got, plus the best guess from the square she landed on. Good news crept backward from the treats, one square at a time.</p>
-        <p>Three dials shaped her. Exploring decided whether she ever found the bowl: with a little exploring, {trapStuck} of {KIT} new Siggys were still going back to the treat by the door after 200 trips, while wandering at random taught {wanderOk} of {KIT} the six-move route within 150 trips. Patience decided what “best” means: below {bowlDry.toFixed(2)}, a treat two moves away beats a bowl six moves away. And the learning rate decided how much one experience counts, which mattered once the floor got slippery.</p>
+        <p style="margin-top:14px">Siggy kept one guess for every move from every square: the points she expects from it if she makes her best-looking moves afterward, counting later points a little less. After each move she nudged that guess toward what just happened: the treat she got (or the scare), plus the best guess from the square she landed on. Good news crept backward from the treats, one square at a time, along the moves she tried.</p>
+        <p>Three dials shaped her. Exploring decided whether she learned a route to the bowl at all: with a learning rate of {START.alpha} and patience of {START.gamma}, exploring one move in ten left {trapStuck} of {KIT} new Siggys still heading for the treat by the door after 200 trips, while wandering at random taught {wanderOk} of {KIT} the six-move route within 150 trips. Patience decided what “best” means: from 0.01 to {(bowlDry - 0.01).toFixed(2)}, a treat two moves away beats a bowl six moves away (at exactly 0 nothing later counts at all). And the learning rate decided how much one experience counts, which mattered once the floor got slippery.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -197,8 +199,8 @@ const minus = (v: number) => (v < 0 ? `\u2212${Math.abs(v)}` : `+${v}`);
           <summary>The formula</summary>
           <p>After moving from square s with move a, getting reward r and landing on square s′, Siggy updates:</p>
           <p class="math">Q(s, a) ← (1 − α) · Q(s, a) + α · [ r + γ · max Q(s′, ·) ]</p>
-          <p>It's a blend: keep a share 1 − α of the old guess, take a share α of the new evidence. The evidence is the reward plus the best guess from where she landed, discounted by γ because it's one move later. When the trip ends there's no “later”, so the evidence is just r. This is how Watkins wrote one-step Q-learning in his 1989 thesis (p. 96), calling α a “learning factor”. Sutton and Barto write the same rule as Q ← Q + α [target − Q].</p>
-          <p>The learning rate is a mixing share, not a distance: at α = 1 the old guess is thrown away entirely; at α = 0.1 one move changes it by a tenth of the gap.</p>
+          <p>It's a blend: keep a share 1 − α of the old guess, take a share α of the new evidence. The evidence is the reward plus the best guess from where she landed, discounted by γ because it's one move later. When she reaches the treat, the bowl or the vacuum there's no “later”, so the evidence is just r. After 40 moves she naps and starts again at the door, but a nap isn't an ending she learns from: her guess there still counts what could come next. This is how Watkins wrote one-step Q-learning in his 1989 thesis (p. 96), calling α a “learning factor”. Sutton and Barto write the same rule as Q ← Q + α [target − Q].</p>
+          <p>The learning rate is a mixing share, not a distance: at α = 1 the old guess for that one move is replaced entirely by the new evidence (which still leans on her other guesses); at α = 0.1 one move changes it by a tenth of the gap.</p>
         </details>
         <details class="deep">
           <summary>Patience, exactly</summary>
@@ -218,7 +220,7 @@ const minus = (v: number) => (v < 0 ? `\u2212${Math.abs(v)}` : `+${v}`);
         </details>
         <details class="deep">
           <summary>Where the “deep” comes in</summary>
-          <p>This room has 35 squares and 4 moves, so the table has 140 guesses. A video game screen has more possible situations than could ever be listed. In 2015 Volodymyr Mnih and colleagues at DeepMind replaced the table with a convolutional neural network that read the raw screen. With the same network and settings for every game, it reached “a level comparable to that of a professional human games tester” across 49 Atari 2600 games, and more than 75% of the human tester's score on 29 of them. Aggarwal's §11.5.1 is Q-learning; §11.5.2 and §11.5.3 put a network in the table's place.</p>
+          <p>This room has 35 squares and 4 moves, so the table has 140 guesses. A video game screen has more possible situations than could ever be listed. In 2015 Volodymyr Mnih and colleagues at DeepMind replaced the table with a convolutional neural network that read the raw screen. They trained a separate network for each of 49 Atari 2600 games, with the same design and settings every time, and reported “a level comparable to that of a professional human games tester” across the set, with more than 75% of the human tester's score on 29 games (on a scale where random play scores 0). Aggarwal's §11.5.1 is Q-learning; §11.5.2 and §11.5.3 put a network in the table's place.</p>
         </details>
         <details class="deep">
           <summary>Why “Q”?</summary>
@@ -258,9 +260,9 @@ const minus = (v: number) => (v < 0 ? `\u2212${Math.abs(v)}` : `+${v}`);
         <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
         <div class="label">
           <p class="k"><b>From Rummage's history drawer</b> · 1898</p>
-          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The first trial-and-error learners in a lab were cats.</h2>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">Some of the first trial-and-error learners in a lab were cats.</h2>
           <p style="margin-top:8px">In 1898 the psychologist Edward Thorndike put hungry cats in wooden puzzle boxes with food outside. A cat would claw and squeeze all over the box until, by chance, it pulled the loop or pressed the button that opened the door. Thorndike wrote that “gradually all the other non-successful impulses will be stamped out and the particular impulse leading to the successful act will be stamped in by the resulting pleasure,” until a cat put back in the box went straight for the loop.</p>
-          <p>In 1911 he named the idea the Law of Effect: responses “closely followed by satisfaction” become “more firmly connected with the situation”, and those followed by discomfort less so. Sutton and Barto's textbook calls Thorndike perhaps the first to state trial-and-error learning as a principle, and traces reinforcement learning back to it. Siggy's triangles are a law of effect written in arithmetic.</p>
+          <p>In his 1911 book he gave his best-known statement of the Law of Effect: responses “closely followed by satisfaction” become “more firmly connected with the situation”, and those followed by discomfort less so. Sutton and Barto's textbook calls Thorndike perhaps the first to state trial-and-error learning as a principle, and traces reinforcement learning back to it. Siggy's triangles are a law of effect written in arithmetic.</p>
         </div>
       </div>
     </section>

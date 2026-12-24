@@ -1,5 +1,7 @@
 // toy.js · the bench for "Siggy's Maze": a Q-learner in a small room, one move at a time or thousands.
-// v0.1 · 24DEC2026 · Flame Johnson (rl builder)
+// v0.2 · 24DEC2026 · Flame Johnson (rl builder)
+//   v0.2 (GPT's and Gemini's reviews, reviews/maze-v1/): a route only where she has favorites; squares
+//   she can't reach are hatched; the steady-floor line said as a count (fewer than 10 in 20 trips).
 //
 // Practical: one state object, one render(). Each move is grid.js's stepOnce() (choose, slide,
 // land, learn), the code the page shows, with Siggy's own seeded luck, so a run on the bench is
@@ -13,7 +15,7 @@
 // line is the honest bridge between them: what those guesses would make her do, right now.
 
 import { parse, stepOnce, table, PAYS } from "../../widgets/rl/grid.js";
-import { route, CAP, favorites as favs, changed } from "../../widgets/rl/trips.js";
+import { route as routeAny, reachable, CAP, favorites as favs, changed } from "../../widgets/rl/trips.js";
 import { solve } from "../../widgets/rl/solve.js";
 import { stream } from "../../widgets/rl/rng.js";
 import { createMaze } from "../../widgets/rl/maze.js";
@@ -30,6 +32,9 @@ const need = (sel) => {
   return e;
 };
 const world = parse(MAP);
+// the bench shows only routes she has actually decided on: a tie means no favorite yet
+const route = (w, Q) => routeAny(w, Q, undefined, CAP, { strict: true });
+const OUT = (() => { const r = reachable(world); return new Set(world.cells.map((c, s) => s).filter((s) => ".S".includes(world.cells[s]) && !r.has(s))); })();
 const STEADY = { trips: 20, below: 0.5 }; // challenge 3: average arrow changes per trip, last 20 trips
 const CASES = [
   { key: "fast", name: "The bowl in 6 moves" },
@@ -81,6 +86,7 @@ const syncBar = wireBar(need("[data-group='play']"), clock);
 const maze = createMaze(need("#maze"), world, {
   icons: { t: "/art/thing-treat.webp", B: "/art/thing-bowl.webp", V: "/art/thing-vacuum.webp", siggy: "/art/siggy-face-happy.webp" },
   labels: { t: `+${PAYS.t}`, B: `+${PAYS.B}`, V: `${PAYS.V}`.replace("-", "\u2212") },
+  out: OUT,
 });
 
 // ---------- the challenge ----------
@@ -90,7 +96,7 @@ const steadiness = () => {
   if (lastN.length < STEADY.trips || lastN.some((t) => t.slip !== SLIP)) return null;
   return lastN.reduce((a, t) => a + t.flick, 0) / STEADY.trips;
 };
-const optimumEnd = () => route(world, solve(world, { gamma: state.gamma, slip: state.slip }).Q).end;
+const optimumEnd = () => routeAny(world, solve(world, { gamma: state.gamma, slip: state.slip }).Q).end;
 function found(key) {
   if (state.found.has(key)) return;
   state.found.add(key);
@@ -109,7 +115,9 @@ function checkCases() {
 
 // ---------- render ----------
 const fmt = (v, d = 2) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(d);
+let lastMode = null;
 function render() {
+  if (tour.mode !== lastMode) { if (lastMode !== null) state.event = null; lastMode = tour.mode; }
   const show = tour.mode === "free" ? SHOW_ALL : tour.step.show;
   $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
   const r = route(world, state.Q);
@@ -140,9 +148,10 @@ function render() {
   const words = r.end === "B" ? `${r.path.length - 1} moves to the bowl`
     : r.end === "t" ? `${r.path.length - 1} moves to the treat by the door`
     : r.end === "V" ? "straight into the vacuum"
-    : r.end === "loop" ? "round in circles (some squares have no favorite yet, or point at each other)"
+    : r.end === "undecided" ? (r.path.length === 1 ? "none yet: she has no favorite move at the door" : `none yet: after ${r.path.length - 1} move${r.path.length === 2 ? "" : "s"} she reaches a square with no favorite move`)
+    : r.end === "loop" ? "round in circles: her favorite moves point at each other"
     : "no ending within 40 moves";
-  need("#route-out").textContent = `Her route now, if she stopped exploring: ${words}.`;
+  need("#route-out").textContent = `Her route now (her favorite moves, no exploring, no slips): ${words}.`;
   need("#maze").setAttribute("aria-label", `The maze. Siggy is ${state.at === world.start ? "at the door" : "on her way"}. ${need("#route-out").textContent} Trips so far: ${trips}; bowl ${count("B")}, treat by the door ${count("t")}, vacuum ${count("V")}.`);
 
   // the trip log
@@ -154,7 +163,7 @@ function render() {
     : "No trips yet.";
   const st = steadiness();
   const lastFlick = L ? L.flick : 0;
-  need("#flick-out").textContent = `Arrows that changed in the last trip: ${lastFlick}${st !== null ? ` · average over the last ${STEADY.trips} trips: ${st.toFixed(2)}` : state.slip === SLIP ? ` · the ${STEADY.trips}-trip average starts after ${STEADY.trips} trips on the mopped floor` : ""}`;
+  need("#flick-out").textContent = `Arrows that changed in the last trip: ${lastFlick}${st !== null ? ` · in the last ${STEADY.trips} trips: ${Math.round(st * STEADY.trips)}` : state.slip === SLIP ? ` · the ${STEADY.trips}-trip count starts after ${STEADY.trips} trips on the mopped floor` : ""}`;
 
   // tracker and rows
   for (const c of CASES) {
@@ -180,10 +189,10 @@ function render() {
 function card({ mode, step }) {
   if (state.event) {
     const said = {
-      fast: "Taught! Six moves, straight to the bowl. Exploring found it; patience made it worth the walk.",
-      short: `Taught! At patience ${state.gamma.toFixed(2)} the treat by the door really is my best bet: even the exact answer key agrees. Impatient, not stuck.`,
-      steady: `Taught! On the mopped floor my arrows hardly change now (${steadiness().toFixed(2)} squares a trip), and my route still reaches the bowl.`,
-    }[state.event];
+      fast: () => "Taught! Six moves, straight to the bowl. Exploring found it; patience made it worth the walk.",
+      short: () => `Taught! At patience ${state.gamma.toFixed(2)} the treat by the door really is my best bet: even the exact answer key agrees. Impatient, not stuck.`,
+      steady: () => `Taught! On the mopped floor only ${Math.round(steadiness() * STEADY.trips)} arrows changed in my last ${STEADY.trips} trips, and my route still reaches the bowl.`,
+    }[state.event]();
     return { face: "amazed", say: `${said} ${state.found.size === CASES.length ? "That's all three!" : `${state.found.size} of ${CASES.length}.`}` };
   }
   if (mode === "free") {
@@ -197,7 +206,7 @@ function card({ mode, step }) {
   if (step.id === "patience" && state.moved.gamma) return { note: `At patience ${state.gamma.toFixed(2)}, the exact answer key says my best route goes to ${optimumEnd() === "B" ? "the bowl" : "the treat by the door"}. My own route now: ${need("#route-out").textContent.split(": ")[1]}` };
   if (step.id === "rate" && state.log.length >= 5) {
     const st = steadiness();
-    return { note: st !== null ? `Over my last 20 trips, ${st.toFixed(2)} squares changed their arrow per trip, at learning rate ${state.alpha.toFixed(2)}.` : "Keep going: I'll report the 20-trip average once I've made 20 trips on the mopped floor." };
+    return { note: st !== null ? `In my last 20 trips, ${Math.round(st * STEADY.trips)} arrows changed in all, at learning rate ${state.alpha.toFixed(2)}.` : "Keep going: I'll count my arrow changes once I've made 20 trips on the mopped floor." };
   }
   return {};
 }

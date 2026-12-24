@@ -1,7 +1,7 @@
 // widgets/rl/maze.js · draws a maze and what Siggy believes about it: every square split into four
 // triangles (one per move, coloured by how good that move looks), an arrow for her favorite move,
 // the route she'd take now, and where she's been this trip.
-// v0.1 · 24DEC2026 · Flame Johnson (rl builder)
+// v0.2 · 24DEC2026 · Flame Johnson (rl builder) (v0.2: unreachable squares hatched; arrowheads)
 //
 // Practical: const maze = createMaze(svg, world, { icons });
 //   maze.draw({ Q, at, trail, route, show, scale })
@@ -10,6 +10,8 @@
 //     route   trips.js route() result, or null; drawn as a green dashed line
 //     show    { q: triangles, arrows, route } (each defaults to true)
 //     scale   the value that paints a triangle fully (the biggest treat, 10)
+// `out` (an option to createMaze) is a set of floor squares she can never reach (cut off behind an
+// ending); they're hatched and get no triangles, so nobody waits for them to light up.
 // The board's skeleton (squares, walls, things) is drawn once; only the live layers repaint, so
 // fast-forwarding thousands of moves a second stays smooth. Triangles: warm for a move she
 // expects treats from, cool for one she expects the vacuum from, none for "no idea yet". An arrow
@@ -29,7 +31,7 @@ export const CELL = 60;
 const WARM = [245, 132, 31], COOL = [155, 125, 173];
 const TIP = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // up, right, down, left
 
-export function createMaze(svg, world, { icons = {}, labels = {} } = {}) {
+export function createMaze(svg, world, { icons = {}, labels = {}, out = new Set() } = {}) {
   if (!svg || svg.namespaceURI !== NS) throw new Error("maze.js: createMaze needs an <svg>");
   const { w, h, cells } = world;
   svg.setAttribute("viewBox", `0 0 ${w * CELL} ${h * CELL}`);
@@ -38,14 +40,18 @@ export function createMaze(svg, world, { icons = {}, labels = {} } = {}) {
   const mid = (s) => { const [x, y] = xy(s); return [x + CELL / 2, y + CELL / 2]; };
 
   // ---------- the skeleton, drawn once ----------
+  const defs = el("defs", {}, svg);
+  const hatch = el("pattern", { id: "rl-hatch", width: 10, height: 10, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)", class: "rl-mz-hatch" }, defs);
+  el("rect", { width: 10, height: 10, fill: "#fff" }, hatch);
+  el("line", { x1: 0, y1: 0, x2: 0, y2: 10 }, hatch);
   const base = el("g", { class: "rl-mz-base" }, svg);
   cells.forEach((c, s) => {
     const [x, y] = xy(s);
-    el("rect", { x, y, width: CELL, height: CELL, class: c === "#" ? "rl-mz-wall" : "rl-mz-floor" }, base);
+    el("rect", { x, y, width: CELL, height: CELL, class: c === "#" ? "rl-mz-wall" : out.has(s) ? "rl-mz-out" : "rl-mz-floor", ...(out.has(s) && c !== "#" ? { fill: "url(#rl-hatch)" } : {}) }, base);
   });
   const qLayer = el("g", { class: "rl-mz-q" }, svg);
   const tris = cells.map((c, s) => {
-    if (c !== "." && c !== "S") return null;
+    if ((c !== "." && c !== "S") || out.has(s)) return null;
     const [x, y] = xy(s), [cx, cy] = mid(s);
     const corners = [[x, y], [x + CELL, y], [x + CELL, y + CELL], [x, y + CELL]];
     // triangle a joins the centre to the edge in direction a

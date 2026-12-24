@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { basic, choose, learn, move, parse, slide, stepOnce, table, MOVES, PAYS } from "../src/widgets/rl/grid.js";
-import { CAP, changed, favorites, route, train, trip } from "../src/widgets/rl/trips.js";
+import { CAP, changed, favorites, reachable, route, train, trip } from "../src/widgets/rl/trips.js";
 import { solve } from "../src/widgets/rl/solve.js";
 import { seeded, stream } from "../src/widgets/rl/rng.js";
 import { DIALS, MAP, ROUTE_AROUND, ROUTE_SHORT, SEEDS, SLIP, START } from "../src/toys/maze/world.js";
@@ -89,6 +89,25 @@ describe("the grid (grid.js)", () => {
       for (let m = 0; m < CAP; m++) { const e = stepOnce(world, Q, s, o, rand); s = e.s2; if (e.done) break; }
     }
     expect([...Q]).toEqual([...a.Q]);
+  });
+});
+
+describe("what the board shows (GPT's and Gemini's reviews)", () => {
+  it("seven floor squares can never be reached (the bottom corridor and the square below the bowl): the board hatches them", () => {
+    const r = reachable(world);
+    const out = world.cells.map((c, s) => s).filter((s) => ".S".includes(world.cells[s]) && !r.has(s));
+    expect(out.length).toBe(7);
+    expect(out).toContain(at(3, 6));
+    for (let c = 1; c <= 6; c++) expect(out).toContain(at(4, c));
+  });
+  it("the bench's route stops where she has no favorite move; a trained Siggy's route is the same either way", () => {
+    expect(route(world, table(world), undefined, CAP, { strict: true })).toMatchObject({ end: "undecided", path: [world.start] });
+    const { Q } = train(world, { ...START, eps: 1 }, 150, SEEDS.wander);
+    expect(route(world, Q, undefined, CAP, { strict: true })).toEqual(route(world, Q));
+  });
+  it("the steady-floor line is said as a count: fewer than 10 arrow changes in 20 trips (an average below 0.5)", () => {
+    expect(STEPS.at(-1).say).toContain("fewer than 10 arrow changes");
+    expect(mazeGuide("").goal).toContain("fewer than 10 arrow changes");
   });
 });
 
@@ -174,8 +193,8 @@ describe("the tour's kittens do what Siggy says", () => {
 });
 
 describe("the challenge", () => {
-  it("no preset clears a case: a fresh Siggy's route goes in circles, and at the challenge's patience the door treat isn't the best bet", () => {
-    for (const s of STEPS) expect(route(world, table(world)).end, s.id).toBe("loop");
+  it("no preset clears a case: a fresh Siggy has no route at all (the bench draws none), and at the challenge's patience the door treat isn't the best bet", () => {
+    for (const s of STEPS) expect(route(world, table(world), undefined, CAP, { strict: true }).end, s.id).toBe("undecided");
     const last = STEPS.at(-1).set;
     expect(opt(last.gamma, last.slip).end).toBe("B"); // so a Siggy stuck at the door doesn't count as short-sighted
     expect(last.slip).toBe(0);

@@ -42,17 +42,22 @@ export function train(world, o, trips, seed, rules = basic, cap = CAP) {
 }
 
 /**
- * The route her guesses point along right now: always the best-looking move (ties go to the
- * first in up, right, down, left order, so the answer is the same every time), no slipping.
+ * The route her guesses point along right now: always the best-looking move, no slipping. Ties go to
+ * the first in up, right, down, left order, so the answer key gives the same answer every time; with
+ * { strict: true } a tie ends the route instead ("undecided": no favorite move there yet).
  * Stops at an ending, at `cap` moves, or when she'd walk in a loop.
  */
-export function route(world, Q, rules = basic, cap = CAP) {
+export function route(world, Q, rules = basic, cap = CAP, { strict = false } = {}) {
   let s = world.start;
   const path = [s], seen = new Set([s]);
   let paid = 0;
   for (let n = 0; n < cap; n++) {
     const top = best(Q, s);
-    const a = [0, 1, 2, 3].find((m) => Q[s * 4 + m] >= top - 1e-12);
+    const ties = [0, 1, 2, 3].filter((m) => Q[s * 4 + m] >= top - 1e-12);
+    // strict (the bench's display): a square whose best moves tie has no favorite yet, so the
+    // route stops there rather than inventing one (GPT's and Gemini's reviews of Toy 11.2)
+    if (strict && ties.length > 1) return { path, paid, end: "undecided", loop: false };
+    const a = ties[0];
     const s2 = move(world, s, a);
     paid += rules.reward(world, s, s2);
     path.push(s2);
@@ -83,5 +88,19 @@ export function favorites(world, Q) {
   });
 }
 export const changed = (a, b) => a.filter((f, i) => f !== b[i]).length;
+
+/** The squares she can ever stand on: reachable from the door without stepping on an ending. */
+export function reachable(world, rules = basic) {
+  const seen = new Set([world.start]), queue = [world.start];
+  while (queue.length) {
+    const s = queue.shift();
+    for (let a = 0; a < 4; a++) {
+      const s2 = move(world, s, a);
+      if (seen.has(s2) || rules.ends(world, s2)) continue;
+      seen.add(s2); queue.push(s2);
+    }
+  }
+  return seen;
+}
 
 export { choose };
