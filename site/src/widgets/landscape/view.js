@@ -1,0 +1,273 @@
+// widgets/landscape/view.js · the map: a hill drawn as a contour map in the lab notebook, with fog,
+// trails, arrows, a paw print where the walk began, and Siggy's face walking downhill.
+// v0.1 · 23DEC2026 · Flame Johnson
+//
+// Practical: createLandscape(root, opts) draws into the markup Landscape.astro writes:
+//   .ls__plot (square), canvas.ls__heat (bands + contours, redrawn only when the hill or size
+//   changes), canvas.ls__ink (fog, cushion ring, trails, arrows; redrawn every step), .ls__paw,
+//   and one img.ls__walker per walker (made on demand, so the optimizer race can bring six).
+//   map.set({ surface, ring, walkers, ghost, arrows, fog, start }) updates any of those and redraws.
+//   walkers: [{ path, face, status, color }]  ghost: an older path, drawn faint  arrows: [{ from,
+//   vec, color, dashed }] in weight units. An optional img.ls__goal sits at the hill's bottom (Siggy's
+//   cushion), or at surface.goal for hills that aren't bowls. Tapping the map (a finger tap or a click, not a scroll)
+//   calls opts.onPick(w); arrow keys on the focused map call opts.onPick with a nudged start.
+//
+// Philosophical: the fog is the lesson. Gradient descent never sees the hill; it feels the ground
+// under its paws and steps. So the map starts hidden and clears only where Siggy has been, and a
+// learner who lifts the fog is seeing what she never could. Everything drawn is computed from the
+// surface: a contour here is a real level of the ouch, never a decoration.
+
+import { ellipse, levels as levelsOf, sample, marchingSquares } from "./surface.js";
+
+const LILAC = [155, 125, 173];
+const INK = "rgba(74, 8, 115, ";
+const ORANGE = "#cf690f";
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const need = (root, sel) => {
+  const el = root.querySelector(sel);
+  if (!el) throw new Error(`landscape: the map is missing ${sel}`);
+  return el;
+};
+
+export function createLandscape(root, opts = {}) {
+  const plot = need(root, ".ls__plot");
+  const heat = need(root, ".ls__heat");
+  const ink = need(root, ".ls__ink");
+  const paw = need(root, ".ls__paw");
+  const goal = root.querySelector(".ls__goal"); // optional: a picture at the bottom of the hill (her cushion)
+  const fogCanvas = document.createElement("canvas");
+  const s = {
+    surface: opts.surface, ring: opts.ring ?? null, gap: opts.gap ?? null,
+    walkers: [], ghost: null, arrows: [], fog: Boolean(opts.fog), start: opts.start ?? null,
+    size: 0, dpr: 1, fogFor: null, fogCount: 0,
+  };
+  const faces = []; // img.ls__walker pool
+
+  // ---------- coordinates ----------
+  const win = () => s.surface.window;
+  const toPx = ([x, y]) => {
+    const { x: [x0, x1], y: [y0, y1] } = win();
+    return [((x - x0) / (x1 - x0)) * s.size, (1 - (y - y0) / (y1 - y0)) * s.size];
+  };
+  const toW = ([px, py]) => {
+    const { x: [x0, x1], y: [y0, y1] } = win();
+    return [x0 + (px / s.size) * (x1 - x0), y0 + (1 - py / s.size) * (y1 - y0)];
+  };
+
+  // ---------- the hill: bands and contour lines ----------
+  function drawHeat() {
+    const ctx = heat.getContext("2d");
+    const N = Math.round(s.size * s.dpr);
+    const img = ctx.createImageData(N, N);
+    const surf = s.surface;
+    const floor = surf.floor ?? 0, gap = s.gap ?? 1;
+    // For a bowl, the ouch at a point is floor + ½ΔᵀHΔ exactly: cheap enough for every pixel.
+    const H = surf.quadratic ? surf.hess : null, [bx, by] = surf.best ?? [0, 0];
+    const { x: [x0, x1], y: [y0, y1] } = win();
+    const K = 13;
+    for (let j = 0; j < N; j++) {
+      const wy = y1 - ((j + 0.5) / N) * (y1 - y0);
+      for (let i = 0; i < N; i++) {
+        const wx = x0 + ((i + 0.5) / N) * (x1 - x0);
+        let L;
+        if (H) { const dx = wx - bx, dy = wy - by; L = floor + 0.5 * (H[0][0] * dx * dx + 2 * H[0][1] * dx * dy + H[1][1] * dy * dy); }
+        else L = surf.loss([wx, wy]);
+        // band k: which doubling of the gap above the floor this point sits in (a hypsometric tint)
+        const k = Math.max(0, Math.min(K, Math.floor(Math.log2(Math.max(1e-9, (L - floor) / gap))) + 1));
+        // a lilac wash, deeper with height; it's see-through, so the graph paper shows on low ground
+        const o = (j * N + i) * 4;
+        img.data[o] = LILAC[0]; img.data[o + 1] = LILAC[1]; img.data[o + 2] = LILAC[2];
+        img.data[o + 3] = Math.round((0.04 + (k / K) * 0.5) * 255);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    // contour lines, in purple ink
+    ctx.save();
+    ctx.scale(s.dpr, s.dpr);
+    const lv = levelsOf(floor, gap, K);
+    const grid = surf.quadratic ? null : sample(surf, 110);
+    lv.forEach((level, k) => {
+      ctx.strokeStyle = INK + (k % 2 ? "0.32)" : "0.55)"); // dark enough for a projector and tired eyes
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (surf.quadratic) ellipse(surf, level, 180).forEach((w, n) => { const [px, py] = toPx(w); n ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+      else for (const [a, b] of marchingSquares(grid, level)) { const p = toPx(a), q = toPx(b); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  // ---------- the fog: a cream wash, cleared where she has walked ----------
+  const fogR = () => Math.max(22, s.size * 0.085);
+  function clearFogAt(ctx, w) {
+    const [px, py] = toPx(w), r = fogR() * s.dpr;
+    const g = ctx.createRadialGradient(px * s.dpr, py * s.dpr, r * 0.25, px * s.dpr, py * s.dpr, r);
+    g.addColorStop(0, "rgba(0,0,0,1)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(px * s.dpr, py * s.dpr, r, 0, Math.PI * 2); ctx.fill();
+  }
+  function updateFog() {
+    const ctx = fogCanvas.getContext("2d");
+    const path = s.walkers[0]?.path ?? (s.start ? [s.start] : []);
+    // a new walk (or a new hill) starts a fresh fog; a longer walk only clears its new strides
+    if (s.fogFor !== path[0] || s.fogCount > path.length) {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
+      // thin enough that the hill shows faintly (a naive reader saw "a flat-looking white square")
+      ctx.fillStyle = "rgba(250, 250, 245, 0.8)";
+      ctx.fillRect(0, 0, fogCanvas.width, fogCanvas.height);
+      s.fogFor = path[0]; s.fogCount = 0;
+    }
+    ctx.globalCompositeOperation = "destination-out";
+    for (let k = s.fogCount; k < path.length; k++) clearFogAt(ctx, path[k]);
+    s.fogCount = path.length;
+  }
+
+  // ---------- ink: everything that changes as she walks ----------
+  function trail(ctx, path, { color, ghost }) {
+    if (!path || path.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle = color; ctx.fillStyle = color;
+    ctx.lineWidth = ghost ? 1.5 : 2.2; ctx.lineJoin = "round";
+    if (ghost) ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    path.forEach((w, k) => { const [px, py] = toPx(w); k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.stroke();
+    if (!ghost) for (const w of path.slice(1)) { const [px, py] = toPx(w); ctx.beginPath(); ctx.arc(px, py, 2.6, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+  function arrow(ctx, { from, vec, color, dashed }) {
+    const [ax, ay] = toPx(from), [bx, by] = toPx([from[0] + vec[0], from[1] + vec[1]]);
+    const len = Math.hypot(bx - ax, by - ay);
+    if (len < 2) return;
+    const ux = (bx - ax) / len, uy = (by - ay) / len, h = Math.min(10, len * 0.45);
+    ctx.save();
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.4;
+    if (dashed) ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx - ux * h * 0.6, by - uy * h * 0.6); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(bx, by);
+    ctx.lineTo(bx - ux * h - uy * h * 0.55, by - uy * h + ux * h * 0.55);
+    ctx.lineTo(bx - ux * h + uy * h * 0.55, by - uy * h - ux * h * 0.55);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  function drawInk() {
+    const ctx = ink.getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ink.width, ink.height);
+    if (s.fog) { updateFog(); ctx.drawImage(fogCanvas, 0, 0); }
+    ctx.scale(s.dpr, s.dpr);
+    // her cushion: the ring of lines good enough to nap on, visible even in fog (we can see it from
+    // up here; she can't)
+    if (s.ring !== null && s.surface.quadratic) {
+      const pts = ellipse(s.surface, s.ring, 200).map(toPx);
+      ctx.save();
+      ctx.beginPath(); pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
+      ctx.fillStyle = "rgba(245, 132, 31, 0.16)"; ctx.fill();
+      ctx.strokeStyle = ORANGE; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]); ctx.stroke();
+      ctx.restore();
+    }
+    if (s.ghost) trail(ctx, s.ghost, { color: "rgba(155, 125, 173, 0.9)", ghost: true });
+    s.walkers.forEach((wk) => trail(ctx, wk.path, { color: wk.color || INK + "0.85)" }));
+    s.arrows.forEach((a) => arrow(ctx, a));
+  }
+
+  // ---------- the paw print and the walkers (HTML, so they can move smoothly) ----------
+  function place(el, w, { instant = false } = {}) {
+    const [px, py] = toPx(w);
+    const half = el.offsetWidth / 2;
+    const cx = Math.max(0, Math.min(s.size, px)), cy = Math.max(0, Math.min(s.size, py)); // pin to the edge when off the map
+    el.classList.toggle("is-instant", instant || reducedMotion());
+    el.style.transform = `translate(${(cx - half).toFixed(1)}px, ${(cy - half).toFixed(1)}px)`;
+  }
+  function drawMarkers({ instant = false } = {}) {
+    paw.hidden = !s.start;
+    if (s.start) place(paw, s.start, { instant: true });
+    if (goal) {
+      const at = s.surface.goal ?? s.surface.best; // a bowl knows its bottom; other hills can say where the goal is
+      goal.hidden = !at;
+      if (at) place(goal, at, { instant: true });
+    }
+    while (faces.length < s.walkers.length) {
+      const img = document.createElement("img");
+      img.className = "ls__walker"; img.alt = ""; img.setAttribute("aria-hidden", "true");
+      img.width = 120; img.height = 120;
+      plot.append(img); faces.push(img);
+    }
+    faces.forEach((img, k) => {
+      const wk = s.walkers[k];
+      img.hidden = !wk;
+      if (!wk) return;
+      const src = wk.face || "/art/siggy-face-happy.webp";
+      if (img.getAttribute("src") !== src) img.setAttribute("src", src);
+      img.classList.toggle("is-off", wk.status === "flew");
+      place(img, wk.path[wk.path.length - 1], { instant });
+    });
+  }
+
+  // ---------- size ----------
+  function resize() {
+    const size = plot.clientWidth;
+    if (!size) return false;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (size === s.size && dpr === s.dpr) return false;
+    s.size = size; s.dpr = dpr;
+    for (const c of [heat, ink, fogCanvas]) { c.width = Math.round(size * dpr); c.height = Math.round(size * dpr); }
+    s.fogFor = null;
+    return true;
+  }
+  // axis words and end values follow the hill (Toy 2.6 swaps between four)
+  const fmt = (n) => (n < 0 ? "\u2212" : "") + Math.abs(n);
+  function labels() {
+    const { labels: lb, window: { x, y } } = s.surface;
+    const set = (sel, text) => { const e = root.querySelector(sel); if (e) e.textContent = text; };
+    if (lb) { set("[data-ls-x]", lb.x); set("[data-ls-y]", lb.y); }
+    set('[data-ls-tick="x0"]', fmt(x[0])); set('[data-ls-tick="x1"]', fmt(x[1]));
+    set('[data-ls-tick="y0"]', fmt(y[0])); set('[data-ls-tick="y1"]', fmt(y[1]));
+  }
+  function redraw({ instant = false, hill = false } = {}) {
+    if (!s.surface) return;
+    if (hill) labels();
+    const resized = resize();
+    if (!s.size) return;
+    if (resized || hill) drawHeat();
+    drawInk();
+    drawMarkers({ instant: instant || resized });
+  }
+  new ResizeObserver(() => redraw({ instant: true })).observe(plot);
+
+  // ---------- input: a tap (finger or mouse) picks a start; a scroll doesn't ----------
+  let down = null;
+  plot.addEventListener("pointerdown", (e) => { if (e.button === 0) down = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+  plot.addEventListener("pointermove", (e) => { if (down && e.pointerId === down.id && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down = null; });
+  plot.addEventListener("pointercancel", () => { down = null; });
+  plot.addEventListener("pointerup", (e) => {
+    if (!down || e.pointerId !== down.id) return;
+    down = null;
+    const r = plot.getBoundingClientRect();
+    opts.onPick?.(toW([e.clientX - r.left, e.clientY - r.top]));
+  });
+  root.addEventListener("keydown", (e) => {
+    const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+    if (!k || !s.start) return;
+    e.preventDefault();
+    const { x: [x0, x1], y: [y0, y1] } = win(), f = e.shiftKey ? 0.1 : 0.025;
+    const w = [Math.max(x0, Math.min(x1, s.start[0] + k[0] * f * (x1 - x0))), Math.max(y0, Math.min(y1, s.start[1] + k[1] * f * (y1 - y0)))];
+    opts.onPick?.(w, { key: true });
+  });
+
+  return {
+    toPx, toW,
+    get size() { return s.size; },
+    /** Update any of: surface, ring, gap, walkers, ghost, arrows, fog, start. Then redraw. */
+    set(next = {}, { instant = false } = {}) {
+      const hill = ("surface" in next && next.surface !== s.surface) || ("gap" in next && next.gap !== s.gap);
+      Object.assign(s, next);
+      if (hill) s.fogFor = null;
+      redraw({ instant: instant || hill, hill });
+    },
+    redraw,
+  };
+}

@@ -1,0 +1,31 @@
+---
+// Landscape.astro · the map's markup: a square of graph paper with two canvases (the hill, and the
+// ink that moves), a paw print for the start, axis labels and the window's end values.
+// v0.1 · 23DEC2026 · Flame Johnson
+// Practical: view.js finds everything by class inside the element with this id, and keeps the labels
+// and end values in step when a toy swaps hills (data-ls-x, data-ls-y, data-ls-tick).
+// Philosophical: the canvases are pictures; the words a screen reader needs live in the toy's own
+// readouts and live region, which say the same thing in sentences.
+interface Props { id: string; label: string; surface: { labels: { x: string; y: string }; window: { x: number[]; y: number[] } }; goal?: string }
+// goal: a picture for the bottom of the hill (Siggy's cushion), placed by view.js
+const { id, label, surface, goal = "/art/thing-cushion.webp" } = Astro.props;
+const f = (n: number) => (n < 0 ? "\u2212" : "") + Math.abs(n);
+---
+<div class="ls" id={id} tabindex="0" role="group" aria-label={label}>
+  <p class="ls__y" aria-hidden="true"><span class="ls__arrow">↑</span> <span data-ls-y>{surface.labels.y}</span></p>
+  <div class="ls__frame">
+    <span class="ls__tick ls__tick--y1" data-ls-tick="y1" aria-hidden="true">{f(surface.window.y[1])}</span>
+    <span class="ls__tick ls__tick--y0" data-ls-tick="y0" aria-hidden="true">{f(surface.window.y[0])}</span>
+    <div class="ls__plot paper">
+      <canvas class="ls__heat" aria-hidden="true"></canvas>
+      <canvas class="ls__ink" aria-hidden="true"></canvas>
+      {goal && <img class="ls__goal" src={goal} width="220" height="220" alt="" aria-hidden="true" />}
+      <span class="ls__paw" aria-hidden="true" hidden>
+        <svg viewBox="0 0 24 24" width="24" height="24"><ellipse cx="12" cy="15.5" rx="5.6" ry="4.6" /><ellipse cx="5.2" cy="9.6" rx="2.1" ry="2.7" /><ellipse cx="9.4" cy="5.8" rx="2.1" ry="2.8" /><ellipse cx="14.6" cy="5.8" rx="2.1" ry="2.8" /><ellipse cx="18.8" cy="9.6" rx="2.1" ry="2.7" /></svg>
+      </span>
+    </div>
+    <span class="ls__tick ls__tick--x0" data-ls-tick="x0" aria-hidden="true">{f(surface.window.x[0])}</span>
+    <span class="ls__tick ls__tick--x1" data-ls-tick="x1" aria-hidden="true">{f(surface.window.x[1])}</span>
+  </div>
+  <p class="ls__x" aria-hidden="true"><span data-ls-x>{surface.labels.x}</span> <span class="ls__arrow">→</span></p>
+</div>

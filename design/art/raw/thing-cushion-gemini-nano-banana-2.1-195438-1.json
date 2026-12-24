@@ -1,0 +1,16 @@
+{
+  "job": "thing-cushion",
+  "model": "google/gemini-nano-banana-2.1",
+  "prompt": "A single object drawing seen from slightly above: a plump, round floor cushion for a cat, soft plum-purple fabric with a button in the middle and a small orange tassel at one side, with a gentle dent in the top as if a kitten has just napped there. Cozy, simple, readable at small size. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image.",
+  "references": [
+    "child1-card.png",
+    "potato-card.png",
+    "governance-card.png"
+  ],
+  "style": "cast",
+  "aspect": "1:1",
+  "made": "2026-12-24T00:54:38+00:00",
+  "cost_usd": 0.0411045,
+  "seconds": 5.9,
+  "made_by": "Flame Johnson, via OpenRouter"
+}

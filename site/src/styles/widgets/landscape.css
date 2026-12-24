@@ -1,0 +1,179 @@
+/* toybox.therealcat.ai · src/styles/widgets/landscape.css
+   v0.1 · 23DEC2026 · Flame Johnson
+
+   Practical: the landscape widget (Toys 2.3, 2.4, 2.6, and later 4.3, 4.6, 4.7): the map, its
+   readouts and tracker under it, the walk controls, the growth chart and the cross-section.
+   Builds on global.css (.bench, .stage-col, .stage, .group, .row, .acts, .fig) and only adds.
+   On phones the map is pinned at the top (.stage-col) with its readouts in a column beside it, so
+   it stays in view while the learner drags the step size below.
+
+   Philosophical: the map is a page of the notebook someone surveyed: graph paper, purple contour
+   ink, a dashed orange ring where the cushion is. It should look drawn, not rendered. */
+
+/* ---------- the map ---------- */
+.ls { display: grid; gap: 4px; justify-items: start; border-radius: 2px; }
+.ls:focus-visible { outline: 3px solid var(--orange); outline-offset: 6px; }
+.ls__y, .ls__x { font: 400 12.5px/1.3 var(--mono); color: var(--ink-soft); }
+.ls__x { justify-self: end; }
+.ls__arrow { color: var(--purple); font-weight: 700; }
+.ls__frame { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: auto auto; width: 100%; }
+.ls__plot { grid-column: 2; position: relative; width: 100%; aspect-ratio: 1; border: 1.5px solid var(--purple); overflow: hidden; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.ls__plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ls__heat { opacity: .97; }
+.ls__tick { font: 400 11.5px var(--mono); color: var(--ink-soft); white-space: nowrap; }
+.ls__tick--y1, .ls__tick--y0 { position: absolute; left: 0; width: 36px; text-align: right; }
+.ls__tick--y1 { top: 0; }
+.ls__tick--y0 { bottom: 20px; }
+.ls__tick--x0, .ls__tick--x1 { grid-row: 2; grid-column: 2; margin-top: 2px; }
+.ls__tick--x1 { justify-self: end; }
+.ls__paw { position: absolute; top: 0; left: 0; width: 24px; height: 24px; color: var(--purple); pointer-events: none; }
+.ls__paw svg { display: block; fill: currentColor; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff); }
+.ls__goal { position: absolute; top: 0; left: 0; width: clamp(20px, 7.5%, 40px); height: auto; pointer-events: none; opacity: .92; filter: drop-shadow(0 0 1.5px #fff); }
+.ls__walker { position: absolute; top: 0; left: 0; width: clamp(34px, 13%, 62px); height: auto; pointer-events: none;
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 1px 1px rgba(29, 11, 38, .35)); transition: transform .24s ease-in-out, opacity .3s; will-change: transform; }
+.ls__walker.is-instant { transition: none; }
+.ls__walker.is-off { opacity: .6; }
+
+/* ---------- the stage: map + readouts + tracker ---------- */
+.ls-stage { padding: 14px 16px 12px; background: #fff; }
+.ls-stage .ls { width: 100%; max-width: 540px; margin: 0 auto; }
+.ls-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 18px; margin-top: 10px; border-top: 1px dashed var(--hair); padding-top: 10px; }
+.read { display: grid; gap: 0; }
+.read .k { font-size: 12px; }
+.read b { font: 700 17px/1.2 var(--mono); color: var(--purple); }
+.walk-status { margin-left: auto; font-weight: 900; font-size: 21px; letter-spacing: -0.02em; color: var(--ink-soft); text-align: right; }
+.walk-status[data-state="arrived"] { color: var(--green-ink); }
+.walk-status[data-state="flew"] { color: var(--orange-lg); }
+.walk-status[data-state="walking"] { color: var(--purple); }
+.notes { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.notes > .k { font-weight: 700; color: var(--purple); }
+.note { display: inline-flex; align-items: center; gap: 5px; font: 400 12.5px var(--mono); color: var(--ink-soft); border: 1.5px solid var(--hair); padding: 3px 8px 3px 6px; background: var(--paper); }
+.note i { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--ink-soft); font: 900 10.5px/12px var(--sans); text-align: center; font-style: normal; flex: none; }
+.note[data-done="true"] { border-color: var(--green-lg); color: var(--green-ink); }
+.note[data-done="true"] i { border-color: var(--green-lg); color: var(--green-ink); }
+.note[data-done="true"] i::after { content: "\2713"; }
+/* a check that has failed (Toy 2.4): the orange darkened to pass 4.5:1 for small type on cream */
+.note[data-done="false"] { --orange-ink: #a65208; border-color: var(--orange-ink); color: var(--orange-ink); }
+.note[data-done="false"] i { border-color: var(--orange-ink); color: var(--orange-ink); }
+.note[data-done="false"] i::after { content: "\2717"; }
+.notes .count { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
+.note .ns { display: none; }
+.read .ks { display: none; }
+.notes-rule { flex-basis: 100%; font: 400 12px/1.4 var(--mono); color: var(--ink-soft); }   /* the rule, said where the ticks are */
+.practice { flex-basis: 100%; font: 400 12.5px/1.4 var(--mono); color: var(--ink-soft); border-top: 1px dashed var(--hair); padding-top: 8px; }
+.challenge .note-row { grid-template-columns: minmax(0, 1fr) 44px; }
+.ls-legend { flex-basis: 100%; font: 400 12px/1.45 var(--mono); color: var(--ink-soft); }
+.ls-legend .sw { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin: 0 4px 0 2px; border-top: 2.5px solid var(--purple); }
+.ls-legend .sw.ring { border-top: 2.5px dashed var(--orange-lg); }
+.ls-legend .sw.ghost { border-top: 2px dashed var(--lilac); }
+.ls-legend .sw.batch { border-top-color: var(--orange); }
+.ls-legend .sw.whole { border-top: 2.5px dashed var(--purple); }
+
+/* ---------- controls ---------- */
+.walk-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+.walk-btns .btn { padding: 9px 16px; font-size: 15px; }
+.walk-btns .btn.ghost { background: #fff; color: var(--purple); border: 1.5px solid var(--purple); padding: 7.5px 14px; }
+.walk-btns .btn.ghost:hover { background: var(--lilac-pale); }
+.walk-btns .btn[aria-pressed="true"] { background: var(--orange); color: var(--night); }
+.size-note { font-size: 14.5px; color: var(--ink-soft); margin-top: 6px; }
+.size-note b { color: var(--purple); font-family: var(--mono); }
+.toggle { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; font-size: 15.5px; color: var(--purple); cursor: pointer; }
+.toggle input { width: 20px; height: 20px; accent-color: var(--purple); margin: 0; }
+.row.wide-label { grid-template-columns: 132px minmax(0, 1fr) 64px; }
+
+/* ---------- the growth chart and the cross-section ---------- */
+.mini-fig svg { width: 100%; max-width: 440px; height: auto; background: var(--paper); border: 1px solid var(--hair); display: block; }
+.mini-fig svg text { font: 400 10px var(--mono); fill: var(--ink-soft); }
+.fit-axes line, .sec-axis { stroke: var(--lilac); stroke-width: 1; }
+.fit-miss line { stroke: rgba(155, 125, 173, .55); stroke-width: 1; }
+.fit-line { stroke: var(--orange); stroke-width: 3; stroke-linecap: round; }
+.fit-dots > * { fill: #fff; stroke: var(--purple); stroke-width: 1.4; }
+.fit-dots .k1 { fill: var(--purple); }
+.fit-dots .k2 { fill: var(--lilac-pale); }
+.fit-dots .k3 { fill: var(--lilac); }
+.fit-dots .lit { stroke: var(--orange-lg); stroke-width: 2.6; fill: var(--orange); }
+.sec-curve { fill: none; stroke: var(--purple); stroke-width: 2.5; }
+.sec-hop { fill: none; stroke: var(--green-lg); stroke-width: 2; stroke-dasharray: 5 4; }
+.sec-now { fill: var(--orange); stroke: #fff; stroke-width: 2; }
+.sec-land { fill: #fff; stroke: var(--orange-lg); stroke-width: 2.5; }
+.tr-band { fill: rgba(91, 181, 69, .14); }
+.tr-line { stroke: var(--orange-lg); stroke-width: 1.8; stroke-dasharray: 6 4; }
+.tr-path { fill: none; stroke: var(--purple); stroke-width: 2; stroke-linejoin: round; }
+.mini-fig figcaption .v { font: 700 13.5px var(--mono); color: var(--green-ink); }
+.kit-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 400 12px var(--mono); color: var(--ink-soft); margin-top: 6px; }
+.kit-key svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 3px; overflow: visible; }
+
+/* ---------- goal card ---------- */
+.goal-hill { display: grid; grid-template-columns: auto minmax(190px, 1fr); gap: 14px; align-items: center; padding: 14px 40px 14px 14px; max-width: 460px; }
+.goal-hill p { font: 400 13px/1.5 var(--mono); color: var(--purple); }
+.goal-hill p b { display: block; letter-spacing: .06em; }
+.goal-hill .pair { display: flex; align-items: center; gap: 6px; }
+.goal-hill .pair span { font: 700 16px var(--mono); color: var(--purple); }
+.hill-thumb { display: block; border: 1px solid var(--purple); }
+.ht-bg { fill: var(--paper); }
+.ht-line { fill: none; stroke: rgba(74, 8, 115, .32); stroke-width: 1; }
+.ht-cushion { fill: rgba(245, 132, 31, .18); stroke: var(--orange-lg); stroke-width: 1.8; stroke-dasharray: 4 3; }
+.ht-paw { fill: var(--purple); }
+
+.goal-squash { max-width: 480px; }
+/* global.css caps a head label at 330px; the goal card needs room for its picture and three lines */
+.toy-head .label.goal-hill { max-width: 470px; }
+.toy-head .label.goal-squash { max-width: 500px; }
+@media (max-width: 960px) { .toy-head .label.goal-hill, .toy-head .label.goal-squash { max-width: none; } }
+.goal-squash .pair { gap: 8px; }
+
+/* ---------- Toy 2.6: the ruler and the hill tracker ---------- */
+.ruler-switches { display: grid; gap: 10px; margin-top: 6px; }
+.hill-note b { font: 700 12.5px var(--mono); color: var(--purple); }
+.hill-note[data-here="true"] { border-color: var(--purple); background: #fff; }
+.hill-rows .verdict b { font: 700 18px var(--mono); color: var(--purple); }
+
+/* ---------- below the bench ---------- */
+.kv { font: 400 14px var(--mono); color: var(--ink-soft); }
+.hill-rows .trow { grid-template-columns: 120px minmax(0, 1fr) auto 44px; }
+.hill-rows .hill-thumb { width: 110px; height: 110px; }
+
+/* ---------- phones and tablets: the map pinned, readouts beside it ---------- */
+@media (max-width: 960px) {
+  .ls-stage { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 8px 8px 6px; align-items: start; }
+  .ls-stage .ls { width: auto; margin: 0; gap: 2px; }
+  .ls-stage .ls__plot { width: min(32vh, 262px); }
+  .ls-stage .ls__frame { grid-template-columns: 30px auto; }
+  .ls__tick--y1, .ls__tick--y0 { width: 27px; font-size: 10px; }
+  .ls__tick { font-size: 10px; }
+  .ls__y, .ls__x { font-size: 10.5px; max-width: calc(min(32vh, 262px) + 30px); }
+  .ls-foot { flex-direction: column; align-items: flex-start; border-top: 0; padding-top: 0; margin-top: 0; gap: 6px; min-width: 0; }
+  .walk-status { margin-left: 0; text-align: left; font-size: 18px; }
+  .read b { font-size: 15px; }
+  .notes { border-top: 0; padding-top: 0; gap: 4px; }
+  .notes > .k { display: none; }
+  .note { font-size: 11px; padding: 2px 5px 2px 4px; }
+  .notes .count { margin-left: 0; font-size: 13px; }
+  .ls-legend, .read.wide-only, .notes-rule { display: none; }
+  .practice { display: none !important; }   /* phones: the tour card says it; the pinned column stays short */
+  .read .kl { display: none; }
+  .read .ks { display: inline; }
+  .goal-hill { max-width: none; }
+}
+@media (max-width: 560px) {
+  .ls-stage .ls__plot { width: min(29vh, 205px); }
+  .ls__y, .ls__x { max-width: calc(min(29vh, 205px) + 30px); }
+  .note .nl { display: none; }   /* phones: a one-word chip; the full words live in Try this below */
+  .note .ns { display: inline; }
+  .walk-status { font-size: 16.5px; }
+  .read .k { font-size: 11px; }
+  .hill-rows .trow { grid-template-columns: 64px minmax(0, 1fr) 34px; }
+  .hill-rows .hill-thumb { width: 64px; height: 64px; }
+  .goal-hill { grid-template-columns: minmax(0, 1fr); }
+  .goal-hill p { min-width: 0; }
+  .hill-note { font-size: 10px; gap: 3px; padding: 2px 4px 2px 3px; }
+  .hill-note b { font-size: 10.5px; }
+}
+
+html.instructor .ls-stage .ls { max-width: 680px; }
+html.instructor .read b { font-size: 22px; }
+html.instructor .walk-status { font-size: 30px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ls__walker { transition: none !important; }
+}
