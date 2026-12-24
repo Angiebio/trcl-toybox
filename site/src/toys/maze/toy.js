@@ -1,0 +1,231 @@
+// toy.js · the bench for "Siggy's Maze": a Q-learner in a small room, one move at a time or thousands.
+// v0.1 · 24DEC2026 · Flame Johnson (rl builder)
+//
+// Practical: one state object, one render(). Each move is grid.js's stepOnce() (choose, slide,
+// land, learn), the code the page shows, with Siggy's own seeded luck, so a run on the bench is
+// exactly train() in the tests. A trip ends at the treat, the bowl or the vacuum, or after CAP
+// moves (a nap). After every trip the bench logs where it ended and how many squares changed their
+// favorite move (the "flicker", for the slippery-floor lesson). Dials change how she learns from
+// the next move on; New Siggy and Replay start a Siggy who knows nothing (a new kitten, or the
+// same one again). Challenge ticks count only for a Siggy born in the last step or free play.
+//
+// Philosophical: everything on the board is either the room (ink) or her guess (pencil). The route
+// line is the honest bridge between them: what those guesses would make her do, right now.
+
+import { parse, stepOnce, table, PAYS } from "../../widgets/rl/grid.js";
+import { route, CAP, favorites as favs, changed } from "../../widgets/rl/trips.js";
+import { solve } from "../../widgets/rl/solve.js";
+import { stream } from "../../widgets/rl/rng.js";
+import { createMaze } from "../../widgets/rl/maze.js";
+import { createClock, wireBar } from "../../widgets/rl/clock.js";
+import { MAP, NAMES, ROUTE_SHORT, SLIP } from "./world.js";
+import { STEPS, SHOW_ALL } from "./steps.js";
+import { createTour } from "../../lib/tour.js";
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const need = (sel) => {
+  const e = $(sel);
+  if (!e) throw new Error(`toy.js: the page is missing ${sel}`);
+  return e;
+};
+const world = parse(MAP);
+const STEADY = { trips: 20, below: 0.5 }; // challenge 3: average arrow changes per trip, last 20 trips
+const CASES = [
+  { key: "fast", name: "The bowl in 6 moves" },
+  { key: "short", name: "A short-sighted Siggy" },
+  { key: "steady", name: "Steady on a mopped floor" },
+];
+
+const state = {
+  alpha: 0.5, gamma: 0.9, eps: 0.2, slip: 0, seed: 3,
+  Q: table(world), rand: stream(3, 7), at: world.start, moves: 0, paid: 0, trail: [world.start],
+  log: [], favs: null, born: false, // born: this Siggy started in the challenge step or free play
+  last: null, found: new Set(), event: null, moved: { gamma: false },
+};
+
+const favorites = (Q) => favs(world, Q);
+
+function newSiggy(seed = state.seed) {
+  clock.pause();
+  state.seed = seed;
+  state.Q = table(world);
+  state.rand = stream(seed, 7);
+  state.at = world.start; state.moves = 0; state.paid = 0; state.trail = [world.start];
+  state.log = []; state.favs = favorites(state.Q); state.last = null;
+  state.born = hunting();
+}
+
+// one move; returns true while the clock may keep going
+function move() {
+  const o = { alpha: state.alpha, gamma: state.gamma, eps: state.eps, slip: state.slip };
+  const e = stepOnce(world, state.Q, state.at, o, state.rand);
+  state.at = e.s2; state.moves += 1; state.paid += e.r; state.trail.push(e.s2);
+  if (e.done || state.moves >= CAP) {
+    const end = e.done ? world.cells[e.s2] : "nap";
+    const now = favorites(state.Q);
+    const flick = changed(now, state.favs);
+    state.favs = now;
+    state.log.push({ end, moves: state.moves, paid: state.paid, flick, slip: state.slip });
+    state.last = state.log[state.log.length - 1];
+    state.at = world.start; state.moves = 0; state.paid = 0; state.trail = [world.start];
+  }
+  return true;
+}
+const clock = createClock({
+  rate: 5, fastRate: 1800,
+  tick: (k) => { for (let i = 0; i < k; i++) move(); checkCases(); tour.draw(); return true; },
+  onChange: () => tour.draw(),
+});
+const syncBar = wireBar(need("[data-group='play']"), clock);
+const maze = createMaze(need("#maze"), world, {
+  icons: { t: "/art/thing-treat.webp", B: "/art/thing-bowl.webp", V: "/art/thing-vacuum.webp", siggy: "/art/siggy-face-happy.webp" },
+  labels: { t: `+${PAYS.t}`, B: `+${PAYS.B}`, V: `${PAYS.V}`.replace("-", "\u2212") },
+});
+
+// ---------- the challenge ----------
+const hunting = () => tour.mode === "free" || tour.step.id === "challenge";
+const steadiness = () => {
+  const lastN = state.log.slice(-STEADY.trips);
+  if (lastN.length < STEADY.trips || lastN.some((t) => t.slip !== SLIP)) return null;
+  return lastN.reduce((a, t) => a + t.flick, 0) / STEADY.trips;
+};
+const optimumEnd = () => route(world, solve(world, { gamma: state.gamma, slip: state.slip }).Q).end;
+function found(key) {
+  if (state.found.has(key)) return;
+  state.found.add(key);
+  state.event = key;
+  need("#announce").textContent = `Taught: ${CASES.find((c) => c.key === key).name}. ${state.found.size} of ${CASES.length}.`;
+  tour.save({ found: [...state.found], ...(state.found.size === CASES.length ? { solved: true } : {}) });
+}
+function checkCases() {
+  if (!hunting() || !state.born || !state.log.length) return;
+  const r = route(world, state.Q);
+  if (state.slip === 0 && r.end === "B" && r.path.length - 1 === ROUTE_SHORT) found("fast");
+  if (state.moved.gamma && r.end === "t" && optimumEnd() === "t") found("short");
+  const st = steadiness();
+  if (state.slip === SLIP && r.end === "B" && st !== null && st < STEADY.below) found("steady");
+}
+
+// ---------- render ----------
+const fmt = (v, d = 2) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(d);
+function render() {
+  const show = tour.mode === "free" ? SHOW_ALL : tour.step.show;
+  $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
+  const r = route(world, state.Q);
+  maze.draw({ Q: state.Q, at: state.at, trail: state.trail, route: show.includes("route") ? r : null });
+
+  // dials
+  for (const k of ["alpha", "gamma", "eps"]) {
+    need(`#${k}`).value = String(state[k]);
+    need(`#${k}-out`).textContent = k === "eps" ? `${Math.round(state.eps * 100)}%` : state[k].toFixed(2);
+  }
+  need("#eps").setAttribute("aria-valuetext", `${Math.round(state.eps * 100)}% of moves at random`);
+  need("#mopped").checked = state.slip === SLIP;
+  syncBar();
+
+  // words on the stage
+  const trips = state.log.length;
+  const count = (end) => state.log.filter((t) => t.end === end).length;
+  const L = state.last;
+  need("#status").innerHTML = state.moves > 0
+    ? `Trip ${trips + 1}, move ${state.moves}.<small>Pay so far this trip: ${fmt(state.paid, 0)}</small>`
+    : L ? `Trip ${trips} ended at ${NAMES[L.end]}${L.end === "nap" ? "" : ` (${PAYS[L.end] > 0 ? "+" : "\u2212"}${Math.abs(PAYS[L.end])})`} after ${L.moves} moves.<small>Back to the door for trip ${trips + 1}.</small>`
+    : `A brand-new Siggy at the door.<small>She knows nothing yet. Press Step or Play.</small>`;
+  need("#t-trips").textContent = String(trips);
+  need("#t-bowl").textContent = String(count("B"));
+  need("#t-treat").textContent = String(count("t"));
+  need("#t-vac").textContent = String(count("V"));
+  need("#siggy-no").textContent = String(state.seed);
+  const words = r.end === "B" ? `${r.path.length - 1} moves to the bowl`
+    : r.end === "t" ? `${r.path.length - 1} moves to the treat by the door`
+    : r.end === "V" ? "straight into the vacuum"
+    : r.end === "loop" ? "round in circles (some squares have no favorite yet, or point at each other)"
+    : "no ending within 40 moves";
+  need("#route-out").textContent = `Her route now, if she stopped exploring: ${words}.`;
+  need("#maze").setAttribute("aria-label", `The maze. Siggy is ${state.at === world.start ? "at the door" : "on her way"}. ${need("#route-out").textContent} Trips so far: ${trips}; bowl ${count("B")}, treat by the door ${count("t")}, vacuum ${count("V")}.`);
+
+  // the trip log
+  const strip = state.log.slice(-50);
+  need("#log").innerHTML = strip.map((t) => `<i data-end="${t.end}"></i>`).join("");
+  const tally = (end) => strip.filter((t) => t.end === end).length;
+  need("#log-out").textContent = strip.length
+    ? `Last ${strip.length} trips: bowl ${tally("B")}, door treat ${tally("t")}, vacuum ${tally("V")}, naps ${tally("nap")}.`
+    : "No trips yet.";
+  const st = steadiness();
+  const lastFlick = L ? L.flick : 0;
+  need("#flick-out").textContent = `Arrows that changed in the last trip: ${lastFlick}${st !== null ? ` · average over the last ${STEADY.trips} trips: ${st.toFixed(2)}` : state.slip === SLIP ? ` · the ${STEADY.trips}-trip average starts after ${STEADY.trips} trips on the mopped floor` : ""}`;
+
+  // tracker and rows
+  for (const c of CASES) {
+    const got = state.found.has(c.key);
+    const badge = need(`[data-case-key="${c.key}"]`);
+    badge.dataset.found = String(got);
+    badge.setAttribute("aria-label", `${c.name}: ${got ? "taught" : "not yet"}`);
+    const row = $(`[data-case-row="${c.key}"]`);
+    if (row) {
+      row.dataset.right = got ? "true" : "";
+      $("[data-check]", row).textContent = got ? "\u2713" : "\u00b7";
+      $("[data-check]", row).setAttribute("aria-label", got ? "taught" : "not yet");
+    }
+  }
+  const all = state.found.size === CASES.length;
+  need("#case-count").textContent = `${state.found.size} of ${CASES.length}`;
+  need("#case-status").textContent = all
+    ? "All three. Exploring found the bowl, patience chose it, and a gentle learning rate kept her steady."
+    : `${state.found.size} of ${CASES.length} taught so far.`;
+  need("[data-bench]").dataset.solved = String(all);
+}
+
+function card({ mode, step }) {
+  if (state.event) {
+    const said = {
+      fast: "Taught! Six moves, straight to the bowl. Exploring found it; patience made it worth the walk.",
+      short: `Taught! At patience ${state.gamma.toFixed(2)} the treat by the door really is my best bet: even the exact answer key agrees. Impatient, not stuck.`,
+      steady: `Taught! On the mopped floor my arrows hardly change now (${steadiness().toFixed(2)} squares a trip), and my route still reaches the bowl.`,
+    }[state.event];
+    return { face: "amazed", say: `${said} ${state.found.size === CASES.length ? "That's all three!" : `${state.found.size} of ${CASES.length}.`}` };
+  }
+  if (mode === "free") {
+    return { face: state.found.size === CASES.length ? "blep" : "happy", say: state.found.size === CASES.length
+      ? "Everything taught. Try “More to try” below, or invent a Siggy of your own: very patient, very curious, very forgetful."
+      : "Everything's on the bench. Three things to teach a brand-new Siggy: the bowl in 6 moves; a short-sighted route to the door treat; steady arrows on the mopped floor." };
+  }
+  const r = route(world, state.Q), trips = state.log.length;
+  if (step.id === "trap" && trips >= 100) return { note: r.end === "t" ? `After ${trips} trips my route still goes to the treat by the door, and I've reached the bowl on ${state.log.filter((t) => t.end === "B").length} trips. I keep going back to the first good thing I found.` : `My route now: ${need("#route-out").textContent.split(": ")[1]}` };
+  if (step.id === "wander" && r.end === "B") return { face: "amazed", note: `There it is: ${r.path.length - 1} moves to the bowl, learned while wandering at random. Now turn exploring down to 0 and press Play.` };
+  if (step.id === "patience" && state.moved.gamma) return { note: `At patience ${state.gamma.toFixed(2)}, the exact answer key says my best route goes to ${optimumEnd() === "B" ? "the bowl" : "the treat by the door"}. My own route now: ${need("#route-out").textContent.split(": ")[1]}` };
+  if (step.id === "rate" && state.log.length >= 5) {
+    const st = steadiness();
+    return { note: st !== null ? `Over my last 20 trips, ${st.toFixed(2)} squares changed their arrow per trip, at learning rate ${state.alpha.toFixed(2)}.` : "Keep going: I'll report the 20-trip average once I've made 20 trips on the mopped floor." };
+  }
+  return {};
+}
+
+function apply(step) {
+  const set = step.set;
+  clock.pause();
+  state.alpha = set.alpha; state.gamma = set.gamma; state.eps = set.eps; state.slip = set.slip;
+  state.moved = { gamma: false };
+  state.event = null;
+  if (!set.keep) newSiggy(set.seed);
+}
+
+// ---------- wiring ----------
+for (const k of ["alpha", "gamma", "eps"]) {
+  need(`#${k}`).addEventListener("input", (e) => {
+    state[k] = Number(e.target.value);
+    if (k === "gamma") state.moved.gamma = true;
+    state.event = null;
+    checkCases(); tour.draw();
+  });
+}
+need("#mopped").addEventListener("change", (e) => { state.slip = e.target.checked ? SLIP : 0; state.event = null; tour.draw(); });
+need("#new-siggy").addEventListener("click", () => { state.event = null; newSiggy((state.seed % 9999) + 1); tour.draw(); });
+need("#replay").addEventListener("click", () => { state.event = null; newSiggy(state.seed); tour.draw(); });
+
+const tour = createTour({ steps: STEPS, storageKey: "trcl-toys:maze", apply, render, card });
+for (const k of tour.load().found || []) if (CASES.some((c) => c.key === k)) state.found.add(k);
+state.favs = favorites(state.Q);
+tour.start();
+
