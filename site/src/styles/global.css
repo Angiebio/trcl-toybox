@@ -433,4 +433,4 @@ html.instructor .goal-card, html.instructor .together { display: none; }
 .stage-say { margin: 8px 0 0; padding: 7px 10px; background: #fff; border: 1.5px solid var(--purple);
   font: 650 15px/1.4 var(--sans); color: var(--purple); }
 .stage-say__k { font-weight: 900; color: var(--orange-lg); }
-@media (max-width: 960px) { .stage-say { font-size: 14.5px; padding: 6px 9px; margin-top: 6px; } }
+@media (max-width: 960px) { .stage-say { font-size: 13.5px; line-height: 1.35; padding: 5px 8px; margin-top: 4px; } }
