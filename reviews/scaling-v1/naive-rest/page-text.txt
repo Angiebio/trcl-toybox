@@ -1,0 +1,286 @@
+All toys › Chapter 2: How a network finds who to blame
+
+Toy 2.6 · Aggarwal §2.7.2
+
+Squash the Valley
+
+Your goal: get Siggy from the paw print to her cushion in 3 steps or fewer. On the hill as it comes, that's impossible, so first change how you measure age.
+
+Same kittens, same best line, but the hill's shape depends on the ruler you measure age with. On the way you'll meet feature scaling, the reason data scientists standardize their inputs before training.
+
+Start
+Playing together? One of you predicts what Siggy will do; the other moves the slider.
+
+→
+
+THE GOAL
+Cushion in 3 steps or fewer.
+Left: impossible. Right: squashed.
+
+↑ gain per spread (g)
+
+550
+−110
+280
+940
+
+base: weight at 8 weeks (g) →
+
+Step
+0
+Typical miss
+370 g
+Stretch
+1.0 to 1
+Speed limit
+1.000
+Ready
+Fewest steps
+birth
+—
+spread
+—
+8 wk
+—
+both
+—
+Fig. 1. The hill for the ruler you've picked. her cushion (typical miss 60 g or less, the same lines on every hill) · her path · green arrow: her next step. Stretch: how much more sharply the hill curves one way than the other.
+
+Step 6 of 7 · Siggy says
+
+Straight downhill
+
+On a round bowl, downhill points at the bottom from everywhere. No zigzags, no crawling along a crack. And one step size suits every direction at once, because every direction curves the same.
+
+Tap anywhere on the map and walk me down from there. Then try a bigger step size.
+
+Back
+Skip to free play
+Next
+WALK · one step at a time, or let her go
+Step
+Walk
+Back to the paw print
+THE RULER · how age is measured (feature preprocessing)
+Count age from 8 weeks
+(centering)
+Count it in spreads, not weeks
+(scaling)
+
+This hill: From 8 weeks, in spreads. A spread is 2.58 weeks here, how far ages typically sit from the average.
+
+Nudge gain by 1 and a guess moves up to 1.55 g. Nudge base by 1 and every guess moves 1 g.
+
+Gain is counted in grams per spread.
+
+STEP SIZE · how far each step goes (the learning rate, η)
+Step size
+0.2
+
+tiny steps
+giant leaps
+
+4
+6
+8
+10
+12
+age (weeks) →
+400
+800
+1200
+grams
+Siggy
+Pip
+Moss
+Juniper
+Fig. 2. The growth chart, always in weeks from birth. The orange line is the guess where Siggy stands: 450 g at birth, gaining 0 g a week. Change the ruler and watch: the line doesn't move.
+
+Start the tour again
+
+Try this
+
+Paw print to cushion in 3 steps.
+
+Pick a ruler with the two switches beside Siggy, pick a step size, and walk from the paw print. Your fewest steps on each hill are kept here and under the map.
+
+From birth, in weeks
+
+Age from birth, in weeks: the hill as it comes. Stretch 768 to 1.
+
+your fewest —
+goal: 3 or fewer
+
+From birth, in spreads
+
+Age in spreads, still counted from birth: scaling alone. Stretch 133 to 1.
+
+your fewest —
+goal: 3 or fewer
+
+From 8 weeks, in weeks
+
+Age from 8 weeks, in weeks: centering alone (Toy 2.3's hill). Stretch 6.7 to 1.
+
+your fewest —
+goal: 3 or fewer
+
+From 8 weeks, in spreads
+
+Age from 8 weeks, in spreads: centered and scaled, standardized. Stretch 1.0 to 1.
+
+your fewest —
+goal: 3 or fewer
+
+Fewest steps so far on each hill, from the paw print.
+
+More to try
+Center without scaling. That's the hill Toy 2.3 walked on. How few steps can you manage?
+On the round bowl, set the step size to 0.5 and tap anywhere on the map. Does it still take one step?
+Find the speed limit on each hill: the biggest step size that doesn't fly off. Compare it with the stretch.
+Flip the switches while watching the growth chart. What changes, and what never does?
+Playing together? One of you flips a switch; the other predicts the new shape of the hill before looking.
+
+What just happened
+
+You standardized a feature.
+
+The kittens' weights never changed, and neither did the best line through them. What changed was the ruler for age. Counted from birth in weeks, one knob was far touchier than the other and the two knobs tangled, so the hill was a long, thin, tilted valley, and a single step size had to be tiny to cross it safely. Counted from the middle of the data, in spreads, both knobs became equally touchy and stopped tangling, and the hill became a round bowl.
+
+That's feature preprocessing. Before training, people usually shift each input to average zero and divide by its spread. It doesn't change what the best answer is; it changes how easy the walk to it is.
+
+ON THE BENCH	SYMBOL	IN THE TEXTBOOKS
+count age from 8 weeks	x − x̄	mean-centering
+count it in spreads	x / σ	scaling (feature normalization)
+both switches on	(x − x̄) / σ	standardization (a z-score)
+a spread	σ	the standard deviation
+stretch	κ = λmax / λmin	the condition number
+the speed limit	2 / λmax	the largest stable learning rate
+
+The science below · optional
+
+For the curious: the math and the sources.
+
+You don't need any of this to play. Open a section for the reasons behind the shapes, and the numbers for all four hills.
+
+Why the valley was thin, and why it tilted
+
+Thin: a step in gain moves the guess for a 12-week-old twelve times as far as the same step in base, so the hill curves far more sharply in the gain direction. Tilted: counted from birth, every age is positive, so base and gain push every guess the same way and can trade off against each other. Raise one and lower the other, and the guesses in the middle of the data barely change.
+
+LeCun and colleagues describe exactly this case. When all the inputs are positive, the weights “can only all decrease or all increase together,” and “if a weight vector must change direction it can only do so by zigzagging which is inefficient and thus very slow.” And: “a nonzero mean in the input variables creates a very large eigenvalue.” Their advice is to shift each input to average zero and scale them to similar spreads.
+
+The four hills in numbers
+
+A hill's stretch is its condition number: how many times more sharply it curves in its steepest direction than in its gentlest. The speed limit for a fixed step size is 2 ÷ the steepest curvature, and below it, the gentle direction shrinks by at best (κ − 1) ÷ (κ + 1) per step.
+
+HILL	STRETCH Κ	GAIN TOUCHINESS	FEWEST STEPS
+From birth, in weeks	768	up to 12 g per week	423
+From birth, in spreads	133	up to 4.65 g per spread	90
+From 8 weeks, in weeks	6.7	up to 4 g per week	8
+From 8 weeks, in spreads	1.0	up to 1.55 g per spread	1
+
+Measured from birth in days instead of weeks, the stretch would be about 36,723. Counted from 8 weeks and in spreads, the stretch is exactly 1 whichever unit you started from: standardized numbers don't care about units.
+
+The same best line on every hill
+
+Changing the ruler rewrites the knobs, not the answer: the best line is 101 g at birth plus 81.3 g a week on all four hills, and the cushion is the same set of lines too. Statisticians call plain least squares “scale equivariant”: rescale an input and the fitted predictions “remain the same” (James and colleagues). That stops being true once a fit adds a penalty for big weights, as ridge regression does, so scaling matters even more there.
+
+With more inputs
+
+Here there's one input plus the base, so centering and scaling make the bowl perfectly round. With several inputs that move together (say, a kitten's age and her length), scaling evens out the curves but leaves a tilt. LeCun and colleagues: it “will not make the error surface spherical, but it will possibly reduce its eccentricity.” Removing the correlations too is called whitening. Synthetic: we made up these weigh-ins for the toy, inside the ranges vets give for healthy kittens (about 90 to 110 g at birth, gaining 50 to 100 g a week in the first months).
+
+Read more
+Charu C. Aggarwal, Neural Networks and Deep Learning: A Textbook, 2nd ed. (Springer, 2023), doi:10.1007/978-3-031-29642-0. §2.7.2 is Feature Preprocessing; §4.3.1 is about very different slopes in different directions, and §4.5.1 returns to preprocessing for deep networks. (The 1st edition numbers these differently.)
+Yann LeCun, Léon Bottou, Genevieve B. Orr and Klaus-Robert Müller, “Efficient BackProp,” in Neural Networks: Tricks of the Trade, LNCS 1524 (Springer, 1998), 9–50, doi:10.1007/3-540-49430-8_2. §4.3 (normalizing the inputs) and §5.3.
+Ian Goodfellow, Yoshua Bengio and Aaron Courville, Deep Learning (MIT Press, 2016), §4.3.1 on the condition number, free online.
+Gabriel Goh, “Why Momentum Really Works,” Distill (2017), doi:10.23915/distill.00006.
+Gareth James, Daniela Witten, Trevor Hastie and Robert Tibshirani, An Introduction to Statistical Learning (Springer, 2013), §6.2.1, doi:10.1007/978-1-4614-7138-7.
+
+Peek at the code
+
+The ruler, in 38 lines.
+
+This is the exact code the toy runs to measure age with each ruler, and to rewrite a line for a new ruler without changing a single guess. The hill itself is hill.js, the same file Toy 2.3 shows. You don't need either to play.
+
+Show the code
+// measure.js: how "Squash the Valley" measures age.
+// This is the real code the toy runs, shown as it is. No libraries.
+// The kittens never change. Only the ruler we measure age with does.
+
+const mean = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
+
+// The spread: how far ages typically sit from the average age.
+// (In the textbooks: the standard deviation.)
+const spread = (xs) => {
+  const m = mean(xs);
+  return Math.sqrt(mean(xs.map((x) => (x - m) ** 2)));
+};
+
+// center: count age from the average age, not from birth.
+// scale: count it in spreads, not in weeks.
+// Both together: standardizing (each age becomes a z-score).
+export function ruler(ages, { center = false, scale = false } = {}) {
+  const from = center ? mean(ages) : 0;
+  const unit = scale ? spread(ages) : 1;
+  return {
+    from,
+    unit,
+    measure: (age) => (age - from) / unit,
+  };
+}
+
+// The same line, written for a different ruler. With age measured
+// as (age - from) / unit, the line base + gain × age becomes
+//   (base + gain × from) + (gain × unit) × measured age
+// so every guess about every kitten stays exactly the same.
+export function rewrite([base, gain], r) {
+  return [base + gain * r.from, gain * r.unit];
+}
+
+// And back again, to birth and weeks.
+export function unwrite([base, gain], r) {
+  return [base - (gain / r.unit) * r.from, gain / r.unit];
+}
+
+Fig. 3. measure.js, imported into this page from the same file the bench uses.
+
+Using an AI helper?
+
+Give it this toy's guide.
+
+Lots of people learn with an AI assistant beside them. This guide tells it what you're trying to do, the exact code and the science, and asks it to help you find the answer rather than hand it over.
+
+Paste this link into your assistant
+https://toybox.therealcat.ai/scaling/agents.md
+
+Copy the link
+Read the guide
+·
+Source on GitHub
+
+That's the newest toy
+Back to all toys
+
+Chapter 2 · The Backpropagation Algorithm
+
+2.1
+Pass the Blame
+coming
+2.2
+Backprop by Hand
+coming
+2.3
+Downhill in the Fog
+coming
+2.4
+A Few at a Time
+coming
+2.5
+Check Your Homework
+coming
+2.6
+Squash the Valley
+you're here
+2.7
+Don't Start as Twins
+coming
