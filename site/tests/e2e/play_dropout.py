@@ -1,5 +1,7 @@
 # tests/e2e/play_dropout.py · play Toy 5.5 end to end in Chromium, the way a learner would.
-# v0.1 · 23DEC2026 · Flame Johnson
+# v0.2 · 24DEC2026 · Flame Johnson
+#   v0.2 (reviews/dropout-gemini/): reads the probe line (both guesses), the verdict's typical misses
+#   and the list of single-whisker tries.
 # Run: pnpm build, serve dist/ (python -m http.server 4414 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_dropout.py 4414
 # The lines to read: the eight tour titles; the memorizer's tiny practice ouch and bigger new-slide
@@ -44,6 +46,7 @@ with sync_playwright() as p:
     print("step 3 mid-practice: whiskers off right now:", offs, "|", txt(pg, "#rounds"))
     pg.wait_for_function("!document.querySelector('#practice').disabled", timeout=30000); pg.wait_for_timeout(60)
     print("step 3 after:", rows(pg), "|", txt(pg, "#verdict"), "| off after:", pg.eval_on_selector_all("#net .node.hidden.off", "els => els.length"))
+    print("step 3 probe:", txt(pg, "#probe-words"))
     pg.click("#tour-next"); pg.wait_for_timeout(300); pg.click("#tour-next"); pg.wait_for_timeout(300)
     pg.click('#net [data-key="n1:3"]'); pg.wait_for_timeout(100)
     print("step 5 whisker 4 off:", txt(pg, "#whisker-note"))
@@ -73,6 +76,7 @@ with sync_playwright() as p:
         pg.click(f'#net [data-key="n1:{j}"]'); pg.wait_for_timeout(40)
         if txt(pg, "#tracker-count") == "3 of 3": break
     print("fragile whisker:", worst_j + 1, "| tracker", txt(pg, "#tracker-count"))
+    print("tried list:", txt(pg, "#tried-words"))
     print("status:", txt(pg, "#challenge-status"), "| face:", pg.get_attribute("#tour-face", "src"))
     print("stored:", pg.evaluate("localStorage.getItem('trcl-toys:dropout')"))
 
