@@ -11,8 +11,11 @@
 //   state  series  [{ key, label, signal: number[depth + 1], cls }]  one or two lines (plain, with skips)
 //          picked  a bead index or null
 // Sizes are plotted by their magnitude; a negative signal is drawn where its size is, and the toy's words
-// give its sign. Exactly zero sits on the floor as a cross ("exactly 0" in the words); bigger than the top
-// sits on the ceiling with an arrow ("off the chart").
+// give its sign. Exactly zero sits on the floor as a cross ("exactly 0" in the words); a size too small for
+// the chart (but not zero) sits on the floor as a down-triangle; bigger than the top sits on the ceiling as an
+// up-triangle ("off the chart"). The picked bead's value is written beside its dot.
+// createBendSketch(svg) draws one layer's bend (S or ReLU) with a dot at its total and the slope there, for
+// "where does this total sit on the S?" (v0.2, after the outside reviews of Toy 4.2).
 //
 // Philosophical: a fading signal is a story about multiplication, and multiplication is easiest to see on a
 // scale where equal steps mean equal factors. A layer that keeps a quarter drops the line by the same height
@@ -100,6 +103,9 @@ export function createLadder(svg, opts = {}) {
         } else if (Math.abs(v) > top) {
           const y = S.y0;
           el("path", { d: `M${x - 4} ${y + 4} L${x} ${y - 3} L${x + 4} ${y + 4} z`, class: "ld-over" }, g);
+        } else if (Math.abs(v) < floor) {
+          const y = S.y1;
+          el("path", { d: `M${x - 4} ${y - 4} L${x} ${y + 3} L${x + 4} ${y - 4} z`, class: "ld-under" }, g);
         } else {
           el("circle", { cx: x, cy: yOf(v), r: Math.max(2, Math.min(4, r * 0.55)), class: "ld-dot" }, g);
         }
@@ -111,6 +117,13 @@ export function createLadder(svg, opts = {}) {
       const climbs = s.signal.length > 1 && Math.abs(s.signal[1]) > Math.abs(v0);
       const t = el("text", { x: xOf(0) + 8, y: y0 + (climbs ? 17 : -9), class: "ld-note" }, gNotes);
       t.textContent = Math.abs(v0) > top ? "off the chart" : sizeWords(v0);
+      // the picked bead's own value, beside its dot (the first series only, to keep it readable)
+      if (si === 0 && picked !== null && picked > 0 && picked <= n) {
+        const vp = s.signal[picked], yp = vp === 0 ? S.y1 : yOf(vp);
+        const right = picked < n * 0.6;
+        const tp = el("text", { x: xOf(picked) + (right ? 7 : -7), y: yp - 8, "text-anchor": right ? "start" : "end", class: "ld-pv" }, gNotes);
+        tp.textContent = sizeWords(vp);
+      }
     });
 
     // the beads: the clue, then each layer; the first series' signal sets how brightly each one glows
@@ -122,7 +135,7 @@ export function createLadder(svg, opts = {}) {
       el("circle", { cx: x, cy: S.beadY, r, class: "bead" }, g);
       // glow: full at 1 or more, gone below a trillionth, by equal steps of the scale between
       const glow = v === 0 ? 0 : Math.max(0, Math.min(1, (Math.log10(v) + 12) / 12));
-      if (glow > 0 && i > 0) el("circle", { cx: x, cy: S.beadY, r: Math.max(1.2, r - 2), class: "glow", style: `opacity:${glow.toFixed(2)}` }, g);
+      if (glow > 0) el("circle", { cx: x, cy: S.beadY, r: Math.max(1.2, r - 2), class: "glow", style: `opacity:${glow.toFixed(2)}` }, g);
       g.addEventListener("click", () => onPick(i));
       const label = i === 0 ? "clue" : i === n ? "top" : i % 5 === 0 && n > 6 ? String(i) : n <= 6 ? String(i) : "";
       if (label) {
@@ -143,4 +156,37 @@ export function createLadder(svg, opts = {}) {
     }).observe(svg.parentElement);
   }
   return { draw, get shape() { return shape; } };
+}
+
+// One layer's bend, up close: the curve from a total of −8 to 8, the layer's total marked, and a short
+// tangent showing the slope there (steep in the S's middle, nearly flat at its ends; ReLU's 0 or 1).
+export function createBendSketch(svg) {
+  const W = 220, H = 110, x0 = 10, x1 = 210, y0 = 12, y1 = 92, lo = -8, hi = 8;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.classList.add("bs");
+  const xOf = (z) => x0 + ((Math.max(lo, Math.min(hi, z)) - lo) / (hi - lo)) * (x1 - x0);
+  return {
+    draw({ bend, total }) {
+      svg.replaceChildren();
+      const f = bend === "S" ? (z) => 1 / (1 + Math.exp(-z)) : (z) => Math.max(0, z);
+      const d = bend === "S" ? (z) => f(z) * (1 - f(z)) : (z) => (z > 0 ? 1 : 0);
+      const ymax = bend === "S" ? 1 : hi;
+      const yOf = (a) => y1 - (Math.max(0, Math.min(ymax, a)) / ymax) * (y1 - y0);
+      el("line", { x1: x0, x2: x1, y1, y2: y1, class: "bs-axis" }, svg);
+      el("line", { x1: xOf(0), x2: xOf(0), y1: y0 - 4, y2: y1 + 4, class: "bs-axis" }, svg);
+      let path = "";
+      for (let i = 0; i <= 80; i++) { const z = lo + (i / 80) * (hi - lo); path += `${i ? "L" : "M"}${xOf(z).toFixed(1)} ${yOf(f(z)).toFixed(1)} `; }
+      el("path", { d: path.trim(), class: "bs-curve" }, svg);
+      const z = total, x = xOf(z), y = yOf(f(z));
+      // the tangent: slope in the chart's own units, drawn 26 px each way along the curve's direction
+      const sx = (x1 - x0) / (hi - lo), sy = (y1 - y0) / ymax, m = d(z) * sy / sx, len = 26 / Math.hypot(1, m);
+      el("line", { x1: x - len, x2: x + len, y1: y + m * len, y2: y - m * len, class: "bs-tan" }, svg);
+      el("circle", { cx: x, cy: y, r: 4.5, class: "bs-dot" }, svg);
+      const t = el("text", { x: x0, y: H - 4, class: "bs-lab" }, svg); t.textContent = "total \u22128";
+      const u = el("text", { x: x1, y: H - 4, "text-anchor": "end", class: "bs-lab" }, svg); u.textContent = "+8";
+      const v = el("text", { x: xOf(0), y: H - 4, "text-anchor": "middle", class: "bs-lab" }, svg); v.textContent = "0";
+      if (Math.abs(z) > hi) { const w = el("text", { x: z > 0 ? x1 : x0, y: y0 + 4, "text-anchor": z > 0 ? "end" : "start", class: "bs-lab" }, svg); w.textContent = "off this sketch \u2192"; if (z < 0) w.textContent = "\u2190 off this sketch"; }
+      svg.setAttribute("aria-label", `${bend === "S" ? "The S curve" : "ReLU"}, with this layer's total marked at ${z.toFixed(2)}, where the slope is ${d(z).toPrecision(3)}.`);
+    },
+  };
 }

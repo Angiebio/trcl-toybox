@@ -34,7 +34,7 @@ const steady = (v) => Math.abs(v) >= 0.5 && Math.abs(v) <= 2;
 export const MISSIONS = [
   { key: "steadyS", title: "Steady, with an S",
     task: "With the S curve and 20 or more layers, keep the signal at the clue between 1/2 and 2.",
-    hint: "The S's slope is at most 0.25, so the pull has to make up a factor of 4. And every total has to sit right at the S's middle, where the mood cancels the pull's push.",
+    hint: "One way: make every layer pass down exactly 1. The S's slope is at most 0.25 (where its total is 0), so what pull would make pull × slope = 1? Then pick the mood that brings each total back to 0. (Other settings can win too, by growing and shrinking in turn.)",
     check: (s, w) => s.bend === "S" && s.depth >= 20 && steady(w.bottom) },
   { key: "steadyR", title: "Steady, with ReLU",
     task: "With ReLU and 20 or more layers, keep the signal at the clue between 1/2 and 2.",
@@ -46,7 +46,7 @@ export const MISSIONS = [
     check: (s, w) => s.bend === "relu" && w.layers.some((l) => l.total < 0) && w.bottom === 0 },
   { key: "boom", title: "Explode it, with an S",
     task: "With the S curve, make the signal at the clue bigger than 1,000.",
-    hint: "Pull × slope must be more than 1 at every layer, so the pull must be more than 4, and every total must sit at the middle of the S. Then add layers.",
+    hint: "You'll need a pull above 4 (the S's slope is never more than 0.25), and totals that stay near the S's steep middle for long enough. The knife edge from the tour is one way; then add layers.",
     check: (s, w) => s.bend === "S" && w.bottom > 1000 },
 ];
 

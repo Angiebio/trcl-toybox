@@ -9,7 +9,7 @@
 // Philosophical: the slider for depth is the whole lesson in one gesture. Drag it and the line on the chart
 // tilts down by the same step for every layer added: a fixed factor, compounding.
 
-import { createLadder } from "../../widgets/graph/ladder.js";
+import { createLadder, createBendSketch } from "../../widgets/graph/ladder.js";
 import { BENDS } from "../../widgets/graph/chain.js";
 import { fmt } from "../../widgets/graph/view.js";
 import { sizeWords } from "../../widgets/graph/words.js";
@@ -28,6 +28,7 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 
 const state = { ...START, layer: 1, touched: false, done: new Set() };
 const bench = need("[data-bench]");
+const sketch = createBendSketch(need("#fd-sketch"));
 const ladder = createLadder(need("#ladder"), {
   onPick: (i) => { state.layer = Math.max(1, Math.min(state.depth, i || 1)); tour.draw(); },
 });
@@ -35,15 +36,15 @@ const ladder = createLadder(need("#ladder"), {
 // four significant figures, trailing zeros dropped: 0.2350, 1.5, 0.003264
 const p4 = (v) => (v === 0 ? "0" : Number(v.toPrecision(4)).toString().replace("-", "\u2212"));
 
-// The multiplication from the top down: 1 × (layer N's factor) × ... × (layer 1's factor) = what reaches
-// the clue. Short stacks show every factor; tall ones show the first three and last two.
+// The multiplication in the chart's own order, clue to top: (layer 1's factor) × ... × (layer N's) × 1 at
+// the top = what reaches the clue. Short stacks show every factor; tall ones the first three and last two.
 function line(w) {
-  const f = w.layers.map((l, i) => ({ v: l.factor, k: i + 1 })).reverse();
+  const f = w.layers.map((l, i) => ({ v: l.factor, k: i + 1 }));
   const shown = f.length <= 6 ? f : [...f.slice(0, 3), null, ...f.slice(-2)];
   const cell = (x) => x ? `<span class="f">${p4(x.v)}<small>layer ${x.k}</small></span>` : `<span class="op">\u2026 ${f.length - 5} more \u2026</span>`;
   const exact = f.every((x) => Number(p4(x.v).replace("\u2212", "-")) === x.v);
-  return `<span class="lead-in">At the clue:</span> <span class="f">1<small>top</small></span><span class="op">\u00d7</span>` +
-    shown.map(cell).join('<span class="op">\u00d7</span>') +
+  return `<span class="lead-in">At the clue:</span> ` + shown.map(cell).join('<span class="op">\u00d7</span>') +
+    `<span class="op">\u00d7</span><span class="f">1<small>top</small></span>` +
     `<span class="op">${exact ? "=" : "\u2248"}</span><b>${sizeWords(w.bottom)}</b>`;
 }
 
@@ -59,7 +60,8 @@ function inspect(w) {
   need("#fd-layer-say").innerHTML =
     `<b>Layer ${k}</b>: total <b>${fmt(l.total, 3)}</b> \u00b7 ${bendWord} <b>${sl}</b> \u00b7 ` +
     `pull \u00d7 slope = ${fmt(state.pull, 1)} \u00d7 ${sl} ${eq} <b class="g">${p4(l.factor)}</b>. ` +
-    `Signal above this layer: <b class="g">${sizeWords(w.signal[k])}</b>; it hands down <b class="g">${sizeWords(w.signal[k - 1])}</b>.`;
+    `Signal at this layer's answer: <b class="g">${sizeWords(w.signal[k])}</b>. At its input, after passing down through it: <b class="g">${sizeWords(w.signal[k - 1])}</b>.`;
+  sketch.draw({ bend: state.bend, total: l.total });
 }
 
 let cardNow = { solved: false };

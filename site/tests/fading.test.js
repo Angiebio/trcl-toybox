@@ -61,6 +61,19 @@ describe("the stack's claims", () => {
     expect(SAID.relu10).toBe("57.7");
     expect(at({ bend: "relu", pull: 1, depth: 30 }).bottom).toBe(1);
   });
+  it("ReLU's corner is a corner even when floating point misses 0 by a hair (the reviewer's 1.5 × 0.2 − 0.3)", () => {
+    const w = work({ depth: 1, bend: "relu", pull: 1.5, mood: -0.3, clue: 0.2 });
+    expect(1.5 * 0.2 - 0.3).not.toBe(0); // the hair
+    expect(w.layers[0].total).toBe(0);
+    expect(w.bottom).toBe(0);
+  });
+  it("step 6 compares the bends at the same settings: the S passes far less than ReLU's 57.7", () => {
+    expect(Math.abs(at({ pull: 1.5, depth: 10 }).bottom)).toBeLessThan(1e-4);
+    expect(STEPS[5].say).toContain(SAID.s15);
+  });
+  it("the hints say 'one way': other settings also win (the reviewers' examples)", () => {
+    expect(meets({ ...START, depth: 20, pull: 8, mood: -3, clue: 0.2 }).steadyS).toBe(true); // off-centre, still steady
+  });
   it("an off ReLU passes back exactly nothing", () => {
     const r = at({ bend: "relu", pull: 1, mood: -1, depth: 5 });
     expect(r.layers.some((l) => l.total < 0)).toBe(true);

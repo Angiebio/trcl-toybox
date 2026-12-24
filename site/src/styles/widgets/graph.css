@@ -267,3 +267,14 @@ html.instructor .fd-layer-say { font-size: 18px; }
 
 /* the textbook-words table on the batch-2 pages: formulas like (L(w+h) − L(w−h))/2h have no spaces to wrap at */
 .map.gr-map td:nth-child(2) { overflow-wrap: anywhere; }
+/* v0.2 (reviews/fading-v1/): below-the-chart marker, the picked bead's value, and the bend sketch */
+.ld-under { fill: var(--purple); opacity: .7; }
+.ld-pv { font-size: 12px; font-weight: 700; fill: var(--orange-lg); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+svg.bs { display: block; width: 100%; max-width: 260px; height: auto; background: var(--paper); border: 1px solid var(--hair); margin-top: 4px; }
+.bs-axis { stroke: var(--lilac); stroke-width: 1; }
+.bs-curve { fill: none; stroke: var(--purple); stroke-width: 2.5; }
+.bs-tan { stroke: var(--green-lg); stroke-width: 2.5; stroke-linecap: round; }
+.bs-dot { fill: var(--orange); stroke: #fff; stroke-width: 2; }
+.bs-lab { font: 400 10px var(--mono); fill: var(--ink-soft); }
+.fd-say { font-size: 13.5px; color: var(--ink-soft); line-height: 1.4; }
+.fd-key b { font: 700 12.5px var(--mono); color: var(--purple); margin-right: 4px; }

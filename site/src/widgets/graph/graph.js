@@ -12,6 +12,7 @@ export const OPS = {
   sub: { f: ([a, b]) => a - b, d: () => [1, -1] },
   mul: { f: ([a, b]) => a * b, d: ([a, b]) => [b, a] },
   times: { f: ([a], k) => k * a, d: (_, k) => [k] }, // a fixed k
+  plus: { f: ([a], k) => a + k, d: () => [1] }, // a fixed k added
   square: { f: ([a]) => a * a, d: ([a]) => [2 * a] },
   sigmoid: { f: ([a]) => sig(a), d: ([a]) => [sig(a) * (1 - sig(a))] },
   tanh: { f: ([a]) => Math.tanh(a), d: ([a]) => [1 - Math.tanh(a)**2] },
