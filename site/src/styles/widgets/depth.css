@@ -1,6 +1,7 @@
 /* styles/widgets/depth.css · Toy 4.1, "Why Go Deep?": the zigzag plot, the paper strip, the pegs,
    the network picture and the bill.
-   v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+   v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+   v0.2: GPT's and Gemini's reviews (reviews/depth-v1/): the wide layer's first-neuron rule said plainly; one neuron at 0 plus one per corner; a later neuron bends its input once but switches many times across the strip; repetition makes this zigzag cheap, not the only way depth helps; jiggle counts aren't likenesses; mode-scoped controls.
 
    Practical: dp-* is the plot and the stage (view.js draws the SVG; these color it), dn-* the
    network picture, d1-* the page's own pieces (goal card, bill, guess). The zigzag is purple ink;
@@ -85,6 +86,8 @@
 .d1-goal-pics figcaption b { color: var(--purple); }
 .d1-goal-note { margin: 0; font: 400 13px/1.45 var(--sans); color: var(--ink); max-width: 320px; }
 
+/* "Your turn": the challenge prompts in the body face, big enough for every reader (Gemini's note) */
+.d1-try .trow .clues { font: 400 15.5px/1.5 var(--sans); color: var(--ink); }
 /* "Your turn": the row numbers and the prediction */
 .d1-num { font: 800 30px/1 var(--sans); color: var(--lilac); text-align: center; }
 .d1-guess { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }

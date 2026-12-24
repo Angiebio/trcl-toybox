@@ -1,5 +1,6 @@
 // steps.js · the guided tour of Toy 4.1, "Why Go Deep?", as data.
-// v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+//   v0.2: GPT's and Gemini's reviews (reviews/depth-v1/): the wide layer's first-neuron rule said plainly; one neuron at 0 plus one per corner; a later neuron bends its input once but switches many times across the strip; repetition makes this zigzag cheap, not the only way depth helps; jiggle counts aren't likenesses; mode-scoped controls.
 //
 // Practical: each step says what Siggy says, what to try, which parts of the bench show (`show`)
 // and what to set on arrival (`set`: mode "deep" or "wide", folds, target, jiggle (0 = off, else the
@@ -18,7 +19,7 @@ export const STEPS = [
     id: "ramp",
     title: "A strip of paper",
     face: "happy",
-    say: "This is my strip, from 0 to 1. Every spot on it goes into a network and comes out as an answer, drawn above it. With no layers yet, the answer is just the spot: one straight piece. Each layer I add will be two neurons, and a neuron can bend a line in one place.",
+    say: "This is my strip, from 0 to 1. Every spot on it goes into a network and comes out as an answer, drawn above it. With no layers yet, the answer is just the spot: one straight piece. Each layer I add will be two neurons, and a neuron bends whatever it's given in one place.",
     task: "Press Fold to add the first layer of two neurons.",
     show: ["fold"],
     set: { mode: "deep", folds: 0, jiggle: 0 },
@@ -27,7 +28,7 @@ export const STEPS = [
     id: "tent",
     title: "Two neurons, one tent",
     face: "amazed",
-    say: "One layer, two neurons. One climbs from the start; the other wakes up at the middle and pulls the line back down. Together they make a tent: up to 1 and back to 0. Two straight pieces, one corner, one tooth.",
+    say: "One layer, two neurons. One climbs steadily across the whole strip; the other wakes up at the middle and pulls down twice as hard, which turns the line back down. Together they make a tent: up to 1 and back to 0. Two straight pieces, one corner, one tooth.",
     task: "Press Fold again, and watch the dashed line. The new layer only sees the tent, and it folds the top half down over that line, then stretches.",
     show: ["fold", "net"],
     set: { mode: "deep", folds: 1, jiggle: 0 },
@@ -45,7 +46,7 @@ export const STEPS = [
     id: "paper",
     title: "Real paper does it too",
     face: "happy",
-    say: "Under the graph is my strip, opened out flat, with a crease at every corner of the zigzag. Fold a real strip of paper in half three times and open it: 7 creases, every eighth of the way along. My three-fold zigzag has its 7 corners in exactly those spots.",
+    say: "Under the graph is my strip, opened out flat, with a crease at every corner of the zigzag. Fold a real strip of paper in half three times and open it: 7 creases, every eighth of the way along. The network folds its answers instead of the paper, but my three-fold zigzag has its 7 corners in exactly those spots.",
     task: "Press Unfold until there are 3 folds, and count the creases on the strip under the graph. Got a strip of paper? Fold it in half three times and check.",
     show: ["fold", "net"],
     set: { mode: "deep", folds: 5, jiggle: 0 },
@@ -54,7 +55,7 @@ export const STEPS = [
     id: "wide",
     title: "Now spread out",
     face: "puzzled",
-    say: "What if I don't stack my neurons? A wide network puts them all side by side in one layer, and each one reads the strip itself. Each neuron bends the line in one spot only, its own. I'll work out their pulls so the line passes through my tent at every neuron's spot. You choose the spots.",
+    say: "What if I don't stack my neurons? A wide network puts them all side by side in one layer, and each one reads the strip itself. Each neuron bends the line in one spot only, its own, and before its spot it's asleep (answering 0). You choose the spots. I'll work out their pulls (their weights) so that, after the first neuron wakes up, the line passes through my tent at every later neuron's spot and at the end.",
     task: "Tap the pegs under the graph to switch neurons on. Copy my one-tooth tent (the dashed line) with as few neurons as you can.",
     show: ["mode", "wide", "net"],
     set: { mode: "wide", target: 1, on: NONE, jiggle: 0 },
@@ -72,9 +73,9 @@ export const STEPS = [
     id: "jiggle",
     title: "Depth isn't free",
     face: "puzzled",
-    say: "Here's the catch. My zigzag needs exactly the right pulls and moods. Jiggle no. 1 nudged every one of them by a small random amount, most of them less than a tenth: my 64 straight pieces became 35. Whole stretches went flat, and the teeth that are left are lopsided.",
-    task: "Press New jiggle a few times and watch the count of pieces. How many keep all 64? Then switch the jiggle off.",
-    note: "Real training never hands a network numbers this exact. Researchers who jiggled a zigzag network like mine saw it fall apart the same way, and found that ordinary networks, random or trained, make far fewer pieces than the most they could.",
+    say: "Here's the catch. My zigzag needs exactly the right pulls and moods. Jiggle no. 1 nudged every one of them (the weights and biases) by a small random amount, most of them less than a tenth: my 64 straight pieces became 35. Whole stretches went flat, and the teeth that are left are lopsided.",
+    task: "Press New jiggle a few times and watch the count of pieces. Does any end with 64 pieces or more? If one does, does it still look like my zigzag? Then switch the jiggle off.",
+    note: "I chose these weights by hand. Small random nudges often spoil this design; training might find a different way to make a zigzag, and this experiment can't say how often. Researchers who jiggled a zigzag network like mine saw it fall apart the same way, and found that ordinary networks, random or trained, make far fewer pieces than the most they could.",
     show: ["fold", "jiggle", "net"],
     set: { mode: "deep", folds: 6, jiggle: 1 },
   },

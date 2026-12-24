@@ -1,6 +1,7 @@
 // view.js · Toy 4.1's drawings: the strip's answer as an exact zigzag, the paper strip with its
 // creases, the fold as it happens, and the network that made it.
-// v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+//   v0.2: GPT's and Gemini's reviews (reviews/depth-v1/): the wide layer's first-neuron rule said plainly; one neuron at 0 plus one per corner; a later neuron bends its input once but switches many times across the strip; repetition makes this zigzag cheap, not the only way depth helps; jiggle counts aren't likenesses; mode-scoped controls.
 //
 // Practical: plain SVG, drawn from pieces.js lines ({ xs, ys }, exact corners), never from samples,
 // so a 1,024-piece zigzag is drawn with all 1,024 pieces and its creases sit exactly at its corners.

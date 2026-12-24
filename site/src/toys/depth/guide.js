@@ -1,5 +1,6 @@
 // guide.js · Toy 4.1's briefing for a learner's AI helper, served as /depth/agents.md.
-// v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+//   v0.2: GPT's and Gemini's reviews (reviews/depth-v1/): the wide layer's first-neuron rule said plainly; one neuron at 0 plus one per corner; a later neuron bends its input once but switches many times across the strip; repetition makes this zigzag cheap, not the only way depth helps; jiggle counts aren't likenesses; mode-scoped controls.
 // Practical: every number here is computed from the toy's own files (world.js, pieces.js) or
 // checked by tests/depth.test.js. GOAL, LEAD and BLURB are the page's own words, so the page and
 // the guide can't drift apart (the registry's blurb will match BLURB once the toy goes live).
@@ -9,7 +10,7 @@ import { STEPS } from "./steps.js";
 import { BILL, GALLIVAN_FOLDS, JIGGLE_SD, MAX_FOLDS, PEG_NAMES, SURVEY_N, survey, wideNeeds } from "./world.js";
 
 export const GOAL = "fold a straight line into a zigzag, then find out which costs fewer neurons: stacking them in layers, or lining them up side by side in one layer.";
-export const LEAD = "Here's one reason neural networks go deep, and its catch. Each layer of two neurons folds the line in half, so every layer doubles the zigzag's teeth; one wide layer pays a neuron for every straight piece. Press Start, then Fold. No math needed.";
+export const LEAD = "Here's one reason neural networks go deep, and its catch. Each layer of two neurons folds the line in half. How many teeth does that make, and what would the same zigzag cost if every neuron sat in one wide layer? Press Start, then Fold. No math needed.";
 export const BLURB = "Each layer of two neurons folds a line in half and doubles its zigzag; one wide layer pays a neuron for every straight piece. Then jiggle the weights and watch the pattern fall apart.";
 
 export function depthGuide(code) {
@@ -25,7 +26,7 @@ export function depthGuide(code) {
     tutoring: [
       "Ask before telling. \"What did the second fold do to the tent?\" or \"Where does the dashed zigzag turn a corner that your line doesn't?\" works better than the answer.",
       "Don't give away which pegs copy the 2-tooth zigzag, or the 12-fold number, unless they ask outright. Nudge: each neuron in the wide layer bends the line at its own peg only; the line can't climb before its first neuron's spot (every neuron answers 0 there).",
-      "Ticks count only after the learner's own tap on a peg or a target, or their own Check; tour presets never place pegs. A neuron switched on in the middle of a straight stretch gets a pull of 0 and bends nothing: the toy says so, and the 'no spare neurons' tick needs exactly the four useful pegs.",
+      "Ticks count only after the learner's own tap on a peg or a target, or their own Check; tour presets never place pegs. If the learner's line already follows a straight stretch of the zigzag, a peg added inside that stretch gets a pull of 0 and bends nothing: the toy says so, and the 'no spare neurons' tick needs exactly the four useful pegs.",
       "If they answer 4,095 for 12 folds, they counted corners: one more neuron is needed to start the climb (the peg at 0). 24 is the stack's bill; 2,048 is the number of teeth.",
       "Keep the claim honest. Depth makes this zigzag far cheaper; it doesn't make every function cheaper, and one wide layer can approximate any continuous function with enough neurons. The zigzag's weights are hand-set; the jiggle shows how fragile they are, and training isn't guaranteed to find weights like these.",
       "Use their words first: fold (layer), neuron (ReLU unit), pull and mood (weight and bias), straight piece (linear region), corner, tooth, stack (deep), one wide layer (shallow).",

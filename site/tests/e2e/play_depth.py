@@ -1,5 +1,6 @@
 # tests/e2e/play_depth.py · play Toy 4.1, "Why Go Deep?", end to end in Chromium, the way a learner would.
-# v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+# v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+#   v0.2: GPT's and Gemini's reviews (reviews/depth-v1/): the wide layer's first-neuron rule said plainly; one neuron at 0 plus one per corner; a later neuron bends its input once but switches many times across the strip; repetition makes this zigzag cheap, not the only way depth helps; jiggle counts aren't likenesses; mode-scoped controls.
 # Run: pnpm build, serve dist/ (python -m http.server 4433 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_depth.py 4433
 # It walks every tour step (folding, the paper step, the wide layer, the bill, the jiggle), solves
@@ -96,6 +97,8 @@ with sync_playwright() as p:
     check(pg.is_visible("#pegs") and pg.get_attribute("[data-bench]", "data-view") == "wide", "the pegs appear in wide mode")
     pegs(pg, [4])
     check("flat start" in pg.inner_text("#tour-say"), "a peg at 4/8 alone: flat start: " + pg.inner_text("#tour-say")[:50])
+    pegs(pg, [0])
+    check("One neuron bends once" in pg.inner_text("#tour-say"), "a peg at 0 alone can't climb: " + pg.inner_text("#tour-say")[:50])
     pegs(pg, [0, 4])
     check(pg.inner_text("#r-verdict").startswith("Copied, with 2"), "pegs 0 and 4/8 copy the tent: " + pg.inner_text("#r-verdict"))
     pegs(pg, [0, 2, 4])
@@ -148,7 +151,12 @@ with sync_playwright() as p:
     # free play: everything shows
     pg.click("#tour-next"); wait_text(pg, "#tour-step", "Free play")
     groups = pg.eval_on_selector_all("[data-group]", "els => els.filter(e => !e.hidden).map(e => e.dataset.group)")
-    check(set(groups) >= {"mode", "fold", "wide", "jiggle", "bill", "net"}, f"free play shows everything: {groups}")
+    check(set(groups) == {"mode", "wide", "bill", "net"}, f"free play, wide mode: the wide layer's controls, not the fold's: {groups}")
+    pg.check('input[name="mode"][value="deep"]', force=True)
+    pg.wait_for_function("document.querySelector('[data-bench]').dataset.view === 'deep'", timeout=2000)
+    groups = pg.eval_on_selector_all("[data-group]", "els => els.filter(e => !e.hidden).map(e => e.dataset.group)")
+    check(set(groups) == {"mode", "fold", "jiggle", "bill", "net"}, f"free play, stacked: the fold and jiggle controls: {groups}")
+    pg.check('input[name="mode"][value="wide"]', force=True)
     # keyboard: pegs are buttons
     pg.focus("[data-peg='5']"); pg.keyboard.press("Enter")
     check(pg.get_attribute("[data-peg='5']", "aria-pressed") == "false", "Enter on a peg switches it (5/8 off)")

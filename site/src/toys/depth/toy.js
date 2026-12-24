@@ -1,5 +1,6 @@
 // toy.js · the bench for "Why Go Deep?": fold a line into a zigzag, then try to copy it wide.
-// v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+//   v0.2: GPT's and Gemini's reviews (reviews/depth-v1/): the wide layer's first-neuron rule said plainly; one neuron at 0 plus one per corner; a later neuron bends its input once but switches many times across the strip; repetition makes this zigzag cheap, not the only way depth helps; jiggle counts aren't likenesses; mode-scoped controls.
 //
 // Practical: one state object, one render(). Deep mode runs fold.js's stack (exact lines from
 // pieces.js) and folds on screen; wide mode is eight pegs, each a neuron in one wide layer, with
@@ -69,7 +70,10 @@ function now() {
 // ---------- render ----------
 function render() {
   const show = tour.mode === "free" ? SHOW_ALL : tour.step.show;
-  $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
+  // a mode's own controls show only in that mode (the outside reviews: two modes' instructions at
+  // once, with pegs that weren't there, confused more than they taught)
+  const offMode = { wide: state.mode !== "wide", fold: state.mode !== "deep", jiggle: state.mode !== "deep" };
+  $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group) || Boolean(offMode[g.dataset.group]); });
   const bench = need("[data-bench]");
   bench.dataset.view = state.mode;
   bench.dataset.jiggled = String(state.mode === "deep" && state.jiggle > 0);
@@ -209,6 +213,7 @@ function card({ mode, step }) {
     if (state.fresh.includes("four")) return { face: "amazed", say: `All ${w.count} pegs! For 4 teeth one wide layer needs ${w.count} neurons, and my stack needs 6. The gap grows with every fold.` };
     if (w.count === 0) return { face: "puzzled", say: "No neurons on: every neuron is asleep, so the line lies flat at 0." };
     if (w.flatStart) return { face: "puzzled", say: "See the flat start? Before the first neuron's spot, every neuron answers 0, so the line can't climb. Something has to wake up at 0." };
+    if (w.count === 1) return { face: "puzzled", say: "One neuron bends once and then runs straight, and my line has to end where the zigzag ends, at 0. So one neuron alone can't climb at all. Switch on a second." };
     if (w.copied && w.idle.length) return { face: "happy", say: `Copied! But ${w.idle.length === 1 ? "one neuron sits" : `${w.idle.length} neurons sit`} on a straight stretch, with a pull of 0: ${w.idle.length === 1 ? "it bends" : "they bend"} nothing. Can you copy it with fewer?` };
     if (w.copied) return { face: "blep", say: `Copied, with ${w.count} neurons, one for every straight piece.` };
     return { face: "happy", say: `Not yet: the biggest gap from the dashed line is ${gapText(w.miss)}. Where does the zigzag turn a corner that my line doesn't?` };

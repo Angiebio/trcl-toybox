@@ -1,5 +1,6 @@
 // tests/depth.test.js · the math and the promises behind Toy 4.1, "Why Go Deep?".
-// v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+//   v0.2: GPT's and Gemini's reviews (reviews/depth-v1/): the wide layer's first-neuron rule said plainly; one neuron at 0 plus one per corner; a later neuron bends its input once but switches many times across the strip; repetition makes this zigzag cheap, not the only way depth helps; jiggle counts aren't likenesses; mode-scoped controls.
 // Philosophical: the page says "every fold doubles", "one wide layer needs a neuron for every
 // straight piece", "20 against 1,024" and "jiggle no. 1 left 35". Each is a claim, so each is a
 // test, and the strongest ones are counted over every case rather than spot-checked.
@@ -190,6 +191,9 @@ describe("the jiggle", () => {
     expect(all[1].median).toBeGreaterThan(all[1].full);
     for (const s of all.slice(3)) expect(s.median).toBeLessThan(s.full); // "with more folds the losses swamp that"
     expect(all[9].median).toBeLessThan(all[9].full / 2);
+    // "the one jiggle at 6 folds with 64 pieces or more has 65"
+    expect(all[5].keptAll).toBe(1);
+    expect(all[5].most).toBe(65);
     // shares lost grow with folds
     for (let k = 3; k < MAX_FOLDS; k++) expect(all[k].median / all[k].full).toBeLessThan(all[k - 1].median / all[k - 1].full);
   });

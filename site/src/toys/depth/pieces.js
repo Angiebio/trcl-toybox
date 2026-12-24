@@ -1,5 +1,6 @@
 // pieces.js · Toy 4.1's exact bookkeeping: a network's whole answer on the strip, as straight pieces.
-// v0.1 · 24DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+//   v0.2: GPT's and Gemini's reviews (reviews/depth-v1/): the wide layer's first-neuron rule said plainly; one neuron at 0 plus one per corner; a later neuron bends its input once but switches many times across the strip; repetition makes this zigzag cheap, not the only way depth helps; jiggle counts aren't likenesses; mode-scoped controls.
 //
 // Practical: a ReLU network with one input is a chain of straight pieces (a piecewise-linear
 // function). This file carries that chain through a network exactly, instead of sampling it:
