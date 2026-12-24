@@ -1,5 +1,5 @@
 // guide.js · Toy 9.5's briefing for a learner's AI helper, served as /feature-maps/agents.md.
-// v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4) (v0.2: GPT's review; see the page's header)
 // Practical: built from the toy's own files (steps, world, rules, inside.js); the numbers are the
 // training script's (net-facts.json), checked by tests/feature-maps.test.js.
 // Philosophical: the helper's most useful habit here is to ask "what else could explain that?"
@@ -11,7 +11,7 @@ import { SCORE, FACTS, FILTERS, FAVORITES } from "./world.js";
 import { PARTS } from "./rules.js";
 import { COVER } from "./inside.js";
 
-export const GOAL = "look inside a little network that reads digits: see where each of its six pattern-spotters lights up, then cover parts of a digit to test what its answer depends on, and find out how that test can fool you.";
+export const GOAL = "look inside a little network that reads digits: see where each of its six pattern-spotters (filters) lights up, then cover parts of a digit to test what its answer depends on, and find out how that test can fool you.";
 
 // The registry's blurb says "see what each filter lights up for"; the page says this instead.
 export const BLURB = "Look inside a small trained network: see where each filter lights up, cover parts of a digit to test its answer, and find out why a pretty map isn't proof.";
@@ -26,10 +26,10 @@ export function featureMapsGuide(code) {
     goal: `The page's goal: "${GOAL}" The challenge has three parts ("n of 3"): ${PARTS.map((p) => `${p.name} (${p.needs})`).join("; ")}. Each is checked on the trained network, for covers the learner placed; tour steps never place a cover.`,
     tutoring: [
       "Ask before telling. \"Before you put the cover there, what do you think the answer will become?\" works better than the answer.",
-      "A map shows where one filter's little 3-by-3 pattern matched the picture strongly (after ReLU, negatives are 0). It doesn't say what the filter \"means\". The page's six maps share one scale, so a dim map is a weak one.",
+      "A map shows where one filter's little 3-by-3 pattern matched the picture strongly (after ReLU, negatives are 0). It doesn't say what the filter \"means\". The six maps share one scale for the picture on show, so a dim map is a small response; which responses matter most to the answer is another question (pooling and the scoring layer's signed weights decide that).",
       `A filter is not a concept. Filter ${STAR + 1} has ink-above, paper-below numbers, and its eight brightest spots in the training digits were in ${kinds.length} different digits (${kinds.join(", ")}). Any name for a filter is the learner's guess.`,
-      "The occlusion test (covering part of the picture, after Zeiler & Fergus 2014): a drop in the right answer's share can mean the covered part mattered, or that the covered picture is now unlike anything in the lessons (Hooker et al. 2019), or that it honestly became a different digit (an 8 with its top rubbed out is a 6). Paper and ink covers ask different questions (Fong & Vedaldi 2017).",
-      `The sanity check: the same network before its lessons (its random starting numbers) still makes maps that follow the ink, because with no ink under it each filter adds up to exactly 0 (its bias starts at 0), and ReLU keeps that 0. But it reads only ${SCORE.blank.pct}% of the strangers' digits right, against ${SCORE.test.pct}% trained. Pretty maps aren't proof (Adebayo et al. 2018 showed the same for some saliency methods).`,
+      "The occlusion test (covering part of the picture, after Zeiler & Fergus 2014): a drop in the right answer's share can mean the covered part mattered, or that the covered picture is now unlike anything in the lessons (Hooker et al. 2019), or that it honestly became a different digit (an 8 with part of its top rubbed out might look like a 6). Paper and ink covers ask different questions (Fong & Vedaldi 2017).",
+      `The sanity check: the same network before its lessons (its random starting numbers) still makes maps that follow the ink, because blank paper is all zeros and each filter's bias starts at 0, so every spot away from the ink works out to exactly 0 (the filter's nine numbers themselves don't sum to zero). But it reads only ${SCORE.blank.pct}% of the strangers' digits right, against ${SCORE.test.pct}% trained. Even an untrained network makes convincing maps; whether training helped shows in how often each reads new handwriting right (Adebayo et al. 2018 made the same check for saliency methods).`,
       "The shares are the network's vote among the ten digits: a score, not a promise. They can be high and wrong.",
       "Use their words first: map, filter, pattern-spotter, cover, sweep, before its lessons. The textbook words: feature map, convolutional filter (kernel), activation, occlusion sensitivity, saliency, model-parameter randomization test.",
       "The learners are often outside computer science (nursing, pharmacy, law, policy, business, teens). Keep the math optional and friendly.",

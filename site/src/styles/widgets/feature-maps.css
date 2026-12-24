@@ -1,5 +1,6 @@
 /* toybox.therealcat.ai · src/styles/widgets/feature-maps.css
-   v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+   v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4) (v0.2: the selected map is purple, so
+   orange means the cover and nothing else)
 
    Practical: Toy 9.5's bench ("What the Filters Saw"), on the pixel widget (pixels.css and conv.css
    are imported alongside for .px-view, .px-pad, .cv-foot, .cv-chip, .cv-btn, .cv-tools). Everything
@@ -33,7 +34,7 @@
 .fm-map { position: relative; padding: 0; border: 1.5px solid var(--hair); background: var(--paper); cursor: pointer; display: block; }
 .fm-map canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .fm-map span { position: absolute; left: 2px; top: 1px; font: 700 11px var(--mono); color: var(--purple); background: rgba(255, 253, 248, 0.85); padding: 0 3px; }
-.fm-map[data-on="true"] { border-color: var(--orange); box-shadow: 0 0 0 2px var(--orange); }
+.fm-map[data-on="true"] { border-color: var(--purple); box-shadow: 0 0 0 2px var(--purple); }
 .fm-map:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 .fm-answer { grid-area: answer; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; border-top: 1px dashed var(--hair); padding-top: 6px; }
 .fm-answer strong { font: 900 40px/1 var(--sans); color: var(--purple); letter-spacing: -0.03em; }

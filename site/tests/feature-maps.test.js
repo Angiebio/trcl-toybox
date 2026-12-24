@@ -1,6 +1,6 @@
 // tests/feature-maps.test.js · the network, the cover, and every promise the "What the Filters Saw"
 // page makes.
-// v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4) (v0.2: the reviewed wording and rounding)
 // Practical: the browser's forward pass against numpy's on 120 held-out digits (shares and full
 // maps); the sizes and scores the page states; the untrained network's maps (zero on blank
 // paper, exhaustively); filter 5's numbers and favorite spots (recomputed); the cover and the
@@ -44,7 +44,9 @@ describe("the network matches the Python that trained it", () => {
 describe("the numbers the page states (net-facts.json)", () => {
   it("trained on 3,823 digits by 30 writers; tested once on 1,797 by 13 others", () => {
     expect([FACTS.train.digits, FACTS.train.writers, FACTS.test.digits, FACTS.test.writers]).toEqual([3823, 30, 1797, 13]);
-    expect(SCORE.test).toEqual({ right: FACTS.test.right, n: 1797, pct: (Math.floor((1000 * FACTS.test.right) / 1797) / 10).toFixed(1) });
+    expect(SCORE.test).toEqual({ right: FACTS.test.right, n: 1797, pct: ((100 * FACTS.test.right) / 1797).toFixed(1) });
+    expect(SCORE.test.pct).toBe("96.8");
+    expect(SCORE.blank.pct).toBe("12.8");
     expect(SCORE.test.right / 1797).toBeGreaterThan(0.95);
   });
   it("the same network before its lessons reads under 20% right (guessing averages 10%)", () => {
@@ -178,7 +180,8 @@ describe("the tour and the guide", () => {
   });
   it("the words carry the files' numbers", () => {
     expect(STEPS[0].say).toContain(`${SCORE.test.pct}% of 1,797`);
-    expect(STEPS[2].say).toContain(`a ${favoriteDigits(STAR)[0]}`);
+    expect(STEPS[2].say).toContain(`at the bottom of a ${favoriteDigits(STAR)[0]}`);
+    expect(STEPS[2].say).not.toMatch(/\ba a\b/);
     expect(STEPS[6].say).toContain(`${SCORE.blank.pct}%`);
   });
   it("the helper's guide has the goal, the parts, the code and the cautions, and no controls the page lacks", () => {

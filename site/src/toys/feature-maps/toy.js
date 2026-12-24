@@ -1,5 +1,6 @@
 // toy.js · the bench for "What the Filters Saw": a digit, six filters' maps, the answer, and a cover.
-// v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4) (v0.2: GPT's review: the selected map
+//   is outlined in purple, the cover alone is orange; the sweep names the digit it tracks)
 //
 // Practical: the stage shows the digit as the network sees it (20 x 20), the six maps after ReLU
 // (18 x 18, on one shared scale, so a weak map looks weak), and the answer. The panel holds the
@@ -164,7 +165,8 @@ function renderPick() {
 function renderFilter(net) {
   const k = state.filter, w = Array.from(net.F.subarray(k * 9, k * 9 + 9));
   const big = Math.max(...w.map(Math.abs), 1e-9);
-  paintGrid(need("#weights"), gridOf(3, 3, w), { cell: 44, signed: true, max: big, numbers: true, format: (x) => x.toFixed(1), lines: true });
+  // the sign written in each square, so plus and minus don't rest on color alone (Gemini's review)
+  paintGrid(need("#weights"), gridOf(3, 3, w), { cell: 44, signed: true, max: big, numbers: true, format: (x) => (x > 0 ? "+" : "") + x.toFixed(1), lines: true });
   need("#weights").setAttribute("aria-label", `Filter ${k + 1}'s nine numbers, row by row: ${w.map((x) => x.toFixed(2)).join(", ")}.`);
   $$("[data-filter]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.filter === k)));
   need("#filter-num").textContent = String(k + 1);
@@ -215,14 +217,14 @@ function renderCover(img, digit, plain, seen) {
   drop.forEach((d, i) => { if (d > drop[worst]) worst = i; });
   const wr = Math.floor(worst / s.spots), wc = worst % s.spots;
   const flips = s.answer.flat().filter((a) => a !== plain.guess).length;
-  need("#sweep-note").textContent = `Each square: how much the share of ${target} fell with the cover centered there, as near as a 4-by-4 cover can be (warm: fell; cool: rose; plain: the cover can't center there). Biggest fall: the cover over rows ${wr + 1} to ${wr + 4} and columns ${wc + 1} to ${wc + 4}, from ${pct(base)} to ${pct(s.share[wr][wc])}. The answer changed at ${flips} of the ${s.spots * s.spots} spots.`;
+  need("#sweep-note").textContent = `Tracking the share of ${digit === null ? `${target} (its answer for your drawing)` : target}. Each square is one position of the whole cover: how much that share fell with the cover centered there, as near as a 4-by-4 cover can be (warm: fell; cool: rose; plain: the cover can't center there). Biggest fall: the cover over rows ${wr + 1} to ${wr + 4} and columns ${wc + 1} to ${wc + 4}, from ${pct(base)} to ${pct(s.share[wr][wc])}. The answer changed at ${flips} of the ${s.spots * s.spots} spots.`;
 }
 
 function card({ mode, step }) {
   if (state.fresh) {
     const words = {
-      mind: "Changed its mind! One cover, and a digit it read right reads as something else. That spot mattered to it, or the covered picture just looks strange to it now. The test alone can't say which.",
-      fix: "A cover that fixed it! Hiding part of a misread digit made the answer right. So the trouble was in that part, as far as this network is concerned.",
+      mind: "Changed its mind! One cover, and a digit it read right reads as something else. That spot mattered to it, or the cover made a pattern it never practiced on, or the picture really looks like another digit now. The test alone can't say which.",
+      fix: "A cover that fixed it! Hiding part of a misread digit brought back the right answer. Would you still call the covered picture that digit? Maybe the trouble was in that part, as far as this network is concerned.",
       fill: "Paper and ink disagree here! Same spot, different filling, different answer. What “cover it up” means is a choice, and it changes the result.",
     };
     return { face: "blep", say: words[state.fresh] };

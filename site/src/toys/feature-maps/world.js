@@ -1,6 +1,6 @@
 // world.js · Toy 9.5's little world: the trained network, the same network before its lessons, the
 // strangers' digits, and each filter's favorite spots.
-// v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4) (v0.2: accuracies rounded, not cut: no line sits beside them)
 //
 // Practical: everything here comes from tools/train-feature-maps.py (net-weights.json, net-blank.json,
 // net-facts.json, examples.json); tests/feature-maps.test.js checks the browser's forward pass gives
@@ -39,7 +39,8 @@ export const FAVORITES = ex.favorites.map((list) => list.map((f) => ({ ...f, img
 export const examplesOf = (d) => EXAMPLES.filter((e) => e.digit === d);
 
 // Shares and accuracy, written the way the page writes them.
-const pct1 = (right, n) => (Math.floor((1000 * right) / n + 1e-9) / 10).toFixed(1);
+// rounded to one decimal: an accuracy here sits beside no line it could seem to cross (GPT's review)
+const pct1 = (right, n) => ((1000 * right) / n / 10).toFixed(1);
 export const SCORE = {
   test: { right: facts.test.right, n: facts.test.digits, pct: pct1(facts.test.right, facts.test.digits) },
   blank: { right: facts.untrained.right, n: facts.untrained.digits, pct: pct1(facts.untrained.right, facts.untrained.digits) },

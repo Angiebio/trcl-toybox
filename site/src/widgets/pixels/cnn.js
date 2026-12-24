@@ -1,6 +1,7 @@
 // cnn.js: a tiny filter network for 20 x 20 pictures of digits.
-// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
-// (v0.2: blame's comment says which way it points.)
+// v0.3 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// (v0.3: what Adam's step is, said carefully; v0.2: blame's
+// comment says which way it points.)
 // This is the real code Toys 9.4 and 9.5 run. No libraries.
 //
 // The recipe, in four moves:
@@ -108,7 +109,7 @@ export function look(net, img) {
 // How far the ouch (cross-entropy) would move for a tiny nudge
 // of each number: its gradient, worked out backward through the
 // network (backpropagation, Chapter 2), added into `g`. study()
-// then moves every number a little the other way, downhill.
+// then takes a small step meant to lower the ouch.
 export function blame(net, img, digit, g) {
   const { size, map, flat, W } = net;
   const seen = look(net, img);
@@ -140,7 +141,8 @@ export function blame(net, img, digit, g) {
 }
 
 // A study partner that remembers which way each number has
-// been moving (Adam: Kingma & Ba 2015, Toy 4.6).
+// been moving, and steps by recent slopes, not just this one
+// batch's (Adam: Kingma & Ba 2015, Toy 4.6).
 export function makeCoach(net, { rate = 0.01, l2 = 1e-4 } = {}) {
   const keys = ["F", "fb", "W", "b"];
   const zeros = () =>

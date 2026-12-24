@@ -1,9 +1,9 @@
 // inside.js: looking inside the filter network of "What the
 // Filters Saw", and covering parts of a digit to test it.
-// v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
 // This is the real code the toy runs. The network itself is
 // cnn.js (Toy 9.4 trains the same kind in your browser); its
-// 3,000-odd numbers are in net-weights.json.
+// 4,930 learned numbers are in net-weights.json.
 
 import { shapeOf, look } from "../../widgets/pixels/cnn.js";
 
