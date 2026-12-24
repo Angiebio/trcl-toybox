@@ -1,6 +1,12 @@
 ---
 // shrink.astro · Toy 5.4, "Shrink the Weights": L2 and L1 penalties, and why L1 makes exact zeros.
-// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-5.1-5.2-5.4-facts.md)
+// v0.2 · 24DEC2026 · Flame Johnson (facts: research/toy-5.1-5.2-5.4-facts.md)
+//   v0.2, Gemini's technical review (reviews/shrink-gemini/): the goal box stands alone (no "wiggle
+//   (11)" from Toy 5.1) and names a target, a low quiz miss; the together line doesn't say "L1";
+//   Try this says when Figs. 3 and 4 appear; the leash never goes slack (elastic for L2, a steady
+//   tug for L1); with 11 terms the diamond's 22 corners and 220 edges all sit on zeros; the
+//   baseline is the curve's average over the practice dots, not a "starting level"; the look-alike
+//   families are the high powers; six dots asks how many terms each leash keeps.
 //
 // Practical: the anatomy of every toy (BUILDING-A-TOY.md): the goal first, Siggy's tour beside the
 // bench, try this (four field notes), what just happened, the science below, the code, and
@@ -34,11 +40,11 @@ const noLeash = F.l2[0].hidden;
   goal={GOAL}
   lead="A leash puts a price on big weights, the numbers that shape Siggy's curve, and calms it down. One leash shrinks them as a group, usually keeping every one; the other, once it's strong enough, sets some to exactly zero, and you'll see why."
   bookWords="regularization · L2 (ridge) · L1 (the lasso)"
-  together="Playing together? One of you sets the leash; the other guesses how many terms L1 will keep."
+  together="Playing together? One of you sets the leash; the other guesses how many of the curve's 11 terms it will keep."
   description="A free toy about regularization: put an L2 or L1 leash on the weights of Siggy the lab kitten's wild curve, watch it calm down, and see why L1 sets some weights to exactly zero.">
-  <div slot="goal" class="goal-fit label" aria-label="The goal: keep the wiggle, leash the weights, and guess the hollow quiz dots well.">
+  <div slot="goal" class="goal-fit label" aria-label="The goal: leash the wild curve's weights and find a strength with a low quiz miss.">
     <img src="/art/thing-leash.webp" width="220" height="220" alt="" />
-    <p><b>THE GOAL</b>Don't lower the wild curve's wiggle ({DEGREE}).<br />Put a <span class="v">leash</span> on its weights: L2 or L1.<br />Find a strength that guesses the hollow dots well.</p>
+    <p><b>THE GOAL</b>Siggy's wild curve has {DEGREE} terms.<br />Put a <span class="v">leash</span> on their weights: L2 or L1.<br />Find a strength with a low quiz miss.</p>
   </div>
 
   <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
@@ -122,7 +128,7 @@ const noLeash = F.l2[0].hidden;
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Two leashes, <em>four field notes.</em></h2>
-        <p class="lead">Collect Siggy's four field notes with the controls beside the paper. They tick themselves, here and under the paper. Your own moves count, even during the tour; the tour's own settings don't.</p>
+        <p class="lead">Collect Siggy's four field notes with the controls beside the paper (Fig. 3, Fig. 4 and every control show at the tour's last step, Your turn, and in free play). They tick themselves, here and under the paper. Your own moves count, even during the tour; the tour's own settings don't.</p>
         <div class="challenge" role="list">
           {NOTES.map((n) => (
             <div class="trow note-row" role="listitem" data-note-row={n.key} data-right="false">
@@ -148,7 +154,7 @@ const noLeash = F.l2[0].hidden;
         <ul class="more">
           <li>Set L1 at {lamText(LEASH[14])} and note which terms survive. Drag the 7:15 am dot up a notch. Did the survivors change?</li>
           <li>With L2, find two quite different strengths with nearly the same quiz miss. Do their curves look alike?</li>
-          <li>Clear the dots and tap in six of your own. With no leash the toy refuses to draw 11 terms. Does a leash fix that? Why can it?</li>
+          <li>Clear the dots and tap in six of your own. With no leash the toy refuses to draw 11 terms. Try L2, then L1: why can a leash fix it, and how many terms does each one keep?</li>
           <li>Fig. 4 is a separate two-term curve with its own leash. Choose L2 and shorten that leash all the way. Does either weight reach zero before the circle closes?</li>
           <li>At the tightest L1 leash the curve is a flat line. At what height, and why that one?</li>
         </ul>
@@ -184,16 +190,17 @@ const noLeash = F.l2[0].hidden;
           <summary>What the leash adds</summary>
           <p>Without a leash, the curve's weights make the average squared miss on the practice dots as small as possible. A leash adds a price for the weights:</p>
           <p class="math">L2: ½·average(miss²) + ½·λ·(w₁² + w₂² + … )<br />L1: ½·average(miss²) + λ·(|w₁| + |w₂| + … )</p>
-          <p>Two details matter. First, each term (u, u², …) is rescaled to average 0 and typical size 1 on the practice dots before the price is charged; otherwise a term that happens to be numerically small would need a big weight and be punished unfairly. Second, the curve's starting level, its average height, is never leashed: leashing it would pull the whole curve toward zero liveliness for no reason. Robert Tibshirani's lasso paper and <i>The Elements of Statistical Learning</i> both do it this way.</p>
+          <p>Two details matter. First, each term (u, u², …) is rescaled to average 0 and typical size 1 on the practice dots before the price is charged; otherwise a term that happens to be numerically small would need a big weight and be punished unfairly. Second, the curve's baseline, its average height over the practice hours (which works out to the practice dots' own average), is never leashed: leashing it would pull the whole curve toward zero liveliness for no reason. That's why the tightest L1 leash leaves a flat line at exactly that average. Robert Tibshirani's lasso paper and <i>The Elements of Statistical Learning</i> both do it this way.</p>
+          <p>And unlike a dog's leash, this one never goes slack. L2 tugs like elastic, harder the bigger a weight gets; L1 tugs with the same steady force on every weight that isn't zero.</p>
         </details>
         <details class="deep">
           <summary>Why exactly zero? Two ways to see it</summary>
-          <p><b>The picture.</b> Tibshirani drew it in 1996 for two weights: “The elliptical contours of this function … are centred at the OLS estimates; the constraint region is the rotated square. The lasso solution is the first place that the contours touch the square, and this will sometimes occur at a corner, corresponding to a zero coefficient.” For ridge, “there are no corners for the contours to hit and hence zero solutions will rarely result.” Fig. 4 draws that picture from this toy's numbers: a stronger leash means a smaller diamond (or circle), and the dot is where the smallest ring that reaches it touches. Note his words “sometimes” and “rarely”: zeros aren't guaranteed, and with more than two weights there are many more corners and edges.</p>
+          <p><b>The picture.</b> Tibshirani drew it in 1996 for two weights: “The elliptical contours of this function … are centred at the OLS estimates; the constraint region is the rotated square. The lasso solution is the first place that the contours touch the square, and this will sometimes occur at a corner, corresponding to a zero coefficient.” For ridge, “there are no corners for the contours to hit and hence zero solutions will rarely result.” Fig. 4 draws that picture from this toy's numbers: a stronger leash means a smaller diamond (or circle), and the dot is where the smallest ring that reaches it touches. Note his words “sometimes” and “rarely”: zeros aren't guaranteed. With {DEGREE} weights the diamond has {2 * DEGREE} corners and {2 * DEGREE * (DEGREE - 1)} edges, and every one of them sits where most of the weights are exactly zero (an edge between two corners leaves only two weights alive), which is why zeros come up so often.</p>
           <p><b>The arithmetic.</b> In the simplest case, when the terms don't overlap at all, the lasso takes each no-leash weight and moves it toward zero by λ, stopping at zero if it gets there; ridge divides it by 1 + λ, which never reaches zero. That's “soft-thresholding”, and it's the <code>soft</code> function in the code below: if a weight's pull from the dots is no bigger than the leash, it becomes exactly zero. Aggarwal's slides explain L1's pull the same way, through each training step pushing every weight toward zero by the same amount. (An ordinary step can overshoot zero; methods built on soft-thresholding, like this toy's, are what land exactly on it.)</p>
         </details>
         <details class="deep">
           <summary>What a zero does and doesn't mean</summary>
-          <p>On Siggy's day, u, u³ and u⁵ rise and fall almost together, and so do the even powers. Hui Zou and Trevor Hastie (2005) put the consequence plainly: with a group of highly correlated variables, “the lasso tends to select only one variable from the group and does not care which one is selected.” So a dropped term isn't proof it's useless; a look-alike may be carrying its share. Nudge a dot, and the survivors can swap.</p>
+          <p>On Siggy's day the odd powers (u, u³, u⁵ …) look alike, the high ones almost exactly (u⁷, u⁹ and u¹¹), and so do the even powers (u⁶, u⁸ and u¹⁰ almost exactly); an odd and an even power behave quite differently. Hui Zou and Trevor Hastie (2005) put the consequence plainly: with a group of highly correlated variables, “the lasso tends to select only one variable from the group and does not care which one is selected.” So a dropped term isn't proof it's useless; a look-alike may be carrying its share. At {lamText(LEASH[14])}, L1 keeps u¹¹ and drops u⁷ and u⁹; nudge the 7:45 pm dot down half a point, and it keeps u⁷ and drops u¹¹.</p>
         </details>
         <details class="deep">
           <summary>Ridge's history, and choosing λ</summary>

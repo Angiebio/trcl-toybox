@@ -1,5 +1,8 @@
 // search.js · every number Toy 5.4's page states, computed rather than typed.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (reviews/shrink-gemini/): sixDots(), the More to try question "how many terms does each
+//   leash keep on six dots?", counted on many six-dot sets.
+// v0.1: day 1 and 200 days.
 //
 // Practical: search() fits day 1 at every leash strength with both leashes (misses and terms in
 // use), finds where the two-weight picture's L1 dot sits on a corner, and then repeats over 200 days
@@ -11,7 +14,32 @@
 
 import { DEGREE, DAY, LEASH, LEN_STEPS, day1 } from "./world.js";
 import { dayOf } from "../too-good/world.js";
-import { byLeash, twoTerms, argmin } from "../../widgets/fit/measure.js";
+import { byLeash, twoTerms, argmin, fitter } from "../../widgets/fit/measure.js";
+
+// Six practice dots and an 11-term curve: no leash can't pin it down; L2 keeps all 11 terms; L1
+// keeps at most 5 (one fewer than the dots, as the lasso does for points in general position).
+// Counted on four six-dot picks from each of `days` days, at every strength on the slider.
+let six = null;
+export function sixDots({ days = 20 } = {}) {
+  if (six && six.days === days) return six;
+  let sets = 0, l1Max = 0, l2Min = Infinity, noLeashDraws = 0;
+  for (let s = 1; s <= days; s++) {
+    const p = dayOf(s).practice;
+    for (const pick of [[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11], [0, 2, 4, 6, 8, 10], [1, 3, 5, 7, 9, 11]]) {
+      const pts = pick.map((i) => p[i]);
+      sets++;
+      if (fitter({ degree: DEGREE, domain: DAY })(pts).ok) noLeashDraws++;
+      for (let i = 1; i < LEASH.length; i++) {
+        const a = fitter({ degree: DEGREE, domain: DAY, leash: "l1", lam: LEASH[i] })(pts);
+        const b = fitter({ degree: DEGREE, domain: DAY, leash: "l2", lam: LEASH[i] })(pts);
+        if (!a.ok || !b.ok) throw new Error(`WIRING FAILURE: a leashed fit on six dots failed (day ${s}, notch ${i})`);
+        l1Max = Math.max(l1Max, a.used); l2Min = Math.min(l2Min, b.used);
+      }
+    }
+  }
+  six = { days, sets, l1Max, l2Min, noLeashDraws };
+  return six;
+}
 
 let cache = null;
 
