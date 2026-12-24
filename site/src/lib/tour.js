@@ -1,4 +1,10 @@
 // lib/tour.js · the guided tour every toy shares: steps as data, a card Siggy talks from, free play.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: the challenge line. An audit of all 62 toys found each toy's
+//   best "not yet" sentence sitting in #challenge-status, 1000px below the pinned stage on a phone; now
+//   it's mirrored into a line inside the stage on the challenge step and in free play.)
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: a win you can't miss. Angie's 14-year-old played Toy 1.1 and
+//   "can't tell when I've won": the only signs were small ticks and Siggy's face. Now the first time a
+//   toy saves { solved: true }, a banner says so plainly, wherever the player has scrolled.)
 // v0.1 · 23DEC2026 · Flame Johnson (lifted out of Toy 1's toy.js so every toy behaves the same)
 //
 // Practical: a toy gives the tour its steps, a storage key, `apply(step)` (set the toy's state for
@@ -26,11 +32,39 @@ export function createTour({ steps, storageKey, apply, render, card }) {
   for (const fn of [apply, render]) if (typeof fn !== "function") throw new Error("tour.js: apply and render are required");
   const t = { mode: "tour", step: 0 };
 
+  // The challenge line: whatever the toy writes in #challenge-status, shown inside the stage too, so a
+  // player sees "2 of 5 right" or "Not yet: ..." where they're looking, not a scroll away. Hidden on
+  // the tour's teaching steps; shown on the last step (Your turn) and in free play. It's aria-hidden
+  // because #challenge-status already speaks for itself (aria-live), and saying it twice is noise.
+  const status = document.getElementById("challenge-status");
+  const stageCol = $(".stage-col");
+  let line = null;
+  if (status && stageCol) {
+    line = document.createElement("p");
+    line.className = "stage-say";
+    line.setAttribute("aria-hidden", "true");
+    line.hidden = true;
+    line.innerHTML = '<b class="stage-say__k">Your turn:</b> <span class="stage-say__t"></span>';
+    stageCol.appendChild(line);
+    new MutationObserver(() => syncLine()).observe(status, { childList: true, characterData: true, subtree: true });
+  }
+  function syncLine() {
+    if (!line) return;
+    const text = (status.textContent || "").trim();
+    line.hidden = !text || !(t.mode === "free" || t.step === steps.length - 1);
+    const span = line.querySelector(".stage-say__t");
+    if (span.textContent !== text) span.textContent = text;
+  }
+
   // Progress lives on this device only. Storage can be off in private browsing; losing the
   // bookmark is fine, so a storage error must not break the toy.
   const load = () => { try { return JSON.parse(localStorage.getItem(storageKey) || "{}"); } catch { return {}; } };
   const save = (extra = {}) => {
+    const wasSolved = Boolean(load().solved);
     try { localStorage.setItem(storageKey, JSON.stringify({ ...load(), step: t.step, mode: t.mode, ...extra })); } catch { /* see load */ }
+    // Every toy marks its challenge solved through here, so this is the one place a win is noticed.
+    // Only the moment it turns from unsolved to solved: a reload of a solved toy stays quiet.
+    if (extra.solved && !wasSolved) celebrate();
   };
 
   // On a phone the stage is pinned to the top, and a new step's words can land under it.
@@ -66,6 +100,7 @@ export function createTour({ steps, storageKey, apply, render, card }) {
     document.querySelectorAll("[data-dot]").forEach((d, i) => { d.dataset.on = String(t.mode === "tour" && i === t.step); });
     const bench = $("[data-bench]");
     if (bench) bench.dataset.mode = t.mode;
+    syncLine();
   }
 
   function draw(opts) { render(opts); paint(); }
@@ -141,4 +176,55 @@ export function wireInstructorView() {
   };
   btn.addEventListener("click", () => set(!root.classList.contains("instructor")));
   set(new URL(location.href).searchParams.get("view") === "instructor");
+}
+
+// ---- the win banner (v0.2) ----
+// Practical: a fixed card at the bottom of the screen, so it shows on a phone whatever is pinned or
+// scrolled. It quotes the toy's own win line (#challenge-status, read a beat later so the toy has
+// written it), offers the next toy (the chapter nav's link), and stays until the player closes it.
+// It's announced politely to screen readers and never steals focus from what the player is doing.
+// Philosophical: the toy knew the player had won; the player didn't. A win nobody can see isn't a win.
+function celebrate() {
+  requestAnimationFrame(() => setTimeout(() => {
+    document.getElementById("win-banner")?.remove();
+    const said = (document.getElementById("challenge-status")?.textContent || "").trim();
+    const next = document.querySelector(".chapter-nav .pn.next");
+    const nextTitle = next?.querySelector("b")?.textContent?.trim() || "";
+    const isNext = next && !/back to all toys/i.test(nextTitle);
+    const box = document.createElement("aside");
+    box.id = "win-banner";
+    box.className = "win-banner label";
+    box.setAttribute("role", "status");
+    box.setAttribute("aria-live", "polite");
+    box.innerHTML = `
+      <img src="/art/siggy-face-blep.webp" width="72" height="72" alt="" class="win-face" />
+      <div class="win-words">
+        <p class="win-k">Challenge solved</p>
+        <p class="win-h">You did it!</p>
+        <p class="win-said"></p>
+        <p class="win-acts">
+          ${next ? `<a class="btn orange win-next" href="${next.getAttribute("href")}"></a>` : ""}
+          <button type="button" class="btn win-close">Keep playing</button>
+        </p>
+      </div>`;
+    box.querySelector(".win-said").textContent = said || "Every part of the challenge is done.";
+    const a = box.querySelector(".win-next");
+    if (a) a.textContent = isNext ? `Next toy: ${nextTitle} \u2192` : "Back to all toys";
+    // It closes on "Keep playing", on Escape, or on the player's next tap anywhere else: they saw it
+    // the moment they won, and when they reach for the toy again it gets out of the way (a banner
+    // left sitting over a corner's controls would be its own frustration).
+    const esc = (e) => { if (e.key === "Escape") close(); };
+    const away = (e) => { if (!box.contains(e.target)) close(); };
+    const close = () => {
+      document.removeEventListener("keydown", esc);
+      document.removeEventListener("pointerdown", away, true);
+      if (reducedMotion()) { box.remove(); return; }
+      box.classList.add("gone"); box.style.pointerEvents = "none";
+      setTimeout(() => box.remove(), 250);
+    };
+    box.querySelector(".win-close").addEventListener("click", close);
+    document.addEventListener("keydown", esc);
+    document.addEventListener("pointerdown", away, true);
+    document.body.appendChild(box);
+  }, 120));
 }

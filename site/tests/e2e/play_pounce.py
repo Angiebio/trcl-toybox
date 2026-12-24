@@ -1,11 +1,15 @@
 # tests/e2e/play_pounce.py · play toy one end to end in Chromium, the way a learner would.
-# v0.1 · 23DEC2026 · Flame Johnson
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: takes the port; checks the new right-or-not verdict)
 # Run: pnpm build, serve dist/ (cd dist && python -m http.server 4391), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_pounce.py
 # It prints what a learner would see at each beat; the lines to read are the tour titles,
 # "All five right", the blep face, "Stays put" for the dog, and "errors: []".
+import sys
 from playwright.sync_api import sync_playwright
-U = "http://127.0.0.1:4391"
+# the port comes first, like every other play script (24 Dec: it was fixed at 4391 and passed only
+# because a stray server there happened to serve the same build)
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4391"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 def setv(pg, sel, v):
     pg.eval_on_selector(sel, f"(el)=>{{el.value='{v}';el.dispatchEvent(new Event('input',{{bubbles:true}}))}}")
 with sync_playwright() as p:
@@ -29,6 +33,8 @@ with sync_playwright() as p:
     for i, w in enumerate([3, 1, -6]): setv(pg, f"#pull-{i}", w)
     setv(pg, "#mood", -1); pg.wait_for_timeout(150)
     print("challenge solved:", pg.inner_text("#challenge-status"))
+    print("verdict:", pg.inner_text("#verdict"), "| win banner:", pg.is_visible("#win-banner"))
+    assert pg.is_visible("#win-banner"), "the win banner shows the moment the challenge is solved"
     print("face:", pg.get_attribute("#tour-face", "src"), "| stored:", pg.evaluate("localStorage.getItem('trcl-toys:pounce')"))
     print("bee shown:", pg.is_visible("#surprise"), "| bee verdict:", pg.inner_text("#bee-does"), pg.inner_text("#bee-total"))
     pg.click('#surprise [data-load-thing="bee"]'); pg.wait_for_timeout(200)

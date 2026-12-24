@@ -138,6 +138,10 @@ button { font: inherit; }
 .decision strong { display: block; font-weight: 900; font-size: 26px; letter-spacing: -0.02em; color: var(--ink-soft); }
 .decision strong[data-pounce="true"] { color: var(--orange-lg); }
 .decision strong[data-pounce="false"] { color: var(--purple); }
+/* v0.4: right or not, in words, under her decision (a 14-year-old couldn't tell, 24 Dec) */
+.decision .verdict { display: block; margin-top: 4px; font: 800 15px/1.3 var(--sans); }
+.decision .verdict[data-right="true"] { color: var(--green-ink); }
+.decision .verdict[data-right="false"] { color: var(--orange-lg); }
 .decision span { font: 400 13px var(--mono); color: var(--ink-soft); }
 
 /* the tour card: Siggy's words, as a specimen label you can step through */
@@ -402,3 +406,31 @@ html.instructor .goal-card, html.instructor .together { display: none; }
 .ch-jump a:hover, .ch-jump a.has-live { background: var(--purple); color: #fff; }
 .chapter { scroll-margin-top: 16px; }
 @media (max-width: 560px) { .prevnext { grid-template-columns: minmax(0, 1fr); } .pn.next { text-align: left; } }
+
+/* ---------- v0.4 (24DEC2026): the win banner, from lib/tour.js. Angie's 14-year-old played Toy 1.1
+   and couldn't tell when they'd won; this is the moment made plain, on every toy, at any scroll. ---------- */
+.win-banner { position: fixed; z-index: 80; bottom: 16px; left: 12px; right: 12px; margin-inline: auto;
+  width: min(560px, calc(100vw - 24px)); box-sizing: border-box; display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start;
+  padding: 16px 40px 16px 16px; border-top: 6px solid var(--green); box-shadow: 4px 4px 0 rgba(74, 8, 115, 0.18), 0 10px 30px rgba(29, 11, 38, 0.18);
+  animation: win-in 0.35s ease-out both; }
+/* on a wide screen it waits in the corner, clear of the stage and its verdict */
+@media (min-width: 961px) { .win-banner { left: auto; right: 24px; bottom: 24px; margin: 0; width: 480px; } }
+.win-banner.gone { animation: win-out 0.25s ease-in both; }
+.win-face { width: 72px; height: 72px; }
+.win-words { display: grid; gap: 4px; min-width: 0; }
+.win-k { font: 700 12.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--green-ink); }
+.win-h { font: 900 clamp(26px, 4vw, 34px)/1.05 var(--sans); letter-spacing: -0.02em; color: var(--purple); }
+.win-said { font: 400 15.5px/1.5 var(--sans); color: var(--ink); }
+.win-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.win-acts .btn { padding: 10px 16px; font: 750 15px/1.3 var(--sans); }
+@keyframes win-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes win-out { to { opacity: 0; transform: translateY(24px); } }
+@media (max-width: 480px) { .win-banner { grid-template-columns: 1fr; padding-right: 36px; } .win-face { width: 56px; height: 56px; } }
+@media (prefers-reduced-motion: reduce) { .win-banner, .win-banner.gone { animation: none; } }
+
+/* v0.5 (24DEC2026): the challenge line inside the stage (lib/tour.js mirrors #challenge-status into it).
+   An audit found every toy's "not yet" sentence a long scroll below a phone's pinned stage. */
+.stage-say { margin: 8px 0 0; padding: 7px 10px; background: #fff; border: 1.5px solid var(--purple);
+  font: 650 15px/1.4 var(--sans); color: var(--purple); }
+.stage-say__k { font-weight: 900; color: var(--orange-lg); }
+@media (max-width: 960px) { .stage-say { font-size: 14.5px; padding: 6px 9px; margin-top: 6px; } }

@@ -117,6 +117,10 @@ function spark(parts) {
 
 // ---------- reading the world ----------
 const matchThing = (clues) => [...THINGS, SURPRISE].find((t) => t.clues.every((v, i) => Math.abs(v - clues[i]) < 1e-9));
+// Short names for the plain verdicts ("Still wrong: she pounces on the vacuum and the dog").
+const SHORT = { mouse: "the mouse", feather: "the feather", vacuum: "the vacuum", sock: "the sock", dog: "the dog" };
+const short = (t) => SHORT[t.key] || t.name;
+
 function judge() {
   return THINGS.map((t) => {
     const r = neuron(t.clues, state.pull, state.mood, state.activation);
@@ -226,6 +230,23 @@ function render({ sparkle = false } = {}) {
   need("#thing-img").alt = thing ? thing.name : "a tuft of grass with something hidden in it";
   need("#thing-name").textContent = thing ? thing.name : "something";
 
+  // Right or not, said in words beside her decision (24 Dec: Angie's 14-year-old couldn't tell a
+  // right answer from a wrong one). Only for the five things the challenge judges: an invented
+  // thing, or the bumblebee, has no right answer here.
+  const verdict = need("#verdict");
+  const judged = thing && deciding && THINGS.find((t) => t.key === thing.key);
+  if (judged) {
+    const right = neuron(judged.clues, state.pull, state.mood, state.activation).pounce === judged.pounce;
+    verdict.hidden = false;
+    verdict.dataset.right = String(right);
+    // Name the thing: a bare "Right!" read as the whole challenge (the 24 Dec audit's catch).
+    const should = judged.pounce ? `pounce on ${short(judged)}` : `leave ${short(judged)} alone`;
+    verdict.textContent = right ? `\u2713 Right: ${should}` : `\u2717 Not yet: she should ${should}`;
+  } else {
+    verdict.hidden = true;
+    verdict.textContent = "";
+  }
+
   // the challenge
   const verdicts = judge();
   verdicts.forEach((v) => {
@@ -245,14 +266,23 @@ function render({ sparkle = false } = {}) {
     g.dataset.right = String(v.right);
     g.setAttribute("aria-label", `Put ${v.name} in the grass (${v.right ? "right" : "not yet"})`);
   });
-  need("#goal-count").textContent = `${nRight} of ${THINGS.length}`;
+  need("#goal-count").textContent = `${nRight} of ${THINGS.length} right`;
   const bee = neuron(SURPRISE.clues, state.pull, state.mood, state.activation);
   need("#surprise").hidden = !solved && !tour.load().solved;
   need("#bee-does").textContent = bee.pounce ? "POUNCE" : "stay put";
   need("#bee-total").textContent = fmt(bee.total);
+  // Say what's still wrong, by name (the stage's challenge line shows this sentence too).
+  const andList = (xs) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+  const wrong = verdicts.filter((v) => !v.right);
+  const pouncesWrongly = wrong.filter((v) => v.does).map(short);
+  const staysWrongly = wrong.filter((v) => !v.does).map(short);
+  const still = [pouncesWrongly.length ? `she pounces on ${andList(pouncesWrongly)}` : "",
+                 staysWrongly.length ? `she leaves ${andList(staysWrongly)} alone` : ""].filter(Boolean).join(", and ");
   need("#challenge-status").textContent = solved
     ? "All five right. Siggy is delighted: you just tuned a neuron by hand."
-    : `${nRight} of 5 right so far.`;
+    : nRight === THINGS.length
+      ? "All five right with the tour's settings: move a slider to make it yours."
+      : `${nRight} of 5 right. Still wrong: ${still}.`;
   bench.dataset.solved = String(solved);
   if (solved && !tour.load().solved) tour.save({ solved: true });
 
