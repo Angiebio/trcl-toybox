@@ -1,5 +1,6 @@
 # tests/e2e/play_adversarial.py · play Toy 12.4, "Fool the Reader", end to end in Chromium, the way a learner would.
-# v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+# v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+#   v0.2: GPT's and Gemini's reviews (reviews/adversarial-v1/): taps described as they really cycle; the gradient is an estimate of where the loss rises, not an oracle; visibility as an expectation, not a law; the reader as 32 hidden signals, not fixed sums; rows 1 and 2 capped at 4 squares so fooling can't mean redrawing; pushes and shown answers say they don't tick; 84 explained; the term's 2013 preprint.
 # Run: pnpm build, serve dist/ (python -m http.server 4433 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_adversarial.py 4433
 # It walks every tour step, taps real squares on the digit with the mouse (and on a phone with a

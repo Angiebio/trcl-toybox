@@ -1,7 +1,8 @@
 ---
 // adversarial.astro · Toy 12.4, "Fool the Reader": change as few squares of a stranger's digit as
 // you can until Toy 1.9's reader reads it wrong, then let the gradient push every square at once.
-// v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+//   v0.2: GPT's and Gemini's reviews (reviews/adversarial-v1/): taps described as they really cycle; the gradient is an estimate of where the loss rises, not an oracle; visibility as an expectation, not a law; the reader as 32 hidden signals, not fixed sums; rows 1 and 2 capped at 4 squares so fooling can't mean redrawing; pushes and shown answers say they don't tick; 84 explained; the term's 2013 preprint.
 //
 // Practical: the nine-part page from BUILDING-A-TOY.md around the pixels widget (paint.js, bars.js)
 // and Toy 1.9's reader, unchanged: the goal with a picture of it, Siggy's tour, the digit and its
@@ -19,7 +20,7 @@ import ToyShell from "../components/ToyShell.astro";
 import TourCard from "../components/TourCard.astro";
 import { STEPS } from "../toys/adversarial/steps.js";
 import { SURE, push, verdict } from "../toys/adversarial/fool.js";
-import { CHALLENGE, EXAMPLES, GOODFELLOW_EPS, MAX_EPS, byKey, firstFool } from "../toys/adversarial/world.js";
+import { CHALLENGE, EXAMPLES, FEW, GOODFELLOW_EPS, MAX_EPS, byKey, firstFool } from "../toys/adversarial/world.js";
 import { GOAL, LEAD, allRecords } from "../toys/adversarial/guide.js";
 import foldSrc from "../toys/adversarial/fool.js?raw";
 import facts from "../toys/digits/reader-facts.json";
@@ -45,6 +46,7 @@ const tourOk = R("d1b").wrong.size === 1 && R("d1b").wrong.ways === 1 && R("d1b"
   && R("d0a").sure.size === 4 && R("d0a").below.sure === 153649 && firstFool(byKey("d5a").counts, 5) === 3;
 if (!tourOk) throw new Error("WIRING FAILURE: a number in the tour no longer matches the search");
 // 3. The push at Goodfellow's size fools every digit.
+if (Math.max(...recs.map(({ r }) => r.sure.size)) > FEW) throw new Error("WIRING FAILURE: the page says every digit can be made sure with 4 squares");
 if (recs.some(({ eps }) => eps === null || eps > GOODFELLOW_EPS)) throw new Error("WIRING FAILURE: the page says a 4-level push fools all twenty");
 const oneSquare = recs.filter(({ r }) => r.wrong.size === 1).length;
 const maxWrong = Math.max(...recs.map(({ r }) => r.wrong.size));
@@ -81,7 +83,7 @@ const testRight = (100 * facts.test.right / facts.test.digits).toFixed(1);
         </figure>
       </div>
     </div>
-    <p class="a1-goal-note">Fooled, but not sure yet. Your job: fewer squares, surer mistakes.</p>
+    <p class="a1-goal-note">Fooled with one square, but only a little sure. Your job: make the reader sure of a wrong answer, changing as few squares as you can, and keep asking whether it still looks like the digit it was.</p>
   </div>
 
   <script type="application/json" id="records" set:html={JSON.stringify(RECORDS)}></script>
@@ -94,7 +96,7 @@ const testRight = (100 * facts.test.right / facts.test.digits).toFixed(1);
             <div class="a1-gridwrap">
               <canvas id="grid" class="a1-grid" width="321" height="321" tabindex="0" role="application" aria-roledescription="digit, 8 by 8 squares"
                 aria-label="A handwritten digit, 8 by 8 squares." aria-describedby="grid-help"></canvas>
-              <p class="sr" id="grid-help">Tap a square, or move with the arrow keys and press Enter or Space. Each press cycles the square: full ink, blank paper, back to the writer's own.</p>
+              <p class="sr" id="grid-help">Tap a square, or move with the arrow keys and press Enter or Space. Each press cycles the square through full ink, blank paper and the writer's own shade; a square that was already full or blank has just those two.</p>
             </div>
             <div class="a1-side">
               <p class="k a1-bars-k"><b>The reader's shares</b></p>
@@ -123,12 +125,12 @@ const testRight = (100 * facts.test.right / facts.test.digits).toFixed(1);
 
         <div class="controls">
           <fieldset class="group" data-group="tools">
-            <legend>Your squares <span>· tap: full ink, then blank, then back</span></legend>
+            <legend>Your squares <span>· a tap cycles: full ink, blank, the writer's own</span></legend>
             <div class="a1-row">
               <button class="btn" type="button" id="start-over">Start over</button>
               <label class="a1-check"><input type="checkbox" id="show-numbers" /> Show the 64 numbers</label>
             </div>
-            <p class="a1-hint">Each square is a count of ink from 0 to 16, the numbers the reader really sees. An orange box marks every square you've changed.</p>
+            <p class="a1-hint">Each square is a count of ink from 0 to 16, the numbers the reader really sees. A square that was already full or blank has only two states, so its first tap goes straight to the other one. Orange boxes mark your taps; for the push, switch on “Show the change”. Ticks for Your turn come only from your own taps.</p>
           </fieldset>
           <fieldset class="group" data-group="pick">
             <legend>Pick a digit <span>· real handwriting from strangers the reader never trained on</span></legend>
@@ -141,15 +143,15 @@ const testRight = (100 * facts.test.right / facts.test.digits).toFixed(1);
             </div>
           </fieldset>
           <fieldset class="group" data-group="push">
-            <legend>The push <span>· the gradient changes every square a little</span></legend>
+            <legend>The push <span>· the gradient nudges most squares, each by up to the push</span></legend>
             <div class="acts">
               <label><input type="radio" name="view" value="yours" checked /><span>Your squares</span></label>
               <label><input type="radio" name="view" value="push" /><span>The push</span></label>
             </div>
             <div class="row" style="margin-top:8px">
-              <label for="eps">Push</label>
+              <label for="eps">Push (levels)</label>
               <input id="eps" type="range" min="1" max={MAX_EPS} step="1" value="1" />
-              <output id="eps-out" for="eps">1 level</output>
+              <output id="eps-out" for="eps">1</output>
             </div>
             <p class="a1-hint" id="push-note"></p>
           </fieldset>
@@ -181,17 +183,17 @@ const testRight = (100 * facts.test.right / facts.test.digits).toFixed(1);
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Fool it, make it sure, <em>match a record.</em></h2>
-        <p class="lead">Tap squares on the digit above. Each row checks itself, and so does the tracker under the digit. Only your own taps count: the tour never changes a square for you, and “Show me the fewest” doesn't count.</p>
+        <p class="lead">Tap squares on the digit above. Each row checks itself, and so does the tracker under the digit. Only your own taps count: the tour never changes a square for you, pushes don't tick anything, and after “Show me the fewest” nothing ticks for that digit until you press Start over or pick another. Rows 1 and 2 need 4 changed squares or fewer, so “fooling” it can't mean redrawing it as another digit (every one of the twenty can be made sure with {maxSure}).</p>
         <div class="challenge" role="list">
           <div class="trow" role="listitem" data-row="fool">
             <span class="a1-num" aria-hidden="true">1</span>
-            <div><p class="name">Fooled</p><p class="clues">Make the reader read any of the twenty digits as a different digit.</p></div>
+            <div><p class="name">Fooled</p><p class="clues">Make the reader read any of the twenty digits as a different digit, changing 4 squares or fewer.</p></div>
             <p class="verdict"><small>{oneSquare} of the 20 can be fooled with one square</small></p>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow" role="listitem" data-row="sure">
             <span class="a1-num" aria-hidden="true">2</span>
-            <div><p class="name">Sure, and wrong</p><p class="clues">Make it give a wrong digit a share of {Math.round(SURE * 100)}% or more.</p></div>
+            <div><p class="name">Sure, and wrong</p><p class="clues">Make it give a wrong digit a share of {Math.round(SURE * 100)}% or more, changing 4 squares or fewer.</p></div>
             <p class="verdict"><small>a share is a score, not a promise</small></p>
             <p class="check" data-check aria-label="not yet">·</p>
           </div>
@@ -205,7 +207,7 @@ const testRight = (100 * facts.test.right / facts.test.digits).toFixed(1);
         <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
-          <li>Show the 64 numbers, then tap a square that already reads 15 or 16. What happens on the first tap? (It's already full, so it goes straight to blank.)</li>
+          <li>Show the 64 numbers, then tap a square that already reads 15 or 16. Which one goes blank on the first tap? (A 16 is already full, so it has only two states; a 15 goes to full first.)</li>
           <li>For each digit, what does the reader turn it into? Fooled 9s often become 5s, and 5s become 8s. Look at the two digits side by side: which strokes do they share?</li>
           <li>Find a digit where the push needs only 1 level. Turn on “Show the change” and look: can you see a difference at all?</li>
           <li>Make a change you're sure a person would still read as the original digit, and see if you can still fool the reader. Then ask someone else what they see.</li>
@@ -218,8 +220,8 @@ const testRight = (100 * facts.test.right / facts.test.digits).toFixed(1);
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You made adversarial examples.</h2>
-        <p style="margin-top:14px">An adversarial example is an input changed on purpose, carefully and not very much, so that a model gets it wrong. The reader you fooled is a good one: it reads {testRight}% of strangers' digits right. But it adds up its 64 squares with fixed pulls, so a change in the right square, in the right direction, can tip the sums toward another digit. And when it's wrong, it can be sure about it: a share of 90% for the wrong answer is still just how the sums came out.</p>
-        <p>The gradient knows where to push, because it's exactly the sensitivity of the reader's mistake to each square. That's why the push found a fooling change in one calculation, while a hunt by hand takes many taps. On big photos the same trick can be invisible. Here, with only 64 squares, it can't be.</p>
+        <p style="margin-top:14px">An adversarial example is an input changed on purpose, carefully and not very much, so that a model gets it wrong while a person would still see the original (the change itself is called the perturbation). The ticks only know what the reader says; whether your digit still looks like itself is for your eyes, or a partner's, to judge. The reader you fooled is a good one: it reads {testRight}% of strangers' digits right. It combines its 64 squares into 32 hidden signals, and those into ten scores, with pulls that never change once it's trained; a change in the right square can switch a hidden signal on or off and tip the scores toward another digit. And when it's wrong, it can be sure about it: a share of 90% for the wrong answer is still just how the sums came out.</p>
+        <p>The gradient estimates, for each square, which way a tiny change would raise the reader's penalty for the right answer (its loss). Pushing every square that way is a guess built from tiny changes, so a small push may not flip the answer, but here a push of {GOODFELLOW_EPS} levels flipped all twenty digits, each in one calculation, while a hunt by hand takes many taps. On big photos the same trick can be invisible. Here, with only 64 big squares and 17 shades of ink, most fooling changes are easy to see; a 1-level push on a borderline digit comes closest to hiding.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -229,7 +231,7 @@ const testRight = (100 * facts.test.right / facts.test.digits).toFixed(1);
             <tr><td>a fooling change</td><td>an adversarial perturbation; the changed digit is an adversarial example</td></tr>
             <tr><td>the record (squares changed)</td><td>the fewest changed inputs, an L₀ distance</td></tr>
             <tr><td>the push (levels)</td><td>the fast gradient sign method, capped by an L∞ distance ε</td></tr>
-            <tr><td>blame</td><td>the gradient of the loss with respect to the input</td></tr>
+            <tr><td>the push's direction</td><td>the sign of the gradient of the loss (the penalty for doubting the right digit) with respect to the input</td></tr>
           </tbody>
         </table>
       </div>
@@ -257,21 +259,21 @@ const testRight = (100 * facts.test.right / facts.test.digits).toFixed(1);
           <summary>The push: the fast gradient sign method</summary>
           <p>Ian Goodfellow, Jonathon Shlens and Christian Szegedy (2015) proposed it as a quick way to make adversarial examples:</p>
           <p class="math">new picture = picture + ε · sign(gradient of the loss with respect to the picture)</p>
-          <p>The gradient says, for each square, whether more ink would make the reader's mistake bigger or smaller. The sign keeps only that direction, and every square moves ε that way. Here ε is in levels of ink, from 1 to {MAX_EPS}, and squares stay between 0 and 16. It's one step of a straight-line estimate, not a search for the smallest change, and it plays by a different rule than your hunt: it caps how much any one square moves (an L∞ limit) and lets most of them move.</p>
-          <p>Their famous picture is a panda that GoogLeNet labeled “panda” at 57.7%; after a push of ε = .007, the smallest step in an 8-bit image, it said “gibbon” at 99.3%, though the change was too small to see. On handwritten digits they used ε = .25 of the ink range (about {GOODFELLOW_EPS} of our 16 levels), and a simple softmax classifier was wrong 99.9% of the time, with an average share of 79.3%. On our twenty digits, a push of {GOODFELLOW_EPS} levels fools all twenty; for this 5 it moves {push4.filter((c, i) => c !== byKey("d5a").counts[i]).length} squares.</p>
+          <p>The gradient says, for each square, whether more ink would make the reader's mistake bigger or smaller. The sign keeps only that direction, and every square moves up to ε that way (a square can't go past 0 or 16, and one whose slope is exactly 0 stays put). Here ε is in levels of ink, from 1 to {MAX_EPS}, and squares stay between 0 and 16. It's one step of a straight-line estimate, not a search for the smallest change, and it plays by a different rule than your hunt: it caps how much any one square moves (an L∞ limit) and lets most of them move.</p>
+          <p>Their famous picture is a panda that GoogLeNet labeled “panda” at 57.7%; after a push of ε = .007 (about one step of an 8-bit image, on GoogLeNet's scale), it said “gibbon” at 99.3%, though the change was too small to see. On handwritten digits they used ε = .25 of the ink range (about {GOODFELLOW_EPS} of our 16 levels), and a simple softmax classifier was wrong 99.9% of the time, with an average share of 79.3%. On our twenty digits, a push of {GOODFELLOW_EPS} levels fools all twenty; for this 5 it moves {push4.filter((c, i) => c !== byKey("d5a").counts[i]).length} squares.</p>
           <p>Their explanation for why networks are so easy to push: models that behave mostly like straight lines add up many tiny changes into one big change, and the more inputs there are, the bigger it gets. Later work argues about whether that's the whole story.</p>
         </details>
         <details class="deep">
           <summary>What carries over from photos, and what doesn't</summary>
           <p><b>Doesn't: invisible changes.</b> On some datasets, such as the ImageNet photos, Goodfellow and colleagues wrote, adversarial examples were “so close to the original examples that the differences were indistinguishable to the human eye.” A photo the size GoogLeNet reads has about 150,000 numbers; ours has 64. By their reasoning, fewer inputs leave less room to hide many tiny nudges, so each change must be bigger. That's an expectation from their argument, not something this toy measures. Even on 28-by-28 handwritten digits, the changes in the original research were bigger than on photos.</p>
-          <p><b>Does: sure and wrong.</b> Goodfellow's maxout network misread 89.4% of pushed digits with an average share of 97.6%. A share says how the reader's sums came out. Whether a share can be trusted as a chance of being right is a separate question (calibration), and pushed inputs are exactly where it fails.</p>
+          <p><b>Does: sure and wrong.</b> Goodfellow's maxout network misread 89.4% of pushed digits with an average share of 97.6%. A share says how the reader's sums came out. Whether shares can be trusted as chances of being right is a separate question (calibration), answered by checking many guesses, not one. Goodfellow and colleagues found such networks “overly confident at points that do not occur in the data distribution,” and pushed digits are points like that.</p>
           <p><b>Does: the gradient points the way.</b> The same calculation that trains a network (Toy 2.2) tells an attacker where it's most sensitive.</p>
-          <p><b>Often does: other readers get fooled too.</b> Christian Szegedy and colleagues (2014) found changes made for one network often fooled others, though much less often when the other network learned from different examples. This toy has only one reader, so it doesn't test that.</p>
+          <p><b>Often does: other readers get fooled too.</b> Christian Szegedy and colleagues (2014) found changes made for one network often fooled others, though much less often when the other network learned from different examples; made bigger, the changes fooled the other networks far more often. This toy has only one reader, so it doesn't test that.</p>
           <p><b>Fewest-square attacks on digits</b> exist in the research too: Nicolas Papernot and colleagues (2016) fooled a digit network by changing, on average, 32 of 784 pixels, and in their study people still recognized digits changed that much almost as well as untouched ones.</p>
         </details>
         <details class="deep">
           <summary>Who found it first</summary>
-          <p>Szegedy and colleagues named “adversarial examples” in 2014 and showed that “a certain hardly perceptible perturbation” could make a picture network misclassify. They weren't the first to fool a learning machine on purpose. Battista Biggio and colleagues had published gradient attacks in 2013, on a linear support vector machine reading digits and on neural networks screening PDF files for malware; Biggio and Fabio Roli later called the two lines of work a “parallel discovery”. And spam filters were fighting spammers in 2004 (Rummage has that story below).</p>
+          <p>Szegedy and colleagues introduced the term “adversarial examples” in a preprint posted in December 2013 (presented at ICLR in 2014) and showed that “a certain hardly perceptible perturbation” could make a picture network misclassify. They weren't the first to fool a learning machine on purpose. Battista Biggio and colleagues had published gradient attacks in 2013, on a linear support vector machine reading digits and on neural networks screening PDF files for malware; Biggio and Fabio Roli later called the two lines of work a “parallel discovery”. And spam filters were fighting spammers in 2004 (the history drawer at the bottom of the page has that story).</p>
           <p>It isn't only deep networks. Straight-line models, support vector machines and the simple word-counting filters that fought spam are all fooled the same way.</p>
         </details>
         <details class="deep">

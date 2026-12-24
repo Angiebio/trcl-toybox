@@ -1,6 +1,7 @@
 // world.js · Toy 12.4's little world: twenty strangers' digits, the record for each, the push, the
 // challenge.
-// v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+//   v0.2: GPT's and Gemini's reviews (reviews/adversarial-v1/): taps described as they really cycle; the gradient is an estimate of where the loss rises, not an oracle; visibility as an expectation, not a law; the reader as 32 hidden signals, not fixed sums; rows 1 and 2 capped at 4 squares so fooling can't mean redrawing; pushes and shown answers say they don't tick; 84 explained; the term's 2013 preprint.
 //
 // Practical: the digits are Toy 1.9's twenty examples, two of each, real handwriting from the 13
 // writers its reader never trained on (UCI optdigits' test set), as the 64 counts the reader sees.
@@ -20,6 +21,10 @@ import data from "../digits/examples.json";
 import { push, verdict } from "./fool.js";
 
 export const MAX_EPS = 8;
+// Ticks for "fooled" and "sure" need 4 changed squares or fewer: every one of the twenty digits can
+// be made sure with 4 (search.js, tested), and a cap keeps "fool it" from meaning "redraw it as
+// another digit" (Gemini's review: 25 squares can turn a 1 into an honest 8).
+export const FEW = 4;
 export const GOODFELLOW_EPS = 4; // their MNIST ε of .25 of the ink range is 4 of our 16 levels
 
 export const EXAMPLES = data.examples.map((e) => {
@@ -43,8 +48,8 @@ export function firstFool(counts, digit) {
 
 // ---------- "Your turn" ----------
 export const CHALLENGE = [
-  { key: "fool", text: "Fool the reader: make it read a digit as a different one" },
-  { key: "sure", text: "Make it sure of a wrong answer (a share of 90% or more)" },
+  { key: "fool", text: "Fool the reader: make it read a digit as a different one, changing 4 squares or fewer" },
+  { key: "sure", text: "Make it sure of a wrong answer (a share of 90% or more), changing 4 squares or fewer" },
   { key: "record", text: "Match the record on a digit that needs 2 or more squares" },
 ];
 export const newProgress = () => ({ fool: false, sure: false, record: false });
@@ -59,8 +64,8 @@ export function judgeChallenge(progress, ex, counts, record, assisted) {
   const v = verdict(counts, ex.digit);
   const n = edited(counts, ex.counts);
   const fresh = [];
-  if (v.fooled && !progress.fool) { progress.fool = true; fresh.push("fool"); }
-  if (v.sure && !progress.sure) { progress.sure = true; fresh.push("sure"); }
+  if (v.fooled && n <= FEW && !progress.fool) { progress.fool = true; fresh.push("fool"); }
+  if (v.sure && n <= FEW && !progress.sure) { progress.sure = true; fresh.push("sure"); }
   if (v.fooled && record.wrong.size >= 2 && n === record.wrong.size && !progress.record) { progress.record = true; fresh.push("record"); }
   return fresh;
 }

@@ -1,5 +1,6 @@
 // tests/adversarial.test.js · the math and the promises behind Toy 12.4, "Fool the Reader".
-// v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+//   v0.2: GPT's and Gemini's reviews (reviews/adversarial-v1/): taps described as they really cycle; the gradient is an estimate of where the loss rises, not an oracle; visibility as an expectation, not a law; the reader as 32 hidden signals, not fixed sums; rows 1 and 2 capped at 4 squares so fooling can't mean redrawing; pushes and shown answers say they don't tick; 84 explained; the term's 2013 preprint.
 // Philosophical: "the fewest squares" is only true if every smaller set was tried, and "the gradient
 // knows where to push" is only true if the gradient is right. So the search is checked against a
 // slow, independent search, the gradient against tiny nudges, and every record against the reader.
@@ -163,7 +164,7 @@ describe("the tour says what the bench shows", () => {
   it("step 2: exactly one single-square change of 84 makes this 1 read 3", () => {
     const r = RECORDS.d1b;
     expect([r.wrong.size, r.wrong.ways, r.wrong.of, r.wrong.example.guess]).toEqual([1, 1, 84, 3]);
-    expect(say("one")).toContain("exactly one single-square change, out of 84, that makes the reader say 3");
+    expect(say("one")).toContain("84 single-square changes. Exactly one of them makes the reader say 3");
   });
   it("step 3: one square makes this 9 a sure 5 at 96%", () => {
     const r = RECORDS.d9b, v = verdict(apply(byKey("d9b").counts, r.sure.example.set), 9);
@@ -233,5 +234,22 @@ describe("the guide's push sizes", () => {
       expect(moved).toBeGreaterThanOrEqual(41);
       expect(moved).toBeLessThanOrEqual(56);
     }
+  });
+});
+
+describe("v0.2: the reviews' fixes hold", () => {
+  it("rows 1 and 2 need 4 squares or fewer, and every digit can be made sure within 4", () => {
+    expect(Math.max(...EXAMPLES.map((e) => RECORDS[e.key].sure.size))).toBeLessThanOrEqual(4);
+    // redrawing: blank every inked square of the 1 and it reads something else, but ticks nothing
+    const ex = byKey("d1a"), wiped = ex.counts.map(() => 0);
+    const v = verdict(wiped, 1);
+    const p = newProgress();
+    if (v.fooled) expect(judgeChallenge(p, ex, wiped, RECORDS.d1a, false)).toEqual([]);
+    expect(edited(wiped, ex.counts)).toBeGreaterThan(4);
+  });
+  it("step 2's arithmetic: 44 one-way squares and 20 two-way squares make 84 single changes", () => {
+    const c = byKey("d1b").counts, one = c.filter((x) => x === 0 || x === 16).length;
+    expect([one, 64 - one, moves(c).length]).toEqual([44, 20, 84]);
+    expect(STEPS.find((s) => s.id === "one").say).toContain("44 squares that can change only one way");
   });
 });

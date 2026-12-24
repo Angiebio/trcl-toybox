@@ -1,6 +1,7 @@
 // toy.js · the bench for "Fool the Reader": a stranger's digit, 64 squares you can change, and a
 // reader you already trust.
-// v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+//   v0.2: GPT's and Gemini's reviews (reviews/adversarial-v1/): taps described as they really cycle; the gradient is an estimate of where the loss rises, not an oracle; visibility as an expectation, not a law; the reader as 32 hidden signals, not fixed sums; rows 1 and 2 capped at 4 squares so fooling can't mean redrawing; pushes and shown answers say they don't tick; 84 explained; the term's 2013 preprint.
 //
 // Practical: the digit is painted with the pixels widget (paint.js, one square per count, 0 to 16)
 // and read by Toy 1.9's reader through fool.js, the file the page shows. "Your squares": a tap (or
@@ -80,7 +81,8 @@ function render() {
   g.v.set(counts);
   const boxes = [];
   if (state.view === "yours") counts.forEach((c, i) => { if (c !== e.counts[i]) boxes.push({ c0: i % 8, r0: Math.floor(i / 8), c1: i % 8, r1: Math.floor(i / 8), color: "#cf690f", width: 4 }); });
-  if (document.activeElement === gridCanvas && state.view === "yours") boxes.push({ c0: state.cursor % 8, r0: Math.floor(state.cursor / 8), c1: state.cursor % 8, r1: Math.floor(state.cursor / 8), color: "#47993a", width: 3, dash: [5, 4] });
+  // the keyboard's square shows only for keyboard focus, not after a tap or a click
+  if (gridCanvas.matches(":focus-visible") && state.view === "yours") boxes.push({ c0: state.cursor % 8, r0: Math.floor(state.cursor / 8), c1: state.cursor % 8, r1: Math.floor(state.cursor / 8), color: "#47993a", width: 3, dash: [5, 4] });
   paintGrid(gridCanvas, g, { max: 16, cell: 40, numbers: state.numbers, major: 0, outline: boxes });
   const d = createGrid(8, 8);
   d.v.set(counts.map((c, i) => c - e.counts[i]));
@@ -103,12 +105,12 @@ function render() {
   $$('input[name="view"]').forEach((r) => { r.checked = r.value === state.view; });
   need("#eps").value = String(state.eps);
   need("#eps").disabled = state.view !== "push";
-  need("#eps-out").textContent = `${state.eps} ${state.eps === 1 ? "level" : "levels"}`;
+  need("#eps-out").textContent = String(state.eps);
   need("#show-diff").checked = state.diff;
   need("#show-numbers").checked = state.numbers;
   need("#diff-fig").hidden = !state.diff;
   need("#push-note").textContent = state.view === "push"
-    ? `The push moved ${changed} of the 64 squares, each by ${state.eps} ${state.eps === 1 ? "level" : "levels"} (a square already at 0 or 16 can't go further that way).`
+    ? `The push moved ${changed} of the 64 squares, each by up to ${state.eps} ${state.eps === 1 ? "level" : "levels"} (squares at or near 0 or 16 stop at the edge). Pushes don't count for Your turn.`
     : "Switch to “The push” to let the gradient change every square at once.";
   $$("[data-pick]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pick === state.ex)));
 
@@ -145,9 +147,10 @@ function card({ mode, step }) {
   if (state.event === "tap") {
     if (state.fresh.includes("record")) return { face: "amazed", say: `${changed} squares, and it reads ${v.guess}: you matched the record for this ${e.digit}! I proved nothing smaller works, and you found one of the ${n(record().wrong.ways)} ways that size does.` };
     if (state.fresh.includes("sure")) return { face: "amazed", say: `Sure, and wrong: ${pct(v.top)} for ${v.guess}, after ${changed} ${changed === 1 ? "square" : "squares"}. Would you still read it as a ${e.digit}?` };
-    if (v.fooled && mode === "tour" && step.id === "one" && changed === 1) return { face: "amazed", say: `That's the one! One square, and the reader says ${v.guess}. Out of 84 single-square changes, only this one does it.` };
+    if (v.fooled && mode === "tour" && step.id === "one" && changed === 1) return { face: "amazed", say: `That's the one! One square, and the reader says ${v.guess}. Out of ${n(record().wrong.of)} single-square changes, ${record().wrong.ways === 1 ? "only this one does it" : `${record().wrong.ways} do it`}.` };
     if (v.sure) return { face: "blep", say: `Sure and wrong: ${pct(v.top)} for ${v.guess}, with ${changed} ${changed === 1 ? "square" : "squares"} changed.` };
-    if (v.fooled) return { face: "blep", say: `Fooled! It reads ${v.guess} now, with ${changed} ${changed === 1 ? "square" : "squares"} changed (share ${pct(v.top)}).${record().wrong.size < changed ? ` The record for this ${e.digit} is ${record().wrong.size}.` : ""}` };
+    if (v.fooled && changed > 4) return { face: "puzzled", say: `It reads ${v.guess}, but you changed ${changed} squares. Does it still look like a ${e.digit}, or did you redraw it? Your turn's ticks need 4 squares or fewer.` };
+    if (v.fooled) return { face: "blep", say: `Fooled! It reads ${v.guess} now, with ${changed} ${changed === 1 ? "square" : "squares"} changed (share ${pct(v.top)}). Does it still look like a ${e.digit} to you?${record().wrong.size < changed ? ` The record for this ${e.digit} is ${record().wrong.size}.` : ""}` };
     if (changed === 0) return { face: "happy", say: `Back as the writer left it: ${pct(v.top)} for ${e.digit}.` };
     return {};
   }

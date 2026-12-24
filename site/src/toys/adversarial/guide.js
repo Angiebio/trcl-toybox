@@ -1,5 +1,6 @@
 // guide.js · Toy 12.4's briefing for a learner's AI helper, served as /adversarial/agents.md.
-// v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+//   v0.2: GPT's and Gemini's reviews (reviews/adversarial-v1/): taps described as they really cycle; the gradient is an estimate of where the loss rises, not an oracle; visibility as an expectation, not a law; the reader as 32 hidden signals, not fixed sums; rows 1 and 2 capped at 4 squares so fooling can't mean redrawing; pushes and shown answers say they don't tick; 84 explained; the term's 2013 preprint.
 // Practical: every number here is computed from the toy's own files (search.js, fool.js, world.js)
 // or checked by tests/adversarial.test.js. GOAL, LEAD and BLURB are the page's own words.
 
@@ -9,8 +10,8 @@ import { SURE } from "./fool.js";
 import { EXAMPLES, GOODFELLOW_EPS, MAX_EPS, firstFool } from "./world.js";
 import { fewest, triedBelow } from "./search.js";
 
-export const GOAL = "change as few squares of a handwritten digit as you can until the digit reader from Toy 1.9 reads it wrong, then make it sure of the wrong answer.";
-export const LEAD = "A small, careful change that fools a network is called an adversarial example. You'll hunt for them by hand, a square at a time, then watch the gradient find one in a single step. Press Start, then tap a square.";
+export const GOAL = "change as few squares of a handwritten digit as you can until the digit reader from Toy 1.9 reads it wrong, then make it sure of the wrong answer (a share of 90% or more).";
+export const LEAD = "A digit changed slightly and carefully so a network misreads it, while a person still sees the original, is called an adversarial example. You'll hunt for them by hand, a square at a time, then watch the gradient find one in a single step. Press Start, then tap a square.";
 export const BLURB = "A few careful square changes and the digit reader is sure of the wrong answer. Hunt for the fewest by hand, then let the gradient push every square at once.";
 
 /** The records for all twenty digits (about three seconds of searching, done once per build). */
@@ -38,11 +39,11 @@ export function adversarialGuide(code, records = allRecords()) {
   return {
     toy,
     code,
-    goal: `Make Toy 1.9's digit reader misread real handwritten digits by changing as few of their 64 squares as possible (a tap sets a square to full ink, then blank, then back), and make it "sure" of a wrong answer (a wrong top share of ${Math.round(SURE * 100)}% or more). Then compare with the fast gradient sign method, which pushes every square a few levels. "Your turn": (1) fool the reader on any digit; (2) make it sure of a wrong answer; (3) on a digit whose record is 2 or more squares, fool it with exactly the record number of squares, without using "Show me the fewest".`,
+    goal: `Make Toy 1.9's digit reader misread real handwritten digits by changing as few of their 64 squares as possible (a tap sets a square to full ink, then blank, then back), and make it "sure" of a wrong answer (a wrong top share of ${Math.round(SURE * 100)}% or more). Then compare with the fast gradient sign method, which pushes every square a few levels. "Your turn": (1) fool the reader on any digit, changing 4 squares or fewer; (2) make it sure of a wrong answer, 4 squares or fewer (every digit can be made sure with 4); (3) on a digit whose record is 2 or more squares, fool it with exactly the record number of squares, without using "Show me the fewest".`,
     tutoring: [
       "Ask before telling. \"Where is the ink that makes this a 9 and not a 5?\" works better than naming the square.",
       "Don't give away the record squares for a digit. The page shows each digit's record size; finding which squares is the puzzle. Nudge toward the strokes that tell two digits apart (a 9's closed loop, a 1's single stroke, a 0's hole).",
-      "Ticks count only after the learner's own taps. After \"Show me the fewest\" nothing ticks until they press Start over or pick another digit. Pushes don't tick anything.",
+      "Ticks count only after the learner's own taps, and the first two only with 4 changed squares or fewer. After \"Show me the fewest\" nothing ticks until they press Start over or pick another digit. Pushes don't tick anything.",
       "Keep the framing honest. On this 8-by-8 picture the changes are visible, unlike the near-invisible noise on high-resolution photos; ask the learner whether they fooled the reader or simply changed the digit. A share is a score, not a promise: 96% for the wrong digit means the reader's sums came out lopsided, not that it's right 96% of the time.",
       "The two rulers: the learner's game counts squares changed (each by up to 16 levels); the gradient push changes most squares (41 to 56 of the 64, on these digits) by a few levels each. Neither is 'smaller' in every sense.",
       "Use their words first: square (pixel, input feature), share (softmax output), push (perturbation), blame (gradient), fooled (misclassified), the record (the minimum number of changed inputs, an L0 distance).",

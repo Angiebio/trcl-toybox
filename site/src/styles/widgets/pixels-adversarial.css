@@ -1,6 +1,7 @@
 /* styles/widgets/pixels-adversarial.css · Toy 12.4, "Fool the Reader": the digit you change, the
    reader's shares, the twenty digits, the record, the change map.
-   v0.1 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+   v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+   v0.2: GPT's and Gemini's reviews (reviews/adversarial-v1/): taps described as they really cycle; the gradient is an estimate of where the loss rises, not an oracle; visibility as an expectation, not a law; the reader as 32 hidden signals, not fixed sums; rows 1 and 2 capped at 4 squares so fooling can't mean redrawing; pushes and shown answers say they don't tick; 84 explained; the term's 2013 preprint.
 
    Practical: a1-* only, on top of pixels.css (whose .px-bars draw the shares). The digit is a big
    canvas (paint.js) with orange boxes on changed squares; the stage pairs it with the bars, side by
@@ -22,7 +23,7 @@
 .a1-counts { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0; padding: 0; list-style: none; font: 400 13px var(--mono); color: var(--ink-soft); }
 .a1-foot .a1-counts b { font: 800 18px var(--sans); color: var(--purple); margin-left: 2px; }
 .a1-verdict { margin: 4px 0 0; font-size: 15px; font-weight: 650; color: var(--ink-soft); line-height: 1.4; }
-.a1-verdict[data-state="fooled"] { color: var(--orange-lg); }
+.a1-verdict[data-state="fooled"] { color: #9a4a08; } /* a darker orange: 5:1 on paper (GPT's note) */
 .a1-verdict[data-state="sure"] { color: var(--green-ink); }
 .a1-track { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; font: 400 13px var(--mono); color: var(--ink-soft); }
 .a1-track b { color: var(--purple); }
