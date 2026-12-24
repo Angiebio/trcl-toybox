@@ -1,5 +1,6 @@
 /* toybox.therealcat.ai · src/styles/widgets/fit.css
-   v0.1 · 23DEC2026 · Flame Johnson
+   v0.3 · 24DEC2026 · Flame Johnson (v0.3, verdict fixer vC: .notes--named, the field notes by their
+     full names on phones; v0.2: Toy 6.2's bumps and Toy 5.7's training chart; v0.1 · 23DEC2026)
 
    Practical: the fit widget (Toys 5.1, 5.2, 5.4, and later 5.7 and 6.2): the plot of dots and
    curves on graph paper, its readouts and field-note tracker, the controls, and the small charts
@@ -234,3 +235,17 @@ html.instructor .fit-word { font-size: 30px; }
 .tc-label { font: 700 10px var(--mono) !important; }
 .tc-label.prac { fill: var(--purple) !important; }
 .tc-label.hid { fill: #a65208 !important; }
+
+/* ---------- v0.3 · 24DEC2026 (verdict fixer vC): field notes by their full names on phones ---------- */
+/* On a phone the chips swapped their names for 11px short labels ("0.00", "hasty") that a teen
+   couldn't read as anything (the 24 Dec audit). Opt in with .notes--named on the .notes strip: the
+   full names, in the sans at 12px, wrap to two rows. The toy's "Your turn" line under the stage
+   names the note just earned, so the chips are the record and the line is the answer. Pages
+   without the class keep the short labels (gan, for now). */
+@media (max-width: 960px) {
+  .notes--named .note { font: 600 12px/1.25 var(--sans); }
+}
+@media (max-width: 560px) {
+  .notes--named .note .nl { display: inline; }
+  .notes--named .note .ns { display: none; }
+}

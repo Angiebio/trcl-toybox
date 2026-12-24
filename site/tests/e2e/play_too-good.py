@@ -1,4 +1,6 @@
 # tests/e2e/play_too-good.py · play Toy 5.1 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson (v0.3: the verdict line after a wrong move, a note earned and the
+#   tour's own setting; full note names on a phone)
 # v0.2 · 24DEC2026 · Flame Johnson (v0.2: the days note is polled for, not waited on)
 # Run: pnpm build, serve dist/ (python -m http.server 4415 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_too-good.py 4415
@@ -26,6 +28,17 @@ def wiggle(pg, d):
 
 def note(pg, key):
     return pg.get_attribute(f'.fit-foot [data-note="{key}"]', "data-done")
+
+
+def status_is(pg, pred, what, tries=40):
+    # poll, don't sleep: the line is written on the next animation frame after a slider moves
+    for _ in range(tries):
+        t = pg.inner_text("#challenge-status")
+        if pred(t):
+            break
+        pg.wait_for_timeout(50)
+    check(pred(t), f"{what}: {t!r}")
+    return t
 
 
 def curve_d(pg):
@@ -71,8 +84,15 @@ with sync_playwright() as p:
     for _ in range(7):
         pg.click("#tour-next"); pg.wait_for_timeout(60)
     print("challenge:", pg.inner_text("#tour-title"), "|", pg.inner_text("#challenge-status"))
+    status_is(pg, lambda t: "doesn't count" in t and t.endswith("0 of 4 notes."), "on arrival the line says the tour's wiggle doesn't count")
+    check(pg.is_visible(".stage-say") and "doesn't count" in pg.inner_text(".stage-say"), "and the stage's Your turn line says it too")
+    # a wrong move: wiggle 4 is no note, and the line says what's wrong with it, in numbers
+    wiggle(pg, 4)
+    status_is(pg, lambda t: t.startswith("Not yet: wiggle 4's hidden miss is") and "the best here is" in t and t.endswith("0 of 4 notes."), "a wrong move gets a not-yet in words")
     wiggle(pg, 11); check(note(pg, "perfect") == "true", "wiggle 11 by hand: perfect practice")
+    status_is(pg, lambda t: t.startswith("\u2713 Perfect practice! 1 of 4 notes. Next: Too stiff"), "a partial: the note named, the count, and what's next")
     wiggle(pg, 2); check(note(pg, "stiff") == "true", "wiggle 2: too stiff")
+    status_is(pg, lambda t: t.startswith("\u2713 Too stiff! 2 of 4 notes."), "the next note named too")
     wiggle(pg, 6); check(note(pg, "sweet") == "true", f"wiggle 6: sweet spot ({pg.inner_text('#fit-word')})")
     wiggle(pg, 2); pg.click("#days-btn"); pg.wait_for_timeout(150)
     ghosts = pg.locator("#plot .fp-curve--ghost").count()
@@ -86,6 +106,10 @@ with sync_playwright() as p:
         pg.wait_for_timeout(50)
     check(note(pg, "days") == "true", "five days stiff, then five days wild")
     print("status:", pg.inner_text("#challenge-status"), "|", pg.inner_text("#notes-count"))
+    check(pg.inner_text("#challenge-status").startswith("All four field notes!"), "the win line")
+    pg.wait_for_selector("#win-banner", timeout=3000)
+    check("All four field notes!" in pg.inner_text("#win-banner"), "the win banner quotes it")
+    pg.click("#win-banner .win-close"); pg.wait_for_timeout(300)
     check(pg.inner_text("#notes-count") == "4 of 4", "all four field notes")
     check(pg.is_visible("#found"), "'What we found' opens after a solve")
     pg.click("#tour-next"); pg.wait_for_timeout(80)
@@ -135,6 +159,7 @@ with sync_playwright() as p:
     sl = ph.evaluate("document.querySelector('#wiggle').getBoundingClientRect().top")
     plot_bottom = ph.evaluate("document.querySelector('#plot').getBoundingClientRect().bottom")
     check(-5 <= top < 120 and sl > plot_bottom, f"phone: the paper stays pinned above the slider (paper top {top:.0f}px, slider {sl:.0f}px)")
+    check(ph.is_visible('.fit-foot [data-note="perfect"] .nl') and ph.is_hidden('.fit-foot [data-note="perfect"] .ns'), "phone: the field notes show their full names")
 
     print("errors:", errs)
     check(not errs, "no page errors")

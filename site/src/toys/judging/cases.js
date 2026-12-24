@@ -1,5 +1,8 @@
 // cases.js · toy 5.3's bench settings: where the tour starts, the places' names, and the three
 // cases of the challenge, each a rule the page checks for itself.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3, verdict fixer vC: nearMiss() says what the settings on the
+//   bench miss, by name and number, so every attempt gets a "Not yet: ..." in words; NEXT says how to
+//   find each case in a few words)
 // v0.2 · 23DEC2026 · Flame Johnson (v0.2: cutoffText; case 1 asks for a share; case 3 is the mirror)
 //
 // Practical: the bench, the page, the guide and the tests read this. A case is judged on the
@@ -11,7 +14,7 @@
 // place, and being fooled by a high accuracy.
 
 import { confusion, measures } from "../../widgets/judge/judge.js";
-import { between } from "../../widgets/judge/display.js";
+import { between, pct } from "../../widgets/judge/display.js";
 import { CATS, CLINIC, SHOW, SPREAD, clinic } from "./world.js";
 
 export const LEVELS = SPREAD.length;
@@ -78,3 +81,42 @@ export const CASES = [
 export const casesOf = (s) => CASES.filter((c) => c.test(s)).map((c) => c.key);
 
 export { CATS };
+
+/** Each case in a few words, for "Next: ..." once another is cracked. */
+export const NEXT = {
+  catch: "catch 9 in 10, fewest healthy cats flagged",
+  coin: "a positive that's a coin flip (45% to 55%)",
+  panicky: "flag every cat and still score 95%",
+};
+
+/**
+ * What the settings on the bench miss, for the uncracked case nearest what the learner just moved
+ * (last: "cut", "common" or "update"). Returns { key, text } (text has no full stop), or null when
+ * every case is found. Every number is counted from the same cats as the tables beside the dots, and
+ * the case named is never one these settings already solve (tests/judging.test.js checks every
+ * setting). Philosophical: "94% caught" looks like it meets "9 in 10"; the near miss is where a
+ * learner most needs to hear why not.
+ */
+export function nearMiss(s, found, last = "cut") {
+  const { box, m } = judge(s);
+  const open = (k) => !found.has(k) && !CASES.find((c) => c.key === k).test(s);
+  const sens = share(m.sensitivity), ppv = share(m.ppv);
+  const allFlagged = box.missed + box.cleared === 0;
+  const words = {
+    panicky: () => (allFlagged
+      ? `every cat flagged, ${pct(m.accuracy.n, m.accuracy.d)} right; case 3 needs 95%: more cats with wilt`
+      : "case 3 flags every single cat: slide the cutoff all the way left"),
+    coin: () => (ppv === null
+      ? "no cat is flagged, so there's no positive to judge"
+      : `${pct(m.ppv.n, m.ppv.d)} of flagged cats are sick; a coin flip is 45% to 55%`),
+    catch: () => (sens < 0.9
+      ? `${pct(m.sensitivity.n, m.sensitivity.d)} of sick cats caught; case 1 needs 9 in 10`
+      : `${pct(m.sensitivity.n, m.sensitivity.d)} caught, but one notch higher catches 9 in 10 and flags fewer`),
+  };
+  const order = allFlagged ? ["panicky", "catch", "coin"]
+    : last === "common" ? ["coin", "catch", "panicky"]
+    : ["catch", "coin", "panicky"];
+  const key = order.find(open);
+  if (!key) return null;
+  return { key, text: words[key]() };
+}

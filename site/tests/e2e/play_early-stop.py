@@ -1,4 +1,7 @@
 # tests/e2e/play_early-stop.py · play Toy 5.7 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2, verdict fixer vC: the verdict line on arrival, after a run
+#   paused short, at an impatient stop and when the note lands; Stop here then Open earns the honest
+#   score; the chip says "Too impatient" on a phone, as the card does)
 # v0.1 · 24DEC2026 · Flame Johnson (bumps builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4426 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_early-stop.py 4426
@@ -41,6 +44,14 @@ def patience(pg, p):
 
 def note(pg, key):
     return pg.get_attribute(f'.fit-foot [data-note="{key}"]', "data-done")
+
+
+def status_is(pg, pred, what, secs=10):
+    # poll, don't sleep: the line follows the run frame by frame
+    ok = wait_for(pg, lambda: pred(pg.inner_text("#challenge-status")), secs)
+    t = pg.inner_text("#challenge-status")
+    check(ok, f"{what}: {t!r}")
+    return t
 
 
 def stopped(pg):
@@ -118,9 +129,16 @@ with sync_playwright() as p:
     print("challenge:", pg.inner_text("#tour-title"), "|", pg.inner_text("#challenge-status"))
     check(pg.inner_text("#notes-count") == "0 of 4", "the challenge starts at 0 of 4")
     check(pg.is_disabled("#open-env"), "the envelope can't open before a stop")
+    status_is(pg, lambda t: "the tour's runs don't count" in t and t.endswith("0 of 4 notes."), "on arrival the line says the tour's runs don't count")
+    # a wrong try first: train a moment and pause (a teen's first press), far short of overtraining
+    pg.click("#train-play"); wait_for(pg, lambda: steps(pg) > 0, 10); pg.click("#train-play")
+    status_is(pg, lambda t: t.startswith("Not yet: paused at step") and "Overtrained needs 20,000+" in t and t.endswith("0 of 4 notes."), "a short run gets a not-yet that says how far off")
+    pg.click("#restart")
     pg.check("#auto"); patience(pg, 1)
     pg.click("#train-play"); wait_for(pg, lambda: stopped(pg))
+    status_is(pg, lambda t: t.startswith("Stopped at step") and "Keep training" in t, "an impatient stop says what to try next")
     pg.click("#train-play"); wait_for(pg, lambda: note(pg, "impatient") == "true")
+    status_is(pg, lambda t: t.startswith("\u2713 Too impatient! 1 of 4 notes. Next:"), "a partial: the note named, the count, and what's next")
     pg.click("#train-play")
     check(note(pg, "impatient") == "true", "an impatient stop, beaten after")
     pg.click("#restart"); patience(pg, 100)
@@ -133,6 +151,19 @@ with sync_playwright() as p:
     wait_for(pg, lambda: note(pg, "over") == "true", 20)
     check(note(pg, "over") == "true", "training on past 20,000 steps: overtrained")
     check(pg.inner_text("#notes-count") == "4 of 4", "all four field notes")
+    check(pg.inner_text("#challenge-status").startswith("All four field notes!"), "the win line")
+
+    # Stop here, then open: a stop by hand counts for the honest score (it used to earn nothing)
+    pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
+    pg.select_option("#speed", "fast")
+    for _ in range(6):
+        pg.click("#tour-next"); pg.wait_for_timeout(60)
+    pg.click("#train-play"); wait_for(pg, lambda: steps(pg) > 300, 20); pg.click("#train-play")
+    pg.click("#keep-best"); pg.wait_for_timeout(80)
+    status_is(pg, lambda t: t.startswith("Stopped. Now open the envelope"), "a stop by hand points to the envelope")
+    pg.click("#open-env"); pg.wait_for_timeout(80)
+    check(note(pg, "honest") == "true", "Stop here, then open the envelope: an honest score")
+    status_is(pg, lambda t: t.startswith("\u2713 Honest score! 1 of 4 notes."), "and the line says so")
     check(pg.is_visible("#found"), "'What we found' opens")
     stored = pg.evaluate("localStorage.getItem('trcl-toys:early-stop')")
     check('"solved":true' in stored, "progress saved as solved")
@@ -148,6 +179,7 @@ with sync_playwright() as p:
     check(chart < 560, f"phone: the chart is pinned too, and leaves room below (bottom {chart:.0f}px)")
     sw = ph.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     check(sw <= 0, f"phone: no sideways scroll ({sw}px)")
+    check(ph.is_visible('.fit-foot [data-note="impatient"] .nl') and ph.inner_text('.fit-foot [data-note="impatient"] .nl') == "Too impatient", "phone: the chip says Too impatient, the card's word")
 
     print("errors:", errs)
     check(not errs, "no page errors")

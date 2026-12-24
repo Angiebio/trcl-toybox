@@ -1,6 +1,11 @@
 // toy.js · the bench for "Know When to Stop": train a small network step by step, watch practice
 // and quiz part ways, stop by hand or by patience, keep the best curve, keep training to see what
 // came after, and open the sealed envelope once.
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3 (verdict fixer vC): every move gets an answer in words: the note just earned and what's
+//   next, what a run under way is doing, why the tour's runs don't count, or what's wrong (paused
+//   short of 20,000 steps, a patience in between, a stop not yet tested by Keep training). A stop by
+//   hand now counts for the honest score (world.js v0.2), as the note's words always said.
 // v0.2 · 24DEC2026 · Flame Johnson (bumps builder)
 //   v0.2 (GPT's and Gemini's reviews): fixed styles on the paper (orange: the network now; green
 //   dashes: the curve a stop kept), so nothing swaps color after Keep training; the readouts always
@@ -22,6 +27,7 @@ import { step, miss, guess, watcher, look } from "./net.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createFitPlot } from "../../widgets/fit/plot.js";
 import { drawTraining } from "../../widgets/fit/charts.js";
+import { createNews, noteNews } from "../../widgets/fit/news.js";
 import { createTour } from "../../lib/tour.js";
 
 const KEY = "trcl-toys:early-stop";
@@ -47,7 +53,9 @@ const state = {
   opened: false, playing: false, raf: 0, speed: reducedMotion() ? "fast" : "medium",
   touched: false,
   notes: { over: false, impatient: false, patient: false, honest: false },
+  moves: 0,           // every learner action counts one: the "just earned" words last until the next
 };
+const news = createNews();
 
 const plot = createFitPlot(need("#plot"), { x: DAY, y: WINDOW, xTicks: HOUR_TICKS, yTicks: [0, 5, 10], editable: false });
 
@@ -188,13 +196,14 @@ function render() {
     : `The curve kept at step ${n0(s.at)}: the quiz said ${fmt(s.best)}; the envelope says ${fmt(miss(s.kept, w.envelope))}. Its real miss on brand-new checks, which only the toy knows: ${fmt(realMiss(s.kept))}.`;
   need("#world-out").textContent = `world no. ${state.world}`;
 
-  // field notes
+  // field notes (every stop goes in: a stop by hand counts for the honest score, not for patience)
+  const fresh = [];
   if (state.touched) {
-    const earned = notesFor({ touched: true, steps: net.steps, quizNow: now.quiz, quizBest: state.overall.best, stops: state.stops.filter((x) => x.patience), opened: state.opened });
-    let changed = false;
-    for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; changed = true; }
-    if (changed) tour.save({ notes: state.notes, ...(NOTES.every((n) => state.notes[n.key]) ? { solved: true } : {}) });
+    const earned = notesFor({ touched: true, steps: net.steps, quizNow: now.quiz, quizBest: state.overall.best, stops: state.stops, opened: state.opened });
+    for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; fresh.push(n.key); }
+    if (fresh.length) tour.save({ notes: state.notes, ...(NOTES.every((n) => state.notes[n.key]) ? { solved: true } : {}) });
   }
+  news.earned(fresh, state.moves);
   const got = NOTES.filter((n) => state.notes[n.key]).length;
   for (const n of NOTES) {
     for (const chip of $$(`[data-note="${n.key}"]`)) {
@@ -211,9 +220,43 @@ function render() {
   }
   need("#notes-count").textContent = `${got} of ${NOTES.length}`;
   const solved = got === NOTES.length;
-  need("#challenge-status").textContent = solved ? `All ${NOTES.length} field notes. Now read what we found below.` : `${got} of ${NOTES.length} field notes so far.`;
+  // the answer to this move, in words (tour.js shows it in the pinned stage too). While a run is
+  // under way the words stay put (no step counts in them), so a screen reader isn't flooded.
+  need("#challenge-status").textContent = noteNews({
+    NOTES, notes: state.notes, fresh: news.fresh(state.moves), counts: state.touched,
+    why: "Your run starts when you press Play: the tour's runs don't count.",
+    ...advice(),
+    win: "All four field notes! Watch the quiz, keep the best, be patient, and judge on fresh checks.",
+  });
   need("[data-bench]").dataset.solved = String(solved);
   need("#found").hidden = !solved;
+}
+
+// What to say when a move earns nothing new, and what to look for next: the note nearest the run on
+// the bench, from the same numbers the readouts show. The conditions are notesFor()'s.
+function advice() {
+  const n = state.notes, s = state.stop, steps = state.net.steps, p = PATIENCES[state.pi];
+  const how = {
+    over: `stopping off, train past ${n0(RULES.overSteps)} steps`,
+    impatient: `stop by patience at ${RULES.impatient} or fewer, then Keep training`,
+    patient: `stop by patience at ${RULES.patient} or more`,
+    honest: "after a stop, open the envelope",
+  };
+  const first = ["over", "impatient", "patient", "honest"].find((k) => !n[k]);
+  const next = first ? how[first] : "";
+  const by = s && s.patience != null ? s.patience : null; // null: stopped by hand
+  let miss = "", now = "";
+  if (state.playing) now = s ? "Training on after the stop\u2026" : state.auto ? `Training, stopping by patience at ${p}\u2026` : "Training, with no auto-stop\u2026";
+  else if (s && by !== null && by <= RULES.impatient && !n.impatient) {
+    if (!state.continuing) now = `Stopped at step ${n0(s.stop)}. Press Keep training: will the quiz beat it?`;
+    else miss = "the quiz hasn't beaten the kept curve yet: keep training";
+  } else if (s && by !== null && by > RULES.impatient && by < RULES.patient && !(n.impatient && n.patient)) {
+    miss = `patience ${by} is neither ${RULES.impatient} or less nor ${RULES.patient} or more`;
+  } else if (s && !state.opened && !n.honest) now = "Stopped. Now open the envelope to score the curve you kept.";
+  else if (!s && steps > 0 && steps < RULES.overSteps && !n.over) miss = `paused at step ${n0(steps)}; Overtrained needs ${n0(RULES.overSteps)}+. Press Play on`;
+  else if (!s && steps >= RULES.overSteps && !n.over) miss = `the quiz is ${fmt(last().quiz - state.overall.best)} above its best; Overtrained needs ${RULES.overBy.toFixed(2)}`;
+  else miss = `nothing new yet. Next: ${next}`;
+  return { miss, now, next };
 }
 
 function card({ mode, step }) {
@@ -255,10 +298,11 @@ function apply(step) {
   fresh();
   if (set.train !== undefined) { while (!advance(EVERY * 50)); } // the tour trains silently to that patience's stop
   state.touched = false;
+  state.moves += 1; // a preset is a fresh start: no "just earned" carried over
 }
 
 // ---------- wiring ----------
-const touch = () => { state.touched = true; };
+const touch = () => { state.touched = true; state.moves += 1; };
 need("#train-play").addEventListener("click", () => { touch(); if (state.playing) pause(); else play(); tour.draw(); });
 need("#restart").addEventListener("click", () => { touch(); fresh(); tour.draw(); });
 need("#speed").addEventListener("change", (e) => { state.speed = e.target.value; });

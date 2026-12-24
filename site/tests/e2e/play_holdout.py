@@ -1,4 +1,6 @@
 # tests/e2e/play_holdout.py · play Toy 5.2 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: the verdict line on arrival, after a wrong wiggle and after
+#   a note; full note names on a phone)
 # v0.1 · 23DEC2026 · Flame Johnson
 # Run: pnpm build, serve dist/ (python -m http.server 4415 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_holdout.py 4415
@@ -30,6 +32,17 @@ def mode(pg, m):
 
 def note(pg, key):
     return pg.get_attribute(f'.fit-foot [data-note="{key}"]', "data-done")
+
+
+def status_is(pg, pred, what, tries=40):
+    # poll, don't sleep: the line is written on the next render after a move
+    for _ in range(tries):
+        t = pg.inner_text("#challenge-status")
+        if pred(t):
+            break
+        pg.wait_for_timeout(50)
+    check(pred(t), f"{what}: {t!r}")
+    return t
 
 
 def best(pg, which):
@@ -80,7 +93,19 @@ with sync_playwright() as p:
     for _ in range(7):
         pg.click("#tour-next"); pg.wait_for_timeout(60)
     print("challenge:", pg.inner_text("#tour-title"), "|", pg.inner_text("#challenge-status"))
+    status_is(pg, lambda t: "doesn't count" in t and t.endswith("0 of 4 notes."), "on arrival the line says the tour's wiggle doesn't count")
     mode(pg, "quiz")
+    # a wrong move first: wiggle 8 (a teen's guess) is not the quiz's pick, and the line says how far off
+    wiggle(pg, 8)
+    if note(pg, "quiz") != "true":
+        rq = pg.inner_text("#r-quiz")
+        status_is(pg, lambda t: t.startswith(f"Not yet: quiz miss {rq} at wiggle 8; the lowest in Fig. 2 is") and t.endswith("0 of 4 notes."), "a wrong wiggle gets a not-yet with its quiz miss and the lowest")
+    # then the hunt, the way a learner reads Fig. 2 a wiggle at a time: the line names the note the moment it lands
+    for d in range(9):
+        wiggle(pg, d)
+        if note(pg, "quiz") == "true":
+            break
+    status_is(pg, lambda t: t.startswith("\u2713 Quiz pick! 1 of 4 notes. Next: reshuffle"), "a partial: the note named, the count, and what's next")
     q = best(pg, "quiz"); wiggle(pg, q)
     check(note(pg, "quiz") == "true", f"setting the quiz's pick (wiggle {q}) earns 'quiz pick'")
     picks = {q}
@@ -103,6 +128,7 @@ with sync_playwright() as p:
         pg.click("#peek-ten"); pg.wait_for_timeout(60)
     check(note(pg, "flatter") == "true", "twenty peeks: caught flattering")
     check(pg.inner_text("#notes-count") == "4 of 4", "all four field notes")
+    check(pg.inner_text("#challenge-status").startswith("All four field notes!"), "the win line")
     check(pg.is_visible("#found"), "'What we found' opens")
     pg.click("#seal-env"); pg.wait_for_timeout(80)
     check(pg.inner_text("#r-env") == "sealed" and pg.locator("#plot .fp-dot--test").count() == 0, "Seal a new envelope closes it again")
@@ -116,6 +142,7 @@ with sync_playwright() as p:
     ph.evaluate("document.querySelector('#wiggle').scrollIntoView({block:'center'})"); ph.wait_for_timeout(200)
     top = ph.evaluate("document.querySelector('#plot').getBoundingClientRect().top")
     check(-5 <= top < 120, f"phone: the paper stays pinned (top {top:.0f}px)")
+    check(ph.is_visible('.fit-foot [data-note="luck"] .nl') and ph.is_hidden('.fit-foot [data-note="luck"] .ns'), "phone: the field notes show their full names")
 
     print("errors:", errs)
     check(not errs, "no page errors")

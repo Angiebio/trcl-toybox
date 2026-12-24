@@ -1,6 +1,9 @@
 // toy.js · the bench for "Hide Some Answers": choose a wiggle with a quiz or by taking turns, then
 // open a sealed envelope once, or peek, and see what peeking does.
-// v0.2 · 24DEC2026 · Flame Johnson
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3 (verdict fixer vC): every move gets an answer in words: the note just earned and what's
+//   next, why the tour's setting doesn't count, or what's wrong (this wiggle's quiz miss against
+//   the lowest, the pick the reshuffle kept, the peeks still to go), from the numbers on screen.
 //   v0.2 (Gemini's review): the turns' readout is "All turns", the pooled miss over all 40 quiz
 //   checks (it was "Turns' average", which it isn't: it's not the mean of the five turns).
 //
@@ -22,6 +25,7 @@ import { createFitPlot } from "../../widgets/fit/plot.js";
 import { fitter, byDegree, crossValidate, foldsOf, quizOf, argmin, expectedMiss } from "../../widgets/fit/measure.js";
 import { miss } from "../../widgets/fit/fit.js";
 import { drawErrors } from "../../widgets/fit/charts.js";
+import { createNews, noteNews } from "../../widgets/fit/news.js";
 import { createTour } from "../../lib/tour.js";
 
 const KEY = "trcl-toys:holdout";
@@ -42,7 +46,11 @@ const state = {
   keptFav: null,      // the last envelope's favorite, kept exactly as it was, to test on a fresh one
   touched: false, picksSeen: new Set(), openedHonest: false,
   notes: { quiz: false, luck: false, honest: false, flatter: false },
+  moves: 0,           // every learner action counts one: the "just earned" words last until the next
+  last: "",           // the learner's last kind of move: "wiggle", "mode", "shuffle", "open", "seal", "peek"
 };
+const news = createNews();
+const moved = (kind) => { state.moves += 1; state.last = kind; };
 
 const plot = createFitPlot(need("#plot"), { x: DAY, y: WINDOW, xTicks: HOUR_TICKS, yTicks: [0, 5, 10], editable: false });
 
@@ -156,13 +164,14 @@ function render() {
   if (say !== lastSay) { need("#announce").textContent = say; lastSay = say; }
 
   // field notes
+  const fresh = [];
   if (state.touched) {
     const earned = notesFor({ touched: true, mode: state.mode, degree: state.degree, quizPick: quizPick(), cvPick: cvPick(), picksSeen: state.picksSeen, openedHonest: state.openedHonest, peekCount: state.peekCount, fav });
-    let changed = false;
-    for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; changed = true; }
+    for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; fresh.push(n.key); }
     const all = NOTES.every((n) => state.notes[n.key]);
-    if (changed) tour.save({ notes: state.notes, ...(all ? { solved: true } : {}) });
+    if (fresh.length) tour.save({ notes: state.notes, ...(all ? { solved: true } : {}) });
   }
+  news.earned(fresh, state.moves);
   const got = NOTES.filter((n) => state.notes[n.key]).length;
   for (const n of NOTES) {
     for (const chip of $$(`[data-note="${n.key}"]`)) {
@@ -179,9 +188,49 @@ function render() {
   }
   need("#notes-count").textContent = `${got} of ${NOTES.length}`;
   const solved = got === NOTES.length;
-  need("#challenge-status").textContent = solved ? `All ${NOTES.length} field notes. Now read what we found below.` : `${got} of ${NOTES.length} field notes so far.`;
+  // the answer to this move, in words (tour.js shows it in the pinned stage too)
+  need("#challenge-status").textContent = noteNews({
+    NOTES, notes: state.notes, fresh: news.fresh(state.moves), counts: state.touched,
+    why: `The tour set wiggle ${state.degree}, so it doesn't count: move it yourself.`,
+    ...advice(fav),
+    win: "All four field notes! Choose with the notebook, judge with the envelope, once. Read what we found below.",
+  });
   need("[data-bench]").dataset.solved = String(solved);
   need("#found").hidden = !solved;
+}
+
+// What to say when a move earns nothing new, and what to look for next: the note nearest what the
+// learner just did, in the numbers the readouts and Fig. 2 show. The conditions are notesFor()'s.
+function advice(fav) {
+  const n = state.notes, d = state.degree;
+  const how = {
+    quiz: "the lowest quiz miss, with One quiz on",
+    luck: "reshuffle until the quiz picks another wiggle",
+    honest: "choose with Take turns, then open the envelope",
+    flatter: `open the envelope and peek ${RULES.flatter} times`,
+  };
+  const first = ["quiz", "luck", "honest", "flatter"].find((k) => !n[k]);
+  const next = first ? how[first] : "";
+  const low = (rows, k) => Math.min(...rows.map((r) => r[k]).filter(Number.isFinite));
+  let miss = "", now = "";
+  const peeking = !n.flatter && state.env.open && state.peekCount > 0 && fav;
+  const peekWords = () => (state.peekCount < RULES.flatter ? `${state.peekCount} of ${RULES.flatter} peeks so far: keep peeking`
+    : `the favorite's envelope score (${fmt(fav.envelope)}) hasn't beaten its real miss (${fmt(fav.real)}) yet: peek more`);
+  if (peeking && state.last === "peek") miss = peekWords();
+  else if (!n.honest && state.last === "open" && state.env.open && !state.openedHonest) {
+    miss = state.mode !== "turns" ? "opened, but not after choosing with Take turns. Seal a new envelope"
+      : d !== cvPick() ? `opened at wiggle ${d}, not the turns' pick. Seal a new envelope`
+      : "the tour set that wiggle. Seal a new envelope and set it yourself";
+  } else if (!n.quiz && state.mode === "quiz") {
+    miss = `quiz miss ${fmt(quizTable()[d].hidden)} at wiggle ${d}; the lowest in Fig. 2 is ${fmt(low(quizTable(), "hidden"))}`;
+  } else if (!n.luck && state.mode === "quiz" && state.last === "shuffle") {
+    miss = `quiz no. ${state.quiz} picks wiggle ${quizPick()} again. Reshuffle once more`;
+  } else if (!n.honest && state.mode === "turns" && !state.env.open) {
+    if (d === cvPick() && state.touched) now = "That's the turns' pick. Now open the envelope.";
+    else miss = `all turns' miss ${fmt(cvTable()[d].average)} at wiggle ${d}; the lowest in Fig. 2 is ${fmt(low(cvTable(), "average"))}`;
+  } else if (peeking) miss = peekWords();
+  else miss = `nothing new at wiggle ${d}. Next: ${next}`;
+  return { miss, now, next };
 }
 
 function card({ mode, step }) {
@@ -216,15 +265,17 @@ function apply(step) {
   if (set.open) { state.env.open = true; state.env.openedAt = state.degree; }
   state.touched = false;
   state.picksSeen = new Set();
+  state.moves += 1; state.last = ""; // a preset is a fresh start: no "just earned" carried over
 }
 
 // ---------- wiring ----------
 need("#wiggle").addEventListener("input", (e) => {
   state.degree = +e.target.value; state.touched = true; state.showFav = false;
   if (state.env.open && state.degree !== state.env.openedAt) state.env.peeked = true;
+  moved("wiggle");
   tour.draw();
 });
-$$('input[name="mode"]').forEach((r) => r.addEventListener("change", () => { state.mode = r.value; state.turn = 0; state.showFav = false; tour.draw(); }));
+$$('input[name="mode"]').forEach((r) => r.addEventListener("change", () => { state.mode = r.value; state.turn = 0; state.showFav = false; moved("mode"); tour.draw(); }));
 need("#reshuffle").addEventListener("click", () => {
   if (state.mode === "quiz") {
     state.picksSeen.add(quizPick());
@@ -232,6 +283,7 @@ need("#reshuffle").addEventListener("click", () => {
     state.picksSeen.add(quizPick());
   } else if (state.mode === "turns") state.folds += 1;
   state.touched = true;
+  moved("shuffle");
   tour.draw();
 });
 need("#turn").addEventListener("input", (e) => { state.turn = +e.target.value; state.showFav = false; tour.draw(); });
@@ -241,13 +293,15 @@ need("#open-env").addEventListener("click", () => {
   // honest: the learner set the turns' pick, and this envelope played no part in choosing it
   state.openedHonest = state.touched && state.mode === "turns" && state.degree === cvPick();
   state.touched = true;
+  moved("open");
   tour.draw();
 });
-need("#seal-env").addEventListener("click", () => { sealFresh(state.env.n + 1); tour.draw(); });
+need("#seal-env").addEventListener("click", () => { sealFresh(state.env.n + 1); moved("seal"); tour.draw(); });
 const peek = (k) => {
   if (!state.env.open) return;
   state.peekCount = Math.min(peekRun().favs.length, state.peekCount + k);
   state.showFav = true; state.env.peeked = true; state.touched = true;
+  moved("peek");
   tour.draw();
 };
 need("#peek-one").addEventListener("click", () => peek(1));

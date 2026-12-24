@@ -1,5 +1,8 @@
 // toy.js · the bench for "Too Good to Be True": a wiggle in, a curve through Siggy's day out, and
 // the hidden dots that tell the truth about it.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3, verdict fixer vC: every move gets an answer in words. The
+//   "Your turn" line says the note just earned and what's next, why the tour's setting doesn't count,
+//   or what's wrong with this wiggle (its hidden miss against the best), from the numbers on screen.)
 // v0.2 · 24DEC2026 · Flame Johnson (v0.2: the slider's spoken words match the page: a level line at 0)
 //
 // Practical: one state object, one render(), like the other toys. The curve is a polynomial of the
@@ -19,6 +22,7 @@ import { createFitPlot } from "../../widgets/fit/plot.js";
 import { fitter, byDegree, biasVariance } from "../../widgets/fit/measure.js";
 import { miss } from "../../widgets/fit/fit.js";
 import { drawErrors, drawBiasVariance } from "../../widgets/fit/charts.js";
+import { createNews, noteNews } from "../../widgets/fit/news.js";
 import { createTour } from "../../lib/tour.js";
 
 const KEY = "trcl-toys:too-good";
@@ -42,7 +46,11 @@ const state = {
   touched: false,      // has the learner set the wiggle or asked for a day since the last tour preset?
   notes: { perfect: false, stiff: false, sweet: false, days: false },
   seen: { stiff: false, wild: false },
+  moves: 0,            // every learner action counts one: the "just earned" words last until the next
+  last: "",            // the learner's last kind of move: "wiggle", "day" or "dots"
 };
+const news = createNews();
+const moved = (kind) => { state.moves += 1; state.last = kind; };
 
 const hoursOf = () => (state.practice.length ? state.practice.map((d) => d.x) : PRACTICE_HOURS);
 const plot = createFitPlot(need("#plot"), {
@@ -51,6 +59,7 @@ const plot = createFitPlot(need("#plot"), {
   onEdit: (dots) => {
     // moving dots is exploring, not choosing: credit waits for a wiggle or a day the learner picks
     state.practice = dots.filter((d) => d.role === "practice");
+    moved("dots");
     schedule();
   },
 });
@@ -141,16 +150,17 @@ function render() {
   if (say !== lastAnnounce) { need("#announce").textContent = say; lastAnnounce = say; }
 
   // field notes: only for what the learner did since the last preset
+  const fresh = [];
   if (state.touched && model.ok) {
     const days = state.ghosts.length + 1;
     if (showDays && days >= RULES.days && state.degree <= RULES.stiff) state.seen.stiff = true;
     if (showDays && days >= RULES.days && state.degree >= RULES.wild) state.seen.wild = true;
     const earned = notesFor({ touched: true, degree: state.degree, fit: { ok: true, practice: pMiss, hidden: state.hidden.length ? hMiss : NaN, best: bestHidden }, seen: state.seen });
-    let changed = false;
-    for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; changed = true; }
+    for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; fresh.push(n.key); }
     const all = NOTES.every((n) => state.notes[n.key]);
-    if (changed) tour.save({ notes: state.notes, ...(all ? { solved: true } : {}) });
+    if (fresh.length) tour.save({ notes: state.notes, ...(all ? { solved: true } : {}) });
   }
+  news.earned(fresh, state.moves);
   const got = NOTES.filter((n) => state.notes[n.key]).length;
   for (const n of NOTES) {
     for (const chip of $$(`[data-note="${n.key}"]`)) {
@@ -167,9 +177,37 @@ function render() {
   }
   need("#notes-count").textContent = `${got} of ${NOTES.length}`;
   const solved = got === NOTES.length;
-  need("#challenge-status").textContent = solved ? `All ${NOTES.length} field notes. Now read what we found below.` : `${got} of ${NOTES.length} field notes so far.`;
+  // the answer to this move, in words (tour.js shows it in the pinned stage too)
+  need("#challenge-status").textContent = noteNews({
+    NOTES, notes: state.notes, fresh: news.fresh(state.moves), counts: state.touched,
+    why: `The tour set wiggle ${state.degree}, so it doesn't count: slide it yourself.`,
+    ...advice({ ok: model.ok, pMiss, hMiss, best: bestHidden }),
+    win: "All four field notes! You caught a curve memorizing: read what we found, below the bench.",
+  });
   need("[data-bench]").dataset.solved = String(solved);
   need("#found").hidden = !solved;
+}
+
+// What to say when a move earns nothing new, and what to look for next: the note nearest the setting
+// on the bench, in the same numbers the readouts show. Every condition here is the one notesFor()
+// and render() use, so the words can't promise a note the toy wouldn't give.
+function advice({ ok, pMiss, hMiss, best }) {
+  const n = state.notes, d = state.degree, days = state.ghosts.length + 1;
+  const how = {
+    stiff: `Too stiff, a wiggle of ${RULES.stiff} or less`,
+    perfect: "Perfect practice, a practice miss of 0.00",
+    sweet: "Sweet spot, the wiggle with the lowest hidden miss",
+    days: state.seen.stiff ? `Steady and wild days: slide to ${RULES.wild} or more` : `Steady and wild days, ${RULES.days} days at a wiggle of ${RULES.stiff} or less`,
+  };
+  const first = ["stiff", "perfect", "sweet", "days"].find((k) => !n[k]);
+  const next = first ? how[first] : "";
+  let miss;
+  if (!ok) miss = "there's no curve to judge here";
+  else if (!n.days && state.seen.stiff && !state.seen.wild) miss = `${RULES.days} steady days seen. Now slide to ${RULES.wild} or more`;
+  else if (!n.days && state.last === "day") miss = d > RULES.stiff ? `for the days, start at a wiggle of ${RULES.stiff} or less` : `${days} of ${RULES.days} days on the paper: press New day`;
+  else if (!n.sweet && state.last === "wiggle" && d > RULES.stiff && pMiss >= RULES.perfect && Number.isFinite(hMiss)) miss = `wiggle ${d}'s hidden miss is ${fmt(hMiss)}; the best here is ${fmt(best)}`;
+  else miss = `nothing new at wiggle ${d}. Try ${next}`;
+  return { miss, next };
 }
 
 function card({ mode, step }) {
@@ -196,10 +234,11 @@ function apply(step) {
   state.ghosts = [];
   state.seen = { stiff: false, wild: false };
   state.touched = false;
+  state.moves += 1; state.last = ""; // a preset is a fresh start: no "just earned" carried over
 }
 
 // ---------- wiring ----------
-need("#wiggle").addEventListener("input", (e) => { state.degree = +e.target.value; state.touched = true; schedule(); });
+need("#wiggle").addEventListener("input", (e) => { state.degree = +e.target.value; state.touched = true; moved("wiggle"); schedule(); });
 function newDay() {
   state.ghosts.push(state.day);
   if (state.ghosts.length > RULES.maxGhosts) state.ghosts.shift();
@@ -208,15 +247,16 @@ function newDay() {
   state.practice = d.practice; state.hidden = d.hidden;
   state.touched = true;
 }
-need("#day-btn").addEventListener("click", () => { newDay(); tour.draw(); });
-need("#days-btn").addEventListener("click", () => { for (let i = 0; i < 10; i++) newDay(); tour.draw(); });
-need("#clear-days").addEventListener("click", () => { state.ghosts = []; state.seen = { stiff: false, wild: false }; tour.draw(); });
+need("#day-btn").addEventListener("click", () => { newDay(); moved("day"); tour.draw(); });
+need("#days-btn").addEventListener("click", () => { for (let i = 0; i < 10; i++) newDay(); moved("day"); tour.draw(); });
+need("#clear-days").addEventListener("click", () => { state.ghosts = []; state.seen = { stiff: false, wild: false }; moved("day"); tour.draw(); });
 need("#truth").addEventListener("change", (e) => { state.truth = e.target.checked; tour.draw(); });
 need("#reset-dots").addEventListener("click", () => {
   state.day = FIRST_DAY; const d = fresh(); state.practice = d.practice; state.hidden = d.hidden; state.ghosts = [];
+  moved("dots");
   tour.draw();
 });
-need("#clear-dots").addEventListener("click", () => { state.practice = []; state.ghosts = []; tour.draw(); });
+need("#clear-dots").addEventListener("click", () => { state.practice = []; state.ghosts = []; moved("dots"); tour.draw(); });
 
 const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });
 const saved = tour.load();
