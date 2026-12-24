@@ -2,7 +2,12 @@
 // graph-conv.astro · Toy 10.2, "Neighborhood Watch": graph convolution and GraphSAGE on Zachary's
 // karate club. Two revealed members, 32 guesses: how far can two clues travel, and how much should
 // each friend count?
-// v0.1 · 24DEC2026 · Flame Johnson (graph builder; fact desk: research/toy-10.1-10.2-facts.md)
+// v0.2 · 24DEC2026 · Flame Johnson (graph builder; fact desk: research/toy-10.1-10.2-facts.md)
+//   v0.2 (reviews/graph-conv-v1/, GPT and Gemini, Flame's verdicts): the GCN's 30 is at rounds 4 and 5
+//   (29 at 6); step 6 halves both weights so scores really settle; reaching isn't guessing; averaging
+//   divides by the listener only; shading isn't probability; the GCN at weight 0; the 289-pair count
+//   was scored with the answers; Xu's multiset claim needs an encoding; the 34 were the members who
+//   met outside the club; member 32's two voices in step 5.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the graphnet widget. toy.js wires the
 // bench; this file lays it out. Every number the copy states about the presets and the challenge
@@ -18,7 +23,7 @@ import ToyShell from "../components/ToyShell.astro";
 import TourCard from "../components/TourCard.astro";
 import "../styles/widgets/graphnet.css";
 import { STEPS } from "../toys/graph-conv/steps.js";
-import { JOBS, HOW, CLUB, WEIGHTS, SWEEP, short } from "../toys/graph-conv/world.js";
+import { JOBS, HOW, CLUB, WEIGHTS, SWEEP, label } from "../toys/graph-conv/world.js";
 import { facts, GOAL } from "../toys/graph-conv/guide.js";
 import code from "../toys/graph-conv/conv.js?raw";
 
@@ -28,7 +33,10 @@ const ok = f.edges === 78 && f.members === 34 && f.his === 17
   && f.round1.right === 25 && f.round1.tie === 4 && f.round1.unheard === 3 && same(f.ties1, [9, 14, 20, 32])
   && f.round2.right === 31 && same(f.wrong2, [9])
   && f.quiet.sum.best === 20 && f.quiet.mean.best === 21 && f.quiet.sum.ok === 0 && f.quiet.mean.ok === 0
-  && f.quiet.sum.total === 44541 && f.quiet.gcn.best === 30 && same(f.quiet.gcn.rounds, [4, 5, 6])
+  && f.quiet.sum.total === 44541 && f.quiet.gcn.best === 30 && same(f.quiet.gcn.rounds, [4, 5, 6]) && same(f.quiet.gcn.atBest, [4, 5])
+  && Math.abs(f.w32.gcn.hi - 1 / Math.sqrt(119)) < 1e-12 && Math.abs(f.w32.gcn.m26 - 1 / Math.sqrt(28)) < 1e-12 && f.w32.mean.hi === f.w32.mean.m26
+  && f.r32.sum === null && f.r32.mean === null && f.r32.gcn === "off" && f.halfBiggest === 1
+  && Math.abs(f.halfLimit + 1 / 156) < 1e-15 && f.half100[0] < 0 && f.half100[1] < 0 && f.gcn9 === "hi" && f.sum9 === null
   && Math.max(...f.loudSum) === 20 && Math.max(...f.loudMean) === 21 && f.biggest[5] === 4189
   && Math.abs(f.w12.gcn - 1 / Math.sqrt(34)) < 1e-12 && f.w12.sum === 1 && f.w12.mean === 1 && f.own12.gcn === 0.5
   && f.long[2] === 31 && f.firstSlip === 13 && f.allSame === 63 && f.allSameSide === "off" && f.long[100] === 16
@@ -45,9 +53,9 @@ const miniE = [[0, 1], [0, 2], [1, 2], [2, 3], [1, 3], [3, 4], [3, 5], [4, 5]];
 const before = ["a", "", "", "", "", "b"], after = ["a", "a", "a", "b", "b", "b"];
 ---
 <ToyShell slug="graph-conv"
-  together="Playing together? One of you picks the two clues; the other guesses how many will come out right before pressing."
+  together="Playing together? One of you picks the two clues; the other guesses how many will come out right before you press One round."
   goal={GOAL}
-  lead="Underneath is a graph convolution, the layer inside graph convolutional networks and GraphSAGE: each member's new score mixes its own with its friends', and the big question is how much each friend should count. You'll see how far two clues travel, and why a popular member can drown everyone out."
+  lead="Underneath is a graph convolution, the layer inside graph convolutional networks and GraphSAGE. The big question: how much should each friend count? You'll see how far two clues travel, and why a popular member can drown everyone out."
   description="A free toy about graph convolution and GraphSAGE on Zachary's karate club: reveal two members' clubs, let friendships guess the rest, and see why adding up, averaging and Kipf and Welling's scaling give different answers.">
   <div slot="goal" class="goal-card label" aria-label="The goal: two revealed members, one from each club, and the friendships guess everyone else's club.">
     <div class="goal-group"><b>TWO CLUES</b>
@@ -85,8 +93,9 @@ const before = ["a", "", "", "", "", "b"], after = ["a", "a", "a", "b", "b", "b"
             <span class="gn-key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6" class="k-src" /></svg>green outline: revealed</span>
             <span class="gn-key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" class="k-dash" /></svg>dashed: not reached</span>
             <span class="gn-key">✗ wrong · = tie</span>
+            <span class="gn-key">darker: a bigger score than the rest (not a probability)</span>
           </p>
-          <figcaption><b>Fig. 1.</b> Zachary's karate club, 34 members and 78 friendships (a line: two members spent time together outside the club). Positions come from a spring layout and mean nothing; the lines are the data.</figcaption>
+          <figcaption><b>Fig. 1.</b> Zachary's karate club: the 34 members who spent time together outside the club, and their 78 friendships. A positive score guesses Mr. Hi's club, a negative one the officers'; a score of 0, or almost nothing next to the biggest, is no guess. Positions come from a spring layout and mean nothing; the lines are the data.</figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
       </div>
@@ -98,9 +107,9 @@ const before = ["a", "", "", "", "", "b"], after = ["a", "a", "a", "b", "b", "b"
           <fieldset class="group" data-group="reveal">
             <legend>The two clues <span>· one member from each club</span></legend>
             <div class="gc-pick"><label for="gc-hi">Mr. Hi's club</label>
-              <select id="gc-hi">{his.map((i) => <option value={i}>{short(i)}</option>)}</select></div>
+              <select id="gc-hi">{his.map((i) => <option value={i}>{label(i)}</option>)}</select></div>
             <div class="gc-pick"><label for="gc-off">The officers' club</label>
-              <select id="gc-off">{offs.map((i) => <option value={i}>{short(i)}</option>)}</select></div>
+              <select id="gc-off">{offs.map((i) => <option value={i}>{label(i)}</option>)}</select></div>
             <p class="mp-p">The revealed member of Mr. Hi's club starts at +1, the officer at −1, and everyone else at 0.</p>
           </fieldset>
 
@@ -160,9 +169,9 @@ const before = ["a", "", "", "", "", "b"], after = ["a", "a", "a", "b", "b", "b"
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Can any two clues, one from each club, keep somebody out of earshot after 3 rounds? We tried all {f.pairs} pairs: {f.reach[2]} reach everyone by round 2, the other {f.reach[3]} by round 3, and none take longer.</li>
-          <li>Reveal Mr. Hi and John A., switch to the GCN and press One round twice. Who's wrong now? Is it the same member as with adding up?</li>
+          <li>Reveal Mr. Hi and John A., switch to the GCN and press One round. Member 9 is friends with both: adding up gives a tie. What does the GCN guess, and why? (Count each leader's friends.)</li>
           <li>Set the friends' weight to 0. What happens, and why? Then set the own weight to 0 instead, with Average.</li>
-          <li>With the GCN, slide its one weight from 0.5 to 2. Do any guesses change? Why not? (With one number per member, one weight can only stretch every score.)</li>
+          <li>With the GCN, slide its one weight from 0.5 to 2. Do any guesses change? Why not? Now try 0: why do all the guesses vanish?</li>
           <li>Find a pair where adding up beats the GCN. (They exist: normalizing isn't always better.)</li>
         </ul>
       </div>
@@ -172,18 +181,18 @@ const before = ["a", "", "", "", "", "b"], after = ["a", "a", "a", "b", "b", "b"
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You ran a <em>graph convolution.</em></h2>
-        <p style="margin-top:14px">Two members' clubs were your only clues. Each round, every member's new score mixed its own with its friends' scores, and its guess was the score's sign. Because each round crosses one friendship, the clues reached the whole club in two or three rounds. That mixing step is a graph convolution, the layer inside graph convolutional networks and GraphSAGE.</p>
-        <p>Then you changed how much each friend counts. Adding up lets a member with many friends pile up a big total, so the popular instructor's side swallowed most of the club. Averaging keeps totals the same size whatever a member's friend count, but every one of Mr. Hi's 16 friends still heard him at full strength. Kipf and Welling's scaling divides every message by both members' friend counts (square-rooted, each plus one), so a popular member's voice is turned down, and with members 1 and 25 revealed it got {f.quiet.gcn.best} of 32 right where the others couldn't pass {f.quiet.mean.best}. It isn't always better: across all {f.pairs} pairs of clues it won for {SWEEP.gcnBetter}, tied for {SWEEP.gcnTied} and lost for {SWEEP.gcnWorse}. A real network gives each member many numbers and learns its weights from the labeled members; you set the weights by hand.</p>
+        <p style="margin-top:14px">Two members' clubs were your only clues, used as starting scores. Each round, every member (the two revealed included) mixed its own score with its friends', and its guess was the score's sign. Because each round crosses one friendship, the clues reached the whole club in two or three rounds, though a +1 and a −1 arriving together can still cancel into a tie. That mixing step is a graph convolution, the layer inside graph convolutional networks and GraphSAGE.</p>
+        <p>Then you changed how much each friend counts. Adding up lets a member with many friends pile up a big total, so the popular instructor's side swallowed most of the club. Averaging keeps totals the same size whatever a member's friend count, but it divides each message only by how many friends the listener has, with no adjustment for how popular the speaker is. Kipf and Welling's scaling divides every message by both members' friend counts (square-rooted, each plus one), so a popular member's voice is turned down, and with one popular clue and one quiet one it can get far more right than the others. It isn't always better: scoring each rule's best with the known answers, it beat the better of the other two for {SWEEP.gcnBetter} of the {f.pairs} pairs of clues, tied for {SWEEP.gcnTied} and lost for {SWEEP.gcnWorse}. In a real GCN or GraphSAGE, how much each friend counts is also set by friend counts, not learned; training learns weights on each member's features (the same weights for every member, a separate set for each layer, usually two or three layers), and learning a weight for each friendship is what graph attention adds. You set two dials by hand, and nothing was trained.</p>
         <table class="map gc-map-table">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
-            <tr><td>a member's score</td><td>h<sub>i</sub></td><td>a node's feature (one number here)</td></tr>
-            <tr><td>the two clues</td><td></td><td>labeled nodes (semi-supervised learning)</td></tr>
+            <tr><td>a member's score</td><td>h<sub>i</sub></td><td>a node's hidden state (one number, seeded here from two labels instead of features)</td></tr>
+            <tr><td>the two clues</td><td></td><td>labeled nodes (here only starting scores; nothing is trained)</td></tr>
             <tr><td>add them up</td><td>Σ<sub>j</sub> h<sub>j</sub></td><td>sum aggregation</td></tr>
             <tr><td>average</td><td>(1/d<sub>i</sub>) Σ<sub>j</sub> h<sub>j</sub></td><td>mean aggregation (GraphSAGE-mean)</td></tr>
             <tr><td>own weight, friends' weight</td><td>W<sub>self</sub>, W<sub>neigh</sub></td><td>GraphSAGE's weights (via concatenation)</td></tr>
             <tr><td>turn down popular voices</td><td>D̃<sup>−1/2</sup>ÃD̃<sup>−1/2</sup></td><td>symmetric normalization (the GCN's renormalization trick)</td></tr>
-            <tr><td>one round</td><td>h ← …</td><td>one layer</td></tr>
+            <tr><td>one round</td><td>h ← …</td><td>one layer (a real network learns separate weights for each)</td></tr>
             <tr><td>the guess</td><td>sign(h<sub>i</sub>)</td><td>a predicted class</td></tr>
             <tr><td>the real clubs</td><td>y<sub>i</sub></td><td>ground-truth labels</td></tr>
           </tbody>
@@ -206,17 +215,17 @@ const before = ["a", "", "", "", "", "b"], after = ["a", "a", "a", "b", "b", "b"
         </details>
         <details class="deep">
           <summary>Why turn popular voices down, and why not always</summary>
-          <p>Add up, and a member's total grows with its friend count: here the biggest score went from 1 to {f.biggest[5].toLocaleString("en-US")} in five rounds with members 1 and 25 revealed. Hamilton's textbook says summing “can be unstable and highly sensitive to node degrees.” Kipf and Welling's paper gives a related reason for their scaling: without it, repeating the step “can therefore lead to numerical instabilities and exploding/vanishing gradients”. Averaging fixes the size, but divides by the listener's friends only; the GCN's square roots divide by both ends, so a message from someone with many friends counts for less.</p>
-          <p>But adding up isn't simply wrong. Keyulu Xu and colleagues (2019) showed that “sum captures the full multiset, mean captures the proportion/distribution of elements of a given type, and the max aggregator ignores multiplicities”: two friends saying 5 and three friends saying 5 average to the same 5, but add to different totals. Hamilton adds that normalization “can also lead to a loss of information.” In this toy, over every way to reveal one member of each club (the best dial setting within {SWEEP.rounds} rounds), the GCN did better than both adding up and averaging for {SWEEP.gcnBetter} pairs, tied for {SWEEP.gcnTied} and did worse for {SWEEP.gcnWorse}. With members 1 and 25 revealed we tried every dial setting and every round up to 100: adding up never got past {f.quiet.sum.best} right and averaging never past {f.quiet.mean.best}; the GCN reached {f.quiet.gcn.best} at rounds {f.quiet.gcn.rounds.join(", ")}.</p>
+          <p>Add up, and a member's total grows with its friend count: here the biggest score went from 1 to {f.biggest[5].toLocaleString("en-US")} in five rounds with members 1 and 25 revealed. Hamilton's textbook says summing “can be unstable and highly sensitive to node degrees.” Kipf and Welling went a step further: even the degree-scaled step I + D<sup>−1/2</sup>AD<sup>−1/2</sup> has eigenvalues as big as 2, and repeating it “can therefore lead to numerical instabilities and exploding/vanishing gradients”, so they fold the self-loop into the friend counts first (their “renormalization trick”). Averaging fixes the size, but divides by the listener's friends only; the GCN's square roots divide by both ends, so a message from someone with many friends counts for less. In step 5, member 32 is friends with both clues: adding up and averaging give Mr. Hi's message and member 26's the same weight, so after one round they cancel into a tie; the GCN gives member 26's (3 friends) {f.w32.gcn.m26.toFixed(3)} and Mr. Hi's (16 friends) {f.w32.gcn.hi.toFixed(3)}, and member 32 is guessed correctly, for the officers.</p>
+          <p>But adding up isn't simply wrong. Keyulu Xu and colleagues (2019) showed that “sum captures the full multiset, mean captures the proportion/distribution of elements of a given type, and the max aggregator ignores multiplicities”: two friends saying 5 and three friends saying 5 average to the same 5, but add to different totals. (Their result needs each neighbor's number encoded suitably first; plain adding can still lose things, since +1 and −1 add to the same 0 as 0 and 0.) Hamilton adds that normalization “can also lead to a loss of information.” In this toy we found, for every way to reveal one member of each club, each rule's best score over every dial setting within {SWEEP.rounds} rounds. That uses the known answers to pick the setting, so it's a puzzle score, not accuracy on new cases. Against the better of the other two rules, the GCN won for {SWEEP.gcnBetter} pairs, tied for {SWEEP.gcnTied} and lost for {SWEEP.gcnWorse}. With members 1 and 25 revealed we tried every dial setting and every round up to 100: adding up never got past {f.quiet.sum.best} right and averaging never past {f.quiet.mean.best}; the GCN reached {f.quiet.gcn.best} at rounds {f.quiet.gcn.atBest.join(" and ")}, and {f.quiet.gcn.rounds.length === 3 ? "29 at round 6" : ""}.</p>
         </details>
         <details class="deep">
           <summary>How far clues travel, and how long is too long</summary>
           <p>Each round crosses one friendship, so after k rounds only members within k friendships of a clue have heard (Toy 10.1). With members 1 and 34 revealed, round 1 left {f.round1.unheard} members unreached and {f.round1.tie} tied (friends of both leaders, where +1 and −1 cancel); round 2 reached everyone. Over all {f.pairs} pairs of clues, {f.reach[2]} reach every member by round 2 and the rest by round 3. Of the {f.quietPairs} pairs without Mr. Hi or John A., {f.earshot.length} reach everyone by round 2.</p>
-          <p>Keep going and over-smoothing sets in: with members 1 and 34 revealed and averaging, the count of right guesses first slips at round {f.firstSlip}, and from round {f.allSame} every member gets the same guess, the officers' club, so all 16 unrevealed members of Mr. Hi's club are wrong. Kipf and Welling found two or three layers best on the citation datasets they tested; GraphSAGE's authors used two.</p>
+          <p>Keep going and over-smoothing sets in: with members 1 and 34 revealed and each member moving halfway toward its friends' average every round, the count of right guesses first slips at round {f.firstSlip}, and from round {f.allSame} every member gets the same guess, the officers' club, so all 16 unrevealed members of Mr. Hi's club are wrong. Every score is heading for Σ(friends × start) ÷ Σ friends = (16 − 17) ÷ 156 ≈ {f.halfLimit.toFixed(4)}: John A. has one more friend than Mr. Hi, so the blend tips to his side. (With both weights at 1 instead, the guesses are the same but every score doubles each round; it's the scores' pattern, not their size, that settles.) Kipf and Welling found two or three layers best on the citation datasets they tested; GraphSAGE's authors used two.</p>
         </details>
         <details class="deep">
           <summary>How this differs from a real graph network</summary>
-          <p>Each member here holds one number, the weights are dials you set, there's no bend (nonlinearity) between rounds, and nothing is trained. A real graph convolutional network gives each member many numbers (features: words in a paper, a molecule's atoms), learns its weight matrices from the labeled members, and predicts the rest. With one number and one weight, a GCN's weight can only stretch every score, so here it never changes a guess.</p>
+          <p>Each member here holds one number, the weights are dials you set, there's no bend (nonlinearity) between rounds, and nothing is trained. Above all, we fed the two known clubs in as starting scores and spread them, which is closer to an older method called label propagation. A real GCN or GraphSAGE never puts the known labels into round 0: every member starts from its own features (words in a paper, a molecule's atoms), and the few known labels are used only to grade the guesses while the weights are trained. Because trained weights apply to everyone, a two-layer network can classify a member ten friendships from any label, and GraphSAGE can work on a brand-new graph with no labels at all. So this toy's “not reached” comes from seeding labels, not from graph networks in general. With one number and one weight, any positive GCN weight only stretches every score, so here it never changes a guess (a weight of 0 wipes everything out).</p>
           <p>Kipf and Welling did try the karate club, differently. An untrained three-layer GCN with random weights placed the members in a pattern that resembled the club's communities; and trained with one labeled member in each of four communities, found by a clustering method rather than the real split, it learned to separate them. Our two-club challenge is this toy's own design, not their experiment.</p>
         </details>
         <details class="deep">
@@ -254,7 +263,7 @@ const before = ["a", "", "", "", "", "b"], after = ["a", "a", "a", "b", "b", "b"
         <div class="label">
           <p class="k"><b>From Rummage's history drawer</b> · 1977</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The most famous karate club in science.</h2>
-          <p style="margin-top:8px">From 1970 to 1972 the anthropologist Wayne Zachary watched a university karate club. He recorded which members spent time together outside the club, and over those years a dispute between the part-time instructor and the club's president, over the price of lessons, split the club in two. In his 1977 paper he called them “Mr. Hi” and “John A.”; everyone else is a number.</p>
+          <p style="margin-top:8px">From 1970 to 1972 the anthropologist Wayne Zachary watched a university karate club. He recorded which members spent time together outside the club (34 of them; by one account the club had about 60 members, and the rest met only at classes and meetings), and over those years a dispute between the part-time instructor and the club's president, over the price of lessons, split the club in two. In his 1977 paper he called them “Mr. Hi” and “John A.”; everyone else is a number.</p>
           <p>Zachary modeled the split as information flowing along friendships, and by later accounts his model put every member but one on the side they joined. The odd one out was member 9, who had leaned toward John A.'s side but joined Mr. Hi's club. His 34 members and 78 friendships became network science's favorite test: since 2013, the first speaker at a network-science conference to use the karate club as an example can be inducted into the “Zachary Karate Club Club”, and handed its trophy by the last holder.</p>
         </div>
       </div>

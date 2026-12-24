@@ -1,5 +1,5 @@
 # tests/e2e/play_graph-conv.py · play Toy 10.2 end to end in Chromium, the way a learner would.
-# v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+# v0.2 · 24DEC2026 · Flame Johnson (graph builder; v0.2: step 5 starts on member 32)
 # Run: pnpm build, serve dist/ (python -m http.server 4431 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_graph-conv.py 4431
 # Lines to read: the tour titles; round 1's ties and round 2's one miss; the real clubs view; the
@@ -65,6 +65,12 @@ with sync_playwright() as p:
             pg.eval_on_selector("#gc-self", "(el)=>{el.value='0.3';el.dispatchEvent(new Event('input',{bubbles:true}))}")
             print("  own weight 0.3:", wait_text(pg, '[data-out="gc-self"]', "0.3"), "|", pg.inner_text("#gc-read"))
         if i == 4:
+            print("step 5 member 32 (GCN), 1 and 26:", pg.inner_text("#gc-who"), "| note:", wait_text(pg, "#tour-note", "0.189"))
+            press(pg, "#gc-one")
+            print("  round 1:", wait_text(pg, "#tour-note", "round 1"))
+            pg.check('input[name="gc-how"][value="mean"]')
+            print("  average:", wait_text(pg, "#tour-note", "average"))
+            pg.check('input[name="gc-how"][value="gcn"]')
             pg.click(NODE.format(11))
             print("step 5 member 12 (GCN):", wait_text(pg, "#gc-who", "member 12"), "| note:", wait_text(pg, "#tour-note", "0.171"))
             pg.check('input[name="gc-how"][value="sum"]')

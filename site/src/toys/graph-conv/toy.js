@@ -1,5 +1,7 @@
 // toy.js · the bench for "Neighborhood Watch": graph convolution on Zachary's karate club.
-// v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+// v0.2 · 24DEC2026 · Flame Johnson (graph builder)
+//   v0.2 (reviews/graph-conv-v1/): step 5's note compares the two clues' voices at the picked member;
+//   the GCN's note says what a weight of 0 does; the legend says what darker means.
 //
 // Practical: one state object, one render(). Scores are never stored; render replays every round
 // from the two revealed members with conv.js (the code the page shows) and judges each member's
@@ -136,7 +138,7 @@ function render() {
   need("#gc-how-note").textContent = {
     sum: "New score = own weight × its score + friends' weight × (the friends' scores added up). A member with many friends adds up many numbers.",
     mean: "New score = own weight × its score + friends' weight × (the average of its friends' scores). GraphSAGE keeps these two weights apart.",
-    gcn: "New score = weight × (its score ÷ (friends + 1), plus each friend's score ÷ √((its friends + 1) × (that friend's friends + 1))). One weight for all of it; here it only changes the size of the scores, never a guess.",
+    gcn: "New score = weight × (its score ÷ (friends + 1), plus each friend's score ÷ √((its friends + 1) × (that friend's friends + 1))). One weight for all of it: any setting above 0 gives the same guesses here, only bigger or smaller scores; at 0 every score becomes 0 after one round.",
   }[state.how];
 
   // the picked member
@@ -212,8 +214,13 @@ function card({ mode, step }) {
     return { note: `Round ${state.round}: ${t.right} of ${t.of} right. Biggest score: ${big(Math.max(...runLayers(startScores(state.revealed), F, state.round, opts())[state.round].map(Math.abs)))}.` };
   }
   if (step.id === "gcn") {
-    const w = weightsFor(state.picked, F, opts()), fromHi = w.from.find(([j]) => j === 0);
-    if (fromHi) return { note: `Right now ${short(state.picked)} takes ${num(fromHi[1], 3)} × Mr. Hi's score each round (${HOW[state.how].short}), and ${num(w.own, 3)} × its own.` };
+    // the two clues' voices at the picked member, under the rule in use
+    const w = weightsFor(state.picked, F, opts());
+    const heard = state.revealed.map((c) => [c, w.from.find(([j]) => j === c)]).filter(([, x]) => x);
+    if (heard.length) {
+      const r = rowsNow()[state.picked];
+      return { note: `Right now (${HOW[state.how].short}) ${short(state.picked)} takes ${list(heard.map(([c, x]) => `${num(x[1], 3)} × ${short(c)}'s score`))} each round, and ${num(w.own, 3)} × its own.${state.round >= 1 && !r.revealed ? ` Its guess after round ${state.round}: ${r.guess ? `${CLUBNAME[r.guess]} (${r.right ? "right" : "wrong"})` : r.reached ? "a tie" : "none yet"}.` : ""}` };
+    }
   }
   if (step.id === "long" && state.round >= 1) return { note: `Round ${state.round}: ${t.right} of ${t.of} right.` };
   return {};

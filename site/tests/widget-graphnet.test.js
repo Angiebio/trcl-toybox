@@ -41,13 +41,15 @@ describe("graph.js", () => {
 
 describe("format.js", () => {
   it("small(): four characters at most from 0 to 100, and a non-zero value never prints as 0", () => {
+    // every step of 0.0005 from 0.0005 to 100; failures collected, then checked once (an expect per
+    // value made this the slowest test in the suite, and it timed out under load)
+    const bad = [];
     for (let k = 1; k <= 200000; k++) {
-      const v = k / 2000;   // 0.0005 .. 100
+      const v = k / 2000;
       const s = small(v);
-      expect(s.length).toBeLessThanOrEqual(4);
-      expect(s).not.toBe("0");
-      expect(Number(s.replace("<", ""))).not.toBe(0);
+      if (s.length > 4 || s === "0" || Number(s.replace("<", "")) === 0) bad.push([v, s]);
     }
+    expect(bad).toEqual([]);
     expect(small(0)).toBe("0");
     expect(small(0.004)).toBe("<.01");
     expect(small(100)).toBe("100");

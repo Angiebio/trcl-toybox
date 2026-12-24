@@ -1,5 +1,8 @@
 // steps.js · the guided tour of Toy 10.2, "Neighborhood Watch", as data.
-// v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+// v0.2 · 24DEC2026 · Flame Johnson (graph builder)
+//   v0.2 (reviews/graph-conv-v1/): reaching a member isn't the same as giving it a guess; an average
+//   divides by the listener's friends only; step 5 compares two voices at member 32; step 6 moves
+//   halfway each round (weights 0.5), so the scores really do settle, and lands on round 13.
 //
 // Practical: `show` reveals parts of the bench (rounds, check, reveal, how, member, jobs); `set`
 // puts it back to a known place: which two members are revealed, how messages count (add up,
@@ -19,8 +22,8 @@ export const STEPS = [
     id: "reveal",
     title: "Two clues, 32 guesses",
     face: "happy",
-    say: "This is a real friendship map: a university karate club that the anthropologist Wayne Zachary watched from 1970 to 1972. A line means two members spent time together outside the club. The club split in two after a dispute between the instructor, Mr. Hi (member 1), and the president, John A. (member 34): Zachary's made-up names for them. I'll reveal which side just those two took: Mr. Hi scores +1, John A. −1, everyone else 0. Each round, every member adds its friends' scores to its own.",
-    task: "Press One round. Who gets a guess? (Purple means a guess of Mr. Hi's club, orange the officers' club.)",
+    say: "This is a real friendship map: a university karate club that the anthropologist Wayne Zachary watched from 1970 to 1972. A line means two members spent time together outside the club. The club split in two after a dispute between the instructor, Mr. Hi (member 1), and the president, John A. (member 34): Zachary's made-up names for them. I'll reveal which side just those two took: Mr. Hi scores +1, John A. −1, everyone else 0. Each round, every member, the two revealed included, adds its friends' scores to its own.",
+    task: "Press One round. A score above 0 guesses Mr. Hi's club (purple), below 0 the officers' club (orange), and exactly 0 is a tie (=). Who gets a guess?",
     show: ["rounds"],
     set: { ...BASE },
   },
@@ -28,7 +31,7 @@ export const STEPS = [
     id: "check",
     title: "How far do two clues travel?",
     face: "amazed",
-    say: "Rounds are hops again: after one round only the leaders' friends have heard, and after two rounds every member is within two friendships of Mr. Hi or John A., so everyone has a guess. Zachary recorded which club each member really joined, so we can check every guess. A ✗ marks a wrong one.",
+    say: "Each round crosses one friendship (one hop): after one round only the leaders' friends have heard, and after two rounds every member is within two friendships of Mr. Hi or John A. Being reached isn't the same as getting a guess, because a +1 and a −1 can cancel, but with these two clues everyone has a guess by round 2. Zachary recorded which club each member really joined, so we can check every guess. A ✗ marks a wrong one.",
     task: "Press One round twice. How many of the 32 are right? Then switch the map to The real clubs and compare.",
     show: ["rounds", "check"],
     set: { ...BASE },
@@ -46,7 +49,7 @@ export const STEPS = [
     id: "average",
     title: "Average instead?",
     face: "puzzled",
-    say: "GraphSAGE (2017) can average the friends' scores instead of adding them, so a member with 16 friends doesn't get a sixteen-times bigger total than a member with one. It keeps one weight for a member's own score and another for its friends': the two dials. But an average divides by the listener's friends, not the speaker's. Each of Mr. Hi's 16 friends still hears him at full strength.",
+    say: "GraphSAGE (2017) can average the friends' scores instead of adding them, so a member with 16 friends doesn't get a sixteen-times bigger total than a member with one. It keeps one weight for a member's own score and another for its friends': the two dials, which you set by hand (a trained network learns its weights from examples). But averaging divides each message by how many friends the listener has, and makes no adjustment for how popular the speaker is.",
     task: "Run some rounds and try the two dials. Can averaging get past 21 of 32 with these two revealed?",
     show: ["rounds", "check", "reveal", "how", "member"],
     set: { ...BASE, revealed: [0, 24], how: "mean", picked: 24 },
@@ -55,19 +58,19 @@ export const STEPS = [
     id: "gcn",
     title: "Turn down the popular voices",
     face: "amazed",
-    say: "Thomas Kipf and Max Welling's graph convolution (2017) counts each member as one more of its own friends, then divides every message by the square root of both members' friend counts (each plus one). A message from a member with 16 friends gets divided by more than a message from a member with 2, so popular voices are turned down. It has just one weight, shared by a member and its friends.",
-    task: "Tap member 12, whose only friend is Mr. Hi. In the panel, how much of Mr. Hi's score reaches member 12 each round? Switch between Add them up, Average and the GCN and compare.",
+    say: "Thomas Kipf and Max Welling's graph convolution (2017) counts each member as one more of its own friends, then divides every message by the square root of both members' friend counts (each plus one). A message from a member with 16 friends gets divided by more than a message from a member with 3, so popular voices are turned down. It has just one weight, shared by a member and its friends. Here Mr. Hi faces member 26, another quiet officer with 3 friends.",
+    task: "Member 32 is friends with both clues. In the panel, how much does Mr. Hi's message count for member 32, and how much does member 26's? Switch between Add them up, Average and the GCN and compare.",
     show: ["rounds", "check", "reveal", "how", "member"],
-    set: { ...BASE, how: "gcn", picked: 11 },
+    set: { ...BASE, revealed: [0, 25], how: "gcn", picked: 31 },
   },
   {
     id: "long",
     title: "Talking too long, again",
     face: "puzzled",
-    say: "Toy 10.1's over-smoothing is here too. With Mr. Hi and John A. revealed and averaging, the guesses are great by round 2. Keep going and every score drifts toward the same weighted average, until a whole club gets the wrong guess. More rounds aren't always better.",
-    task: "Press 10 rounds until round 80, watching the count of right guesses. When does it start to slip?",
+    say: "Mix for too many rounds and everyone's scores blend together: over-smoothing (Toy 10.1 has more). With Mr. Hi and John A. revealed, each member now moves halfway toward its friends' average every round (both weights 0.5). The guesses are great by round 2. Keep going and every score heads for the same tiny number, −0.0064, slightly orange because John A. has 17 friends to Mr. Hi's 16, until Mr. Hi's whole club gets the wrong guess. More rounds aren't always better. (Every step starts again at round 0.)",
+    task: "Press 10 rounds once, then One round at a time until the count of right guesses drops. Then jump ahead with 10 rounds to round 80.",
     show: ["rounds", "check", "reveal", "how"],
-    set: { ...BASE, how: "mean" },
+    set: { ...BASE, how: "mean", self: 0.5, friend: 0.5 },
   },
   {
     id: "jobs",

@@ -1,10 +1,11 @@
 // conv.js · one round of graph convolution, three ways, as Toy 10.2 runs it.
-// v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+// v0.2 · 24DEC2026 · Flame Johnson (graph builder)
 //
 // Each member holds one number, its score. In a round, each
 // member's new score is its own score times a weight, plus
 // each friend's score times a weight. The three ways differ
-// only in those weights:
+// in how each friend's score is scaled (fixed by friend
+// counts, never learned; the two dials are yours):
 //   "sum"   own × self, plus each friend × friend
 //   "mean"  own × self, plus each friend × friend ÷ (its
 //           number of friends): GraphSAGE's mean, whose two
