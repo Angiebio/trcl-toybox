@@ -27,7 +27,7 @@ export const hillOf = (key) => {
 export const RACERS = [
   { key: "plain", token: "GD", name: "Plain gradient descent", short: "Plain", family: "plain", color: "#4a0873", dash: null,
     settings: "learning rate 0.3", make: () => plain({ rate: 0.3 }) },
-  { key: "momentum", token: "Mo", name: "Momentum", short: "Momentum", family: "momentum", color: "#cf690f", dash: [7, 4],
+  { key: "momentum", token: "Mo", name: "Momentum", short: "Momentum", family: "momentum", color: "#a65208", dash: [7, 4],
     settings: "learning rate 0.06, keep 0.9", make: () => momentum({ rate: 0.06, keep: 0.9 }) },
   { key: "nesterov", token: "Ne", name: "Nesterov momentum", short: "Nesterov", family: "momentum", color: "#357526", dash: [2, 3],
     settings: "learning rate 0.06, keep 0.9", make: () => nesterov({ rate: 0.06, keep: 0.9 }) },
