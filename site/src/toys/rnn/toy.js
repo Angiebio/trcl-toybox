@@ -163,12 +163,17 @@ function render() {
   st.textContent = state.solved
     ? (right === TAPES.length && state.by === "hand"
       ? "All five, by hand. That memory holds through the quiet and lets go when a new noise comes."
-      : `Solved earlier, by hand. Right now: ${right} of 5.`)
+      : `Solved earlier, by hand. Right now: ${right === 5 ? "all 5 tapes right" : `${right} of 5 tapes right; still wrong: ${stillWrong(results.map((x) => x.right))}`}.`)
     : right === TAPES.length && state.by === "learning"
       ? "Learning found a setting that gets all five, so it doesn't count: find one of your own by hand."
       : right === TAPES.length
         ? "All five with the tour's knobs, so it doesn't count: move a knob to make it yours."
         : `Not yet: ${right} of ${TAPES.length} tapes right. Still wrong: ${stillWrong(results.map((x) => x.right))}.`;
+  // The challenge is step 6 of 7 here (learning comes after it), and the shared stage line shows only on the
+  // last step and in free play; so on the challenge step this toy shows the same sentence in its own line.
+  const own = need("#rn-verdict");
+  own.hidden = !(tour.mode === "tour" && step.id === "challenge" && tour.step !== STEPS[STEPS.length - 1]);
+  $("span", own).textContent = st.textContent;
   const saved = tour.load();
   if (state.solved && !saved.solved) tour.save({ solved: true });
   cardNow = { solved: state.solved };

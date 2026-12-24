@@ -122,14 +122,15 @@ function render() {
   need("#tracker-count").textContent = `${n} of ${MISSIONS.length}`;
   const solved = n === MISSIONS.length;
   bench.dataset.solved = String(solved);
-  // The plain verdict (24 Dec): a tick names itself and the next mission; otherwise the next mission says what
-  // this setting still lacks, from world.js's lacks() (the same conditions the ticks check).
+  // The plain verdict (24 Dec): a tick names itself and the next mission; otherwise the next mission says the
+  // first thing this setting still lacks, from world.js's lacks() (the same conditions the ticks check). One
+  // condition at a time keeps the stage's line to two lines on a phone, and fixing it shows the next.
   const nextM = MISSIONS.find((m) => !state.done.has(m.key));
   if (fresh.length) state.news = `\u2713 ${fresh.map((m) => m.title).join(" and ")}! ${n} of ${MISSIONS.length} done.${nextM ? ` Next: ${nextM.title}.` : ""}`;
   const said = { pull: () => `pull ${n2(state.w)}`, steps: () => `${state.length} steps`, signal: () => `signal ${sizeWords(r.first)}`, memory: () => `memory ${sureNum(r.last)}` };
   need("#challenge-status").textContent = solved
     ? "All four missions done. Washed out, steady, blown up, and remembered but out of reach: one multiplication, the same pull at every step."
-    : state.news || `Not yet, ${nextM.title}: ${lacks(nextM.key, state, r).map((x) => `${said[x.k]()} (needs ${x.need})`).join(", ")}. ${n} of ${MISSIONS.length} done.`;
+    : state.news || (() => { const x = lacks(nextM.key, state, r)[0]; return `Not yet, ${nextM.title}: ${said[x.k]()} (needs ${x.need}). ${n} of ${MISSIONS.length} done.`; })();
   const saved = tour.load();
   if ((saved.missions || []).length !== n || (solved && !saved.solved)) tour.save({ missions: [...state.done], ...(solved ? { solved: true } : {}) });
   cardNow = { solved };

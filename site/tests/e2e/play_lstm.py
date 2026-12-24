@@ -1,4 +1,6 @@
 # tests/e2e/play_lstm.py · play Toy 8.4 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: checks the plain verdict after a wrong and a partial try, polling;
+#   exits non-zero on a failed check or a page error)
 # v0.1 · 24DEC2026 · Flame Johnson
 # Run: pnpm build, serve dist/ (python -m http.server 4423 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_lstm.py 4423
@@ -16,6 +18,16 @@ def slide(pg, sel, v):
     pg.eval_on_selector(sel, f"(el)=>{{el.value='{v}';el.dispatchEvent(new Event('input',{{bubbles:true}}))}}")
     pg.wait_for_timeout(40)
 
+fails = []
+def check(ok, what):
+    print(("  ok  " if ok else "  FAIL") + " " + what)
+    if not ok: fails.append(what)
+def says(pg, sel, *bits, timeout=5000):
+    # poll, don't sleep: the verdict is written on the next draw
+    try:
+        pg.wait_for_function("([s, b]) => { const e = document.querySelector(s); return e && b.every((x) => e.textContent.includes(x)); }", arg=[sel, list(bits)], timeout=timeout)
+        return True
+    except Exception: return False
 def say(pg):
     return pg.inner_text("#ls-say").replace("\n", " ")
 
@@ -50,7 +62,15 @@ with sync_playwright() as p:
     print("step5 look:", pg.inner_text("#ls-look-say"))
     nxt(pg)
     print("challenge start:", pg.inner_text("#challenge-status"), "|", pg.inner_text("#tracker-count"))
-    for k, v in [("kS", 0), ("kR", 1), ("wS", 1), ("wR", 0), ("o", 1)]: slide(pg, f"#ls-{k}", v)
+    seen = {}
+    for k, v in [("kS", 0), ("kR", 1), ("wS", 1), ("wR", 0), ("o", 1)]:
+        slide(pg, f"#ls-{k}", v)
+        n = int(pg.inner_text("#tracker-count").split()[0])
+        if n < 5: seen.setdefault("wrong" if n == 0 else "partial", (n, pg.inner_text("#challenge-status")))
+    for kind, (n, cs) in seen.items():
+        check(f"{n} of 5 tapes right" in cs and "till wrong: " in cs, f"{kind}: {cs}")
+    check(len(seen) >= 1, f"at least one not-yet setting on the way to all five ({list(seen)})")
+    check(says(pg, ".stage-say", "All five") and say(pg).startswith("Tape "), f"solved, and Siggy's line names its tape: {say(pg)[:50]}")
     print("challenge:", pg.inner_text("#challenge-status"), "|", pg.inner_text("#tracker-count"), "| face:", pg.get_attribute("#tour-face", "src"))
     pg.reload(); pg.wait_for_timeout(400)
     print("after reload:", pg.inner_text("#challenge-status"))
@@ -62,4 +82,7 @@ with sync_playwright() as p:
           "| page overflow:", m.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"),
           "| stage height:", m.evaluate("Math.round(document.querySelector('.tp-stage-col').getBoundingClientRect().height)"))
     print("errors:", errs)
+    if errs: fails.append("page errors")
     b.close()
+print("\nFAILED:" if fails else "\nall checks passed", *fails, sep="\n  ")
+sys.exit(1 if fails else 0)

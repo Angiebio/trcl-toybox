@@ -125,7 +125,7 @@ function render() {
   need("#challenge-status").textContent = state.solved
     ? (right === TAPES.length && state.by === "hand"
       ? "All five, forty steps each. Keep on the belt, shut out the rustles, and let go when a new noise comes."
-      : `Solved earlier. Right now: ${right} of 5.`)
+      : `Solved earlier. Right now: ${right === 5 ? "all 5 tapes right" : `${right} of 5 tapes right; still wrong: ${stillWrong(results.map((x) => x.right))}`}.`)
     : right === TAPES.length
       ? "All five with the tour's gates, so it doesn't count: move a dial to make it yours."
       : `Not yet: ${right} of ${TAPES.length} tapes right. Still wrong: ${stillWrong(results.map((x) => x.right))}.`;

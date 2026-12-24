@@ -301,7 +301,7 @@ function verdict(V, count) {
     if (V.P.seen) return `Story ${V.P.label} is one it studied, so it can't count: pick a numbered story to beat it.`;
     const s = gameScore(V.P, state.games[V.P.key] || []);
     if (V.end) return `The story ended with it ahead, ${s.model} to ${s.you}. Start it again, or pick another.`;
-    if (s.guessed < GAME_MIN) return `Beat it: you ${s.you}, it ${s.model} after ${s.guessed} letters. Keep going to ${GAME_MIN} and stay level or ahead.`;
+    if (s.guessed < GAME_MIN) return `Beat it: you ${s.you}, it ${s.model}, after ${s.guessed} of ${GAME_MIN} letters. Stay level or ahead.`;
     return `Not yet: it leads ${s.model} to ${s.you} after ${s.guessed} letters. Catch up to count.`;
   }
   if (state.mode === "read") {
@@ -310,12 +310,12 @@ function verdict(V, count) {
     if (!state.text.length) return `Type a few words in the box. ${count} of 4 found.`;
     const r = readingOf(state.text);
     const tops = r.guesses.slice(1, state.text.length + 1).map((g) => favorite(g).p);
-    const parts = [!p.sure ? `its surest is ${barNum(Math.max(...tops))} (sure needs ${SURE.toFixed(2)}+)` : "", !p.torn ? `its most torn is ${barNum(Math.min(...tops))} (torn needs under ${TORN.toFixed(2)})` : ""].filter(Boolean);
-    return `Not yet: ${parts.join("; ")}.${p.sure !== p.torn ? ` ${p.sure ? "Sure" : "Torn"}: found.` : ""} ${count} of 4 found.`;
+    const parts = [!p.sure ? `surest ${barNum(Math.max(...tops))} (needs ${SURE.toFixed(2)}+)` : "", !p.torn ? `most torn ${barNum(Math.min(...tops))} (needs under ${TORN.toFixed(2)})` : ""].filter(Boolean);
+    return `Not yet: ${parts.join(", ")}.${p.sure !== p.torn ? ` ${p.sure ? "Sure" : "Torn"}: found.` : ""}`;
   }
   if (D.loop && D.invent) return nextUp(count);
   if (state.wby !== "hand") return "The tour's own writing doesn't count: change the temperature, the start or the dice.";
-  const parts = [!D.loop ? `longest repeat ${longestRepeat(written()).length} letters (needs ${LOOP})` : "", !D.invent ? `no new word of ${NEW_WORD_MIN}+ letters` : ""].filter(Boolean);
+  const parts = [!D.loop ? `longest repeat ${longestRepeat(written()).length} letters (needs ${LOOP})` : "", !D.invent ? `no new ${NEW_WORD_MIN}+ letter word` : ""].filter(Boolean);
   return `Not yet: ${parts.join("; ")}. ${count} of 4 found.`;
 }
 // A find, named: which spot was sure or torn, which word was new (the audit: "sigg" ticked two things, silently).
