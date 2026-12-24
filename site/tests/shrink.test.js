@@ -142,3 +142,25 @@ describe("the tour, the notes and the guide", () => {
     expect(byLeash(d.practice, [], { degree: DEGREE, domain: DAY, leash: "l1" })).toHaveLength(LEASH.length);
   });
 });
+
+describe("v0.2: what GPT's review asked us to make true", () => {
+  it("L2 shrinks the weights as a group (total size falls at every notch) even though single weights can grow or flip", () => {
+    let grow = 0, flips = 0;
+    for (let i = 2; i < F.l2.length; i++) {
+      const a = F.l2[i - 1].weights, b = F.l2[i].weights;
+      expect(Math.hypot(...b)).toBeLessThan(Math.hypot(...a));
+      for (let j = 0; j < DEGREE; j++) { if (Math.abs(b[j]) > Math.abs(a[j]) + 1e-12) grow++; if (Math.sign(a[j]) !== Math.sign(b[j])) flips++; }
+    }
+    expect(grow).toBe(30);
+    expect(flips).toBe(17);
+    expect(STEPS.find((s) => s.id === "l2").say).toMatch(/as a group/);
+    expect(STEPS.find((s) => s.id === "l2").say).not.toMatch(/Every weight gets pulled/);
+  });
+  it("step 1 explains the dots, the quiz, the shapes and a miss before asking for anything", () => {
+    const s = STEPS[0];
+    expect(s.say).toMatch(/made up 12 checks/);
+    expect(s.say).toMatch(/quiz/);
+    expect(s.say).toMatch(/negative weight flips/);
+    expect(s.note).toMatch(/Lower is better/);
+  });
+});

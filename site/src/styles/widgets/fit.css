@@ -12,6 +12,9 @@
    never saw them, and the curve is the orange pencil line Siggy is trying out. Nothing here should
    look like a dashboard; it should look like a page someone is working on. */
 
+/* the orange darkened to pass 4.5:1 for small type on white and cream (as landscape.css does) */
+.fit-stage, .goal-fit, .controls { --orange-ink: #a65208; }
+
 /* ---------- the plot ---------- */
 .fp { display: grid; gap: 2px; justify-items: stretch; border-radius: 2px; }
 .fp:focus-visible { outline: 3px solid var(--orange); outline-offset: 6px; }
@@ -52,13 +55,15 @@
 .fit-foot .read { display: grid; gap: 0; }
 .fit-foot .read .k { font-size: 12px; }
 .fit-foot .read b { font: 700 18px/1.2 var(--mono); color: var(--purple); }
-.fit-foot .read.hid b { color: var(--orange-lg); }
+.fit-foot .read.hid b { color: var(--orange-ink); }
 .fit-foot .read .ks { display: none; }
 .fit-word { margin-left: auto; font-weight: 900; font-size: 20px; letter-spacing: -0.02em; color: var(--ink-soft); text-align: right; }
 .fit-word[data-tone="good"] { color: var(--green-ink); }
-.fit-word[data-tone="bad"] { color: var(--orange-lg); }
+.fit-word[data-tone="bad"] { color: var(--orange-ink); }
 .fit-warn { flex-basis: 100%; font: 600 13.5px/1.4 var(--sans); color: #a65208; }
 .fit-warn:empty { display: none; }
+.fit-kept { flex-basis: 100%; font: 400 13px/1.4 var(--mono); color: var(--green-ink); }
+.fit-kept:empty { display: none; }
 .fit-legend { flex-basis: 100%; font: 400 12px/1.45 var(--mono); color: var(--ink-soft); }
 .fit-legend .sw { display: inline-block; vertical-align: middle; margin: 0 4px 0 2px; }
 .fit-legend .sw.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--purple); }
@@ -155,7 +160,7 @@
 .goal-fit { display: grid; grid-template-columns: auto minmax(180px, 1fr); gap: 14px; align-items: center; padding: 14px 40px 14px 14px; max-width: 480px; }
 .goal-fit p { font: 400 13px/1.5 var(--mono); color: var(--purple); }
 .goal-fit p b { display: block; letter-spacing: .06em; }
-.goal-fit .v { font-weight: 700; color: var(--orange-lg); }
+.goal-fit .v { font-weight: 700; color: var(--orange-ink); }
 .goal-fit svg { display: block; width: 170px; height: auto; border: 1px solid var(--purple); background: var(--paper); }
 .goal-fit img { width: 120px; height: auto; }
 .toy-head .label.goal-fit { max-width: 490px; }

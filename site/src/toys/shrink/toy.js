@@ -78,6 +78,9 @@ function render() {
   need("#r-prac").textContent = fmt(pMiss);
   need("#r-quiz").textContent = fmt(qMiss);
   need("#r-used").textContent = model.ok ? `${model.used} of ${DEGREE}` : "–";
+  // the survivors, named beside the paper, so nobody has to scroll to Fig. 3 to see them change
+  const names = Array.from({ length: DEGREE }, (_, k) => pretty(k ? `u^${k + 1}` : "u"));
+  need("#r-kept").textContent = model.ok && state.kind === "l1" && lam ? (model.used ? `Kept: ${names.filter((_, k) => model.weights[k] !== 0).join(", ")}` : "Kept: none (a flat line)") : "";
   $$('input[name="kind"]').forEach((r) => { r.checked = r.value === state.kind; });
   const slider = need("#strength");
   slider.value = String(Math.max(1, state.at));
@@ -137,7 +140,7 @@ function render() {
   if (say !== lastSay) { need("#announce").textContent = say; lastSay = say; }
 
   // field notes
-  if (state.touched && model.ok) {
+  if (state.touched && model.ok && model.status !== "slow") {
     const l2 = state.practice.length ? table("l2") : [];
     const bestL2 = Math.min(...l2.slice(1).map((r) => r.hidden).filter(Number.isFinite));
     const earned = notesFor({ touched: true, kind: state.kind, lam, quiz: qMiss, bestL2, used: model.used, two });

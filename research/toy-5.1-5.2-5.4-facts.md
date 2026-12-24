@@ -815,3 +815,20 @@ little outdoor access can shift toward daytime and their people (F10.3).
     Center or International Cat Care would be the places to look).
 13. **The exact Netflix qualifying-set size.** "Over 3 million" (Bennett & Lanning) vs "nearly 3 million"
     (FAQ). Use "about 3 million" (F9.1).
+
+---
+
+## 13. Added after the outside reviews (Flame, 23 Dec 2026)
+
+**F13.1 L2 penalty vs weight decay.** Ilya Loshchilov and Frank Hutter, "Decoupled Weight Decay
+Regularization", ICLR 2019, arXiv:1711.05101 (abstract read on arxiv.org, 23 Dec 2026): "L₂ regularization
+and weight decay regularization are equivalent for standard stochastic gradient descent (when rescaled by
+the learning rate), but as we demonstrate this is *not* the case for adaptive gradient algorithms, such as
+Adam." Confidence: high for the abstract. Use: the equivalence holds for plain gradient descent; some
+modern optimizers keep the two separate.
+
+**F13.2 Single ridge weights can grow.** Computed: on Toy 5.4's day 1 (wiggle 11, the slider's 21
+strengths), a single standardized ridge weight grew in size between neighbouring notches 30 times and
+changed sign 17 times, while the weights' total size (√Σw²) fell at every notch (tests/widget-fit.test.js,
+tests/shrink.test.js). GPT's review cites Tibshirani 1996 for the same point with correlated predictors.
+So: "L2 shrinks the weights as a group", not "every weight".

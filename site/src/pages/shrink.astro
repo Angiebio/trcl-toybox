@@ -32,12 +32,12 @@ const noLeash = F.l2[0].hidden;
 ---
 <ToyShell slug="shrink"
   goal={GOAL}
-  lead="On the way you'll meet regularization: a price on big weights that calms a model down. L2 (ridge) shrinks every weight a little; L1 (the lasso) drops whole terms to exactly zero, and you'll see why."
+  lead="On the way you'll meet regularization: a price on big weights that calms a model down. L2 (ridge) shrinks the weights as a group, usually keeping every term; L1 (the lasso), once it's strong enough, sets some weights to exactly zero, and you'll see why."
   together="Playing together? One of you sets the leash; the other guesses how many terms L1 will keep."
   description="A free toy about regularization: put an L2 or L1 leash on the weights of Siggy the lab kitten's wild curve, watch it calm down, and see why L1 sets some weights to exactly zero.">
   <div slot="goal" class="goal-fit label" aria-label="The goal: keep the wiggle, leash the weights, and guess the hollow quiz dots well.">
     <img src="/art/thing-leash.webp" width="220" height="220" alt="" />
-    <p><b>THE GOAL</b>Keep all {DEGREE} terms of the wild curve.<br />Put a <span class="v">leash</span> on their weights: L2 or L1.<br />Find a strength that guesses the hollow dots well.</p>
+    <p><b>THE GOAL</b>Don't lower the wild curve's wiggle ({DEGREE}).<br />Put a <span class="v">leash</span> on its weights: L2 or L1.<br />Find a strength that guesses the hollow dots well.</p>
   </div>
 
   <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
@@ -51,13 +51,14 @@ const noLeash = F.l2[0].hidden;
             <span class="read"><span class="k"><span class="kl">Terms in use</span><span class="ks">Terms</span></span><b id="r-used">–</b></span>
             <strong class="fit-word" id="fit-word"></strong>
             <span class="fit-warn" id="fit-warn" role="status"></span>
+            <span class="fit-kept" id="r-kept" aria-live="off"></span>
             <span class="notes" aria-label="Siggy's field notes">
               <span class="k">Field notes</span>
               {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
               <b class="count" id="notes-count">0 of {NOTES.length}</b>
               <span class="notes-rule">Your own moves count, even during the tour. The tour's own settings don't.</span>
             </span>
-            <span class="fit-legend"><b>Fig. 1.</b> Toy 5.1's day 1 (made up: synthetic). <span class="sw dot"></span>practice · <span class="sw hollow"></span>quiz · <span class="sw line"></span>the leashed curve · <span class="sw ghost"></span>the same curve with no leash.</span>
+            <span class="fit-legend"><b>Fig. 1.</b> Toy 5.1's day 1 (made up: synthetic). <span class="sw dot"></span>practice · <span class="sw hollow"></span>quiz · <span class="sw line"></span>the leashed curve · <span class="sw ghost"></span>the same curve with no leash · orange arrows: where the curve leaves the paper (those guesses still count).</span>
           </figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
@@ -83,6 +84,10 @@ const noLeash = F.l2[0].hidden;
             <p class="ends" aria-hidden="true"><span>loose</span><span>tight</span></p>
             <p class="fit-hint">Each notch makes the leash about three times stronger: from a billionth ({lamText(LEASH[1])}) up to {lamText(LEASH[LEASH.length - 1])}.</p>
           </fieldset>
+          <figure class="group fig mini-fig" data-group="weights">
+            <svg id="weights" viewBox="0 0 320 200" role="img" aria-labelledby="weights-cap"></svg>
+            <figcaption id="weights-cap"><b>Fig. 2.</b> The curve's {DEGREE} weights, one bar per term (after each term is rescaled to the same size). A small 0 means exactly zero: <span class="v" id="weights-read"></span>.</figcaption>
+          </figure>
           <fieldset class="group" data-group="dots">
             <legend>Dots <span>· the practice checks are yours to move</span></legend>
             <p class="fit-hint"><b>Tap</b> the paper to add a practice dot, <b>drag</b> one to move it, drag it <b>off the paper</b> to remove it.</p>
@@ -94,11 +99,7 @@ const noLeash = F.l2[0].hidden;
           <figure class="group fig mini-fig" data-group="chart">
             <svg id="chart" viewBox="0 0 320 200" role="img" aria-labelledby="chart-cap"></svg>
             <div class="chart-key" aria-hidden="true"><span><span class="sw"></span>practice miss</span><span><span class="sw hid"></span>quiz miss</span></div>
-            <figcaption id="chart-cap"><b>Fig. 2.</b> The typical miss at every strength of the <span class="v" id="chart-kind">L2</span> leash, from none (left) to 10 (right). The shaded band is your strength.</figcaption>
-          </figure>
-          <figure class="group fig mini-fig" data-group="weights">
-            <svg id="weights" viewBox="0 0 320 200" role="img" aria-labelledby="weights-cap"></svg>
-            <figcaption id="weights-cap"><b>Fig. 3.</b> The curve's {DEGREE} weights, one bar per term (after each term is rescaled to the same size). A small 0 means exactly zero: <span class="v" id="weights-read"></span>.</figcaption>
+            <figcaption id="chart-cap"><b>Fig. 3.</b> The typical miss at every strength of the <span class="v" id="chart-kind">L2</span> leash, from none (left) to 10 (right). The shaded band is your strength.</figcaption>
           </figure>
           <figure class="group fig mini-fig leash-fig" data-group="leash">
             <svg id="leash" viewBox="0 0 200 200" role="img" aria-labelledby="leash-cap"></svg>
@@ -147,7 +148,7 @@ const noLeash = F.l2[0].hidden;
           <li>Set L1 at {lamText(LEASH[14])} and note which terms survive. Drag the 7:15 am dot up a notch. Did the survivors change?</li>
           <li>With L2, find two quite different strengths with nearly the same quiz miss. Do their curves look alike?</li>
           <li>Clear the dots and tap in six of your own. With no leash the toy refuses to draw 11 terms. Does a leash fix that? Why can it?</li>
-          <li>In Fig. 4 with L2, drag the strength all the way up. Does the dot ever sit on an axis before it reaches the middle?</li>
+          <li>Fig. 4 is a separate two-term curve with its own leash. Choose L2 and shorten that leash all the way. Does either weight reach zero before the circle closes?</li>
           <li>At the tightest L1 leash the curve is a flat line. At what height, and why that one?</li>
         </ul>
       </div>
@@ -157,14 +158,14 @@ const noLeash = F.l2[0].hidden;
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You charged the curve for big weights.</h2>
-        <p style="margin-top:14px">Siggy's wild curve hit every practice dot by balancing enormous weights against each other. Instead of taking away wiggle, you added a price: fit the dots, but pay for big weights. L2 charges by each weight's square, so the biggest weights shrink hardest and none goes all the way to zero. L1 charges by each weight's size, the same price per unit for big and small, so for a weight that wasn't earning much, the cheapest choice is zero: its term drops out.</p>
+        <p style="margin-top:14px">Siggy's wild curve hit every practice dot by balancing enormous weights against each other. Instead of taking away wiggle, you added a price: fit the dots, but pay for big weights. L2 charges by each weight's square, so the biggest weights shrink hardest; the weights shrink as a group (one can even grow for a while as its partners shrink), and on our days none ever landed on exactly zero. L1 charges by each weight's size, the same price per unit for big and small, so for a weight that wasn't earning much, the cheapest choice is zero: its term drops out.</p>
         <p>Too loose a leash leaves the curve wild; too tight flattens it into a line. In between, the curve keeps Siggy's two busy times and stops chasing every wobble. Neural networks use the same two penalties on their weights; Aggarwal notes that L1's zeros are like dropping connections from the network.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>the leash</td><td></td><td>a penalty (regularization)</td></tr>
             <tr><td>strength</td><td>λ</td><td>the regularization parameter</td></tr>
-            <tr><td>L2, a gentle leash</td><td>½·λ·Σw²</td><td>ridge regression; weight decay in neural networks</td></tr>
+            <tr><td>L2, a gentle leash</td><td>½·λ·Σw²</td><td>ridge regression; with plain gradient descent, weight decay</td></tr>
             <tr><td>L1, a leash that drops terms</td><td>λ·Σ|w|</td><td>the lasso</td></tr>
             <tr><td>terms in use</td><td></td><td>nonzero coefficients (sparsity)</td></tr>
             <tr><td>the quiz dots</td><td></td><td>a validation set (choosing λ)</td></tr>
@@ -187,7 +188,7 @@ const noLeash = F.l2[0].hidden;
         <details class="deep">
           <summary>Why exactly zero? Two ways to see it</summary>
           <p><b>The picture.</b> Tibshirani drew it in 1996 for two weights: “The elliptical contours of this function … are centred at the OLS estimates; the constraint region is the rotated square. The lasso solution is the first place that the contours touch the square, and this will sometimes occur at a corner, corresponding to a zero coefficient.” For ridge, “there are no corners for the contours to hit and hence zero solutions will rarely result.” Fig. 4 draws that picture from this toy's numbers: a stronger leash means a smaller diamond (or circle), and the dot is where the smallest ring that reaches it touches. Note his words “sometimes” and “rarely”: zeros aren't guaranteed, and with more than two weights there are many more corners and edges.</p>
-          <p><b>The arithmetic.</b> In the simplest case, when the terms don't overlap at all, the lasso takes each no-leash weight and moves it toward zero by λ, stopping at zero if it gets there; ridge divides it by 1 + λ, which never reaches zero. That's “soft-thresholding”, and it's the <code>soft</code> function in the code below: if a weight's pull from the dots is no bigger than the leash, it becomes exactly zero. Aggarwal's slides explain L1's zeros the same way, through each training step pushing every weight toward zero by the same amount.</p>
+          <p><b>The arithmetic.</b> In the simplest case, when the terms don't overlap at all, the lasso takes each no-leash weight and moves it toward zero by λ, stopping at zero if it gets there; ridge divides it by 1 + λ, which never reaches zero. That's “soft-thresholding”, and it's the <code>soft</code> function in the code below: if a weight's pull from the dots is no bigger than the leash, it becomes exactly zero. Aggarwal's slides explain L1's pull the same way, through each training step pushing every weight toward zero by the same amount. (An ordinary step can overshoot zero; methods built on soft-thresholding, like this toy's, are what land exactly on it.)</p>
         </details>
         <details class="deep">
           <summary>What a zero does and doesn't mean</summary>
@@ -195,11 +196,11 @@ const noLeash = F.l2[0].hidden;
         </details>
         <details class="deep">
           <summary>Ridge's history, and choosing λ</summary>
-          <p>Arthur Hoerl and Robert Kennard introduced ridge regression in 1970 for data whose predictors overlap, where plain least squares is “sensitive to a number of ‘errors’.” Their argument is a bias–variance one: “it is possible to move to k &gt; 0, take a little bias, and substantially reduce the variance.” They proved some positive amount always helps, but not which amount; that has to be chosen, today usually by validation, as you did with the quiz dots. The name comes from Hoerl's earlier “ridge analysis” of response surfaces, not from a ridge in the curve. The same mathematics had grown up separately in the Soviet Union, in Andrey Tikhonov's work on unstable “inverse problems” (1943, 1963); in neural networks an L2 penalty is called weight decay.</p>
+          <p>Arthur Hoerl and Robert Kennard introduced ridge regression in 1970 for data whose predictors overlap, where plain least squares is “sensitive to a number of ‘errors’.” Their argument is a bias–variance one: “it is possible to move to k &gt; 0, take a little bias, and substantially reduce the variance.” Under their assumptions, they proved some positive amount always lowers the average error in estimating the weights, across repeated samples; it promises no particular amount and nothing about any one quiz. The amount has to be chosen, today usually by validation, as you did with the quiz dots. The name comes from Hoerl's earlier “ridge analysis” of response surfaces, not from a ridge in the curve. The same mathematics had grown up separately in the Soviet Union, in Andrey Tikhonov's work on unstable “inverse problems” (1943, 1963); in neural networks, <i>The Elements of Statistical Learning</i> notes, penalizing the sum of squares “is known as weight decay.” With plain gradient descent the two are the same; with adaptive optimizers such as Adam they are not, and Ilya Loshchilov and Frank Hutter (2019) proposed keeping them separate.</p>
         </details>
         <details class="deep">
           <summary>The data and the numbers</summary>
-          <p>{GROUNDING} The dots are Toy 5.1's day 1. L2 is solved exactly through a singular value decomposition. L1 follows the lasso's exact path (it bends only where a term joins or leaves), and the answer is checked by one sweep of soft-thresholding, which must leave every weight where it is. The strength slider runs from {lamText(LEASH[1])} to {lamText(LEASH[LEASH.length - 1])}, each notch about 3.16 times the last.</p>
+          <p>{GROUNDING} The dots are Toy 5.1's day 1. L2 is solved exactly through a singular value decomposition. L1 follows the lasso's exact path (it bends only where a term joins or leaves), and the answer is checked with sweeps of soft-thresholding, which must leave every weight where it is; if they can't settle, the toy says so under the paper and holds back the field notes. The strength slider runs from {lamText(LEASH[1])} to {lamText(LEASH[LEASH.length - 1])}, each notch about 3.16 times the last.</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>
@@ -208,7 +209,7 @@ const noLeash = F.l2[0].hidden;
             <li>Arthur E. Hoerl and Robert W. Kennard, “Ridge regression: biased estimation for nonorthogonal problems,” <i>Technometrics</i> 12 (1970): 55–67, <a href="https://doi.org/10.1080/00401706.1970.10488634">doi:10.1080/00401706.1970.10488634</a>.</li>
             <li>Robert Tibshirani, “Regression shrinkage and selection via the lasso,” <i>Journal of the Royal Statistical Society B</i> 58 (1996): 267–288, <a href="https://doi.org/10.1111/j.2517-6161.1996.tb02080.x">doi:10.1111/j.2517-6161.1996.tb02080.x</a>; and “… a retrospective,” 73 (2011): 273–282, <a href="https://doi.org/10.1111/j.1467-9868.2011.00771.x">doi:10.1111/j.1467-9868.2011.00771.x</a>.</li>
             <li>Hui Zou and Trevor Hastie, “Regularization and variable selection via the elastic net,” <i>Journal of the Royal Statistical Society B</i> 67 (2005): 301–320, <a href="https://doi.org/10.1111/j.1467-9868.2005.00503.x">doi:10.1111/j.1467-9868.2005.00503.x</a>.</li>
-            <li>Trevor Hastie, Robert Tibshirani and Jerome Friedman, <i>The Elements of Statistical Learning</i>, 2nd ed. (Springer, 2009), §3.4 and Fig. 3.11, <a href="https://hastie.su.domains/ElemStatLearn/">free online</a>.</li>
+            <li>Trevor Hastie, Robert Tibshirani and Jerome Friedman, <i>The Elements of Statistical Learning</i>, 2nd ed. (Springer, 2009), §3.4 and Fig. 2.11, <a href="https://hastie.su.domains/ElemStatLearn/">free online</a>.</li>
           </ul>
         </details>
       </div>
@@ -236,7 +237,7 @@ const noLeash = F.l2[0].hidden;
           <p class="k"><b>From Rummage's history drawer</b> · 1996</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A gentler name than a garrote.</h2>
           <p style="margin-top:8px">In 1996 the statistician Robert Tibshirani published a method he called the lasso: the “least absolute shrinkage and selection operator.” It “shrinks some coefficients and sets others to 0.” His most direct inspiration was Leo Breiman's “non-negative garrote,” which also shrank and dropped terms, in two stages. Tibshirani combined the stages into one and, as he wrote fifteen years later, “as a Canadian I also wanted a gentler name.”</p>
-          <p>It wasn't an instant hit. “After publication, the paper did not receive much attention until years later,” he recalled, guessing that computers were slow, that the advantages of sparsity “were not immediately appreciated (by me or the community),” and that there was no easy way yet to share software. The line in the code above that returns zero is the whole trick.</p>
+          <p>It wasn't an instant hit. “After publication, the paper did not receive much attention until years later,” he recalled, guessing that computers were slow, that the advantages of sparsity “were not immediately appreciated (by me or the community),” and that there was no easy way yet to share software. The line in the code above that returns zero is where it happens.</p>
         </div>
       </div>
     </section>

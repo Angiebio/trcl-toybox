@@ -34,7 +34,9 @@ const quizWiggles = [...new Set(F.quizPicks)].sort((a, b) => a - b);
 const listWords = (v: number[]) => v.length < 2 ? String(v[0]) : `${v.slice(0, -1).join(", ")} and ${v[v.length - 1]}`;
 const honest = F.whole[F.cvPick];
 // the code section shows the part of measure.js this toy runs: the quiz, the turns and the real miss
-const cut = (from: string, to: string) => measureSrc.slice(measureSrc.indexOf(from), measureSrc.indexOf(to)).trimEnd();
+// a Windows checkout may turn line endings into \r\n; the markers below are written with \n
+const msrc = measureSrc.replace(/\r\n/g, "\n");
+const cut = (from: string, to: string) => msrc.slice(msrc.indexOf(from), msrc.indexOf(to)).trimEnd();
 const cvSrc = cut("/** Which dots are in the quiz", "/**\n * A curve with just two terms") + "\n\n" + cut("/** Evenly spaced points", "/**\n * Bias and variance of a fitter");
 if (!cvSrc.includes("export function expectedMiss") || !cvSrc.includes("export function crossValidate")) throw new Error("WIRING FAILURE: holdout's code excerpt lost a function");
 const codeLines = cvSrc.split("\n").length;
@@ -63,9 +65,9 @@ const codeLines = cvSrc.split("\n").length;
               <span class="k">Field notes</span>
               {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
               <b class="count" id="notes-count">0 of {NOTES.length}</b>
-              <span class="notes-rule">They count for what you do yourself, after a tour step sets things up.</span>
+              <span class="notes-rule">Your own moves count, even during the tour. The tour's own settings don't.</span>
             </span>
-            <span class="fit-legend"><b>Fig. 1.</b> Siggy's notebook, synthetic. <span class="sw dot"></span>practice · <span class="sw hollow"></span>quiz (sitting out) · <span class="sw sq"></span>envelope · <span class="sw line"></span>the curve · in Take turns, each group has its own shape.</span>
+            <span class="fit-legend"><b>Fig. 1.</b> Siggy's notebook (made up: synthetic). <span class="sw dot"></span>practice · <span class="sw hollow"></span>quiz (sitting out) · <span class="sw sq"></span>envelope · <span class="sw line"></span>the curve · in Take turns, each group has its own shape · orange arrows: where the curve leaves the paper.</span>
           </figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
@@ -138,7 +140,7 @@ const codeLines = cvSrc.split("\n").length;
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Choose fairly, test once, <em>then break the rule on purpose.</em></h2>
-        <p class="lead">Collect Siggy's four field notes with the controls beside the paper. They tick themselves, here and under the paper, but only for what you do yourself.</p>
+        <p class="lead">Collect Siggy's four field notes with the controls beside the paper. They tick themselves, here and under the paper. Your own moves count, even during the tour; the tour's own settings don't.</p>
         <div class="challenge" role="list">
           {NOTES.map((n) => (
             <div class="trow note-row" role="listitem" data-note-row={n.key} data-right="false">
