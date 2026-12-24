@@ -93,6 +93,9 @@ horizontal overflow, and keep the thing being changed in view while the learner 
 - The goal sentence is the most important sentence on the page.
 - Siggy's voice: curious, funny, a little dramatic, never condescending.
 - Friendly words first, textbook words beside them: "pull (weight, w)", "mood (bias, b)".
+- **The lead is a plain story; the textbook's names go in `bookWords`** (a ToyShell prop, shown as a
+  quiet "In the textbook:" line under Start, terms separated by " · "). On 24 Dec, 68 first-time
+  readers named nearly every goal right from the first screen but braced at jargon in the lead.
 - Don't overclaim. A sigmoid output is a score, not a probability. Biology is "mostly", not "always".
   History says what the source says. If you're not sure a fact is true, it doesn't go on the page.
 - Every number the page states is either computed by the toy or checked by a test.
