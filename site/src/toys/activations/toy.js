@@ -1,5 +1,9 @@
 // toy.js · the bench for "Pick Your Activation": pick a shape, drag a total, hunt the flat spots.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (outside reviews): the specimen label keeps each shape's flat spot secret until the learner
+//   finds it (it was giving the hunt away); answers near 0 or ±1 get the digits they need so
+//   "never quite reaching 1" stays visible; a tiny slope reads "under 0.0001", not 0.0000.
+// v0.1: first build.
 //
 // Practical: one state object, one render(). The plot is the curves widget (widgets/curves/plot.js);
 // every input writes state and calls tour.draw(), and render() reads activations.js (the code the
@@ -12,7 +16,7 @@
 // learner reads the world, it tells the same truth.
 
 import { activations, slopes } from "./activations.js";
-import { ACTS, CURVES, KEYS, LINE, RANGE, Y, act, describeSpots, describeSteepest, judgeDot, judgeNever, profile } from "./shapes.js";
+import { ACTS, CURVES, KEYS, LINE, RANGE, Y, act, describeSpots, describeSteepest, fmtAnswer, fmtSlope, judgeDot, judgeNever, profile } from "./shapes.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 import { createCurves } from "../../widgets/curves/plot.js";
@@ -26,7 +30,6 @@ const need = (sel) => {
   return el;
 };
 const fmt = (n, d = 2) => (n < 0 && Math.abs(n) >= 0.5 * 10 ** -d ? "\u2212" : "") + Math.abs(n).toFixed(d);
-const fmtAnswer = (y) => fmt(y, y !== 0 && Math.abs(y) < 0.01 ? 4 : 3);
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const state = {
@@ -49,7 +52,7 @@ const plot = createCurves(need("#plot"), {
   name: "Siggy's total, z",
   valueText: (z) => {
     const r = activations[state.act](z), m = slopes[state.act](z);
-    return `total ${fmt(z)}, answer ${fmtAnswer(r)}, ${m === null ? "no single slope here" : `slope ${fmt(m, 4)}`}`;
+    return `total ${fmt(z)}, answer ${fmtAnswer(r)}, ${m === null ? "no single slope here" : `slope ${fmtSlope(m)}`}`;
   },
   onInput: (z) => { state.z = z; learnerMoved(); },
 });
@@ -108,12 +111,13 @@ function render() {
   const p = state.act === "line" ? null : profile(state.act);
   need("#r-z").textContent = fmt(r.x);
   need("#r-y").textContent = fmtAnswer(r.y);
-  need("#r-slope").textContent = r.slope === null ? "none" : fmt(r.slope, 4);
+  need("#r-slope").textContent = r.slope === null ? "none" : fmtSlope(slopes[state.act](state.z));
   const corner = state.act === "relu" || state.act === "leaky" || state.act === "hardtanh";
   const flatEl = need("#r-flat");
   flatEl.dataset.flat = String(r.flat);
   flatEl.textContent = r.slope === null ? (corner ? "a sharp corner: no single slope here" : "the jump: no single slope here")
-    : r.flat ? "flat here: a nudge barely moves the answer" : "not flat: a nudge moves the answer";
+    : r.slope === 0 ? "exactly flat here: a nudge changes nothing"
+    : r.flat ? "nearly flat here: a nudge barely moves the answer" : "not flat: a nudge moves the answer";
   need("#r-name").textContent = name(state.act);
 
   // the specimen label
@@ -121,7 +125,11 @@ function render() {
   need("#spec-looks").textContent = state.act === "line" ? LINE.looks : act(state.act).looks;
   need("#spec-range").textContent = state.act === "line" ? LINE.range : act(state.act).range;
   need("#spec-steep").textContent = state.act === "line" ? "1, everywhere" : describeSteepest(p);
-  need("#spec-flat").textContent = state.act === "line" ? "never, anywhere" : describeSpots(p.spots);
+  // The flat spot is the hunt's answer, so the label keeps it until the learner has found it.
+  const known = state.act === "line" || state.found.has(state.act) || tour.load().solved;
+  need("#spec-flat").textContent = state.act === "line" ? "never, anywhere"
+    : known ? describeSpots(p.spots) : "that's for you to find in the hunt";
+  need("#spec-flat").dataset.secret = String(!known);
 
   // the tracker and the challenge rows
   for (const k of KEYS) {

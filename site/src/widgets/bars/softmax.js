@@ -3,6 +3,8 @@
 
 // Scores can be any numbers, even negative. Softmax turns them
 // into shares: every share is above 0, and together they make 1.
+// (On a computer, a gap of hundreds between two scores can round
+// a tiny share all the way to 0. This toy's sliders can't.)
 export function softmax(scores, temperature = 1) {
   if (!(temperature > 0)) {
     throw new Error("The temperature has to be above zero");

@@ -1,5 +1,5 @@
 # tests/e2e/play_softmax.py · play toy 1.5 end to end in Chromium, the way a learner would.
-# v0.1 · 23DEC2026 · Flame Johnson
+# v0.2 · 23DEC2026 · Flame Johnson (v0.2: the temperature slider steps through a list of values)
 # Run: pnpm build, serve dist/ (python -m http.server 4402 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_softmax.py [port]
 # Lines to read: the tour titles, shares unchanged after +1, the favorite unchanged by temperature,
@@ -15,6 +15,14 @@ U = f"http://127.0.0.1:{PORT}"
 def setv(pg, sel, v):
     pg.eval_on_selector(sel, f"(el)=>{{el.value='{v}';el.dispatchEvent(new Event('input',{{bubbles:true}}))}}")
     pg.wait_for_timeout(40)
+
+
+TEMPS = [0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5]  # world.js RANGES.temp.values
+
+
+def settemp(pg, t):
+    """The temperature slider steps through a list of values by position."""
+    setv(pg, "#score-temp", TEMPS.index(float(t)))
 
 
 def shares(pg):
@@ -42,11 +50,11 @@ with sync_playwright() as p:
             print("step 3 +1 twice:", before, "->", shares(pg), "| laser score:", pg.inner_text('[data-toy-key="laser"] [data-score]'))
         if i == 3:
             for t in ("0.3", "4"):
-                setv(pg, "#score-temp", t)
+                settemp(pg, t)
                 print(f"step 4 T={t}:", shares(pg), "| pick:", pg.inner_text("#pick-name"), "| T shown:", pg.inner_text("#t-out"))
         if i == 4:
             print("step 5 note:", pg.inner_text("#tour-note"))
-            setv(pg, "#score-temp", "0.5")
+            settemp(pg, "0.5")
             print("  at T=0.5:", shares(pg))
         pg.click("#tour-next"); pg.wait_for_timeout(60)
     print("tour:", " | ".join(titles))
@@ -54,14 +62,14 @@ with sync_playwright() as p:
     print("challenge start:", pg.inner_text("#tour-title"), "|", pg.inner_text("#mood-count"))
 
     # the four moods, by hand
-    setv(pg, "#score-temp", "0.2"); print("  T 0.2:", shares(pg), pg.inner_text("#mood-count"), "| face:", pg.get_attribute("#tour-face", "src"))
-    setv(pg, "#score-temp", "5"); print("  T 5 alone (not dithery yet: the laser still has 0.33):", shares(pg), pg.inner_text("#mood-count"))
-    setv(pg, "#score-temp", "1")
+    settemp(pg, "0.2"); print("  T 0.2:", shares(pg), pg.inner_text("#mood-count"), "| face:", pg.get_attribute("#tour-face", "src"))
+    settemp(pg, "5"); print("  T 5 alone (not dithery yet: the laser still has 0.33):", shares(pg), pg.inner_text("#mood-count"))
+    settemp(pg, "1")
     setv(pg, "#score-feather", 6); print("  feather 6:", shares(pg), pg.inner_text("#mood-count"))
     setv(pg, "#score-feather", 1); setv(pg, "#score-mouse", 3); print("  mouse 3 (ties laser):", shares(pg), pg.inner_text("#mood-count"), "| pick:", pg.inner_text("#pick-name"))
-    setv(pg, "#score-mouse", 2); setv(pg, "#score-laser", 2); setv(pg, "#score-temp", "5")
+    setv(pg, "#score-mouse", 2); setv(pg, "#score-laser", 2); settemp(pg, "5")
     print("  laser 2, T 5:", shares(pg), pg.inner_text("#mood-count"))
-    setv(pg, "#score-laser", 3); setv(pg, "#score-temp", "1")
+    setv(pg, "#score-laser", 3); settemp(pg, "1")
     print("status:", pg.inner_text("#mood-status"))
     print("stored:", pg.evaluate("localStorage.getItem('trcl-toys:softmax')"))
 

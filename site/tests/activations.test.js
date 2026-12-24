@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { activations, slopes, isFlat, LEAK, FLAT } from "../src/toys/activations/activations.js";
-import { ACTS, KEYS, LINE, NEVER, RANGE, describeSpots, describeSteepest, judgeDot, judgeNever, profile } from "../src/toys/activations/shapes.js";
+import { ACTS, KEYS, LINE, NEVER, RANGE, describeSpots, describeSteepest, fmtAnswer, fmtSlope, judgeDot, judgeNever, profile } from "../src/toys/activations/shapes.js";
 import { STEPS } from "../src/toys/activations/steps.js";
 import { activations as pounceActs, slopes as pounceSlopes } from "../src/toys/pounce/neuron.js";
 import { grid } from "../src/widgets/curves/sample.js";
@@ -65,8 +65,30 @@ describe("the seven shapes", () => {
   it("step and sign change only at the jump: slope 0 at every other point on the graph", () => {
     for (const k of ["step", "sign"]) for (const z of G) if (z !== 0) expect(slopes[k](z)).toBe(0);
   });
-  it("hard tanh and tanh agree at exactly one total on the graph, 0 (a More to try question)", () => {
+  it("hard tanh and tanh agree exactly only at 0 on the graph, and visibly part ways by 1.5", () => {
     expect(G.filter((z) => activations.hardtanh(z) === activations.tanh(z))).toEqual([0]);
+    expect(fmtAnswer(activations.tanh(0.5))).not.toBe(fmtAnswer(activations.hardtanh(0.5)));
+    expect(activations.hardtanh(1.5) - activations.tanh(1.5)).toBeGreaterThan(0.09);
+  });
+  it("at exactly zero, step and sign both answer 0, as the tour says (GPT's review)", () => {
+    expect(activations.step(0)).toBe(0);
+    expect(activations.sign(0)).toBe(0);
+    expect(activations.sign(-0.05)).toBe(-1);
+    expect(activations.sign(0.05)).toBe(1);
+    expect(STEPS.find((s) => s.id === "switch").say).toContain("Exactly at zero, both of them say 0");
+  });
+  it("the readout never rounds 'never quite 1' into 1, or a tiny slope into zero", () => {
+    expect(fmtAnswer(activations.tanh(6))).toBe("0.99999");
+    expect(fmtAnswer(activations.sigmoid(6))).toBe("0.998");
+    expect(fmtAnswer(activations.sigmoid(-6))).toBe("0.0025");
+    expect(fmtAnswer(1)).toBe("1.000");
+    expect(fmtAnswer(0)).toBe("0.000");
+    expect(fmtSlope(slopes.tanh(6))).toBe("under 0.0001");
+    expect(fmtSlope(slopes.sigmoid(4.6))).toBe("0.0099");
+    expect(fmtSlope(0)).toBe("0.0000");
+  });
+  it("the comparisons the tour asks for sit on the graph's grid", () => {
+    for (const z of [-0.05, 0, 0.05, -0.5, -2, -1, 0.5, 1.5, 5]) expect(G).toContain(z);
   });
   it("fails loudly on an unknown shape", () => {
     expect(() => isFlat("softplus", 0)).toThrow(/softplus/);
@@ -94,9 +116,9 @@ describe("the specimen labels (computed, then checked here)", () => {
   it("say each shape's steepest slope", () => {
     expect(describeSteepest(profile("sigmoid"))).toBe("0.25, at 0");
     expect(describeSteepest(profile("tanh"))).toBe("1, at 0");
-    expect(describeSteepest(profile("hardtanh"))).toBe("1, everywhere from \u22121 to 1");
+    expect(describeSteepest(profile("hardtanh"))).toBe("1, strictly between \u22121 and 1 (no single slope at the corners)");
     expect(describeSteepest(profile("relu"))).toBe("1, everywhere above 0");
-    expect(describeSteepest(profile("step"))).toMatch(/^0 wherever/);
+    expect(describeSteepest(profile("step"))).toBe("0 except at the jump, where there's no single slope");
   });
 });
 

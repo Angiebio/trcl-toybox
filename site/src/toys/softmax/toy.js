@@ -1,5 +1,9 @@
 // toy.js · the bench for "Sharing Out the Certainty": scores in, shares out, a kitten's moods.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (outside reviews): shares print with largest-remainder rounding, so the ones on screen add
+//   up to 1.00; a printed 0.00 that isn't really zero says so; temperature ends read "sharper"
+//   and "more even".
+// v0.1: first build.
 //
 // Practical: one state object, one render(). The score and share rows are the bars widget
 // (widgets/bars/bars.js), which runs softmax.js, the code the page shows. render() lights the
@@ -41,8 +45,9 @@ const four = () => state.scores.slice(0, THINGS.length);
 const bars = createBars(need("#bars"), {
   items: ALL.map((t) => ({ key: t.key, label: t.label, img: `/art/thing-${t.key}.webp` })),
   scores: state.scores, range: RANGES.score,
-  temperature: state.temperature, tempRange: { ...RANGES.temp, label: "Temperature", low: "cold: decisive", high: "hot: dithery" },
-  left: { label: "Score · how much it excites her", digits: 2 },
+  temperature: state.temperature, tempRange: { ...RANGES.temp, label: "Temperature", low: "cooler: sharper", high: "warmer: more even" },
+  format: (vals) => shown(vals).map((v) => v.toFixed(2)),
+  left: { label: "Score · how much she wants it (\u22128 to 8)", digits: 2 },
   right: { label: "Share · of her attention", digits: 2, min: 0, max: 1 },
   hidden: [BOX.key], pickLabel: "her pick", tieLabel: "tied", idPrefix: "score",
   onScore: (i, v) => { state.scores[i] = v; learnerMoved(); },
@@ -84,6 +89,7 @@ function render() {
   const inPlay = state.box ? ALL : THINGS;
   const scores = state.scores.slice(0, inPlay.length);
   const shares = softmax(scores, state.temperature);
+  const printed = shown(shares); // two decimals, adding up to exactly 1.00
   const favs = favorites(scores);
 
   // the stage: each toy glows with its share, and the share is printed beside it
@@ -93,7 +99,7 @@ function render() {
     li.hidden = i >= inPlay.length;
     const sh = i < inPlay.length ? shares[i] : 0;
     li.style.setProperty("--share", String(sharing ? sh : 0));
-    $("[data-share]", li).textContent = sharing ? f2(sh) : "";
+    $("[data-share]", li).textContent = sharing && i < inPlay.length ? f2(printed[i]) : "";
     $("[data-score]", li).textContent = `score ${state.scores[i].toFixed(2)}`;
     const fav = favs.includes(i);
     li.dataset.pick = String(fav);
@@ -107,13 +113,12 @@ function render() {
     seg.style.width = `${(i < inPlay.length ? shares[i] : 0) * 100}%`;
     seg.dataset.wide = String(i < inPlay.length && shares[i] >= 0.12); // room for the toy's picture
   });
-  need("#split").setAttribute("aria-label", `Her attention, shared out: ${inPlay.map((t, i) => `${t.label} ${f2(shares[i])}`).join(", ")}.`);
+  need("#split").setAttribute("aria-label", `Her attention, shared out: ${inPlay.map((t, i) => `${t.label} ${f2(printed[i])}`).join(", ")}.`);
   need("#pick-name").textContent = favs.length > 1 ? `a tie: ${favs.map((i) => inPlay[i].label).join(" and ")}` : inPlay[favs[0]].name;
   need("#t-out").textContent = state.temperature.toFixed(1);
-  need("#sum-out").textContent = f2(shares.reduce((a, b) => a + b, 0));
-  // Rounding can make the printed shares add to 0.99 or 1.01; say so rather than hide it.
-  const printed = Math.round(shares.reduce((a, s) => a + shown(s), 0) * 100) / 100;
-  need("#sum-note").textContent = printed !== 1 ? `(the shares as printed add to ${f2(printed)}, from rounding)` : "";
+  need("#sum-out").textContent = f2(printed.reduce((a, b) => a + b, 0));
+  // A share printed as 0.00 is still a sliver above zero; say so where it happens.
+  need("#sum-note").textContent = printed.some((p, i) => p === 0 && shares[i] > 0) ? "(rounded: a 0.00 is a sliver, never zero)" : "(rounded)";
 
   // the shift buttons can't push a score off the end of its bar
   const live = inPlay.length;

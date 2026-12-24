@@ -1,14 +1,18 @@
 ---
 // loss.astro · Toy 1.6, "The Ouch Meter": squared, hinge and log loss, side by side.
-// v0.1 · 23DEC2026 · Flame Johnson (fact desk: research/toy-1.4-1.5-1.6-facts.md)
+// v0.2 · 23DEC2026 · Flame Johnson (fact desk: research/toy-1.4-1.5-1.6-facts.md)
+//   v0.2 (reviews/loss-v1/, Flame's verdicts): her chance of "toy" kept apart from the chance given
+//   to the truth; slope kept apart from the direction of learning; the fifth reading names its
+//   three meters; the summary trimmed to what the bench shows; squaring the raw lean (not squared
+//   error on a chance) is the awkward one; the SVM's margin examples; log bases change units.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the curves widget plus three drawn
 // meters. toy.js wires the bench; this file lays it out. The numbers the copy states (ln 2, the
-// cost of a 0.01 share, where hinge stops caring) are computed here from ouch.js at build time, and
+// cost of a 0.01 chance, where hinge stops caring) are computed here from ouch.js at build time, and
 // the page refuses to build if the readings' promises stop holding.
 //
 // Philosophical: the brief said "a confident mistake hurts most under log loss". That's true when
-// the guess is a share (log loss never tops out; squared error on a share stops at 1) and false on
+// the guess is a chance (log loss never tops out; squared error on a chance stops at 1) and false on
 // a raw lean (squared error grows fastest). The page says both, plainly, because both are true.
 import ToyShell from "../components/ToyShell.astro";
 import TourCard from "../components/TourCard.astro";
@@ -75,21 +79,21 @@ const tick = (v: number, r: number) => {
                   <g class="needle" transform="rotate(0 60 62)"><line class="needle-line" x1="60" y1="62" x2="22" y2="62" /><circle cx="60" cy="62" r="4.5" /></g>
                   <text class="over" x="60" y="12" text-anchor="middle">off the dial</text>
                 </svg>
-                <figcaption><span class="ouch-meter__name">{l.name}</span> <b data-val>0.00</b></figcaption>
+                <figcaption><span class="ouch-meter__name">{l.meter || l.name}</span> <b data-val>0.00</b></figcaption>
               </figure>
             ))}
           </div>
           <svg id="plot" class="cv-plot" aria-describedby="ouch-cap"></svg>
           <p class="cv-readout" aria-live="off">
-            <span>lean <b id="r-lean">−1.0</b></span><span class="sep" aria-hidden="true">·</span><span>how right <b id="r-m">−1.0</b></span><span class="sep" aria-hidden="true" data-group="legend">·</span><span data-group="legend">share for the truth <b id="r-share">0.27</b></span>
-            <span class="ouch-slope" data-group="focus">slope of <span id="r-slope-name">squared</span>: <b id="r-slope">−4.00</b></span>
+            <span>lean <b id="r-lean">−1.0</b></span><span class="sep" aria-hidden="true">·</span><span>how right <b id="r-m">−1.0</b></span><span class="sep" aria-hidden="true" data-group="legend">·</span><span data-group="legend">chance of “toy” <b id="r-toy">0.27</b></span><span class="sep" aria-hidden="true" data-group="legend">·</span><span data-group="legend">given to the truth <b id="r-share">0.27</b></span>
+            <span class="ouch-slope" data-group="focus">slope of <span id="r-slope-name">squared</span>: <b id="r-slope">−4.00</b> <span id="r-downhill"></span></span>
           </p>
           <div class="cv-tracker ouch-tracker" data-group="readings">
             <span class="k">Readings</span>
             {READINGS.map((r) => <span class="ouch-badge" data-reading-key={r.key} data-found="false" role="img" aria-label={`${r.name}: not yet`}>{r.name}<i aria-hidden="true"></i></span>)}
             <b id="reading-count">0 of 5</b>
           </div>
-          <figcaption id="ouch-cap"><b>Fig. 1.</b> Siggy's ouch. Across: her lean, from sure it's not a toy (−4) to sure it's a toy (4). Up: how much each meter says ouch. The dots ride each curve at her lean; the green dash is the slope of one of them. An arrow at the top means the curve keeps climbing.</figcaption>
+          <figcaption id="ouch-cap"><b>Fig. 1.</b> Siggy's ouch. Across: her lean, from sure it's not a toy (−4) to sure it's a toy (4). Up: how much each meter says ouch. The dots ride each curve at her lean; a hollow dot at the top means that reading is higher than the graph shows (its meter has the number). The green dash is the slope of one curve, and learning heads downhill, against it. An arrow at the top means the curve keeps climbing.</figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
       </div>
@@ -109,7 +113,7 @@ const tick = (v: number, r: number) => {
             {LOSSES.map((l) => (
               <label class="cv-check"><input type="checkbox" data-show-loss={l.key} />
                 <svg class={`ouch-swatch tone-${l.tone}${l.dash ? " is-dashed" : ""}`} viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" /></svg>
-                <span>{l.name} <small>({l.long})</small></span></label>
+                <span>{l.name} <small>({l.aka})</small></span></label>
             ))}
           </fieldset>
           <fieldset class="group" data-group="focus">
@@ -129,7 +133,7 @@ const tick = (v: number, r: number) => {
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Five readings <em>on three meters.</em></h2>
-        <p class="lead">Drag Siggy's lean (and flip the truth if you like) until the meters show each reading below. Each one checks itself as you go and stays ticked once found.</p>
+        <p class="lead">Drag Siggy's lean (and flip the truth if you like) until the meters show each reading below. The tour is practice; readings count from its last step on, or in free play, and stay ticked once found.</p>
         <div class="challenge" role="list">
           {READINGS.map((r, i) => (
             <div class="trow ouch-row" role="listitem" data-reading-row={r.key}>
@@ -146,10 +150,11 @@ const tick = (v: number, r: number) => {
         <p class="status" id="reading-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
-          <li>Make her wrong by 4. Which meter yells loudest? Now show “squared, on her share” and make her wrong by 4 again. Which one is quietest now?</li>
+          <li>Make her wrong by 4. Which meter yells loudest? Now show “squared, on her chance” and make her wrong by 4 again. Which one is quietest now?</li>
           <li>Find a lean where squared and hinge agree exactly. Is there more than one?</li>
           <li>Watch the green dash for squared when she's right by 3. Which way would learning push her: surer, or less sure? Is that what you'd want?</li>
           <li>Show the slope of hinge, then of log loss, when she's right by 2. Which one is still pushing?</li>
+          <li>Bonus: readings 3 and 4 can light up together. Find where, and say why.</li>
           <li>Playing together: one of you picks a reading, the other has to find it without looking at the list.</li>
         </ul>
       </div>
@@ -160,7 +165,7 @@ const tick = (v: number, r: number) => {
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You compared three ways <em>to score a mistake.</em></h2>
         <p style="margin-top:14px">Siggy made a guess, the truth came out, and each meter turned “how right she was” into an ouch. They agree on the basics: leaning the wrong way hurts, and the surer she was, the more it hurts. They disagree about everything else. Squared error even scolds her for being right by a lot. Hinge loss stops caring once she's right by 1. Log loss never quite stops caring, but gets gentle.</p>
-        <p>That matters because a network learns whatever its meter rewards: training follows the slope of the loss downhill. Pick squared error and it learns to be exactly right by 1, not more. Pick hinge and it stops working on examples it already gets right by enough. Pick log loss and it keeps nudging every example to be surer, and when the answer is a share, it never lets a confident mistake off lightly.</p>
+        <p>That matters because training heads downhill on whatever meter it's given. Each example asks for its own nudge, and training balances those requests across many examples; the meter decides what each one asks for. Squaring the raw lean pulls even right answers back toward exactly 1. Hinge stops asking once an example is right by enough. Log loss keeps asking for a little more certainty, and when the guess is a chance, it never lets a confident mistake off lightly.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -171,7 +176,8 @@ const tick = (v: number, r: number) => {
             <tr><td>squared</td><td>(y − ŷ)² = (1 − m)²</td><td>squared error (least squares)</td></tr>
             <tr><td>hinge</td><td>max(0, 1 − m)</td><td>hinge loss (support vector machines)</td></tr>
             <tr><td>log loss</td><td>ln(1 + e<sup>−m</sup>)</td><td>logistic loss, the same as cross-entropy</td></tr>
-            <tr><td>share for the truth</td><td>σ(m)</td><td>the predicted probability of the true class</td></tr>
+            <tr><td>chance of “toy”</td><td>σ(ŷ)</td><td>the predicted probability of the positive class</td></tr>
+            <tr><td>chance given to the truth</td><td>σ(m)</td><td>the predicted probability of the true class</td></tr>
             <tr><td>slope of the ouch</td><td>dL/dŷ</td><td>the gradient</td></tr>
           </tbody>
         </table>
@@ -186,27 +192,27 @@ const tick = (v: number, r: number) => {
         <details class="deep">
           <summary>The formulas</summary>
           <p>With the truth y = +1 (a toy) or −1 (not), her lean ŷ, and how right she was m = y·ŷ:</p>
-          <p class="math">squared: (y − ŷ)² = (1 − m)²<br />hinge: max(0, 1 − m)<br />log loss: ln(1 + e<sup>−m</sup>) = −ln σ(m)<br />squared on her share: (1 − σ(m))²</p>
+          <p class="math">squared: (y − ŷ)² = (1 − m)²<br />hinge: max(0, 1 − m)<br />log loss: ln(1 + e<sup>−m</sup>) = −ln σ(m)<br />squared on her chance: (1 − σ(m))²</p>
           <p>At m = 0, on the fence, they read 1, 1, {f2(ln2)} (that's ln 2) and 0.25. Hinge is 0 from m = 1 on. Squared is 0 only at m = 1 exactly, and back to 1 at m = 2. When she's wrong by 3, they read {f2(m3.squared)}, {f2(m3.hinge)} and {f2(m3.log)}. Aggarwal's §1.3.3, Common Loss Functions, is where the book introduces them.</p>
         </details>
         <details class="deep">
-          <summary>Why squared error is awkward for yes-or-no</summary>
-          <p>Squared error is the natural choice for guessing a number: Adrien-Marie Legendre published least squares in 1805, to fit the orbits of comets. For a yes-or-no answer, though, it has a strange habit. In Christopher Bishop's words, it “penalizes predictions that are ‘too correct’ in that they lie a long way on the correct side of the decision boundary.” You saw it: right by 3, and squared still said 4. Its slope there points toward being less sure. And because it grows with the square of the miss, one wildly wrong example can drown out many others.</p>
+          <summary>Why squaring the raw lean is awkward</summary>
+          <p>Squared error is the natural choice for guessing a number: Adrien-Marie Legendre published least squares in 1805, to fit the orbits of comets. For a yes-or-no answer, though, it has a strange habit. In Christopher Bishop's words, it “penalizes predictions that are ‘too correct’ in that they lie a long way on the correct side of the decision boundary.” You saw it: right by 3, and squared still said 4, and downhill from there means being less sure. It also says 0 at a lean of exactly 1 for the mouse, even though her chance of “toy” there is only 0.73. And because it grows with the square of the miss, one wildly wrong example can drown out many others. Squared error on a chance (the lilac curve) doesn't have these problems: it's a perfectly good way to grade a chance, Brier's, below.</p>
         </details>
         <details class="deep">
           <summary>Hinge: the support vector machine's loss</summary>
           <p>In 1995 Corinna Cortes and Vladimir Vapnik introduced the “soft margin” support vector machine. Each example gets some slack ξ, the amount by which it misses being right by a margin of 1: y(w·x + b) ≥ 1 − ξ. At the best solution each slack is exactly max(0, 1 − m), which is the hinge on Siggy's meter. The word “hinge” doesn't seem to appear in their paper; the name came later, and Bishop explains it is “so-called because of its shape.” One more caution: some writers use “hinge loss” for a version with its corner at m = 0 instead of 1 (the perceptron's loss). This toy's hinge is the margin-1 kind.</p>
-          <p>Hinge's flat side has a payoff: examples it already gets right by enough contribute nothing, so the solution depends only on the examples near the boundary.</p>
+          <p>Hinge's flat side has a payoff: examples safely beyond the margin on the right side contribute nothing. The ones that shape the boundary are those on the margin, inside it, or on the wrong side.</p>
         </details>
         <details class="deep">
           <summary>Log loss is cross-entropy, and why it pairs with a sigmoid</summary>
-          <p>Put her lean through the sigmoid and σ(m) is her share for the truth. Then −ln σ(m) = ln(1 + e<sup>−m</sup>): the log loss on the meter is the cross-entropy of that share. Different books write it with 0/1 labels or ±1 labels, or in log base 2, but for two answers it's the same quantity.</p>
-          <p>Its slope is the reason it's used. With a sigmoid and log loss, the push on her lean is the gap between her share for “toy” and the truth written as 1 (a toy) or 0 (not), so when she's confidently wrong the push stays strong instead of fading: Toy 1.1's flat ends don't trap her. Squared error on a share can go quiet in exactly that situation. The textbook <i>Deep Learning</i> warns that squared error “can fail to train the model to change its output, even when the model makes highly confident incorrect predictions.”</p>
+          <p>The sigmoid turns her lean into her chance of “toy”, σ(ŷ), which leaves 1 − σ(ŷ) for “not a toy”. Once the truth is out, the chance she gave to it is σ(m). Then −ln σ(m) = ln(1 + e<sup>−m</sup>): the log loss on the meter is the cross-entropy of that chance. Different books write it with 0/1 labels or ±1 labels, and those formulas agree. A different log base just changes the units: in base 2 a 50/50 guess costs exactly 1 instead of 0.69. The meter uses natural logs.</p>
+          <p>Its slope is the reason it's used. With a sigmoid and log loss, the push on her lean is the gap between her chance of “toy” and the truth written as 1 (a toy) or 0 (not), so when she's confidently wrong the push stays strong instead of fading: Toy 1.1's flat ends don't trap her. Squared error on a chance can go quiet in exactly that situation. The textbook <i>Deep Learning</i> warns that squared error “can fail to train the model to change its output, even when the model makes highly confident incorrect predictions.”</p>
         </details>
         <details class="deep">
           <summary>Scoring a chance: which meter punishes a confident mistake most?</summary>
-          <p>It depends what you're scoring. On her raw lean, squared error grows fastest. When the guess is a share (a chance-like number from 0 to 1), squared error can never cost more than 1, but log loss has no ceiling: a share of 0.01 for what actually happened costs {f2(cost01)}, and 0.001 costs {f2(cost001)}. That's why log loss is the one that really punishes confident mistakes about chances, and why forecasters care which score they're graded by.</p>
-          <p>The dashed lilac curve, squared error on her share, is the usual modern form of Glenn Brier's 1950 score for weather forecasts. Brier's original added the error for both outcomes (rain and no rain), so it runs from 0 to 2, exactly twice the one-outcome version.</p>
+          <p>It depends what you're scoring. On her raw lean, squared error grows fastest. When the guess is a chance from 0 to 1, squared error can never cost more than 1, but log loss has no ceiling. Beyond the end of the graph, a chance of 0.01 for what actually happened costs {f2(cost01)}, and 0.001 costs {f2(cost001)}. That's why log loss is the one that really punishes confident mistakes about chances, and why forecasters care which score they're graded by.</p>
+          <p>The dashed lilac curve, squared error on her chance, is the usual modern form of Glenn Brier's 1950 score for weather forecasts. Brier's original added the error for both outcomes (rain and no rain), so it runs from 0 to 2, exactly twice the one-outcome version.</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>
@@ -244,7 +250,7 @@ const tick = (v: number, r: number) => {
         <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
         <div class="label">
           <p class="k"><b>From Rummage's history drawer</b> · 1950</p>
-          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">Weather forecasters were keeping score first.</h2>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">How do you grade “a 70% chance of rain”?</h2>
           <p style="margin-top:8px">In 1950, Glenn Brier of the U.S. Weather Bureau wanted a fair way to grade forecasts that came with a chance attached, like “a 70% chance of rain.” His score was squared error: for each forecast, compare the chance given to each outcome with what happened (1 if it did, 0 if it didn't), square the differences and add them up. A perfect forecaster scores 0.</p>
           <p>He was worried about forecasters “hedging” or “playing the system,” and he wanted a score that rewarded honesty. A forecaster, he wrote, “is fooling nobody but himself if he thinks he can beat the verification system by putting down only zeros and unities when his forecasting skill does not justify such statements of extreme confidence.” Two years later the statistician I. J. Good proposed scoring a forecast by the logarithm of the chance it gave to what actually happened: the idea behind the log loss on Siggy's third meter.</p>
         </div>

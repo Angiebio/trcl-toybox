@@ -89,6 +89,7 @@
 .sm-tracker .k { font-weight: 700; color: var(--purple); }
 .sm-badge { position: relative; font: 700 12.5px/1.2 var(--sans); color: var(--ink-soft); background: #fff; border: 1.5px solid var(--hair); padding: 5px 14px 5px 9px; }
 .sm-badge i { position: absolute; right: -7px; bottom: -7px; width: 17px; height: 17px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink-soft); font: 900 11px/14px var(--sans); text-align: center; font-style: normal; }
+.sm-badge small { font: 400 11px var(--mono); color: var(--ink-soft); }
 .sm-badge[data-now="true"] { border-color: var(--orange); }
 .sm-badge[data-found="true"] { border-color: var(--green-lg); color: var(--green-ink); }
 .sm-badge[data-found="true"] i { border-color: var(--green-lg); color: var(--green-ink); }
@@ -137,6 +138,10 @@
   .sm-pick { font-size: 10px; }
   .sm-share { font-size: 16px; }
   .sm-goal-moods { grid-template-columns: minmax(0, 1fr); }
+  /* the moods and their rules sit two to a row in the pinned stage */
+  .sm-tracker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+  .sm-badge { padding: 3px 12px 3px 6px; }
+  #mood-count { grid-column: 1 / -1; margin-left: 0; text-align: right; }
   .sm-row .sm-mini { width: 46px; height: 16px; }  /* the challenge row's picture column is 48px on a phone */
 }
 html.instructor .sm-share { font-size: 28px; }

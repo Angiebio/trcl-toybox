@@ -27,7 +27,8 @@ export const activations = {
 
 // The slope: how much a tiny nudge to the total changes the
 // answer. null means there is no single slope at that spot:
-// a jump (step, sign) or a sharp corner (ReLU, hard tanh).
+// a jump (step, sign) or a sharp corner (ReLU, leaky ReLU,
+// hard tanh).
 const s = activations.sigmoid;
 export const slopes = {
   step: (z) => (z === 0 ? null : 0),

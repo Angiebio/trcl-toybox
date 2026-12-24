@@ -1,5 +1,5 @@
 // guide.js · toy 1.4's briefing for a learner's AI helper, served as /activations/agents.md.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson (v0.2: the outside reviews' corrections, reviews/activations-v1/)
 // Practical: everything here is read from the toy's own files (shapes.js computes the flat spots
 // and slopes from activations.js) or checked by tests/activations.test.js.
 
@@ -15,11 +15,11 @@ export function activationsGuide(code) {
   return {
     toy,
     code,
-    goal: `Find a flat spot on each of seven activation functions (step, sign, sigmoid, tanh, hard tanh, ReLU, leaky ReLU) by dragging the input along a graph until the slope is under ${FLAT}, and catch the one that never goes flat (${NEVER.map((k) => act(k).name).join(", ")}) with the "This one never goes flat" button. Along the way they compare the shapes' ranges and slopes.`,
+    goal: `Six of seven activation functions (step, sign, sigmoid, tanh, hard tanh, ReLU, leaky ReLU) have a flat spot, where the slope is under ${FLAT}: find one on each by dragging the input along a graph, and catch the one that never goes flat (${NEVER.map((k) => act(k).name).join(", ")}) with the "This one never goes flat" button under the graph. Along the way they compare the shapes' ranges and slopes.`,
     tutoring: [
       "Ask before telling. \"What happens to the slope if you drag further out?\" works better than the answer.",
       `Don't name the shape that never goes flat unless they ask outright. If they're stuck, ask what the slope of each shape is below zero.`,
-      "A find counts only when the learner moves the marker or picks the shape themselves, in the hunt step or free play. Switching shapes while parked far out (say at 5) finds several at once: that's a real insight, not a cheat.",
+      "A find counts only when the learner moves the marker or picks the shape themselves, in the hunt step (the tour's last) or free play; earlier exploring is practice. Switching shapes while parked far out (say at 5) finds several at once: that's a real insight, not a cheat. The specimen label keeps each shape's flat spot hidden until it's found.",
       "If they press \"never goes flat\" on the wrong shape, Siggy says it does go flat somewhere and gives a nudge (further out, or the other side of zero).",
       "Use their words first: total, shape, answer, slope, flat spot. The textbook words are pre-activation, activation function, output, derivative and saturation.",
       "After the hunt, a bonus shape appears: the straight line (no activation). It never goes flat, but stacked straight lines stay straight, which is why networks need a bend (Toy 1.8).",
@@ -36,9 +36,9 @@ At a jump (step, sign at 0) or a sharp corner (ReLU and leaky ReLU at 0, hard ta
     glow: "There's no glowing kitten on this bench: the graph is the stage. The orange marker is the total, the dot is the answer, the green dash is the slope there, shading (optional) marks flat spots, and a small arrow at an edge means the curve keeps going (ReLU has no ceiling).",
     science: [
       "Formulas: step(z) = 1 if z > 0 else 0; sign(z); σ(z) = 1/(1 + e^−z); tanh(z) = 2σ(2z) − 1; hardtanh(z) = max(−1, min(1, z)); ReLU(z) = max(0, z); leaky(z) = z if z > 0 else αz.",
-      "Slopes: σ′ = σ(1 − σ), at most 0.25; tanh′ = 1 − tanh², at most 1; ReLU′ is 0 or 1; hard tanh′ is 1 inside ±1 and 0 outside; step and sign are 0 except at the jump.",
-      "Gradient descent learns from slopes, so a flat activation passes back no signal: step/sign can't be trained that way (the perceptron has its own rule); saturated sigmoid/tanh units slow learning (vanishing gradients); a ReLU stuck below zero can stop learning for good (dying ReLU).",
-      "Leaky ReLU (Maas, Hannun & Ng 2013) used slope 0.01 and found it performed about the same as ReLU (word error 23.7% vs 23.6%). Library defaults differ (PyTorch 0.01, Keras 0.3, as of Dec 2026). PReLU (He et al. 2015) learns the slope.",
+      "Slopes: σ′ = σ(1 − σ), at most 0.25; tanh′ = 1 − tanh², at most 1; ReLU′ is 0 below zero and 1 above; leaky ReLU′ is the leak below and 1 above; hard tanh′ is 1 strictly inside ±1 and 0 outside; step and sign are 0 except at the jump. At a jump (step, sign at 0) or corner (ReLU and leaky ReLU at 0, hard tanh at ±1) the slope is undefined (the code returns null). sign(0) = 0 in this code (Math.sign).",
+      "Gradient descent learns from slopes. Deep inside a network, a nearly flat activation weakens the learning signal passing back through it, and an exactly flat one passes back nothing along that path for that example (other paths can still learn). Step/sign can't be trained this way (the perceptron has its own rule); saturated sigmoid/tanh units can make learning crawl (vanishing gradients); a ReLU whose total is negative for every example gets no signal to its own weights and can stay stuck (dying ReLU), though changes elsewhere can revive it. At a sigmoid output trained with cross-entropy, the loss's slope does not vanish (Toy 1.6).",
+      "Leaky ReLU (Maas, Hannun & Ng 2013) used slope 0.01 and found it performed about the same as ReLU (word error rate 23.7 vs 23.6 per 100 words). Library defaults differ (PyTorch's LeakyReLU layer 0.01, Keras's LeakyReLU layer 0.3, as of Dec 2026). PReLU (He et al. 2015) learns the slope.",
       "Hard tanh: Collobert et al. 2011, 'slightly cheaper to compute (compared to the exact hyperbolic tangent), while leaving the generalization performance unchanged'.",
       "Without a nonlinearity, stacked layers collapse into one linear map (Aggarwal §1.5).",
     ],

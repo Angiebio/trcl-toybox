@@ -94,13 +94,14 @@ export function describeSpots(spots) {
     : `from ${nice(s.from)} to ${nice(s.to)}`)).join(" and ");
 }
 
-/** The steepest slope in words. */
+/** The steepest slope in words. A jump or a corner has no single slope, and the words say so
+ *  rather than gloss it (GPT's review: "1, everywhere from -1 to 1" hid hard tanh's corners). */
 export function describeSteepest(p) {
-  if (p.steepest === 0) return "0 wherever it has a slope (it only changes at the jump)";
+  if (p.steepest === 0) return "0 except at the jump, where there's no single slope";
   const m = Math.round(p.steepest * 1e6) / 1e6;
   if (p.steepestOnce) return `${m}, at ${fmt1(p.steepestAt)}`;
   if (p.steepTo === RANGE.max) return `${m}, everywhere above ${fmt1(p.steepFrom)}`;
-  return `${m}, everywhere from ${fmt1(p.steepFrom)} to ${fmt1(p.steepTo)}`;
+  return `${m}, strictly between ${fmt1(p.steepFrom)} and ${fmt1(p.steepTo)} (no single slope at the corners)`;
 }
 
 // ---------- the challenge: the flat-spot hunt ----------
@@ -128,5 +129,18 @@ export function sparkZero(key, w = 40, h = 24, pad = 3) {
   const y = h - pad - ((0 - lo) / (hi - lo || 1)) * (h - 2 * pad);
   return `M1 ${y.toFixed(1)} H${w - 1}`;
 }
+
+// ---------- how the readout writes numbers ----------
+const fmtN = (n, d) => (n < 0 && Math.abs(n) >= 0.5 * 10 ** -d ? "\u2212" : "") + Math.abs(n).toFixed(d);
+/** Three decimals, unless rounding would turn a value that isn't a whole number into one (tanh at
+ *  6 is 0.99999, not 1.000, and "never quite reaching 1" should stay visible): then as many digits
+ *  as it takes, up to 7. */
+export function fmtAnswer(y) {
+  let d = y !== 0 && Math.abs(y) < 0.01 ? 4 : 3; // small answers keep a second significant digit
+  while (d < 7 && !Number.isInteger(y) && Number.isInteger(Number(y.toFixed(d)))) d++;
+  return fmtN(y, d);
+}
+/** A slope that is tiny but not zero says so, rather than reading 0.0000. */
+export const fmtSlope = (m) => (m !== 0 && Math.abs(m) < 0.00005 ? "under 0.0001" : fmtN(m, 4));
 
 export { LEAK, FLAT };

@@ -1,6 +1,10 @@
 ---
 // softmax.astro · Toy 1.5, "Sharing Out the Certainty": four toys, one kitten, softmax and a temperature.
-// v0.1 · 23DEC2026 · Flame Johnson (fact desk: research/toy-1.4-1.5-1.6-facts.md)
+// v0.2 · 23DEC2026 · Flame Johnson (fact desk: research/toy-1.4-1.5-1.6-facts.md)
+//   v0.2 (reviews/softmax-v1/, Flame's verdicts): a jargon-free goal; printed shares add up to 1.00;
+//   the two-option formula carries T; cooling splits a tie instead of breaking it; shares are a
+//   probability distribution in form, and trusting them as chances takes training and checking;
+//   Gibbs's minus sign; Torn's band 0.45 to 0.50; mood rules beside the sliders.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the bars widget. toy.js wires the
 // bench; this file lays it out. The numbers the copy states (the 64% Siggy warns about, doubling
@@ -29,8 +33,8 @@ const codeLines = code.trimEnd().split("\n").length;
 const pct = (v: number) => Math.round(v * 100);
 ---
 <ToyShell slug="softmax"
-  goal="find all four of Siggy's moods by turning her toy scores into shares: decisive, dithery, feather fan and torn."
-  lead="Shares come from softmax, the formula at the end of many networks that choose between several answers. You'll see how scores become shares that add up to 1, what the temperature knob does, and why a share isn't the same as a chance."
+  goal="make Siggy feel four ways about her toys (decisive, dithery, a feather fan, torn) by changing how much she wants each one and how picky she is."
+  lead="Underneath is softmax, the formula at the end of many networks that choose between several answers. You'll see how scores become shares of her attention that add up to 1, what the temperature knob does, and why a share that looks like a chance still needs checking before you trust it."
   description="A free toy about softmax: turn a kitten's scores for four toys into shares of her attention that add up to 1, turn the temperature up and down, and find out why a share isn't automatically a chance.">
   <div slot="goal" class="goal-card label" aria-label="The goal: four toys (a toy mouse, a feather wand, a laser dot and a ball of yarn) and four moods to find: decisive, dithery, feather fan and torn.">
     <div class="goal-group"><b>FOUR TOYS</b>
@@ -68,14 +72,14 @@ const pct = (v: number) => Math.round(v * 100);
           <p class="sm-foot">
             <span>Her pick: <b id="pick-name">the laser dot</b></span>
             <span data-group="temp">temperature <b id="t-out">1.0</b></span>
-            <span data-group="shares">shares add up to <b id="sum-out">1.00</b> <small id="sum-note"></small></span>
+            <span data-group="shares">shares add up to <b id="sum-out">1.00</b> <small id="sum-note">(rounded)</small></span>
           </p>
           <div class="sm-tracker" data-group="moods">
             <span class="k">Moods</span>
-            {MOODS.map((m) => <span class="sm-badge" data-mood-key={m.key} data-found="false" role="img" aria-label={`${m.name}: not yet`}>{m.name}<i aria-hidden="true"></i></span>)}
+            {MOODS.map((m) => <span class="sm-badge" data-mood-key={m.key} data-found="false" role="img" aria-label={`${m.name}: not yet`}>{m.name} <small>{m.short}</small><i aria-hidden="true"></i></span>)}
             <b id="mood-count">0 of 4</b>
           </div>
-          <figcaption><b>Fig. 1.</b> Siggy's toys. Each one glows with its share of her attention, and the bar below shares out one whole between them.</figcaption>
+          <figcaption><b>Fig. 1.</b> Siggy's toys and her pick. Once her scores become shares (step 2), each toy glows with its share of her attention, and the bar below splits one whole between them.</figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
       </div>
@@ -85,7 +89,7 @@ const pct = (v: number) => Math.round(v * 100);
 
         <div class="controls">
           <fieldset class="group" data-group="scores">
-            <legend>Siggy's toys <span>· scores (logits, z) and shares (softmax)</span></legend>
+            <legend>Siggy's toys <span>· scores in, shares out</span></legend>
             <div id="bars"></div>
           </fieldset>
           <fieldset class="group" data-group="shift">
@@ -103,7 +107,7 @@ const pct = (v: number) => Math.round(v * 100);
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Find all four <em>of Siggy's moods.</em></h2>
-        <p class="lead">Use her scores, the temperature and the +1 and −1 buttons. Each mood checks itself as you move things, and stays ticked once you've found it. Shares are judged as the page prints them, to two decimals.</p>
+        <p class="lead">Change her scores and the temperature until she shows each mood below. The tour is practice; moods count from its last step on, or in free play, and stay ticked once found. Shares are judged as the page prints them, to two decimals.</p>
         <div class="challenge" role="list">
           {MOODS.map((m) => (
             <div class="trow sm-row" role="listitem" data-mood-row={m.key}>
@@ -134,8 +138,9 @@ const pct = (v: number) => Math.round(v * 100);
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Make every score the same. What are the shares? Does the temperature matter now?</li>
-          <li>Set the feather's score to −8. Is its share ever exactly zero? (Look at the shares: softmax never gives anything a share of exactly 0, though the page has to round.)</li>
+          <li>Set the feather's score to −8. Its share prints as 0.00, but is it really zero? Now turn the temperature up to 5 and watch it come back. Softmax never made it truly zero.</li>
           <li>Find two different ways to make her decisive: one with the scores, one with only the temperature.</li>
+          <li>From the starting scores, can you make her dithery with the temperature alone? What else has to change?</li>
           <li>At the hottest temperature, can you still tell which toy is her favorite? Does softmax still know?</li>
           <li>Playing together: one of you sets the scores, the other guesses the shares before looking.</li>
         </ul>
@@ -146,13 +151,14 @@ const pct = (v: number) => Math.round(v * 100);
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You shared out <em>one whole.</em></h2>
-        <p style="margin-top:14px">Siggy had a score for each toy, any number at all. Softmax turned those scores into shares: it raised e (about 2.718) to the power of each score, so every share is positive, then divided each by the total, so the shares add up to exactly 1. The biggest score always gets the biggest share, but nobody gets zero.</p>
-        <p>Only the gaps between scores matter, which is why +1 to every score changed nothing. The temperature divides every score before sharing: low makes the gaps bigger and Siggy decisive, high makes them smaller and Siggy dithery, and her favorite never changes. Doubling every score does exactly what halving the temperature does, which is why a share that looks sure isn't automatically a chance you can bet on.</p>
+        <p style="margin-top:14px">Siggy had a score for each toy, any number at all. Softmax turned those scores into shares: it raised e (about 2.718) to the power of each score, then divided each by the total, so the shares add up to exactly 1. That turns adding into multiplying: each +1 on a score multiplies that toy's weight by about 2.72, and each −1 divides it, so every share stays positive and an equal shift for everyone cancels out. The biggest score always gets the biggest share, but nobody gets zero.</p>
+        <p>Softmax always shares out all of her attention among the toys on the bench; it can't say “none of these”, even if every score is low. In a network that picks one answer from several, the shares divide one vote among answers where only one can be right.</p>
+        <p>Only the gaps between scores matter, which is why +1 to every score changed nothing. The temperature divides every score before sharing: low makes the gaps bigger and the shares sharper, high makes them smaller and the shares more even, and her favorite never changes (two tied favorites stay tied). Shares have the form of chances, positive and adding up to 1, but doubling every score does exactly what halving the temperature does: the same favorite suddenly looks surer. Whether shares deserve trust as chances depends on how a model was trained and checked, not on the formula.</p>
         <table class="map sm-map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>a toy's score</td><td>z<sub>i</sub></td><td>a raw score, or logit</td></tr>
-            <tr><td>its share</td><td>p = softmax(z / T)</td><td>the softmax output (often read as a probability)</td></tr>
+            <tr><td>its share</td><td>p = softmax(z / T)</td><td>the softmax output, a probability distribution in form</td></tr>
             <tr><td>her pick</td><td>argmax</td><td>the predicted class</td></tr>
             <tr><td>temperature</td><td>T</td><td>temperature (T = 1 is plain softmax)</td></tr>
             <tr><td>only the gaps matter</td><td>softmax(z + c) = softmax(z)</td><td>shift invariance</td></tr>
@@ -171,8 +177,8 @@ const pct = (v: number) => Math.round(v * 100);
           <p>For scores z₁ … z<sub>K</sub> and temperature T:</p>
           <p class="math">p<sub>i</sub> = e<sup>z<sub>i</sub>/T</sup> / (e<sup>z<sub>1</sub>/T</sup> + … + e<sup>z<sub>K</sub>/T</sup>)</p>
           <p>Every p<sub>i</sub> is above 0 and they add up to 1. Adding the same number c to every score multiplies every top and the bottom by e<sup>c/T</sup>, which cancels: only differences matter. The code subtracts the biggest score first for exactly that reason, so e never has to be raised to a huge number.</p>
-          <p>With Siggy's starting scores ({s0.join(", ")} for {THINGS.map((t) => t.label).join(", ")}), the shares at T = 1 are {base.map((v) => v.toFixed(3)).join(", ")}. Doubled scores, or T = 0.5, give the laser dot {doubled.toFixed(3)}. As T grows the shares head toward 1/K, a quarter each here; as T shrinks toward 0, the favorite's share heads toward 1.</p>
-          <p>With two options, softmax is the sigmoid from Toy 1.1 in disguise: the share of the first is σ(z₁ − z₂). Bridle called it “a multi-input generalisation of the logistic”.</p>
+          <p>With Siggy's starting scores ({s0.join(", ")} for {THINGS.map((t) => t.label).join(", ")}), the shares at T = 1 are {base.map((v) => v.toFixed(3)).join(", ")}. Doubled scores, or T = 0.5, give the laser dot {doubled.toFixed(3)}. As T grows the shares head toward 1/K, a quarter each here. As T shrinks toward 0, the top score takes nearly everything, and if several toys tie for the top, they head toward an even split between them: cooling can't break a tie.</p>
+          <p>With two options, softmax is the sigmoid from Toy 1.1 in disguise: the share of the first is σ((z₁ − z₂)/T), which at temperature 1 is the sigmoid of the score difference. Bridle called it “a multi-input generalisation of the logistic”.</p>
         </details>
         <details class="deep">
           <summary>Soft max, or soft arg max?</summary>
@@ -180,13 +186,14 @@ const pct = (v: number) => Math.round(v * 100);
         </details>
         <details class="deep">
           <summary>Shares aren't automatically chances</summary>
-          <p>A forecaster is <i>calibrated</i> if, of all the days she says 30% chance of rain, it rains on about 30% of them (A. P. Dawid's definition, 1982). Softmax shares have the shape of probabilities, positive and adding up to 1, but nothing makes them calibrated on their own. In 2017, Chuan Guo and colleagues found that modern deep networks are often overconfident: their top share runs higher, on average, than how often they're right.</p>
-          <p>Their fix used the knob you've been playing with. After training, pick one temperature that makes the shares match how often the network is right on held-back examples. They called it temperature scaling, and because temperature never changes which answer is on top, it “does not affect the model's accuracy”.</p>
+          <p>Softmax always gives a proper probability distribution in form: every share positive, all of them adding up to 1. If you drew a toy at random using Siggy's starting shares, the laser would come up about 64 times in 100. (This bench doesn't draw at random; it marks her pick as the biggest share.) Whether those numbers deserve trust as chances about the real world is a different question, called calibration. A forecaster is <i>calibrated</i> if, of all the days she says 30% chance of rain, it rains on about 30% of them, and likewise at every other level she uses (A. P. Dawid's definition, 1982).</p>
+          <p>Nothing in the formula makes shares calibrated; that depends on how a model was trained and checked. A network's raw scores have no built-in units: making its last layer's weights twice as big doubles every score, just like halving the temperature, and the top share jumps (0.64 to 0.86 for Siggy) without one more answer coming out right. In 2017, Chuan Guo and colleagues found that modern deep networks are often overconfident: their top share runs higher, on average, than how often they're right. Their fix used the knob you've been playing with. After training, they chose one temperature using examples set aside for checking, which often brought the network's confidence much closer to how often it was right. They called it temperature scaling, and because temperature never changes which answer is on top, it “does not affect the model's accuracy”. Toy 1.1 said the same of the sigmoid: a score, not a promise.</p>
         </details>
         <details class="deep">
           <summary>Why “temperature”?</summary>
-          <p>The same exponentiate-and-share rule appears in physics. In 1902 Josiah Willard Gibbs wrote down how a system in equilibrium spreads over its possible states, dividing each state's energy by a number he called the modulus and said had “properties analogous to temperature”. Raise the temperature and high-energy states get a bigger share; lower it and the lowest-energy state takes nearly everything. (The constant k in today's kT was introduced by Max Planck, not Boltzmann.)</p>
-          <p>The word came into neural networks through physics-inspired models. In 1985, David Ackley, Geoffrey Hinton and Terrence Sejnowski's Boltzmann machine used “a parameter that acts like temperature”, and their first figure draws a sigmoid at temperatures 0.25, 1 and 4. In 2015, Hinton, Oriol Vinyals and Jeff Dean put a temperature on softmax to teach a small network from a big one's softened shares: “Using a higher value for T produces a softer probability distribution over classes.” Chatbots use the same knob when choosing their next word (Toy 12.3).</p>
+          <p>The same kind of exponentiate-and-share rule appears in physics, with one twist: lower energy plays the part of a higher score. In 1902 Josiah Willard Gibbs wrote down how a system in equilibrium spreads over its possible states: each state is weighted by e raised to minus its energy divided by a number he called the modulus, which he said had “properties analogous to temperature”, and the weights are shared out to add up to 1. Raise the temperature and high-energy states get a bigger share; lower it and the lowest-energy state takes nearly everything. (The constant k in today's kT was introduced by Max Planck, not Boltzmann.)</p>
+          <p>The word came into neural networks through physics-inspired models. In 1985, David Ackley, Geoffrey Hinton and Terrence Sejnowski's Boltzmann machine used “a parameter that acts like temperature”, and their first figure draws a sigmoid at temperatures 0.25, 1 and 4. In 2015, Hinton, Oriol Vinyals and Jeff Dean put a temperature on softmax to teach a small network from a big one's softened shares: “Using a higher value for T produces a softer probability distribution over classes.”</p>
+          <p>If temperature never changes the top pick, why do chatbots have a temperature setting? Because a classifier, like this bench, takes the top share, so its answer never changes; a chatbot with a temperature setting instead draws its next word at random, weighted by the shares. Warming the shares up lets runners-up win the draw more often (Toy 12.3).</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>

@@ -1,5 +1,10 @@
 // steps.js · the guided tour of toy 1.6, "The Ouch Meter", as data.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (reviews/loss-v1/, Flame's verdicts): the sigmoid gives her chance of "toy", and we score
+//   the chance she gave to what appeared; the slope (how steeply the ouch changes) is kept apart
+//   from the direction of learning (downhill, against the slope); step 6's numbers are ones the
+//   slider can reach; the challenge names its readings and says when finds count.
+// v0.1: first build.
 //
 // Practical: `show` reveals controls (truth, legend, focus, readings); `set` puts the truth, her
 // lean, the curves (and meters) on show and the slope's focus where the step needs them. Every
@@ -14,7 +19,7 @@ export const STEPS = [
     id: "lean",
     title: "How wrong was I?",
     face: "puzzled",
-    say: "Something rustled in the grass and I had to guess: toy or not? My guess is a lean. Above zero I lean \u201ctoy\u201d, below zero \u201cnot a toy\u201d, and the further out, the surer I am. Then out it came: the toy mouse. My ouch meter says how wrong I was.",
+    say: "Something rustled in the grass and I had to guess: toy or not? My guess is a lean. Above zero I lean \u201ctoy\u201d, below zero \u201cnot a toy\u201d, and the further from zero, the more strongly I lean. Then out it came: the toy mouse. My ouch meter says how wrong I was.",
     task: "Drag my lean along the graph. Where does the ouch meter read zero?",
     show: [],
     set: { truth: "mouse", lean: -1, losses: ["squared"], focus: "squared" },
@@ -32,8 +37,8 @@ export const STEPS = [
     id: "squared",
     title: "Too right hurts?",
     face: "amazed",
-    say: "The squared meter is (1 \u2212 how right)\u00b2. It's happiest when I'm right by exactly 1. But keep going, totally right and very sure, and it says ouch again! That's strange for a yes-or-no question. Being surer of the right answer shouldn't hurt.",
-    task: "Make me right by 3. What does squared say? Then make me wrong by 3.",
+    say: "The squared meter is (1 \u2212 how right)\u00b2. It's happiest when I'm right by exactly 1. But keep going, totally right and very sure, and it says ouch again! That's because we wrote \u201ctoy\u201d as the number +1, and squared error treats +1 as an exact number to hit, so +3 counts as overshooting by 2. For a yes-or-no question that's strange: being surer of the right answer shouldn't hurt.",
+    task: "Make me right by 3 (with the mouse, that's a lean of +3). What does squared say? Then make me wrong by 3.",
     show: ["truth"],
     set: { truth: "mouse", lean: -0.5, losses: ["squared"], focus: "squared" },
   },
@@ -50,17 +55,17 @@ export const STEPS = [
     id: "log",
     title: "Never quite done",
     face: "blep",
-    say: "Log loss never quite reaches zero: the more right I am, the smaller it gets, forever. When I'm wrong, it grows almost in a straight line. It's the usual partner for a sigmoid answer like my tail in Toy 1.1. The green dash is its slope: how hard learning would push me, and which way.",
-    task: "Drag right until log loss reads under 0.1. Is it zero yet? Keep going and watch the slope.",
+    say: "Log loss never quite reaches zero: the more right I am, the smaller it gets, forever. When I'm wrong, it grows almost in a straight line. It's the usual partner for a sigmoid answer like my tail in Toy 1.1. The green dash shows its slope: how steeply the ouch changes as my lean moves. Learning heads downhill, against the slope, and a steeper hill means a stronger nudge.",
+    task: "Drag right until log loss reads under 0.1. Is it zero yet? Keep going and watch the slope shrink.",
     show: ["truth", "focus"],
     set: { truth: "mouse", lean: -2, losses: ["squared", "hinge", "log"], focus: "log" },
   },
   {
     id: "shares",
-    title: "From leans to shares",
+    title: "From leans to chances",
     face: "amazed",
-    say: "Put my lean through my sigmoid tail and you get my share for the truth. Log loss is minus the log of that share: a share of 0.01 for the truth costs 4.61, and 0.001 costs 6.91. It never tops out. Squared error on my share, the dashed lilac line, can never go past 1. So when the answer is a share, log loss is the one that really punishes a confident mistake.",
-    task: "Make me confidently wrong. Compare the log loss meter with \u201csquared, on her share\u201d.",
+    say: "My sigmoid tail turns my lean into a chance of \u201ctoy\u201d: lean 0 gives 0.50, lean 2 gives 0.88, and the rest goes to \u201cnot a toy\u201d. Once the truth is out, we score the chance I gave to what really appeared. Log loss is minus the log of that chance. Make me wrong by 4 and I gave the truth only 0.02: log loss reads 4.02, and it would keep climbing if the graph went further. Squared error on that chance, the dashed lilac bonus meter, can never pass 1: here it reads 0.96. So when the guess is a chance, log loss is the one that really punishes a confident mistake.",
+    task: "Make me wrong by 4 (with the mouse, a lean of \u22124). Compare log loss with the lilac bonus meter.",
     show: ["truth", "legend", "focus"],
     set: { truth: "mouse", lean: -2.5, losses: ["squared", "hinge", "log", "share"], focus: "log" },
   },
@@ -68,7 +73,7 @@ export const STEPS = [
     id: "readings",
     title: "Your turn: five readings",
     face: "happy",
-    say: "Now find five readings on my three meters: on the fence; right, but not by enough; hinge stops caring; too right?!; and a confident mistake. The list under the bench says exactly what each one looks like.",
+    say: "Now the challenge, and from here on your finds count. Find five readings on my three meters: on the fence (my lean exactly 0); right, but hinge still says ouch; hinge says 0 while log loss is still over 0.1; right, and squared still says 1 or more; and wrong, with squared, hinge and log loss all at 3 or more.",
     task: "Drag my lean, and flip the truth if you like. The tracker under the graph ticks each reading you find.",
     show: SHOW_ALL,
     set: { truth: "mouse", lean: -1, losses: ["squared", "hinge", "log"], focus: "squared" },

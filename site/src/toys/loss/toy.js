@@ -1,5 +1,8 @@
 // toy.js · the bench for "The Ouch Meter": drag Siggy's lean, read three ways of saying "ouch".
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (outside reviews): the readout shows her chance of "toy" beside the chance given to the
+//   truth; the slope line says which way is downhill; a tiny loss reads "<0.01", not 0.00.
+// v0.1: first build.
 //
 // Practical: one state object, one render(). The plot is the curves widget, with a dot riding
 // every loss on show; the meters are drawn dials whose needles turn to the same numbers, computed
@@ -26,6 +29,8 @@ const need = (sel) => {
 };
 const fmt = (n, d = 2) => (n < 0 && Math.abs(n) >= 0.5 * 10 ** -d ? "\u2212" : "") + Math.abs(n).toFixed(d);
 const truthOf = (key) => TRUTHS.find((t) => t.key === key);
+// A loss that is tiny but not zero says so (squared on her chance at how-right 3 is 0.002, not 0).
+const fmtOuch = (v) => (v > 0 && v < 0.005 ? "<0.01" : fmt(v));
 
 const state = {
   truth: "mouse",
@@ -97,10 +102,14 @@ function render() {
   need("#r-lean").textContent = fmt(state.lean, 1);
   need("#r-m").textContent = fmt(m, 1);
   need("#r-m").dataset.sign = m > 0 ? "pos" : m < 0 ? "neg" : "zero";
+  need("#r-toy").textContent = fmt(shareFor(state.lean));
   need("#r-share").textContent = fmt(shareFor(m));
   const r = plot.readout(focus);
   need("#r-slope-name").textContent = LOSSES.find((l) => l.key === focus).name.toLowerCase();
   need("#r-slope").textContent = r.slope === null ? "none (the hinge's corner)" : fmt(r.slope);
+  // Learning goes downhill: against the slope's sign. Said in words, so slope and direction don't blur.
+  need("#r-downhill").textContent = r.slope === null ? "" : r.slope === 0 ? "flat here: no push"
+    : `downhill: lean more toward \u201c${r.slope < 0 ? "toy" : "not a toy"}\u201d`;
 
   // the meters: needles turn to the same numbers
   for (const l of LOSSES) {
@@ -109,9 +118,9 @@ function render() {
     const v = losses[l.key](m);
     const turn = Math.max(0, Math.min(1, v / DIAL)) * 180;
     $(".needle", el).setAttribute("transform", `rotate(${turn.toFixed(2)} 60 62)`);
-    $("[data-val]", el).textContent = fmt(v);
+    $("[data-val]", el).textContent = fmtOuch(v);
     el.dataset.over = String(v > DIAL);
-    el.setAttribute("aria-label", `${l.name}: ${fmt(v)}${v > DIAL ? ", off the dial" : ""}`);
+    el.setAttribute("aria-label", `${l.name}: ${fmtOuch(v)}${v > DIAL ? ", off the dial" : ""}`);
   }
 
   // the readings: tracker and rows
@@ -148,10 +157,10 @@ function card({ mode, step }) {
     short: "Right, but only just. Hinge wants me right by at least 1, so it still says ouch.",
     stopped: "Hinge has stopped caring, but log loss still nudges me to be surer.",
     tooright: "Too right?! I'm right and very sure, and squared still complains.",
-    confident: "Ouch, ouch, ouch. Sure and wrong: every meter is past 3.",
+    confident: "Ouch, ouch, ouch. Sure and wrong: squared, hinge and log loss are all past 3.",
   };
   if (state.event && said[state.event]) return { face: state.event === "confident" ? "puzzled" : "amazed", say: `${said[state.event]} ${done ? "That's all five!" : `${state.found.size} of ${READINGS.length}.`}` };
-  if (mode === "free") return { face: done ? "blep" : "happy", say: done ? "Every reading found. Try the dashed lilac line, squared on my share, and see which meter a confident mistake hurts most." : "Everything's on the bench. Find the five readings." };
+  if (mode === "free") return { face: done ? "blep" : "happy", say: done ? "Every reading found. Try the dashed lilac line, squared on my chance, and see which meter a confident mistake hurts most." : "Everything's on the bench. Find the five readings." };
   return {};
 }
 

@@ -1,5 +1,5 @@
 // widgets/bars/bars.js · the bars widget: raw scores on the left, what they become on the right.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson (v0.2: a `format` option, so printed shares can add up to exactly 1)
 //
 // Practical: createBars(root, options) builds one row per item: a picture, a name, an editable
 // signed score bar (a real <input type="range"> laid over a drawn bar, so keys, touch and screen
@@ -10,11 +10,15 @@
 //     items: [{ key: "mouse", label: "mouse", img: "/art/thing-mouse.webp" }, ...],
 //     scores: [2, 1, 3, 0], range: { min: -8, max: 8, step: 0.25 },
 //     temperature: 1, tempRange: { min: 0.2, max: 5, step: 0.1 },   // tempRange: null for none
+//       (or tempRange: { values: [0.2, 0.25, ..., 5] } for a slider that stops at those values,
+//        evenly spaced on the track, so a log-like scale keeps 1.0 near the middle)
 //     transform: (scores, T) => softmax(scores, T),                  // the default
 //     left: { label: "Score", digits: 2 }, right: { label: "Share", digits: 2, min: 0, max: 1 },
 //     hidden: [],                       // keys not in play (left out of the transform, rows hidden)
 //     showRight: true, showTemp: true,  // parts a tour can reveal later
 //     pickLabel: "her pick", tieLabel: "tied", idPrefix: "bars",
+//     format: (values) => strings,      // how to print the right-hand values (default: toFixed(digits));
+//                                       // Toy 1.5 passes largest-remainder rounding (display.js)
 //     onScore: (i, value) => {}, onTemp: (T) => {},                  // the learner moved something
 //   });
 //   bars.set({ scores, temperature, hidden, showRight, showTemp });  // redraws, no callbacks
@@ -46,7 +50,7 @@ export function createBars(root, options) {
   const o = {
     temperature: 1, tempRange: null, transform: softmax, hidden: [], showRight: true, showTemp: true,
     left: { label: "Score", digits: 2 }, right: { label: "Share", digits: 2, min: 0, max: 1 },
-    pickLabel: "favorite", tieLabel: "tied", idPrefix: "bars", onScore: null, onTemp: null,
+    pickLabel: "favorite", tieLabel: "tied", idPrefix: "bars", onScore: null, onTemp: null, format: null,
     ...options,
   };
   if (!Array.isArray(o.items) || !o.items.length) throw new Error("bars: no items");
@@ -84,9 +88,14 @@ export function createBars(root, options) {
     return { row, input, fill, out, rFill, rOut, pick };
   });
   let temp = null;
+  // A temperature list (tempRange.values) makes the slider step through those values by position.
+  const tv = o.tempRange?.values || null;
+  const tIndex = (t) => tv.reduce((best, v, i) => (Math.abs(v - t) < Math.abs(tv[best] - t) ? i : best), 0);
   if (o.tempRange) {
     const id = `${o.idPrefix}-temp`;
-    const input = h("input", { type: "range", id, min: o.tempRange.min, max: o.tempRange.max, step: o.tempRange.step, value: state.temperature });
+    const input = tv
+      ? h("input", { type: "range", id, min: 0, max: tv.length - 1, step: 1, value: tIndex(state.temperature) })
+      : h("input", { type: "range", id, min: o.tempRange.min, max: o.tempRange.max, step: o.tempRange.step, value: state.temperature });
     const out = h("output", { class: "bars__out", for: id });
     const wrap = h("div", { class: "bars__temp" }, [
       h("label", { for: id, text: o.tempRange.label || "Temperature" }), input, out,
@@ -103,6 +112,9 @@ export function createBars(root, options) {
     const vals = o.transform(inPlay, state.temperature);
     let k = 0;
     state.values = live.map((on) => (on ? vals[k++] : null));
+    const printed = o.format ? o.format(vals) : vals.map((v) => fmt(v, o.right.digits));
+    let q = 0;
+    const printedAll = live.map((on) => (on ? printed[q++] : ""));
     const favs = favorites(inPlay);
     const favKeys = favs.map((j) => o.items.filter((_, i) => live[i])[j].key);
     root.dataset.right = String(state.showRight);
@@ -124,7 +136,7 @@ export function createBars(root, options) {
         const q = pct(v, rr), z0 = rSigned ? pct(0, rr) : 0;
         r.rFill.style.left = `${Math.min(q, z0)}%`;
         r.rFill.style.width = `${Math.abs(q - z0)}%`;
-        r.rOut.textContent = fmt(v, rr.digits);
+        r.rOut.textContent = printedAll[i];
       }
       const isFav = live[i] && favKeys.includes(o.items[i].key);
       r.pick.hidden = !isFav;
@@ -133,8 +145,10 @@ export function createBars(root, options) {
     });
     if (temp) {
       temp.wrap.hidden = !state.showTemp;
-      temp.input.value = String(state.temperature);
-      temp.out.textContent = state.temperature.toFixed(1);
+      temp.input.value = String(tv ? tIndex(state.temperature) : state.temperature);
+      temp.input.setAttribute("aria-valuetext", `temperature ${state.temperature}`);
+      const tenths = Math.abs(state.temperature * 10 - Math.round(state.temperature * 10)) < 1e-9;
+      temp.out.textContent = state.temperature.toFixed(tenths ? 1 : 2); // 1.0, 0.3, but 0.25 and 1.25
     }
   }
 
@@ -142,7 +156,7 @@ export function createBars(root, options) {
   root.addEventListener("input", (e) => {
     const t = e.target;
     if (temp && t === temp.input) {
-      state.temperature = Number(t.value);
+      state.temperature = tv ? tv[Number(t.value)] : Number(t.value);
       draw();
       if (o.onTemp) o.onTemp(state.temperature);
       return;

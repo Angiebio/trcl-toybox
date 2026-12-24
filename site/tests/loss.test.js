@@ -5,7 +5,7 @@
 // gets a test, including the one that corrects the brief.
 
 import { describe, expect, it } from "vitest";
-import { howRight, losses, shareFor, slopes } from "../src/toys/loss/ouch.js";
+import { howRight, losses, shareFor, slopeOnLean, slopes } from "../src/toys/loss/ouch.js";
 import { LEAN, LOSSES, MAIN, READINGS, TRUTHS, curvesFor, readingsOf } from "../src/toys/loss/world.js";
 import { STEPS } from "../src/toys/loss/steps.js";
 import { grid } from "../src/widgets/curves/sample.js";
@@ -43,12 +43,16 @@ describe("the losses", () => {
     for (const m of G) expect(losses.share(m)).toBeLessThan(1); // and on the toy's own graph it stays below
     expect(losses.log(-50)).toBeGreaterThan(49);
   });
-  it("a share of 0.01 for the truth costs 4.61; 0.001 costs 6.91 (the shares step says so)", () => {
+  it("a share of 0.01 for the truth costs 4.61; 0.001 costs 6.91 (the science section, beyond the graph)", () => {
     expect((-Math.log(0.01)).toFixed(2)).toBe("4.61");
     expect((-Math.log(0.001)).toFixed(2)).toBe("6.91");
+  });
+  it("the shares step uses numbers the slider can reach (GPT's review): 0.50, 0.88, then wrong by 4", () => {
     const say = STEPS.find((s) => s.id === "shares").say;
-    expect(say).toContain("4.61");
-    expect(say).toContain("6.91");
+    const nums = { "0.50": shareFor(0), "0.88": shareFor(2), "0.02": shareFor(-4), "4.02": losses.log(-4), "0.96": losses.share(-4) };
+    for (const [text, v] of Object.entries(nums)) { expect(v.toFixed(2)).toBe(text); expect(say).toContain(text); }
+    expect(G).toContain(-4);
+    expect(G).toContain(2);
   });
   it("on a raw lean, squared grows fastest for a confident mistake: wrong by 3 reads 16, 4, 3.05", () => {
     expect(losses.squared(-3)).toBe(16);
@@ -90,6 +94,18 @@ describe("the slope of the ouch (the green dash)", () => {
     expect(curvesFor(1).find((c) => c.key === "hinge").slope(2)).toBe(0);
     expect(curvesFor(1).find((c) => c.key === "log").slope(2)).toBeLessThan(0);
   });
+  it("the shown code's slopeOnLean is the slope across the graph (her lean), for either truth (Gemini's review)", () => {
+    for (const t of [1, -1]) for (const k of Object.keys(losses)) for (const lean of [-3.1, -0.6, 0.45, 2.3]) {
+      const h = 1e-6, num = (losses[k](howRight(lean + h, t)) - losses[k](howRight(lean - h, t))) / (2 * h);
+      expect(slopeOnLean(k, lean, t)).toBeCloseTo(num, 5);
+    }
+    expect(slopeOnLean("hinge", 1, 1)).toBeNull();
+    expect(slopeOnLean("hinge", -1, -1)).toBeNull();
+  });
+  it("at lean 0, log loss's slope is −0.50 for the mouse and +0.50 for the dog (the slope is on her lean)", () => {
+    expect(curvesFor(1).find((c) => c.key === "log").slope(0)).toBeCloseTo(-0.5, 12);
+    expect(curvesFor(-1).find((c) => c.key === "log").slope(0)).toBeCloseTo(0.5, 12);
+  });
   it("the curves mirror when the truth flips", () => {
     const toy = curvesFor(1), dog = curvesFor(-1);
     for (let i = 0; i < toy.length; i++) for (const lean of [-2.5, 0.7, 3]) expect(dog[i].f(lean)).toBeCloseTo(toy[i].f(-lean), 12);
@@ -125,6 +141,14 @@ describe("the five readings", () => {
       expect(readingsOf(lean, y), `step ${st.id}`).toEqual([]);
       expect(G).toContain(lean);
     }
+  });
+  it("the fifth reading is reachable, names its three meters, and the bonus meter could never join it", () => {
+    const conf = READINGS.find((r) => r.key === "confident");
+    expect(readingsOf(-3, 1)).toContain("confident");
+    expect(readingsOf(3, -1)).toContain("confident");
+    for (const k of MAIN) expect(conf.want).toContain(k === "log" ? "log loss" : k);
+    expect(conf.want).toContain("bonus meter doesn't count");
+    for (const m of G) expect(losses.share(m)).toBeLessThan(3);
   });
   it("the challenge step shows the three meters the readings talk about", () => {
     const st = STEPS.find((s) => s.id === "readings");

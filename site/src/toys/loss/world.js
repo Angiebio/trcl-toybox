@@ -8,7 +8,7 @@
 // "you're too sure, even though you're right"). Finding all five is meeting each scorekeeper's
 // personality, which is the real lesson: there is no one true way to measure a mistake.
 
-import { losses, slopes, howRight } from "./ouch.js";
+import { losses, howRight, slopeOnLean } from "./ouch.js";
 
 export const LEAN = { min: -4, max: 4, step: 0.1 };
 export const OUCH = { min: 0, max: 5 };
@@ -23,10 +23,10 @@ export const TRUTHS = [
 // is a toy (it mirrors for the dog); tones and dashes keep them apart without color alone
 // (no green: green is the slope's dash on every plot).
 export const LOSSES = [
-  { key: "squared", name: "Squared", long: "squared error", tone: "purple", dash: false, at: 2.7, dy: -8 },
-  { key: "hinge", name: "Hinge", long: "hinge loss", tone: "gold", dash: true, at: -2.3, dy: -8 },
-  { key: "log", name: "Log loss", long: "log loss (cross-entropy)", tone: "orange", dash: false, at: -3.3, dy: 16 },
-  { key: "share", name: "Squared, on her share", long: "squared error on her share (Brier's score)", tone: "lilac", dash: true, at: -3.2, dy: -8 },
+  { key: "squared", name: "Squared", aka: "squared error, on her raw lean", tone: "purple", dash: false, at: 2.7, dy: -8 },
+  { key: "hinge", name: "Hinge", aka: "the support vector machine's loss", tone: "gold", dash: true, at: -2.3, dy: -8 },
+  { key: "log", name: "Log loss", aka: "cross-entropy", tone: "orange", dash: false, at: -3.3, dy: 16 },
+  { key: "share", name: "Squared, on her chance", meter: "On her chance", aka: "the Brier score; a bonus meter", tone: "lilac", dash: true, at: -3.95, dy: -8, anchor: "start" },
 ];
 export const MAIN = ["squared", "hinge", "log"];
 
@@ -35,8 +35,10 @@ export function curvesFor(truth) {
   return LOSSES.map((l) => ({
     key: l.key, label: l.name.toLowerCase(), tone: l.tone, dash: l.dash,
     f: (lean) => losses[l.key](howRight(lean, truth)),
-    slope: (lean) => { const m = slopes[l.key](howRight(lean, truth)); return m === null ? null : truth * m; },
+    slope: (lean) => slopeOnLean(l.key, lean, truth),
     labelAt: l.at * truth, labelDy: l.dy,
+    // a label that starts at the left edge for the mouse must end at the right edge for the dog
+    labelAnchor: l.anchor ? (truth > 0 ? l.anchor : { start: "end", end: "start" }[l.anchor] || l.anchor) : undefined,
   }));
 }
 
@@ -50,7 +52,7 @@ export const READINGS = [
     test: (m) => losses.hinge(m) === 0 && losses.log(m) > 0.1 },
   { key: "tooright", name: "Too right?!", want: "she's right, and squared still says 1 or more",
     test: (m) => m > 0 && losses.squared(m) >= 1 },
-  { key: "confident", name: "A confident mistake", want: "she leaned the wrong way, and every meter reads 3 or more",
+  { key: "confident", name: "A confident mistake", want: "she leaned the wrong way, and squared, hinge and log loss all read 3 or more (the lilac bonus meter doesn't count)",
     test: (m) => m < 0 && all(m, MAIN, (v) => v >= 3) },
 ];
 

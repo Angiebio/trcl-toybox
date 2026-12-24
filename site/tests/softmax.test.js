@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { softmax, favorites } from "../src/widgets/bars/softmax.js";
+import { roundShares } from "../src/widgets/bars/display.js";
 import { BOX, MOODS, RANGES, START, THINGS, FEATHER, moodsOf, shown } from "../src/toys/softmax/world.js";
 import { STEPS } from "../src/toys/softmax/steps.js";
 import { grid } from "../src/widgets/curves/sample.js";
@@ -36,7 +37,7 @@ describe("softmax", () => {
     }
   });
   it("temperature never changes the favorite, at any setting of the slider", () => {
-    for (const T of grid(RANGES.temp)) {
+    for (const T of RANGES.temp.values) {
       const p = softmax(s0, T);
       expect(p.indexOf(Math.max(...p))).toBe(favorites(s0)[0]);
     }
@@ -55,10 +56,17 @@ describe("softmax", () => {
     expect(p.every(Number.isFinite)).toBe(true);
     expect(p[0]).toBeCloseTo(1 / (1 + Math.exp(-1)), 12);
   });
-  it("with two options it is the sigmoid of the difference (the science section says so)", () => {
-    for (const [a, b] of [[2, 1], [-1, 3], [0.5, 0.5]]) {
-      expect(softmax([a, b])[0]).toBeCloseTo(1 / (1 + Math.exp(-(a - b))), 14);
+  it("with two options it is the sigmoid of the difference over T (GPT's review: T was missing)", () => {
+    for (const T of [0.5, 1, 3]) for (const [a, b] of [[2, 1], [-1, 3], [0.5, 0.5], [1, 0]]) {
+      expect(softmax([a, b], T)[0]).toBeCloseTo(1 / (1 + Math.exp(-(a - b) / T)), 14);
     }
+    expect(softmax([1, 0], 0.5)[0]).toBeCloseTo(0.88, 2); // not the T = 1 answer, 0.73
+  });
+  it("cooling can't break a tie: tied leaders head to an even split", () => {
+    const p = softmax([3, 1, 3, 0], 0.01);
+    expect(p[0]).toBeCloseTo(0.5, 12);
+    expect(p[2]).toBeCloseTo(0.5, 12);
+    expect(softmax([2, 2, 2, 2], 0.2).every((v) => Math.abs(v - 0.25) < 1e-12)).toBe(true);
   });
   it("refuses a temperature of zero or below, loudly", () => {
     expect(() => softmax([1, 2], 0)).toThrow(/temperature/);
@@ -90,8 +98,15 @@ describe("the numbers the page states", () => {
     expect(START.scores).toHaveLength(THINGS.length + 1);
     expect(BOX.key).toBe("box");
   });
+  it("the temperature slider runs 0.2 to 5 with 1.0 near the middle of the track", () => {
+    const v = RANGES.temp.values;
+    expect(v[0]).toBe(RANGES.temp.min);
+    expect(v.at(-1)).toBe(RANGES.temp.max);
+    expect(Math.abs(v.indexOf(1) / (v.length - 1) - 0.5)).toBeLessThan(0.1);
+    for (let i = 1; i < v.length; i++) expect(v[i]).toBeGreaterThan(v[i - 1]);
+  });
   it("the temperatures the tour mentions sit on the slider", () => {
-    const T = grid(RANGES.temp);
+    const T = RANGES.temp.values;
     for (const t of [0.3, 0.5, 1, 4]) expect(T).toContain(t);
   });
 });
@@ -123,9 +138,31 @@ describe("the four moods", () => {
     expect(moodsOf([1, 1, 1.25, 0.75], 1)).not.toContain("dithery"); // top share 0.32: close, not quite
     expect(moodsOf([3, 3, 3, 0], 1)).not.toContain("torn");  // three-way ties aren't "torn"
   });
-  it("moods are judged on the shares as printed, to two decimals", () => {
-    expect(shown(0.8996)).toBe(0.9);
-    expect(shown(0.3049)).toBe(0.3);
+  it("printed shares always add up to exactly 1.00, each within a hundredth of the truth", () => {
+    const S = grid({ min: RANGES.score.min, max: RANGES.score.max, step: 2 });
+    let checked = 0;
+    for (const T of [0.2, 0.7, 1, 2.5, 5]) for (const a of S) for (const b of S) for (const c of S) for (const d of [-3, 0, 4]) {
+      const p = softmax([a, b, c, d], T), q = shown(p);
+      expect(Math.round(sum(q) * 100)).toBe(100);
+      q.forEach((v, i) => expect(Math.abs(v - p[i])).toBeLessThan(0.01 + 1e-12));
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(5000);
+    // the example GPT caught: T = 0.3 from the start printed 0.03 + 0.00 + 0.96 + 0.00 = 0.99
+    expect(Math.round(sum(shown(softmax(s0, 0.3))) * 100)).toBe(100);
+    expect(shown([1 / 3, 1 / 3, 1 / 3]).map((v) => v.toFixed(2))).toEqual(["0.34", "0.33", "0.33"]);
+    expect(() => roundShares([0.5, 0.4])).toThrow(/add up to 1/);
+  });
+  it("moods are judged on the shares as printed", () => {
+    expect(shown([0.8996, 0.0504, 0.03, 0.02])[0]).toBe(0.9);
+  });
+  it("Torn's band stops at 0.50, because two equal leaders can't pass a half", () => {
+    const torn = MOODS.find((m) => m.key === "torn");
+    expect(torn.want).toContain("0.45 and 0.50");
+    for (const T of [0.2, 1, 5]) for (const lo of [-8, -2, 0]) {
+      const p = softmax([3, lo, 3, lo], T);
+      expect(p[0]).toBeLessThanOrEqual(0.5 + 1e-12);
+    }
   });
   it("each mood's little picture really has that mood", () => {
     for (const m of MOODS) {
@@ -135,7 +172,7 @@ describe("the four moods", () => {
       if (m.key === "decisive") expect(top).toBeGreaterThanOrEqual(0.9);
       if (m.key === "dithery") expect(top).toBeLessThanOrEqual(0.3);
       if (m.key === "feather") { expect(p.indexOf(top)).toBe(FEATHER); expect(tops).toBe(1); expect(top).toBeGreaterThanOrEqual(0.7); }
-      if (m.key === "torn") { expect(tops).toBe(2); expect(top).toBeGreaterThanOrEqual(0.45); expect(top).toBeLessThanOrEqual(0.55); }
+      if (m.key === "torn") { expect(tops).toBe(2); expect(top).toBeGreaterThanOrEqual(0.45); expect(top).toBeLessThanOrEqual(0.5); }
     }
   });
   it("fails loudly if asked to judge moods on the wrong number of toys", () => {
