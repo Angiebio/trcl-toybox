@@ -1,5 +1,5 @@
 // widgets/curves/sample.js · the arithmetic under the curves widget: snapping, sampling, flat spots.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson (v0.2: classify(), for a crowd of dots riding a curve, Toy 4.4)
 //
 // Practical: pure functions, no DOM, so vitest can check every number a page prints from them.
 // A curve is a function f(x) plus a slope function m(x) that returns a number, or null where there
@@ -96,6 +96,28 @@ export function steepest(slope, { min, max, step }) {
     if (m !== null && Math.abs(m) > Math.abs(best.slope) + 1e-12) best = { slope: m, at: x };
   }
   return best;
+}
+
+/**
+ * What kind of spot x is on a curve, for a crowd of dots riding it (v0.2): "corner" where there is
+ * no single slope, "flat" where the slope is under eps in size (so a nudge there passes back almost
+ * nothing, or exactly nothing), and "slope" everywhere else. `exact` says the slope is exactly 0.
+ * Toy 4.4 draws a ReLU's examples hollow on its flat side with this, and counts them.
+ */
+export function classify(slope, x, eps = 0.01) {
+  const m = slope(x);
+  if (m === null || m === undefined) return { kind: "corner", slope: null, exact: false };
+  return { kind: Math.abs(m) < eps ? "flat" : "slope", slope: m, exact: m === 0 };
+}
+
+/**
+ * Keep a dot inside the plot: a value past an edge is drawn at the edge and marked `off`, so the
+ * plot never pretends a number is smaller than it is (the dot is drawn hollow there).
+ */
+export function pin(v, min, max) {
+  if (v < min) return { v: min, off: true };
+  if (v > max) return { v: max, off: true };
+  return { v, off: false };
 }
 
 /** The lowest and highest value f takes on the grid. */

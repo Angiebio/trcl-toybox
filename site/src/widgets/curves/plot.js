@@ -1,5 +1,15 @@
 // widgets/curves/plot.js · the curves widget: a function plotter you can put your finger on.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (batch 2: Toys 4.4 and 5.5): four optional layers, all off unless asked for, so Toys 1.4
+//   and 1.6 draw exactly as before:
+//     points    [{ x, y, kind, label }]  dots that sit anywhere (examples: practice, test, new)
+//     crowd     [{ x, kind, label }]     dots riding the ACTIVE curve at x; each one is marked
+//                                        is-flat, is-slope or is-corner from that curve's slope there
+//                                        (sample.js classify), so "on the flat side" is computed
+//     bands     [{ from, to, kind }]     shaded stretches of the x-axis (Toy 4.4's "wake zone")
+//     draggable false                    a picture, not a slider: no marker, rail or keys; role img,
+//                                        named by `name` (riders: "none" hides the dots on curves)
+//   A dot past the top or bottom is drawn at the edge, hollow (sample.js pin), never clipped away.
 //
 // Practical: createCurves(svg, options) draws one or more labelled functions on an SVG, with a
 // draggable input (drag anywhere on the plot along the x-axis, by finger, mouse or pen; or focus
@@ -32,7 +42,7 @@
 // you ask. The dot goes where the learner's finger goes, and the numbers beside it never round
 // the truth into something tidier than it is.
 
-import { clean, flatSpots, isFlatSlope, segments, snap } from "./sample.js";
+import { classify, clean, flatSpots, isFlatSlope, pin, segments, snap } from "./sample.js";
 
 const NS = "http://www.w3.org/2000/svg";
 function el(tag, attrs = {}, parent) {
@@ -50,8 +60,10 @@ export function createCurves(svg, options) {
     width: 360, height: 250, pad: { l: 34, r: 12, t: 18, b: 52 },
     flatEps: 0.01, tangent: true, showFlat: false, riders: "active", faint: [],
     name: "input", valueText: null, onInput: null,
+    points: [], crowd: [], bands: [], draggable: true,
     ...options,
   };
+  const canDrag = o.draggable !== false;
   if (!Array.isArray(o.fns) || !o.fns.length) throw new Error("curves: no functions to plot");
   for (const k of ["min", "max", "step"]) if (typeof o.x?.[k] !== "number") throw new Error(`curves: x.${k} is required`);
   for (const k of ["min", "max"]) if (typeof o.y?.[k] !== "number") throw new Error(`curves: y.${k} is required`);
@@ -61,6 +73,7 @@ export function createCurves(svg, options) {
     active: o.active ?? o.fns[0].key,
     show: o.show ?? [o.active ?? o.fns[0].key],
     faint: o.faint, showFlat: o.showFlat, riders: o.riders, tangent: o.tangent, fns: o.fns,
+    points: o.points, crowd: o.crowd, bands: o.bands,
   };
   const fn = (key) => {
     const f = state.fns.find((c) => c.key === key);
@@ -98,23 +111,28 @@ export function createCurves(svg, options) {
   el("rect", { class: "curves__frame", x: X0, y: Y0, width: X1 - X0, height: Y1 - Y0 }, gAxes);
   // The rail: the marker rides on its own track under the plot, so it never covers a tick label.
   const RAIL = Y1 + 15;
-  el("line", { class: "curves__rail", x1: X0, x2: X1, y1: RAIL, y2: RAIL }, gAxes);
+  if (canDrag) el("line", { class: "curves__rail", x1: X0, x2: X1, y1: RAIL, y2: RAIL }, gAxes);
   if (o.x.label) el("text", { class: "curves__axis-label", x: X1, y: H - 4, "text-anchor": "end" }, gAxes).textContent = o.x.label;
   // the y label sits above the frame's corner, where no curve can run into it
   if (o.y.label) el("text", { class: "curves__axis-label", x: X0, y: Y0 - 6 }, gAxes).textContent = o.y.label;
 
   // ---------- layers, back to front ----------
+  const gBands = el("g", { class: "curves__bands", "clip-path": clipUrl, "aria-hidden": "true" }, svg);
   const gFlat = el("g", { class: "curves__flat", "clip-path": clipUrl, "aria-hidden": "true" }, svg);
   const gFaint = el("g", { class: "curves__faint", "clip-path": clipUrl, "aria-hidden": "true" }, svg);
   const gLines = el("g", { class: "curves__lines", "clip-path": clipUrl, "aria-hidden": "true" }, svg);
   const gMarks = el("g", { class: "curves__marks", "aria-hidden": "true" }, svg);
+  const gPoints = el("g", { class: "curves__points", "aria-hidden": "true" }, svg);
   const guide = el("line", { class: "curves__guide", "aria-hidden": "true" }, svg);
   const tangent = el("line", { class: "curves__tangent", "aria-hidden": "true" }, svg);
+  const gCrowd = el("g", { class: "curves__crowd", "aria-hidden": "true" }, svg);
   const gRiders = el("g", { class: "curves__riders", "aria-hidden": "true" }, svg);
   const gLabels = el("g", { class: "curves__labels", "aria-hidden": "true" }, svg);
   const thumb = el("g", { class: "curves__thumb", "aria-hidden": "true" }, svg);
-  el("circle", { r: 9, cx: 0, cy: 0 }, thumb);
-  el("path", { d: "M-3 -4 V4 M0 -4 V4 M3 -4 V4" }, thumb);
+  if (canDrag) {
+    el("circle", { r: 9, cx: 0, cy: 0 }, thumb);
+    el("path", { d: "M-3 -4 V4 M0 -4 V4 M3 -4 V4" }, thumb);
+  } else { guide.style.display = "none"; }
 
   // Curves don't change while you drag, only the dot does, so their paths are worked out once.
   const cache = new Map();
@@ -158,6 +176,14 @@ export function createCurves(svg, options) {
     const act = fn(state.active);
     svg.setAttribute("data-riders", state.riders); // one dot is "where she is now" (orange); several wear their curves' colors
 
+    // bands: stretches of the x-axis the toy wants noticed (clipped to the plot)
+    gBands.replaceChildren();
+    for (const b of state.bands) {
+      const a = Math.max(o.x.min, Math.min(b.from, b.to)), z = Math.min(o.x.max, Math.max(b.from, b.to));
+      if (z <= a) continue;
+      el("rect", { class: `curves__band is-${b.kind || "plain"}`, x: px(a), y: Y0, width: px(z) - px(a), height: Y1 - Y0 }, gBands);
+    }
+
     gFlat.replaceChildren();
     if (state.showFlat) {
       for (const r of flatSpots(act.slope, { ...o.x, eps: o.flatEps })) {
@@ -183,9 +209,27 @@ export function createCurves(svg, options) {
       }
     }
 
+    // points: examples that sit anywhere on the paper (a dot past an edge waits at the edge, hollow)
+    gPoints.replaceChildren();
+    for (const p of state.points) {
+      if (p.x < o.x.min || p.x > o.x.max) continue;
+      const q = pin(p.y, o.y.min, o.y.max);
+      el("circle", { class: `curves__pt is-${p.kind || "plain"}${q.off ? " is-off" : ""}`, cx: px(p.x), cy: py(q.v), r: p.r || 5, "data-label": p.label || "" }, gPoints);
+    }
+    // the crowd: dots riding the active curve, each marked by the slope where it sits
+    gCrowd.replaceChildren();
+    for (const p of state.crowd) {
+      const qx = pin(p.x, o.x.min, o.x.max), qy = pin(act.f(qx.v), o.y.min, o.y.max);
+      const spot = classify(act.slope, qx.v, o.flatEps);
+      el("circle", {
+        class: `curves__crowd-dot is-${spot.kind} is-${p.kind || "plain"}${qx.off || qy.off ? " is-off" : ""}`,
+        cx: px(qx.v), cy: py(qy.v), r: p.r || 6, "data-label": p.label || "",
+      }, gCrowd);
+    }
+
     // the dot(s): where the input meets each curve
     gRiders.replaceChildren();
-    const riders = state.riders === "shown" ? state.show : [state.active];
+    const riders = state.riders === "none" ? [] : state.riders === "shown" ? state.show : [state.active];
     for (const key of riders) {
       const c = fn(key), y = c.f(x);
       const off = !inY(y);
@@ -197,7 +241,7 @@ export function createCurves(svg, options) {
 
     // the tangent on the active curve: the slope, drawn
     const y = act.f(x), m = act.slope(x);
-    const showT = state.tangent && m !== null && inY(y);
+    const showT = state.tangent && riders.length > 0 && m !== null && inY(y);
     tangent.style.display = showT ? "" : "none";
     if (showT) {
       const dx = kx, dy = -m * ky, len = Math.hypot(dx, dy), L = 44;
@@ -205,13 +249,23 @@ export function createCurves(svg, options) {
       tangent.setAttribute("x1", px(x) - ux); tangent.setAttribute("y1", py(y) - uy);
       tangent.setAttribute("x2", px(x) + ux); tangent.setAttribute("y2", py(y) + uy);
     }
-    const top = Math.min(...riders.map((k) => py(Math.max(o.y.min, Math.min(o.y.max, fn(k).f(x))))));
+    if (!canDrag) return; // a picture: no marker, no rail, nothing for a screen reader to slide
+    const top = riders.length ? Math.min(...riders.map((k) => py(Math.max(o.y.min, Math.min(o.y.max, fn(k).f(x)))))) : Y1;
     guide.setAttribute("x1", px(x)); guide.setAttribute("x2", px(x));
     guide.setAttribute("y1", RAIL); guide.setAttribute("y2", top);
     thumb.setAttribute("transform", `translate(${px(x).toFixed(1)} ${RAIL})`);
 
     svg.setAttribute("aria-valuenow", String(x));
     svg.setAttribute("aria-valuetext", o.valueText ? o.valueText(x) : fmt(x, decimals(o.x.step)));
+  }
+
+  // A picture, not a slider: named for screen readers, no keys, no pointer handling.
+  if (!canDrag) {
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", o.name);
+    svg.classList.add("is-still");
+    draw();
+    return api();
   }
 
   // ---------- input: finger, mouse, pen, keys ----------
@@ -271,20 +325,26 @@ export function createCurves(svg, options) {
   });
 
   draw();
+  return api();
 
-  return {
-    get value() { return state.value; },
-    get active() { return state.active; },
-    set(patch) {
-      if (patch.fns) { state.fns = patch.fns; cache.clear(); }
-      for (const k of ["active", "show", "faint", "showFlat", "riders", "tangent"]) if (k in patch) state[k] = patch[k];
-      if ("value" in patch) state.value = snap(patch.value, o.x);
-      draw();
-    },
-    readout(key = state.active) {
-      const c = fn(key), x = state.value, m = c.slope ? c.slope(x) : null;
-      return { x, y: clean(c.f(x)), slope: m === null ? null : clean(m), flat: isFlatSlope(m, o.flatEps) };
-    },
-    spots(key = state.active) { return flatSpots(fn(key).slope, { ...o.x, eps: o.flatEps }); },
-  };
+  function api() {
+    return {
+      get value() { return state.value; },
+      get active() { return state.active; },
+      set(patch) {
+        if (patch.fns) { state.fns = patch.fns; cache.clear(); }
+        for (const k of ["active", "show", "faint", "showFlat", "riders", "tangent", "points", "crowd", "bands"]) if (k in patch) state[k] = patch[k];
+        if ("value" in patch) state.value = snap(patch.value, o.x);
+        if ("name" in patch) svg.setAttribute("aria-label", patch.name);
+        draw();
+      },
+      readout(key = state.active) {
+        const c = fn(key), x = state.value, m = c.slope ? c.slope(x) : null;
+        return { x, y: clean(c.f(x)), slope: m === null ? null : clean(m), flat: isFlatSlope(m, o.flatEps) };
+      },
+      spots(key = state.active) { return flatSpots(fn(key).slope, { ...o.x, eps: o.flatEps }); },
+      // v0.2: where each crowd dot sits on the active curve (the same verdicts the drawing uses)
+      crowdSpots() { const a = fn(state.active); return state.crowd.map((p) => ({ ...p, ...classify(a.slope, p.x, o.flatEps) })); },
+    };
+  }
 }

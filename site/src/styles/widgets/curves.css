@@ -1,5 +1,6 @@
-/* styles/widgets/curves.css · the curves widget, and the toys built on it (1.4 activations, 1.6 loss)
-   v0.1 · 23DEC2026 · Flame Johnson
+/* styles/widgets/curves.css · the curves widget, and the toys built on it (1.4 activations, 1.6 loss,
+   4.4 dying ReLUs, 5.5 dropout)
+   v0.2 · 23DEC2026 · Flame Johnson (v0.2: points, crowds, bands, still plots; Toys 4.4 and 5.5 below)
 
    Practical: the widget part (.curves*) is generic: any page that calls createCurves() imports this
    file. Curve colors come from a tone class (tone-purple, -orange, -green, -lilac, -gold) setting
@@ -44,6 +45,25 @@
 @media (prefers-reduced-motion: no-preference) {
   .curves__dot, .curves__thumb { transition: none; } /* the dot follows the finger: no easing to lag behind it */
 }
+
+/* v0.2 (batch 2): points, a crowd riding the curve, bands, and plots that are pictures, not sliders.
+   Filled or hollow carries the meaning as well as colour does (a hollow dot is an example on a flat
+   spot, or a test example), so nothing is told apart by colour alone. */
+.curves.is-still { cursor: default; }
+.curves__band { fill: rgba(91, 181, 69, 0.13); }
+.curves__band.is-wake { fill: rgba(245, 132, 31, 0.13); }
+.curves__pt { fill: var(--purple); stroke: #fff; stroke-width: 1.5; }
+.curves__pt.is-practice { fill: var(--purple); }
+.curves__pt.is-test { fill: var(--paper); stroke: #7a5c8e; stroke-width: 1.8; }
+.curves__pt.is-new { fill: var(--orange); stroke: var(--night); stroke-width: 1.2; }
+.curves__pt.is-off { fill: var(--paper); stroke: var(--purple); stroke-dasharray: 2 2; }
+.curves__crowd-dot { stroke-width: 2.2; }
+.curves__crowd-dot.is-slope { fill: var(--orange); stroke: var(--night); }
+.curves__crowd-dot.is-flat, .curves__crowd-dot.is-corner { fill: var(--paper); stroke: var(--purple); }
+.curves__crowd-dot.is-new.is-slope { fill: var(--green-lg); }
+.curves__crowd-dot.is-new.is-flat { stroke: var(--green-ink); }
+.curves__crowd-dot.is-ghost { fill: none; stroke: var(--orange-lg); stroke-dasharray: 3 2.5; stroke-width: 2; }
+.curves__crowd-dot.is-off { stroke-dasharray: 2 2; }
 
 /* ---------- the bench pieces Toys 1.4 and 1.6 share ---------- */
 .cv-stage { padding: 14px 16px 12px; }
