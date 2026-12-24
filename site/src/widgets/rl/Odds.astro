@@ -1,0 +1,38 @@
+---
+// widgets/rl/Odds.astro · the rl widget's treat jars when Siggy keeps odds instead of guesses: the
+// same jar drawing and labels as Jars.astro, and under each jar a bar for her odds of picking it.
+// v0.1 · 24DEC2026 · Flame Johnson (policy builder)
+//
+// Practical: odds.js fills in the live parts ([data-fill] her odds, [data-was] where the bar was
+// before the last dip, [data-odds]/[data-move] the numbers, [data-lean] how much she leans toward
+// the jar, [data-true] the real chance once the lids are lifted, [data-pop] a treat or an empty paw
+// after each dip). The jars are pictures, not buttons: Siggy picks by rolling her own odds, because
+// the nudge only points the right way on average when she does (see the page's science notes).
+// Each jar is a labelled group whose label odds.js keeps current, so a screen reader hears the odds.
+// Philosophical: the dashed line on every bar is 90%, where the toy says "a habit". A line you can
+// see is a promise you can check: the page never prints 90% for odds that haven't reached it.
+import { EMBLEMS } from "./emblems.js";
+interface Jar { key: string; name: string; short: string; color: string }
+interface Props { jars: Jar[] }
+const { jars } = Astro.props;
+---
+<div class="pg-jars" data-pg-jars>
+  {jars.map((j, i) => (
+    <div class="pg-jar" data-jar={i} style={`--tag:${j.color}`} role="group" aria-label={`${j.name}: odds 25%`}>
+      <span class="rl-pop pg-pop" data-pop aria-hidden="true"></span>
+      <span class="pg-jar__pic" aria-hidden="true">
+        <img src="/art/thing-jar.webp" width="240" height="240" alt="" />
+        <svg class="rl-tag" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.2" /><path d={EMBLEMS[j.key]} /></svg>
+      </span>
+      <div class="pg-bar" aria-hidden="true">
+        <i class="pg-bar__line"></i>
+        <i class="pg-bar__fill" data-fill style="height:25%"></i>
+        <i class="pg-bar__was" data-was hidden></i>
+      </div>
+      <p class="pg-jar__num" aria-hidden="true"><b data-odds>25%</b><small data-move></small></p>
+      <p class="pg-jar__lean" aria-hidden="true" data-lean>lean 0.00</p>
+      <p class="pg-jar__true" aria-hidden="true" data-true hidden></p>
+      <p class="pg-jar__name" aria-hidden="true">{j.short}</p>
+    </div>
+  ))}
+</div>
