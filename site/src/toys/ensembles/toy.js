@@ -1,5 +1,10 @@
 // toy.js · the bench for Toy 5.6, "Ask the Whole Litter": one kitten, a litter of kittens, a vote.
-// v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+// v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+//   v0.2 (GPT's and Gemini's reviews, reviews/ensembles-v1/): a tap near a new thing reads that very
+//   thing (the probe snaps to it), so the read-out and the tick always agree; "loses" needs a new
+//   world (not a new litter) and all 25 voting; the straight-kitten step speaks before and after the
+//   switch, against the always-"not a toy" yardstick; both kittens' handling of the wrong notes said.
+// v0.1: first build.
 //
 // Practical: the plane widget draws the map (src/widgets/plane/); litterModel (ensemble-model.js)
 // draws a lone kitten and a litter that this file teaches with ensemble.js, the code the page shows.
@@ -18,7 +23,8 @@
 
 import { createPlane } from "../../widgets/plane/plane.js";
 import { litterModel, study } from "../../widgets/plane/ensemble-model.js";
-import { makeWorld, loneKitten, plan, teach, SIZES, MAX_LITTER, NAMES, CENTER, RADIUS, N_PRACTICE, N_NEW, TOUR_WORLD } from "./world.js";
+import { makeWorld, loneKitten, plan, teach, alwaysNot, wrongNotes, SIZES, MAX_LITTER, NAMES, CENTER, RADIUS, N_PRACTICE, N_NEW, TOUR_WORLD } from "./world.js";
+import { litterSays } from "../../widgets/plane/ensemble.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 
@@ -42,7 +48,7 @@ const state = {
   shown: 0,              // how many of the litter are on the map (they arrive one by one)
   wantLitter: false,     // the litter has been asked for in this step
   probe: null,           // { at, votes, of, lone, near }
-  moved: false,          // the learner pressed "New world" (or "New litter") since the last preset
+  moved: false,          // the learner pressed "New world" since the last preset (a new litter doesn't count)
   done: { split: false, wiser: false, loses: false },
   event: null,
 };
@@ -88,8 +94,9 @@ function askLitter({ instant = false } = {}) {
   if (!teaching && state.shown < MAX_LITTER) teaching = setTimeout(teachSome, 0);
 }
 function litterReady() {
-  if (hunting() && state.kind === "bendy" && state.moved && !state.done.loses) {
-    const t = tally();
+  // a world where all 25 bendy kittens, voting, get more new things wrong than the lone kitten
+  if (hunting() && state.kind === "bendy" && state.moved && SIZES[state.sizeIdx] === MAX_LITTER && !state.done.loses) {
+    const t = tally(MAX_LITTER);
     if (t.litter.fresh > t.lone.fresh) finish("loses");
   }
   state.event = state.event?.kind === "done" ? state.event : { kind: "ready" };
@@ -119,11 +126,14 @@ function onUpdate(evt) {
   if (evt.kind === "probe" && evt.at) probeAt(evt.at, Boolean(evt.done));
   tour?.draw();
 }
-function probeAt(at, done) {
+function probeAt(tap, done) {
   const e = entry(), n = model.voting;
-  const votes = n ? model.votesAt(at) : 0;
+  // a tap near a new thing reads that very thing, so what's said and what's scored always agree
   let near = null, best = NEAR;
-  if (state.fresh) e.world.fresh.forEach((p, j) => { const d = Math.hypot(p.x[0] - at[0], p.x[1] - at[1]); if (d < best) { best = d; near = j; } });
+  if (state.fresh) e.world.fresh.forEach((p, j) => { const d = Math.hypot(p.x[0] - tap[0], p.x[1] - tap[1]); if (d < best) { best = d; near = j; } });
+  const at = near !== null ? e.world.fresh[near].x : tap;
+  if (near !== null) plane.probe = at;
+  const votes = n ? model.votesAt(at) : 0;
   state.probe = { at, votes, of: n, lone: e.lone.says(at), near };
   if (!done || !hunting() || state.kind !== "bendy" || !fullShown() || SIZES[state.sizeIdx] !== MAX_LITTER) return;
   if (!state.done.split && (votes === 12 || votes === 13)) finish("split");
@@ -177,7 +187,9 @@ function render() {
   const better = t.litter && state.fresh ? Math.sign(t.lone.fresh - t.litter.fresh) : 0;
   need("[data-row-who='litter']").dataset.better = String(better > 0);
   need("[data-row-who='lone']").dataset.better = String(better < 0);
-  need("#t-note").textContent = state.fresh ? `Notes: ${N_PRACTICE} (about one in eight labeled wrong). New things: ${N_NEW}, labeled by the real border.` : `Notes: ${N_PRACTICE} (about one in eight labeled wrong). Show the new things to test on them.`;
+  const flipped = e.world.practice.filter((p) => p.flipped).length;
+  const notesLine = `Notes: ${N_PRACTICE}, each with about a one-in-eight chance of a wrong label (${flipped} wrong in this world).`;
+  need("#t-note").textContent = state.fresh ? `${notesLine} New things: ${N_NEW}, labeled by the real border.` : `${notesLine} Show the new things to test on them.`;
 
   // the status line under the map
   const st = need("#st-line");
@@ -194,8 +206,9 @@ function render() {
   } else need("#handful-line").textContent = "";
   // the probe read-out
   const pr = state.probe;
-  need("#probe-line").textContent = !pr ? "Tap anywhere on the map to ask about that spot."
-    : `At that spot: ${pr.of ? `${pr.votes} of ${pr.of} kittens say toy, so the litter says ${2 * pr.votes > pr.of ? "toy" : "not a toy"}` : "no litter yet"}; my lone kitten says ${pr.lone ? "toy" : "not a toy"}.${pr.near !== null && pr.near !== undefined ? ` (You tapped a new thing: really ${e.world.fresh[pr.near].c ? "a toy" : "not a toy"}.)` : ""}`;
+  const nearOne = pr && pr.near !== null && pr.near !== undefined;
+  need("#probe-line").textContent = !pr ? "Tap anywhere on the map to ask about that spot (a tap near a new thing asks about that thing)."
+    : `${nearOne ? `At that new thing (really ${e.world.fresh[pr.near].c ? "a toy" : "not a toy"})` : "At that spot"}: ${pr.of ? `${pr.votes} of ${pr.of} kittens say toy, so the litter says ${2 * pr.votes > pr.of ? "toy" : "not a toy"}` : "no litter yet"}; my lone kitten says ${pr.lone ? "toy" : "not a toy"}.`;
 
   // the controls
   need("#fresh").checked = state.fresh;
@@ -243,16 +256,31 @@ function card({ mode, step }) {
     return { face: "amazed", say: `${said[e.k]} ${n === 3 ? "That's all three!" : `${n} of 3.`}` };
   }
   if (learning) return { face: "happy", say: `Kitten ${Math.max(1, state.shown)} of ${MAX_LITTER} is learning from its own handful. Watch its border join the others.` };
-  if (id === "lone" && state.fresh) return { face: "puzzled", say: `My kitten gets ${t.lone.practice} of my ${N_PRACTICE} notes wrong${t.lone.practice === 0 ? ", even the wrong notes fit" : ""}. But on ${N_NEW} new things, it gets ${t.lone.fresh} wrong. Fitting my wrong notes taught it wrong things.` };
+  if (id === "lone" && state.fresh) {
+    const wn = wrongNotes(entry().world, entry().lone.says);
+    const word = (n) => ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"][n] ?? String(n);
+    return { face: "puzzled", say: `My kitten matches ${N_PRACTICE - t.lone.practice} of my ${N_PRACTICE} notes. ${word(wn.flipped)} of them ${wn.flipped === 1 ? "is" : "are"} labeled wrong in this world, and it learned ${wn.learned === wn.flipped ? (wn.flipped === 1 ? "that one too" : "those too") : `${wn.learned} of those`}. But on ${N_NEW} new things it gets ${t.lone.fresh} wrong: fitting every note isn't the same as knowing where toys are.` };
+  }
   if (id === "handful" && state.handful >= 0) {
     const c = entry().copies[state.handful];
     return { face: "amazed", say: `Kitten ${state.handful + 1}'s handful leaves out ${c.filter((x) => x === 0).length} of my ${N_PRACTICE} notes and draws ${c.filter((x) => x >= 2).length} of them twice or more. Every kitten's handful is different.` };
   }
-  if ((id === "ask" || id === "size" || id === "worlds" || id === "kind") && t.litter && state.fresh && state.shown >= MAX_LITTER) {
+  if (id === "kind" && t.litter && state.fresh && state.shown >= MAX_LITTER) {
+    const base = alwaysNot(entry().world);
+    return state.kind === "bendy"
+      ? { face: "happy", say: `Bendy kittens: ${t.lone.fresh} new things wrong alone, ${t.litter.fresh} by vote. What happens if each kitten can only draw a straight line?` }
+      : { face: "puzzled", say: `Straight-line kittens: ${t.lone.fresh} new things wrong alone, ${t.litter.fresh} by vote. A kitten that always said \u201cnot a toy\u201d would get ${base} wrong here. Their lines miss the round middle in much the same places, so the vote mostly repeats their mistakes.` };
+  }
+  if (id === "ask" && t.litter && state.fresh && state.shown >= MAX_LITTER) {
+    const e = entry(), ks = e.kittens.slice(0, MAX_LITTER), wn = wrongNotes(e.world, (x) => litterSays(ks, x));
+    const diff = t.lone.fresh - t.litter.fresh;
+    return { face: diff > 0 ? "happy" : "puzzled", say: `My lone kitten gets ${t.lone.fresh} of ${N_NEW} new things wrong; the litter of ${MAX_LITTER}, ${t.litter.fresh}.${diff > 0 ? ` The litter wins by ${diff}.` : diff < 0 ? ` The litter loses by ${-diff}.` : " A tie."} The litter learned ${wn.learned === wn.flipped ? `my ${wn.flipped} wrong notes too` : `${wn.learned} of my ${wn.flipped} wrong notes`}: each turns up in most kittens' handfuls. Its win is in between the notes, where one kitten's border wobbles by chance.` };
+  }
+  if ((id === "size" || id === "worlds") && t.litter && state.fresh && state.shown >= MAX_LITTER) {
     const diff = t.lone.fresh - t.litter.fresh;
     const verdict = diff > 0 ? `The litter wins by ${diff}.` : diff < 0 ? `The litter loses by ${-diff}.` : "A tie.";
-    const where = id === "worlds" ? `World ${state.worldSeed}: ` : id === "kind" && state.kind === "straight" ? "Straight-line kittens: " : "";
-    const tail = id === "kind" && state.kind === "straight" ? " Every straight kitten gets nearly half the new things wrong, so their vote can't reliably do better." : id === "size" ? ` (That's with ${t.n} ${t.n === 1 ? "kitten" : "kittens"}.)` : "";
+    const where = id === "worlds" ? `World ${state.worldSeed}: ` : "";
+    const tail = id === "size" ? ` (That's with ${t.n} ${t.n === 1 ? "kitten" : "kittens"}.)` : "";
     return { face: diff > 0 ? "happy" : "puzzled", say: `${where}${where ? "my" : "My"} lone kitten gets ${t.lone.fresh} of ${N_NEW} new things wrong; the litter of ${t.n}, ${t.litter.fresh}. ${verdict}${tail}` };
   }
   if (id === "free") return { face: "happy", say: "Everything's on the bench. Ask the litter about any spot, try new worlds, switch kittens." };
@@ -282,8 +310,9 @@ need("#ask").addEventListener("click", () => { state.view = "litter"; state.even
 need("#size").addEventListener("input", (e) => { state.sizeIdx = Number(e.target.value); state.event = null; tour.draw(); });
 function newWorld(litterOnly) {
   stopTeaching();
-  if (litterOnly) state.litterSeed += 100; else { state.worldSeed += 1; state.litterSeed = state.worldSeed; }
-  state.moved = true; state.probe = null; state.event = null; state.shown = 0;
+  // "a world where the litter loses" means a new world with its own litter: a reshuffled litter doesn't count
+  if (litterOnly) { state.litterSeed += 100; state.moved = false; } else { state.worldSeed += 1; state.litterSeed = state.worldSeed; state.moved = true; }
+  state.probe = null; state.event = null; state.shown = 0;
   if (state.wantLitter) askLitter({ instant: true });
   if (state.wantLitter && full()) litterReady();
   tour.draw();

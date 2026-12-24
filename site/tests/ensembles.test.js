@@ -1,6 +1,6 @@
 // tests/ensembles.test.js · bagging (widgets/plane/ensemble.js), the litter's adapter, and every promise
 // Toy 5.6 makes.
-// v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+// v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder; v0.2: the reviews' catches, tested)
 // Philosophical: the page says "about 37 in 100 left out", "the litter won in 43 of 60 worlds",
 // "a litter of one usually does worse", "straight-line kittens gain nothing". The sixty worlds live
 // in runs.json; these tests re-run some of them from scratch and check every summary the page
@@ -12,7 +12,7 @@ import * as N from "../src/widgets/plane/mlp.js";
 import { handful, unpack, center, bendyKitten, straightKitten, handfuls, kitten, litter, votes, litterSays, mistakes, seeded } from "../src/widgets/plane/ensemble.js";
 import { litterModel, study, WASH, GRID } from "../src/widgets/plane/ensemble-model.js";
 import { logistic } from "../src/widgets/plane/linear.js";
-import { truth, makeWorld, loneKitten, makeLitter, runWorld, runSizes, plan, teach, manyWorlds, RUNS, SIZES, MAX_LITTER, BENDY, FLIP, N_PRACTICE, N_NEW, TOUR_WORLD, CENTER, RADIUS } from "../src/toys/ensembles/world.js";
+import { truth, makeWorld, loneKitten, makeLitter, runWorld, runSizes, plan, teach, manyWorlds, alwaysNot, wrongNotes, RUNS, SIZES, MAX_LITTER, BENDY, FLIP, N_PRACTICE, N_NEW, TOUR_WORLD, CENTER, RADIUS } from "../src/toys/ensembles/world.js";
 import { STEPS } from "../src/toys/ensembles/steps.js";
 import { GOAL, ensemblesGuide } from "../src/toys/ensembles/guide.js";
 
@@ -53,7 +53,9 @@ describe("ensemble.js", () => {
     const k = straightKitten(pts);
     expect(k.line).toEqual(logistic(pts, 0.01));
     expect(k.says([0.9, 0.9])).toBe(true);
-    expect(straightKitten([pt(0.2, 0.2, 1)]).says([0.5, 0.5])).toBe(false); // one kind only: no line
+    // one kind only in the handful: no line, so it says that kind everywhere (GPT's catch)
+    expect(straightKitten([pt(0.2, 0.2, 1), pt(0.6, 0.3, 1)]).says([0.9, 0.9])).toBe(true);
+    expect(straightKitten([pt(0.2, 0.2, 0)]).says([0.5, 0.5])).toBe(false);
   });
   it("the litter is its handfuls, drawn up front, then each kitten from its own (taught one by one, same litter)", () => {
     const w = makeWorld(2);
@@ -145,8 +147,31 @@ describe("the tour's world, and the story it tells", () => {
     expect(sizes.litter[9]).toBeLessThanOrEqual(sizes.litter[3]);
     expect(sizes.litter[25]).toBeLessThanOrEqual(sizes.litter[9]);
   });
-  it("there, straight-line kittens tie, give or take a few", () => {
+  it("there, straight-line kittens tie, give or take a few, and do worse than always saying 'not a toy'", () => {
     expect(Math.abs(ws.litter.fresh - ws.lone.fresh)).toBeLessThanOrEqual(3);
+    expect(alwaysNot(makeWorld(TOUR_WORLD))).toBe(62);
+    expect(ws.lone.fresh).toBeGreaterThan(62);
+    expect(manyWorlds("straight").lone).toBeGreaterThan(manyWorlds("straight").alwaysNot);
+  });
+  it("there, two notes are labeled wrong, and both the lone kitten and the litter learn them (the copy says so)", () => {
+    const world = makeWorld(TOUR_WORLD), lit = makeLitter(world, "bendy", TOUR_WORLD);
+    expect(wrongNotes(world, loneKitten(world, "bendy").says)).toEqual({ flipped: 2, learned: 2 });
+    expect(wrongNotes(world, (x) => litterSays(lit, x))).toEqual({ flipped: 2, learned: 2 });
+    expect(STEPS[0].say).toContain("in this world, two are");
+  });
+  it("a handful of forty usually shows about 25 different notes and leaves about 15 out (step 2's words)", () => {
+    expect(40 * (1 - (39 / 40) ** 40)).toBeCloseTo(25.5, 1);
+    expect(STEPS[1].say).toMatch(/about 25 different notes/);
+    expect(STEPS[1].say).toMatch(/about 15 never do/);
+  });
+  it("independent voters would help even near chance: 25 voters at 46% error would err about a third of the time", () => {
+    // Hansen and Salamon's independent-error model, the page's "if their mistakes were independent"
+    const p = 0.46, n = 25;
+    let err = 0;
+    const C = (a, b) => { let c = 1; for (let i = 1; i <= b; i++) c = (c * (a - b + i)) / i; return c; };
+    for (let k = 13; k <= n; k++) err += C(n, k) * p ** k * (1 - p) ** (n - k);
+    expect(err).toBeLessThan(0.36);
+    expect(err).toBeGreaterThan(0.3);
   });
   it("the next world is a loss (the guide's hint), and the tour's own world isn't (so the challenge starts unsolved)", () => {
     const next = runWorld(TOUR_WORLD + 1);
@@ -185,6 +210,7 @@ describe("the tour and the page", () => {
   it("step 1's ask is the goal's first move, and the control says exactly that", () => {
     const page = readFileSync(new URL("../src/pages/ensembles.astro", import.meta.url), "utf8");
     expect(GOAL).toContain("Show new things");
+    expect(GOAL).toContain("Press Start");
     expect(STEPS[0].task).toContain("Show new things");
     expect(page).toContain("Show new things (");
     expect(page).toContain("goal={GOAL}");

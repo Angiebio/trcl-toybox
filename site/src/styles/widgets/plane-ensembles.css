@@ -1,5 +1,5 @@
 /* styles/widgets/plane-ensembles.css · Toy 5.6 "Ask the Whole Litter" on the plane widget
-   v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+   v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder; v0.2: the key shows the border in view and both kinds of new thing)
 
    Practical: the litter's marks on the map (each kitten's faint border, the lone kitten's dashed
    one, the new things as small dots and rings, the real border, a handful's left-out notes faded
@@ -25,7 +25,9 @@
 .sw-kitten, .sw-lone { display: inline-block; width: 22px; height: 0; margin-right: 4px; vertical-align: 3px; }
 .sw-kitten { border-top: 2px solid var(--green-ink); opacity: 0.6; }
 .sw-lone { border-top: 3px dashed var(--orange-lg); }
-.sw-fresh { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); margin-right: 4px; vertical-align: 1px; }
+.sw-fresh { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); margin-right: 3px; vertical-align: 1px; }
+.sw-fresh.c0 { background: var(--purple); margin-right: 4px; }
+.sw-ink { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--purple); margin-right: 4px; vertical-align: 3px; }
 
 /* the bench */
 .en-status strong { font-size: 16px; font-weight: 800; }

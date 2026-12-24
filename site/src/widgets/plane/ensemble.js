@@ -2,7 +2,9 @@
 // Whole Litter". Bagging (bootstrap aggregating, Breiman 1996):
 // many kittens, each taught from its own handful of the points,
 // then a vote. No libraries.
-// v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+// v0.2 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
+// (v0.2: a straight kitten with only one kind in its handful
+// says that kind everywhere; its fit described honestly. GPT.)
 //
 // A point is { x: [x1, x2], c } with c = 1 for a toy, 0 for not.
 
@@ -84,12 +86,17 @@ export function bendyKitten(points, { hidden, steps, rate, seed }) {
 }
 
 // ---------- one straight kitten: a line ----------
-// Logistic regression (Toy 3.1's linear.js), solved exactly. A
-// line can't bend, whatever handful it gets.
+// Logistic regression (Toy 3.1's linear.js), fitted by Newton's
+// method with a tiny penalty on big pulls. A line can't bend,
+// whatever handful it gets.
 export function straightKitten(points) {
   const line = logistic(points, 0.01);
   if (!line) {
-    return { kind: "straight", line: null, score: () => -1, says: () => false };
+    // only one kind in the handful: no line to draw, so say that
+    // kind everywhere (it almost never happens with 40 draws)
+    const toy = points.length > 0 && points[0].c === 1;
+    const sc = () => (toy ? 1 : -1);
+    return { kind: "straight", line: null, score: sc, says: () => toy };
   }
   const sc = (x) => score(line, x);
   return { kind: "straight", line, score: sc, says: (x) => sc(x) > 0 };

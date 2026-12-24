@@ -58,6 +58,13 @@ export function makeWorld(seed) {
   return { seed, practice, fresh };
 }
 
+/** A kitten that always says "not a toy": its mistakes on the new things are just the toys among them. */
+export const alwaysNot = (world) => world.fresh.filter((p) => p.c === 1).length;
+/** How many practice notes are labeled wrong, and how many of those a judge learned (agrees with). */
+export function wrongNotes(world, says) {
+  const flipped = world.practice.filter((p) => p.flipped);
+  return { flipped: flipped.length, learned: flipped.filter((p) => (says(p.x) ? 1 : 0) === p.c).length };
+}
 /** The lone kitten: one learner taught from all forty notes at once. */
 export function loneKitten(world, kind) {
   return kind === "bendy" ? bendyKitten(world.practice, { ...BENDY, seed: world.seed * 31 + 7 }) : straightKitten(world.practice);
@@ -119,6 +126,8 @@ export function manyWorlds(kind = "bendy") {
     lone: avg((x) => x.lone),
     bySize: Object.fromEntries(SIZES.map((s) => [s, avg((x) => x.litter[s])])),
     losing: r.filter((x) => x.litter[top] > x.lone).map((x) => x.seed),
+    /** "always not a toy", averaged over the same worlds (its mistakes are the toys among the new things) */
+    alwaysNot: r.reduce((s, x) => s + alwaysNot(makeWorld(x.seed)), 0) / r.length,
   };
 }
 export { RUNS };
