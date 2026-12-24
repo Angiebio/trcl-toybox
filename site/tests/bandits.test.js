@@ -191,6 +191,25 @@ describe("the tour", () => {
   });
 });
 
+describe("the reviews' corrections (reviews/bandits-v1/)", () => {
+  const step = (id) => STEPS.find((s) => s.id === id);
+  it("a random check picks from all four jars; UCB1's bonus creeps up for jars left alone; stretches cost the same only on average", () => {
+    expect(step("curious").say).toContain("from all four");
+    expect(step("doubt").say).toMatch(/creep up/);
+    expect(step("doubt").say).toMatch(/not a chance/);
+    expect(step("summer").say).toMatch(/on average/);
+  });
+  it("missed treats are said as expected, not counted: a worse jar adds its gap even when it gives a treat", () => {
+    expect(step("kittens").say).toContain("whether or not that dip happened to give a treat");
+    expect(step("kittens").say).not.toMatch(/fewer treats a kitten got/);
+  });
+  it("all three rules meet one kitten before the 200 kittens", () => {
+    const i = (id) => STEPS.findIndex((s) => s.id === id);
+    expect(i("doubt")).toBeLessThan(i("kittens"));
+    expect(STEPS.slice(0, i("kittens")).some((s) => s.show.includes("kittens"))).toBe(false);
+  });
+});
+
 describe("the registry and the guide", () => {
   it("has a registry entry on the rl widget", () => {
     const t = TOYS.find((x) => x.slug === "bandits");

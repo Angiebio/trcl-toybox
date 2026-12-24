@@ -1,5 +1,8 @@
 // steps.js · the guided tour of toy 11.1, "Which Treat Jar?", as data.
-// v0.1 · 24DEC2026 · Flame Johnson (rl builder)
+// v0.2 · 24DEC2026 · Flame Johnson (rl builder)
+//   v0.2 (GPT's and Gemini's reviews, reviews/bandits-v1/): all three rules on one kitten before the
+//   200 kittens; missed treats are expected, not counted; UCB1's bonus grows for jars left alone;
+//   "on average" for stretches; a random check picks from all four jars.
 //
 // Practical: `show` reveals parts of the bench (jars and the tallies are always there; then
 // lids, rule, eps, play, kittens, cases); `set` puts the bench in a known place on arrival:
@@ -22,7 +25,7 @@ export const STEPS = [
     id: "taste",
     title: "Four jars, one kitten",
     face: "amazed",
-    say: "Four treat jars, and they look exactly alike. Each one gives me a treat some of the time, but some jars more often than others, and I can only find out by dipping in. The bar under each jar is my guess so far: the share of my dips into it that gave a treat.",
+    say: "Four treat jars, the same but for their labels. When I dip a paw in, sometimes it comes out with a treat and sometimes empty, and some jars are kinder than others. I can only find out which by dipping. The bar under each jar is my guess so far: the share of my dips into it that gave a treat.",
     task: "Tap the jars to give me 20 dips, spread out however you like. Which jar do you think is best?",
     show: [],
     set: { rule: "you", seed: 7, eps: EPS.tour, lids: false, summer: "short" },
@@ -49,34 +52,34 @@ export const STEPS = [
     id: "curious",
     title: "A little curiosity",
     face: "blep",
-    say: "Same kitten, same jars, same luck. One change: a quarter of the time, I'll dip into a jar picked at random, just to check on it. Exploring costs me a few treats now. Does it pay?",
+    say: "Same kitten, same jars, same luck. One change: a quarter of the time, I'll dip into a jar picked at random from all four (sometimes that's the one I'd have picked anyway), just to check. Exploring costs me a few treats now. Does it pay?",
     task: "Press Play. Where do my dips go this time? Then move the curiosity dial and press Replay to run the same kitten again.",
     show: ["lids", "rule", "eps", "play"],
     set: { rule: "epsilon", seed: STORY, eps: EPS.tour, lids: false, summer: "short" },
   },
   {
-    id: "kittens",
-    title: `${n(KITTENS)} kittens`,
-    face: "puzzled",
-    say: `One kitten is luck. So here are ${n(KITTENS)} kittens, each with ${n(SUMMERS.short)} dips at the same four jars. The chart counts missed treats: how many fewer treats a kitten got, on average, than if she'd known the best jar from the start. Each dip into a worse jar costs the gap between the two jars' chances: the heart jar instead of the moon jar costs 0.15 of a treat.`,
-    task: `Press “Run ${n(KITTENS)} kittens”. Whose missed treats pile up faster? How many greedy kittens ended up favoring a worse jar?`,
-    show: ["lids", "rule", "eps", "play", "kittens"],
-    set: { rule: "epsilon", seed: STORY, eps: EPS.tour, lids: true, summer: "short" },
-  },
-  {
     id: "doubt",
     title: "The benefit of the doubt",
     face: "happy",
-    say: "A cleverer idea. A jar I've hardly tried might be better than it looks, so I give it a bonus: big when I've tried it only a little, shrinking as my dips pile up. Then I pick the jar with the highest guess plus bonus. Peter Auer, Nicolò Cesa-Bianchi and Paul Fischer published this rule in 2002 and called it UCB1.",
-    task: "Press Play and watch the striped part of each bar, my bonus, shrink as I dip in.",
-    show: ["lids", "rule", "eps", "play", "kittens"],
+    say: "A cleverer idea. A jar I've hardly tried might be better than it looks, so I give each jar a bonus and pick the highest score, my guess plus the bonus. Dipping into a jar shrinks its bonus; leaving a jar alone lets its bonus creep up, so sooner or later I check it again. The score is for choosing, not a chance, so it can go past 100%. Peter Auer, Nicolò Cesa-Bianchi and Paul Fischer published this rule in 2002 and called it UCB1.",
+    task: "Press Step a few times and watch the scores under the jars: the jar I just dipped into drops, and the others creep up.",
+    show: ["lids", "rule", "eps", "play"],
     set: { rule: "ucb", seed: STORY, eps: EPS.tour, lids: false, summer: "short" },
+  },
+  {
+    id: "kittens",
+    title: `${n(KITTENS)} kittens`,
+    face: "puzzled",
+    say: `One kitten is luck. So here are ${n(KITTENS)} kittens, each with ${n(SUMMERS.short)} dips at the same four jars, for each of my three rules. The chart counts missed treats: the treats a kitten can expect to have lost by not always using the best jar. Each dip into a worse jar adds the gap between the two jars' chances, whether or not that dip happened to give a treat: the heart jar instead of the moon jar adds 0.15 of a treat.`,
+    task: `Press “Run ${n(KITTENS)} kittens”. Whose missed treats pile up fastest? How many greedy kittens ended up favoring a worse jar?`,
+    show: ["lids", "rule", "eps", "play", "kittens"],
+    set: { rule: "epsilon", seed: STORY, eps: EPS.tour, lids: true, summer: "short" },
   },
   {
     id: "summer",
     title: "The long summer",
     face: "amazed",
-    say: `Now ${n(SUMMERS.long)} dips each. Being curious a quarter of the time costs me the same, dip after dip, forever: I keep checking jars I already know are worse. The benefit of the doubt explores less and less as it grows sure, so each stretch of dips costs it fewer missed treats than the stretch before.`,
+    say: `Now ${n(SUMMERS.long)} dips each. Curious, I keep making random checks at the same rate forever, so on average every stretch of dips costs me about the same: I keep checking jars I already know are worse. The benefit of the doubt checks less and less as it grows sure, so on average its later stretches cost fewer missed treats, though any one stretch can still go badly.`,
     task: `Choose ${n(SUMMERS.long)} dips and run ${n(KITTENS)} kittens. In the table, compare what the last 1,000 dips cost each rule.`,
     note: "A well-tuned curiosity dial can still miss fewer treats over a whole summer (that's your challenge). But to tune it you'd need to know how long the summer is and how different the jars are. UCB1 has no dial.",
     show: ["lids", "rule", "eps", "play", "kittens"],
@@ -86,8 +89,8 @@ export const STEPS = [
     id: "challenge",
     title: "Your turn",
     face: "happy",
-    say: `Three things to find. One: a kitten whose greedy run gets stuck, with a worse jar as her favorite after 100 dips. Two: a curiosity setting that misses fewer than ${GOALS.short} treats on average over a short summer of ${n(SUMMERS.short)} dips. Three: one that misses fewer than ${GOALS.long} over a long summer of ${n(SUMMERS.long)}.`,
-    task: "For the first, use the greedy rule and Next kitten. For the others, set the curiosity dial and run the kittens for each summer. The tracker under the jars ticks each one.",
+    say: `Three things to find. One: a kitten whose greedy run gets stuck, with a worse jar as her favorite (the jar she dipped into most) after 100 dips. Two: a curiosity setting that misses fewer than ${GOALS.short} treats on average over a short summer of ${n(SUMMERS.short)} dips. Three: one that misses fewer than ${GOALS.long} over a long summer of ${n(SUMMERS.long)}.`,
+    task: "For the first, use Greedy and Next kitten. For the others, choose Curious, move the dial, pick the summer and press Run 200 kittens. The tracker under the jars ticks each one.",
     show: SHOW_ALL,
     set: { rule: "greedy", seed: CHALLENGE_KITTEN, eps: EPS.tour, lids: false, summer: "short" },
   },

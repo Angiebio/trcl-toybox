@@ -1,5 +1,6 @@
 // toy.js · the bench for "Which Treat Jar?": four jars, one kitten at a time, and 200 kittens at once.
-// v0.1 · 24DEC2026 · Flame Johnson (rl builder)
+// v0.2 · 24DEC2026 · Flame Johnson (rl builder)
+//   v0.2 (reviews/bandits-v1/): missed treats hidden until the lids lift; UCB1 scores as numbers.
 //
 // Practical: one state object, one render(). A single kitten's run is bandit.js's kitten() and
 // dip(), the same code the page shows and run() uses, so a run on the bench and a run in the tests
@@ -118,7 +119,9 @@ async function runKittens() {
 }
 
 // ---------- render ----------
+let lastMode = null;
 function render() {
+  if (tour.mode !== lastMode) { if (lastMode !== null) state.event = null; lastMode = tour.mode; }
   const show = tour.mode === "free" ? SHOW_ALL : tour.step.show;
   $$("[data-group]").forEach((g) => { if (g.dataset.group !== "play") g.hidden = !show.includes(g.dataset.group); });
   need("[data-group='play']").hidden = !show.includes("play");
@@ -151,7 +154,9 @@ function render() {
   need("#status").innerHTML = `${head}<small>${sub}</small>`;
   need("#t-dips").textContent = `${state.dips} of ${SHORT_RUN}`;
   need("#t-treats").textContent = String(state.kit.treats);
-  need("#t-missed").textContent = one(state.kit.missed);
+  // missed treats are worked out from the hidden chances, so they'd give the answer away: they show
+  // only once the lids are lifted (GPT's and Gemini's reviews)
+  need("#t-missed").textContent = state.lids ? one(state.kit.missed) : "lift the lids";
   need("#kitten-no").textContent = String(state.seed);
   need("#face").src = `/art/siggy-face-${last && last.treat ? "happy" : last ? "puzzled" : "happy"}.webp`;
 
@@ -216,10 +221,10 @@ function card({ mode, step }) {
   const b = state.kit.beliefs, f = favorite(b), done = state.dips >= SHORT_RUN;
   if (state.event) {
     const said = {
-      stuck: `Found one: kitten no. ${state.seed} got stuck on ${JARS[f].name} and dipped into the moon jar only ${b.tries[BEST]} time${b.tries[BEST] === 1 ? "" : "s"}.`,
-      short: `Under ${GOALS.short}! At ${state.eps.toFixed(2)}, ${n(KITTENS)} kittens missed ${one(state.live.short?.result.mean ?? 0)} treats on average in ${n(SUMMERS.short)} dips.`,
-      long: `Under ${GOALS.long}! At ${state.eps.toFixed(2)}, ${n(KITTENS)} kittens missed ${one(state.live.long?.result.mean ?? 0)} treats on average in ${n(SUMMERS.long)} dips.`,
-    }[state.event];
+      stuck: () => `Found one: kitten no. ${state.seed} got stuck on ${JARS[f].name} and dipped into the moon jar only ${b.tries[BEST]} time${b.tries[BEST] === 1 ? "" : "s"}.`,
+      short: () => `Under ${GOALS.short}! At ${state.eps.toFixed(2)}, ${n(KITTENS)} kittens missed ${one(state.live.short?.result.mean ?? 0)} treats on average in ${n(SUMMERS.short)} dips.`,
+      long: () => `Under ${GOALS.long}! At ${state.eps.toFixed(2)}, ${n(KITTENS)} kittens missed ${one(state.live.long?.result.mean ?? 0)} treats on average in ${n(SUMMERS.long)} dips.`,
+    }[state.event]();
     return { face: "amazed", say: `${said} ${state.found.size === CASES.length ? "That's all three!" : `${state.found.size} of ${CASES.length}.`}` };
   }
   if (mode === "free") {

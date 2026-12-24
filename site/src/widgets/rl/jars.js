@@ -1,5 +1,5 @@
 // widgets/rl/jars.js · draws the treat jars and Siggy's belief about each (Jars.astro's live parts).
-// v0.1 · 24DEC2026 · Flame Johnson (rl builder)
+// v0.2 · 24DEC2026 · Flame Johnson (rl builder) (v0.2: UCB1 scores printed under the jars)
 //
 // Practical: const jars = createJars(root, { names, onPick });
 //   jars.draw({ beliefs, rates, lids, doubt, last, pickable, guess, bonus })
@@ -53,7 +53,9 @@ export function createJars(root, { names, onPick = () => {} }) {
       x.tru.style.bottom = pct(rates[j]);
       x.truLabel.textContent = `really ${pct(rates[j])}`;
       x.guess.textContent = tries ? g.toFixed(2) : "?";
-      x.count.textContent = tries ? `${treats} of ${tries}` : "not tried";
+      // under UCB1 the score (guess + bonus) is printed: it can pass 100%, where the bar can't follow
+      x.count.innerHTML = !tries ? "not tried" : showDoubt
+        ? `${treats} of ${tries}<br><span class="rl-score">score ${(g + b).toFixed(2)}</span>` : `${treats} of ${tries}`;
       x.btn.disabled = !p;
       x.btn.setAttribute("aria-disabled", String(!p));
       const said = tries ? `${treats} treats in ${tries} dips, her guess ${g.toFixed(2)}` : "not tried yet";
