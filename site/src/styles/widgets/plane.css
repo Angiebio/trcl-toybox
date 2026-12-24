@@ -168,14 +168,15 @@ html.instructor .pl-axes text { font-size: 15px; }
 .edge.t-squares, .edge.t-logistic { stroke-linecap: butt; }
 .hint.street { stroke: var(--green-ink); stroke-dasharray: 1.5 5; stroke-linecap: round; stroke-width: 2.25; opacity: .9; }
 /* a tug halo: as big as the point's pull on the focused teacher's line */
-.ov-dot.tug { fill: var(--t); opacity: .2; }
-.ov-dot.tug.pull { opacity: .28; stroke: var(--t); stroke-width: 2; stroke-dasharray: 3 3; }
+.ov-dot.tug { fill: var(--t); fill-opacity: .13; stroke: var(--t); stroke-opacity: .7; stroke-width: 1.5; }
+.ov-dot.tug.pull { fill-opacity: .18; stroke-opacity: 1; stroke-width: 2.25; stroke-dasharray: 4 3; }
+.hint-label.teacher.inked { font-size: 14px; font-weight: 900; }
 /* the key's line samples */
 .sw-line { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--t); margin-right: 4px; vertical-align: 3px; }
 .sw-line.t-squares { border-top-style: dashed; }
 .sw-line.t-logistic { border-top-style: dotted; }
 .sw-line.street { --t: var(--green-ink); border-top: 3px dotted var(--green-ink); }
-.sw-halo { display: inline-block; width: 13px; height: 13px; border-radius: 50%; background: rgba(74, 8, 115, 0.22); margin-right: 4px; vertical-align: -1px; }
+.sw-halo { display: inline-block; width: 13px; height: 13px; border-radius: 50%; background: rgba(74, 8, 115, 0.13); border: 1.5px solid rgba(74, 8, 115, 0.7); margin-right: 4px; vertical-align: -1px; }
 
 /* Toy 3.3's squeeze: the line every rebuild lands on, and each point's gap to its rebuild */
 .hint.squeeze { stroke: var(--purple); stroke-dasharray: none; stroke-width: 3; opacity: 1; }
@@ -199,6 +200,15 @@ html.instructor .pl-axes text { font-size: 15px; }
 .share.k0 { --k: var(--purple); }
 .share.k1 { --k: var(--orange); }
 .share.k2 { --k: var(--green); }
+
+/* a compact numbers table in the science section (five columns fit a 360px phone) */
+.map.tight { font-size: 15px; }
+.map.tight th, .map.tight td { padding: 6px 8px; }
+.map.tight td { font-family: var(--mono); color: var(--purple); }
+
+/* Toy 3.1's goal card: the four lines it asks you to watch */
+.goal-lines { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font: 400 12.5px var(--mono); color: var(--ink); }
+.goal-lines li { display: flex; align-items: center; gap: 2px; }
 
 /* a small comparison table beside the map (Toy 3.1: each teacher's mistakes and how far it moved) */
 .tally { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 4px; }

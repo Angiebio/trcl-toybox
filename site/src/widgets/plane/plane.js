@@ -270,6 +270,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
   //   { kind: "ring", at, r }          a circle outline, r in SVG units
   //   { kind: "dot", at, r }           a filled circle
   //   { kind: "poly", pts }            a closed outline
+  //   { kind: "text", at, text }       a short label (a line's label can also sit at `labelAt`)
   function drawOverlays() {
     L.overlays.replaceChildren();
     if (!S.model.overlays) return;
@@ -283,13 +284,18 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
         el("circle", { cx: x, cy: y, r: o.r ?? 6, class: cls(o.kind === "ring" ? "ov-ring" : "ov-dot") }, L.overlays);
       } else if (o.kind === "poly") {
         if (o.pts.length >= 2) el("polygon", { points: pts(o.pts), class: cls("ov-poly") }, L.overlays);
+      } else if (o.kind === "text") {
+        const [x, y] = toSvg(o.at);
+        const t = el("text", { x, y, class: cls("hint-label"), "text-anchor": "middle" }, L.overlays);
+        t.textContent = o.text;
       } else if (o.kind === "line") {
         const seg = clip(o.w, o.b);
         if (!seg) continue;
         const [[ax, ay], [bx, by]] = seg.map(toSvg);
         el("line", { x1: ax, y1: ay, x2: bx, y2: by, class: cls("hint") }, L.overlays);
         if (o.label) {
-          const t = el("text", { x: bx + (ax - bx) * 0.08, y: by + (ay - by) * 0.08 - 5, class: cls("hint-label"), "text-anchor": "middle" }, L.overlays);
+          const [lx, ly] = o.labelAt ? toSvg(o.labelAt) : [bx + (ax - bx) * 0.08, by + (ay - by) * 0.08 - 5];
+          const t = el("text", { x: lx, y: ly, class: cls("hint-label"), "text-anchor": "middle" }, L.overlays);
           t.textContent = o.label;
         }
       }

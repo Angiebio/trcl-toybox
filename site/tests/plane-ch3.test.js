@@ -170,7 +170,8 @@ describe("the four-lines adapter (models.js)", () => {
     expect(() => { m.teacher = "oracle"; }).toThrow(/oracle/);
     m.teacher = "svm"; m.street = true; m.tugs = true;
     const ov = m.overlays();
-    expect(ov.filter((o) => o.cls?.startsWith("teacher"))).toHaveLength(3);
+    expect(ov.filter((o) => o.kind === "line" && o.cls?.startsWith("teacher"))).toHaveLength(3);
+    expect(ov.filter((o) => o.kind === "text" && o.text === "SVM")).toHaveLength(1); // the inked line's own label
     expect(ov.filter((o) => o.cls === "street")).toHaveLength(2);
     // the SVM's halos sit only on points with a tug (two support vectors here)
     expect(ov.filter((o) => o.kind === "dot").length).toBe(m.fits.svm.tugs.filter((t) => t > 0).length);

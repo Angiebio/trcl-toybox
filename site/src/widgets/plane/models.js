@@ -46,6 +46,7 @@ import * as Lin from "./linear.js";
 import * as SM from "./softmax.js";
 import * as AE from "./autoencoder.js";
 import { clipPoly } from "./geometry.js";
+import { clip } from "./lines.js";
 
 const copyLine = (l) => ({ w: [...l.w], b: l.b, bias: l.bias });
 
@@ -235,12 +236,24 @@ export function fourLinesModel({ C = 100, lambda = 0.1, rounds = 1000 } = {}) {
       if (t === "svm") return [...m.fits.svm.tugs];
       return points.map((p) => Lin.tug[t === "squares" ? "squares" : t === "logistic" ? "log" : "perceptron"](Lin.margin(l, p)));
     },
+    // Where a teacher's label sits: near the upper end of its line, each teacher a little further
+    // along it, and a hair to the right, so four labels don't pile up where the lines meet.
+    labelSpot(t) {
+      const l = m.lineOf(t);
+      const seg = l && clip(l.w, l.b);
+      if (!seg) return null;
+      const [top, bot] = seg[0][1] >= seg[1][1] ? seg : [seg[1], seg[0]];
+      const f = 0.05 + 0.09 * TEACHERS.indexOf(t);
+      return [top[0] + (bot[0] - top[0]) * f + 0.035, top[1] + (bot[1] - top[1]) * f];
+    },
     overlays() {
       const out = [];
       for (const t of TEACHERS) {
-        if (t === m.teacher || !m.shown.has(t)) continue;
+        if (!m.shown.has(t)) continue;
         const l = m.lineOf(t);
-        if (l) out.push({ kind: "line", w: l.w, b: l.b, cls: `teacher t-${t}`, label: SHORT[t] });
+        if (!l) continue;
+        if (t !== m.teacher) out.push({ kind: "line", w: l.w, b: l.b, cls: `teacher t-${t}`, label: SHORT[t], labelAt: m.labelSpot(t) || undefined });
+        else if (m.labelSpot(t)) out.push({ kind: "text", at: m.labelSpot(t), text: SHORT[t], cls: `teacher inked t-${t}` });
       }
       if (m.street && m.fits.svm && (m.shown.has("svm"))) {
         const { w, b } = m.fits.svm;
@@ -252,7 +265,8 @@ export function fourLinesModel({ C = 100, lambda = 0.1, rounds = 1000 } = {}) {
         const l = m.lineOf(m.teacher);
         m.points.forEach((p, i) => {
           if (top <= 0 || tg[i] <= 1e-6 * top) return;
-          const r = (p.key ? 23 : 10) + 15 * Math.sqrt(tg[i] / top);
+          // the halo's width beyond the point's own mark carries the tug, pictured or not
+          const r = (p.key ? 21 : 9) + 3 + 13 * Math.sqrt(tg[i] / top);
           // least squares is the one teacher that tugs a point's score DOWN when it's too far right
           const pull = m.teacher === "squares" && Lin.margin(l, p) > 1;
           out.push({ kind: "dot", at: p.x, r, cls: `tug t-${m.teacher}${pull ? " pull" : ""}` });
