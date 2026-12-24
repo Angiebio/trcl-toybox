@@ -108,8 +108,9 @@ const rangeText = (xs: number[]) => (xs.length === 1 ? two(xs[0]) : `${two(xs[0]
 ---
 <ToyShell slug="policy"
   together="Playing together? Before each Fast-forward, each of you guesses which jar Siggy will form a habit for (or none) and by which dip. The right jar wins; if you both get it, the closer dip wins and picks the next nudge size."
-  goal="help Siggy build a habit for the best treat jar (90% odds of picking it) without locking onto a worse one. She nudges her odds after every dip; you choose how big the nudges are. Press Start, then Step."
-  lead="In Toy 11.1 Siggy kept a guess for each jar. Here she keeps odds of picking each jar and nudges them, a little more of whatever went better than usual. Machine learners call that a policy gradient. You'll see why comparing with her usual matters, and why too big a nudge backfires."
+  goal="help Siggy build a habit for the best treat jar (90% odds of picking it) without locking onto a worse one. You choose how big her nudges are: press Start, then Step."
+  lead="In Toy 11.1 Siggy kept a guess for each jar. Here she keeps odds of picking each jar and nudges them after every dip, a little more of whatever went better than usual. You'll see why comparing with her usual matters, and why too big a nudge backfires."
+  bookWords="policy gradients · the gradient bandit algorithm · REINFORCE · a baseline"
   description="A free toy about policy gradients (the gradient bandit, REINFORCE's simplest case): Siggy the lab kitten keeps odds instead of guesses and nudges them after every dip, up if it beat her usual, down if not. See what the baseline does, what too big a step does, and how it compares with greedy, ε-greedy and UCB1 on the same jars, over 200 kittens.">
   <div slot="goal" class="goal-card label rl-goal" aria-label="The goal: four treat jars, the same as Toy 11.1. Siggy starts with even odds of picking each, 25% each, and nudges them after every dip until one jar's odds reach 90%, a habit.">
     <div class="goal-group"><b>THE SAME FOUR JARS</b>
