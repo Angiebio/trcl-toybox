@@ -1,0 +1,248 @@
+/* toybox.therealcat.ai · src/styles/widgets/net.css
+   v0.1 · 23DEC2026 · Flame Johnson
+
+   Practical: the net widget (src/widgets/net/view.js) and the pages built on it: Toy 1.7 (layers)
+   and Toy 2.2 (backprop). Import it from any page that uses the widget. It leans on global.css's
+   tokens and pieces (.stage, .group, .row, .acts, .sum, .decision, .challenge, .status).
+   Edges: orange (--warm) pulls toward lighting up, lilac (--cool) holds back, thickness is size,
+   a dashed hairline is a pull of zero. Blame is green and dashed, like Toy 1.1's slope line.
+
+   Philosophical: the diagram is drawn the way the lab draws: ink lines on graph paper, labels in
+   Courier, and colour only where a number put it. */
+
+/* ---------- the diagram ---------- */
+.net-stage { padding: 12px 14px 10px; }
+svg.net { display: block; width: 100%; height: auto; max-height: 470px; overflow: visible; margin: 0 auto; touch-action: manipulation; }
+svg.net text { font-family: var(--mono); }
+.net .edge { cursor: pointer; outline: none; }
+.net .edge.fixed, .net .node.fixed { cursor: default; }
+.net .edge .wire { stroke: var(--lilac); stroke-linecap: round; transition: stroke-width .2s; }
+.net .edge.pos .wire { stroke: var(--warm); }
+.net .edge.neg .wire { stroke: var(--cool); }
+.net .edge.zero .wire { stroke: var(--lilac); stroke-dasharray: 3 5; stroke-width: 1.4 !important; opacity: .8; }
+.net .edge .hit { stroke: transparent; stroke-width: 14; stroke-linecap: round; }
+.net .edge-label { cursor: pointer; }
+.net .edge-label.fixed { cursor: default; }
+.net .edge-label .knob { fill: #fff; stroke: var(--lilac); stroke-width: 1.5; }
+.net .edge-label.pos .knob { stroke: var(--orange); }
+.net .edge-label.neg .knob { stroke: var(--lilac); }
+.net .edge-label.labelled .knob { display: none; }
+.net .edge-label.picked .knob { stroke: var(--orange); stroke-width: 3; }
+.net .edge-label .knob-hit { fill: transparent; }
+.net .edge-label.dim .knob { opacity: .45; }
+.net .edge .flow { stroke: var(--orange); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 5 15; opacity: 0; pointer-events: none; }
+.net .edge.flowing .flow { opacity: .95; animation: net-flow .45s linear infinite; }
+.net .edge.adds-neg .flow { stroke: var(--cool); }   /* the dashes show what the line adds: lilac when it subtracts */
+.net .edge.adds-none.flowing .flow { opacity: 0; }
+@keyframes net-flow { to { stroke-dashoffset: -20; } }
+.net .edge .grad { stroke: var(--green-lg); stroke-dasharray: 6 4; stroke-linecap: butt; opacity: 0; pointer-events: none; transform: translate(0, 0); }
+.net .edge.has-grad .grad { opacity: .95; }
+.net .edge.dim .wire { opacity: .3; }
+.net .edge.off .wire { opacity: .18; }
+.net .edge.picked .wire { stroke-dasharray: none; filter: drop-shadow(0 0 2.5px var(--orange)) drop-shadow(0 0 1px var(--orange)); }
+.net .edge:focus-visible .hit { stroke: rgba(245, 132, 31, .32); }
+.net .tag { pointer-events: none; }
+.net .tag rect { fill: var(--paper); stroke: var(--hair); }
+.net .tag text { font-size: 12px; font-weight: 700; fill: var(--purple); }
+.net .gtag rect { fill: #fff; stroke: var(--green-lg); }
+.net .gtag text { fill: var(--green-ink); }
+.net .edge-label.picked .wtag rect { stroke: var(--orange); stroke-width: 2; }
+
+.net .node { cursor: pointer; outline: none; }
+.net .node .halo { fill: var(--warm); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.net .node.input .halo { display: none; }  /* a clue's strength shows in its fill; the glow is for neurons deciding */
+.net .node.neg .halo { fill: var(--cool); }
+.net .node .body { fill: color-mix(in srgb, var(--warm) calc(var(--k, 0) * 82%), #fff); transition: fill .3s; }
+.net .node.neg .body { fill: color-mix(in srgb, var(--cool) calc(var(--k, 0) * 70%), #fff); }
+.net .node.input .body { fill: color-mix(in srgb, var(--warm) calc(var(--k, 0) * 45%), #fff); }
+.net .node .rim { fill: none; stroke: var(--purple); stroke-width: 2; }
+.net .node.on .rim { stroke-width: 3; }
+.net .node.output .rim { stroke-width: 2.5; }
+.net .node.picked .rim { stroke: var(--orange); stroke-width: 4; }
+.net .node:focus-visible .rim { stroke: var(--orange); stroke-width: 4; stroke-dasharray: 5 3; }
+.net .node .val { font-size: 14px; font-weight: 700; fill: var(--purple); pointer-events: none; }
+.net .node .val.beside { font-size: 15px; }
+.net .node .name { font-family: var(--sans); font-size: 14.5px; font-weight: 750; fill: var(--purple); pointer-events: none; }
+.net .node .mood { font-size: 12px; font-weight: 700; fill: var(--ink-soft); pointer-events: none; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.net .node .blame { font-size: 12.5px; font-weight: 700; fill: var(--green-ink); pointer-events: none; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+/* not reached yet by the forward pass: the circle fades, its words stay readable (contrast) */
+.net .node.dim .body, .net .node.dim .rim, .net .node.dim .val, .net .node.dim image { opacity: .5; }
+.net .node.off .body { fill: var(--sand); }
+.net .node.off .rim { stroke-dasharray: 4 3; }
+.net .node.output image { pointer-events: none; }
+
+/* ---------- the editor: one slider for whatever you tapped ---------- */
+.net-editor { margin-top: 8px; padding: 8px 12px 6px; background: #fff; border: 1.5px solid var(--purple); box-shadow: 3px 3px 0 rgba(74, 8, 115, 0.12); }
+.net-editor[hidden] { display: none; }
+.net-editor__what { font-size: 14.5px; line-height: 1.45; color: var(--ink); }
+.net-editor__what b { color: var(--purple); }
+.net-editor__what .sum { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 4px; font: 400 13.5px/1.9 var(--mono); }
+.net-editor__what .sum .term { padding: 0 4px; }
+.net-editor__what .sum .who { color: var(--ink-soft); }
+.net-editor__what .sum .total { font-size: 14.5px; padding: 0 6px; }
+.net-editor__what .sum .ans { color: var(--purple); box-shadow: inset 0 -3px 0 var(--warm); }
+.net-editor .row { min-height: 38px; grid-template-columns: 118px minmax(0, 1fr) 58px; }
+.net-editor__hint { font-size: 13px; color: var(--ink-soft); }
+.net-editor__hint:empty { display: none; }
+
+/* ---------- under the diagram: what's in the grass, her decision, the tracker ---------- */
+.net-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.net-things { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.net-things > .k { font-size: 12.5px; margin-right: 4px; }
+.thing-btn { padding: 2px; border: 1.5px solid transparent; background: none; cursor: pointer; width: 46px; height: 46px; display: grid; place-items: center; }
+.thing-btn img { width: 40px; height: 40px; }
+.thing-btn:hover { border-color: var(--hair); }
+.thing-btn[aria-pressed="true"] { border-color: var(--purple); background: #fff; }
+.thing-name { display: grid; margin-left: 6px; }
+.thing-name .k { font-size: 12px; }
+.thing-name b { font: 750 15px/1.2 var(--sans); color: var(--purple); }
+.net-foot .decision { margin-left: auto; text-align: right; }
+.tracker { flex-basis: 100%; display: flex; gap: 6px 14px; align-items: center; flex-wrap: wrap; border-top: 1px dashed var(--hair); padding-top: 7px; }
+.tk { display: inline-flex; align-items: center; gap: 5px; font: 700 13px var(--mono); color: var(--purple); }
+.tk i { position: relative; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink-soft); font: 900 12px/15px var(--sans); text-align: center; font-style: normal; }
+.tk[data-right="true"] i { border-color: var(--green-lg); color: var(--green-ink); }
+.tk[data-right="true"] i::after { content: "\2713"; }
+/* not done yet is an empty circle, not a cross: nothing's wrong, it's just not there yet */
+.tk[data-right="false"] i { border-color: var(--ink-soft); }
+.tk[data-right="false"] i::after { content: ""; }
+.tracker > b { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
+
+.net-actions { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; }
+.net-actions .btn { padding: 9px 16px; }
+.net-actions .hint { font-size: 14.5px; color: var(--ink-soft); flex: 1 1 14rem; }
+.collapse { font-size: 15.5px; line-height: 1.55; }
+.collapse b { font-family: var(--mono); color: var(--purple); }
+
+/* the goal card's heading: these are targets, not what the bench shows right now */
+.goal-card__k { font: 700 12px var(--mono); letter-spacing: .08em; color: var(--green-ink); margin: 0; }
+html.instructor .goal-card__k { display: none; }
+.hints { margin-top: 18px; max-width: 760px; }
+.hints ol { margin-top: 6px; }
+
+/* ---------- Toy 1.7's challenge table: every thing, every part ---------- */
+.layers-grid { display: grid; }
+.lg-head, .lg-row { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr)); gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--hair); }
+.lg-head span { font: 700 12.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--purple); }
+.lg-thing { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; align-items: center; }
+.lg-thing img { width: 56px; height: 56px; }
+.lg-thing b { display: block; color: var(--purple); font-size: 16.5px; font-weight: 750; }
+.lg-thing small { display: block; font: 400 12.5px var(--mono); color: var(--ink-soft); }
+.lg-thing .link-btn { font-size: 14px; }
+.lg-cell { display: grid; grid-template-columns: minmax(0, 1fr) 28px; align-items: center; font: 400 14px var(--mono); color: var(--ink); }
+.lg-cell .lbl { display: none; }
+.lg-cell .now { grid-column: 1; }
+.lg-cell small { grid-column: 1; color: var(--ink-soft); font-size: 12px; }
+.lg-cell i { grid-column: 2; grid-row: 1 / span 2; font: 900 22px var(--sans); font-style: normal; text-align: center; color: var(--ink-soft); }
+.lg-cell[data-right="true"] i { color: var(--green-lg); }
+.lg-cell[data-right="false"] i { color: var(--orange-lg); }  /* 22px bold: large type, 3:1 is enough */
+
+/* ---------- Toy 2.2: the inspector, the readout, the blanks, the ouch's history ---------- */
+.bp-inspect { margin-top: 8px; padding: 8px 12px 6px; background: #fff; border: 1.5px solid var(--purple); box-shadow: 3px 3px 0 rgba(74, 8, 115, 0.12); display: grid; gap: 6px; }
+.bp-inspect[hidden] { display: none; }
+.bp-what { font-size: 14.5px; line-height: 1.55; color: var(--ink); }
+.bp-what b { color: var(--purple); font-family: var(--mono); }
+.bp-what .bk { display: block; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--hair); color: var(--green-ink); }
+.bp-what .bk b { color: var(--green-ink); }
+.bp-check { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
+.bp-check b { font-family: var(--mono); color: var(--purple); }
+.bp-check .chip, .bp-steps .chip { font: 700 14px var(--mono); color: var(--purple); background: #fff; border: 1.5px solid var(--purple); padding: 6px 10px; min-height: 36px; cursor: pointer; }
+.bp-check .chip:hover { background: var(--purple); color: #fff; }
+.bp-edit summary { cursor: pointer; font-size: 13.5px; font-weight: 650; color: var(--ink-soft); }
+.bp-edit .net-editor { box-shadow: none; border-width: 1px; margin-top: 4px; }
+.bp-foot { gap: 6px 14px; }
+.bp-ex { display: flex; align-items: center; gap: 8px; }
+.bp-ex img { width: 44px; height: 44px; }
+.bp-ex > span { display: grid; }
+.bp-ex .k { font-size: 12px; }
+.bp-ex b { font: 750 15px/1.2 var(--sans); color: var(--purple); }
+.bp-readout { margin-left: auto; font-size: 13px; display: flex; gap: 4px 6px; align-items: baseline; flex-wrap: wrap; justify-content: flex-end; }
+.bp-readout .k { font-size: 12.5px; }
+.bp-readout b { font: 700 16px var(--mono); color: var(--purple); margin-right: 6px; }
+.bp-readout b.ouch { color: var(--purple); font-size: 19px; box-shadow: inset 0 -4px 0 var(--warm); padding: 0 2px; }
+.bp-foot .tracker > span.tk > span { min-width: 10px; }
+.bp-actions { margin-top: 6px; }
+.bp-actions .hint { font-size: 13.5px; }
+.net-actions .bp-back { background: var(--green-ink); }
+.net-actions .bp-back:hover { background: #2c5f1f; }
+.blanks { display: grid; gap: 10px; margin-top: 4px; }
+.blank { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 4px 12px; align-items: center; }
+.blank label { display: grid; gap: 1px; }
+.blank label b { font-size: 15.5px; color: var(--purple); font-weight: 750; }
+.blank label small { font: 400 12.5px/1.4 var(--mono); color: var(--ink-soft); }
+.blank input { font: 700 16px var(--mono); color: var(--purple); padding: 8px 10px; border: 1.5px solid var(--purple); background: #fff; width: 100%; min-height: 42px; }
+.blank input::placeholder { color: rgba(74, 8, 115, .35); }
+.blank .mark { grid-column: 1 / -1; font: 700 13px var(--mono); color: var(--purple); min-height: 0; }
+.blank .mark:empty { display: none; }
+.blank[data-right="true"] input { border-color: var(--green-lg); background: #f3faf0; }
+.blank[data-right="true"] .mark { color: var(--green-ink); }
+.blank-note { font-size: 13.5px; color: var(--ink-soft); margin-top: 8px; }
+.bp-should { margin: 6px 0 2px; }
+.bp-should span { padding: 6px 10px; font-size: 14px; }
+.bp-steps { display: flex; gap: 14px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.bp-key { font: 400 12.5px/1.45 var(--mono); color: var(--green-ink); margin-top: 6px; }
+.step-wait { font-size: 14px; color: var(--ink-soft); margin-top: 6px; }
+.bp-hist { margin-top: 10px; }
+.bp-hist svg { width: 100%; max-width: 420px; height: auto; background: var(--paper); border: 1px solid var(--hair); display: block; }
+.bp-hist .axis { stroke: var(--lilac); stroke-width: 1; }
+.bp-hist .line { fill: none; stroke: var(--orange-lg); stroke-width: 2.5; }
+.bp-hist .dot { fill: var(--orange); stroke: #fff; stroke-width: 1.5; }
+.bp-hist .goal { stroke: var(--green-lg); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.bp-hist text { font: 400 10px var(--mono); fill: var(--ink-soft); }
+.bp-hist .goal-t { fill: var(--green-ink); font-weight: 700; }
+.bp-hist figcaption span { font: 700 13px var(--mono); color: var(--purple); }
+.bp-halve { font-size: 15px; margin-top: 8px; }
+.bp-halve b { font-family: var(--mono); color: var(--purple); }
+.bp-goal__path { margin-top: 8px; font: 700 14px/1.6 var(--sans); color: var(--purple); max-width: 18rem; }
+.bp-goal__path span { color: var(--green-ink); }
+
+/* ---------- phones and tablets ---------- */
+@media (max-width: 960px) {
+  .stage.net-stage { display: block; padding: 6px 8px 6px; }  /* global .stage turns into Siggy's two columns here */
+  /* Toy 2.2's stage carries its inspector and buttons, too tall to pin on a phone: it scrolls,
+     and everything that changes the drawing lives inside it, so the drawing stays in view. */
+  .stage-col.bp-stage-col { position: static; margin: 0; padding: 0; background: none; }
+  .bp-actions .hint { display: none; }
+  .bp-actions .btn { padding: 8px 12px; font-size: 14.5px; }
+  .bp-stage svg.net { max-height: none; }  /* not pinned, so the drawing can use the full width */
+  svg.net { max-height: 30vh; }
+  .net-foot { gap: 4px 10px; margin-top: 4px; padding-top: 5px; }
+  .thing-btn { width: 38px; height: 38px; }
+  .thing-btn img { width: 33px; height: 33px; }
+  .thing-name b { font-size: 14px; }
+  .tracker { padding-top: 4px; gap: 4px 10px; }
+  .tk { font-size: 12px; }
+  .net-editor { padding: 6px 10px 4px; margin-top: 4px; }
+  .net-editor__what { font-size: 13.5px; }
+  .net-editor__what .sum { font-size: 12.5px; line-height: 1.7; }
+  .net-editor__hint { display: none; }
+}
+@media (max-width: 560px) {
+  .bp-ex .k, .bp-ex b { display: none; }
+  .bp-ex img { width: 36px; height: 36px; }
+  .bp-readout b { font-size: 14px; margin-right: 3px; }
+  .bp-readout b.ouch { font-size: 16px; }
+  .bp-what { font-size: 13px; line-height: 1.45; }
+  .blank { grid-template-columns: minmax(0, 1fr) 96px; }
+  .thing-name { display: none; }  /* the pressed picture says what's in the grass; the decision needs the room */
+  .net-editor .row { grid-template-columns: 92px minmax(0, 1fr) 46px; gap: 8px; }
+  .net-editor .row label { font-size: 13.5px; }
+  .net-foot .decision strong { font-size: 19px; }
+  .net-foot .decision span { font-size: 12px; }
+  .lg-head { display: none; }
+  .lg-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; }
+  .lg-thing { grid-column: 1 / -1; grid-template-columns: 48px minmax(0, 1fr); }
+  .lg-thing img { width: 48px; height: 48px; }
+  .lg-cell { grid-template-columns: minmax(0, 1fr) 22px; font-size: 13px; }
+  .lg-cell .lbl { display: block; grid-column: 1; font: 700 11.5px var(--mono); color: var(--purple); }
+  .lg-cell i { grid-row: 1 / span 3; font-size: 19px; }
+}
+
+/* ---------- instructor view ---------- */
+html.instructor svg.net { max-height: 560px; }
+html.instructor .net-editor__what { font-size: 18px; }
+html.instructor .net-editor .row { grid-template-columns: 170px minmax(0, 1fr) 70px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .net .edge .wire, .net .node .halo, .net .node .body { transition: none !important; }
+  .net .edge.flowing .flow { animation: none; opacity: 0; }
+}

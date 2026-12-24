@@ -1,0 +1,232 @@
+---
+// blame.astro · Toy 2.1, "Pass the Blame": the chain rule as a relay of tiny calculations.
+// v0.2 · 23DEC2026 · Flame Johnson (facts from research/toy-1.7-2.1-2.2-facts.md)
+//   v0.2: the outside reviews (reviews/blame-v1/): blame is sensitivity, said in the goal and early;
+//   finding blames (backprop) is kept apart from using them (learning); a nudge's move is divided
+//   by the nudge before it's compared; the two-roads relay measures an urge, not an ouch.
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the graph widget
+// (src/widgets/graph/). Two relays: Siggy's one-clue decision about the robot vacuum (a chain),
+// and a squeak that takes two roads (a fork). The bench's layout is its own: on phones the relay
+// runs top to bottom and is too tall to pin, so Siggy's card comes first and every control lives
+// in the inspector right under the relay. Numbers in the prose are computed here at build time.
+//
+// Philosophical: "the chain rule" sounds like a law handed down. It's really bookkeeping that
+// anyone can check with a nudge, so the page lets you check it, and shows the slow way (every
+// road multiplied out) beside the fast way (one sweep backward) so you can see they agree.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/graph.css";
+import { STEPS } from "../toys/blame/steps.js";
+import { MISSIONS, START, RELAY, work } from "../toys/blame/relay.js";
+import { feel } from "../widgets/graph/graph.js";
+import graphSrc from "../widgets/graph/graph.js?raw";
+
+const rel = work("relay", START.relay);
+const f2 = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(2);
+const f3 = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(3);
+// The prose quotes these; if a preset changes, the page says the new numbers (and the tests check them).
+const num = { a: f2(rel.value.a), L: f2(rel.value.L), sl: f2(rel.local.a[0]), bw: f3(rel.blame.w), bx: f3(rel.blame.x), miss2: f2(rel.local.L[0]) };
+// what a nudge of the pull measures, big and small (the "close, but not exact" section)
+const measured = (by: number) => f3(feel(RELAY, START.relay, "w", by, "L").perNudge);
+const codeLines = graphSrc.trimEnd().split("\n").length;
+---
+<ToyShell slug="blame"
+  goal="nudge each number in Siggy's decision and see how far her ouch moves, then learn the trick that tells you without nudging."
+  lead="On the way you'll meet the chain rule, the idea that lets a neural network work out, for all of its numbers at once, how far its ouch would move if each one changed. A seven-step tour with Siggy, then four missions."
+  together="Playing together? One of you predicts which number will move the ouch most; the other nudges it to check."
+  description="A free toy about the chain rule: Siggy the lab kitten pounced on the robot vacuum, and a relay of tiny calculations passes the blame back to the numbers that caused it.">
+  <div slot="goal" class="goal-card label blame-goal" aria-label="The goal: Siggy pounced on the robot vacuum and her ouch was big. Find which of her numbers moves the ouch most: her pull, her mood, or the clue.">
+    <div class="goal-group"><b>SIGGY POUNCED ON</b>
+      <div class="goal-pics"><figure><img src="/art/thing-vacuum.webp" width="220" height="220" alt="" /><figcaption>vacuum</figcaption></figure></div>
+    </div>
+    <div class="goal-group"><b>OUCH {num.L}. WHICH NUMBER MOVES IT MOST?</b>
+      <p class="blame-goal__who">her pull <span>·</span> her mood <span>·</span> the clue</p>
+    </div>
+  </div>
+
+  <section class="bench wrap gr-bench" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="gr-bench__in">
+      <div class="gr-card"><TourCard steps={STEPS} /></div>
+
+      <div class="gr-stage-col">
+        <figure class="stage paper fig gr-stage">
+          <div class="acts gr-switch" data-group="switch" role="radiogroup" aria-label="Which relay">
+            <label><input type="radio" name="graph" value="relay" /><span>The vacuum relay</span></label>
+            <label><input type="radio" name="graph" value="roads" /><span>Two roads</span></label>
+          </div>
+          <div class="gr-svg" data-graph="relay"><svg id="graph-relay" role="group" aria-label="The vacuum relay: clue times pull, plus mood, through the S into an answer, then the ouch. Each step is a button."></svg></div>
+          <div class="gr-svg" data-graph="roads" hidden><svg id="graph-roads" role="group" aria-label="Two roads: the squeak feeds interest (two times squeak) and fear (squeak squared); urge is interest minus fear. Each step is a button."></svg></div>
+
+          <div class="gr-inspect" id="inspect">
+            <p class="gi-head" id="gi-head">Tap any step in the relay to look at it.</p>
+            <div class="row" id="gi-row" hidden><label id="gi-label" for="gi-slider">value</label><input id="gi-slider" type="range" /><output id="gi-out" for="gi-slider"></output></div>
+            <div class="acts gi-should" id="gi-should" hidden role="radiogroup" aria-label="What should Siggy have done?">
+              <label><input type="radio" name="should" value="0" /><span>a thing to leave alone (0)</span></label>
+              <label><input type="radio" name="should" value="1" /><span>a toy (1)</span></label>
+            </div>
+            <p class="gi-nudge" id="gi-nudge" hidden><span class="k">Nudge it by</span>
+              <button type="button" class="chip" data-nudge="0.1">+0.1</button>
+              <button type="button" class="chip" data-nudge="0.01">+0.01</button>
+              <button type="button" class="chip" data-nudge="0.001">+0.001</button>
+            </p>
+            <p class="gi-felt" id="gi-felt" aria-live="polite"></p>
+            <p class="gi-line" id="gi-line"></p>
+          </div>
+
+          <figcaption class="gr-foot">
+            <span class="tracker" id="tracker" role="group" aria-label="Missions">
+              <span class="k">Missions</span>
+              {MISSIONS.map((m, i) => <span class="tk" data-mission={m.key} aria-label={`${m.title}: not yet`}><span>{i + 1}</span><i aria-hidden="true"></i></span>)}
+              <b id="tracker-count">0 of 4</b>
+            </span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="controls gr-controls">
+        <p class="net-actions">
+          <button class="btn" id="pass-back" type="button" data-group="blame">Pass the blame back</button>
+          <span class="hint">Tap any step to see it, change it or nudge it. Every step that feels a nudge turns orange.</span>
+        </p>
+        <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Four missions, <em>all about blame.</em></h2>
+        <p class="lead">Each one checks itself as you change the relay, and stays ticked once you've done it. Anything you set yourself counts, during the tour or after it. The last step of the tour starts you from Siggy's vacuum mistake again.</p>
+        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Take me to the missions</button></p>
+        <ol class="missions" role="list">
+          {MISSIONS.map((m, i) => (
+            <li class="mission" data-mission-row={m.key}>
+              <span class="n">{i + 1}</span>
+              <div>
+                <p class="name">{m.title} <small>· {m.graph === "relay" ? "the vacuum relay" : "two roads"}</small></p>
+                <p>{m.task}</p>
+                <details class="hint-d"><summary>A hint</summary><p>{m.hint}</p></details>
+                <button class="link-btn" type="button" data-goto-graph={m.graph}>Show me {m.graph === "relay" ? "the vacuum relay" : "the two roads"}</button>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </li>
+          ))}
+        </ol>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:850">More to try</h3>
+        <ul class="more">
+          <li>Before you press “Pass the blame back”, guess which input will get the most blame. Then check.</li>
+          <li>Set the pull to zero. Now nudge the clue. Who feels it? Why does the clue get no blame?</li>
+          <li>Find the squeak where the two roads cancel. Now try a little louder, and a little quieter. Both lower her urge, so this flat spot is a top. (A slope of zero alone can't tell you that: the bottom of a valley is flat too.)</li>
+          <li>Nudge by +0.1, then +0.01, then +0.001. Which one matches the blame best, and why do you think the big nudge drifts?</li>
+          <li>Playing together? One of you picks a step and predicts its blame; the other passes the blame back and reads it off.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You used the chain rule.</h2>
+        <p style="margin-top:14px">Siggy's decision was a relay of tiny steps, and each step only knew its own slopes, one for each arrow coming in: how much its answer moves when that input moves a little. To find how far the ouch moves per nudge of any one number (its blame), you multiply the slopes along the road from that number to the ouch. When a number takes more than one road, you add the roads. That's the chain rule, the whole of it.</p>
+        <p>Passing the blame back from the ouch does all of that in one sweep. Each step multiplies the blame it receives by its own slope and hands it on, so no road is worked out twice. That's backpropagation. It doesn't change anything by itself: learning is the next move, using the blames to nudge the pull and mood the right way, and in a real network with millions of numbers it's the one backward sweep that makes that practical. Toy 2.2 does both on a small network, by hand.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a relay of tiny steps</td><td></td><td>a computational graph</td></tr>
+            <tr><td>clue, pull, mood, the S</td><td>x, w, b, σ</td><td>an input, a weight, a bias, the sigmoid</td></tr>
+            <tr><td>an arrow's local slope</td><td>∂z/∂m</td><td>a local (partial) derivative</td></tr>
+            <tr><td>the ouch</td><td>L</td><td>the loss</td></tr>
+            <tr><td>a number's blame</td><td>∂L/∂w</td><td>the partial derivative of the loss with respect to that number (one entry of the gradient)</td></tr>
+            <tr><td>slopes multiply along a road</td><td>∂L/∂w = ∂L/∂a · ∂a/∂z · ∂z/∂m · ∂m/∂w</td><td>the chain rule</td></tr>
+            <tr><td>roads add</td><td>∂u/∂s = Σ over roads</td><td>the multivariable chain rule</td></tr>
+            <tr><td>pass the blame back</td><td></td><td>backpropagation (reverse-mode differentiation)</td></tr>
+            <tr><td>a nudge's measured slope</td><td>(L(w+h) − L(w))/h</td><td>a finite difference</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.</p>
+        <details class="deep">
+          <summary>The vacuum relay, in symbols</summary>
+          <p>With clue x, pull w, mood b and should y:</p>
+          <p class="math">m = w·x &nbsp; z = m + b &nbsp; a = σ(z) &nbsp; L = (a − y)²</p>
+          <p>Each step's local slope: ∂m/∂w = x, ∂z/∂m = 1, ∂a/∂z = σ(z)(1 − σ(z)), ∂L/∂a = 2(a − y). Multiply along the road from w:</p>
+          <p class="math">∂L/∂w = 2(a − y) · σ(z)(1 − σ(z)) · 1 · x</p>
+          <p>At the tour's start (x = 0.6, w = 3, b = 0, y = 0), her answer is {num.a}, the ouch is {num.L}, the S's slope is {num.sl}, and the blame on her pull is {num.bw}. The blame on her clue is {num.bx}, bigger, because the clue's road ends with “times the pull” (3), while the pull's road ends with “times the clue” (0.6).</p>
+          <p>This toy squares the miss. Toy 2.2 uses half the squared miss, as the 1986 backpropagation paper did; the half just makes the first slope the miss itself instead of twice it.</p>
+          <p>Mission 3's numbness comes partly from that squaring. Score a yes-or-no answer with log loss instead (Toy 1.6, The Ouch Meter) and a confidently wrong S at the very end still gets plenty of blame. S-bends deeper inside a network can still go numb, which is where Toy 4.2 picks this up.</p>
+        </details>
+        <details class="deep">
+          <summary>Two roads: why slopes add</summary>
+          <p>With squeak s, curiosity c = 2s, fear f = s², urge u = c − f. The squeak reaches the urge two ways:</p>
+          <p class="math">∂u/∂s = (∂u/∂c)(∂c/∂s) + (∂u/∂f)(∂f/∂s) = (1)(2) + (−1)(2s) = 2 − 2s</p>
+          <p>The roads cancel at s = 1. A slope of zero says you're at a flat spot: the top of a hill, the bottom of a valley, or a level shelf. Here a little more squeak or a little less both lower the urge, so it's the top: her urge is biggest at s = 1. (This relay ends at an urge, not an ouch, so its green numbers are slopes of the urge, not blame for a mistake. The arithmetic is the same.)</p>
+          <p>Aggarwal states this as a rule about paths (his slides call it pathwise aggregation): multiply the local slopes along each path from a variable to the output, then add up the paths. Rumelhart, Hinton and Williams wrote the same step in 1986, adding up the blame from every connection leaving a unit.</p>
+        </details>
+        <details class="deep">
+          <summary>The slow way and the fast way</summary>
+          <p>The multiplication under the relay is the slow way: list every road, multiply along each one, add them up. On a relay this small that's easy. In a real network the number of roads explodes; Aggarwal's slides count a million paths for a network with three layers of 100 neurons.</p>
+          <p>Passing the blame back is the fast way. Each step's blame is worked out once and reused by every road through it, an idea computer scientists call dynamic programming. The code below does both, and this toy checks they always agree.</p>
+          <p>Specialists call the method reverse-mode differentiation; in neural networks it's backpropagation.</p>
+        </details>
+        <details class="deep">
+          <summary>Why a nudge is close, but not exact</summary>
+          <p>A nudge measures a slope by trying it: move a number by h, see how far the ouch moves, and divide by h. That's only exactly right for a straight line. Siggy's S and the squaring both curve, so a big nudge (0.1) lands a little off the blame, and smaller nudges (0.01, then 0.001) land closer. For the tour's pull, +0.1 measures {measured(0.1)}, +0.001 measures {measured(0.001)}, and the blame is {num.bw}.</p>
+          <p>Programmers use exactly this to check their backpropagation code. A careful check nudges both ways, (L(w + h) − L(w − h)) / 2h, which is much more accurate; Toy 2.5, Check Your Homework, is about that.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. The computational graph is §2.2, backpropagation in computational graphs §2.3 (the chain rule §2.3.1, dynamic programming §2.3.2).</li>
+            <li>Christopher Olah, “Calculus on computational graphs: backpropagation” (2015), <a href="https://colah.github.io/posts/2015-08-Backprop/">colah.github.io</a>. A friendly, picture-led walk through the same ideas: “sum over all possible paths from one node to the other, multiplying the derivatives on each edge of the path together.”</li>
+            <li>Atılım Güneş Baydin, Barak A. Pearlmutter, Alexey Andreyevich Radul and Jeffrey Mark Siskind, “Automatic differentiation in machine learning: a survey,” <i>Journal of Machine Learning Research</i> 18 (2018): 1–43, <a href="https://jmlr.org/papers/v18/17-468.html">jmlr.org</a>.</li>
+            <li>Andreas Griewank, “Who invented the reverse mode of differentiation?” <i>Documenta Mathematica</i>, Extra Volume ISMP (2012): 389–400, <a href="https://doi.org/10.4171/DMS/6/38">doi:10.4171/DMS/6/38</a>.</li>
+            <li>Seppo Linnainmaa, “Taylor expansion of the accumulated rounding error,” <i>BIT</i> 16 (1976): 146–160, <a href="https://doi.org/10.1007/BF01931367">doi:10.1007/BF01931367</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The chain rule, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library. <code>run</code> works the relay forward, <code>blame</code> is the fast backward sweep, <code>roads</code> is the slow way, and <code>feel</code> is the nudge. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="graph.js, the code the toy runs"><code>{graphSrc}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>graph.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1970</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A thesis about rounding errors.</h2>
+          <p style="margin-top:8px">In 1970, Seppo Linnainmaa, a student in the University of Helsinki's very first computer science class, wrote a master's thesis about a small, annoying thing: computers round numbers off, and the tiny rounding errors pile up inside a long calculation.</p>
+          <p>To find how much each little error moved the final answer, he worked backward through the calculation, multiplying local slopes as he went: the same backward sweep you just watched. He later said the idea came to him on a sunny afternoon in a Copenhagen park. His programs ran on an IBM 7094, and he didn't present the method as a cheap way to compute slopes, so for years few people noticed. Specialists call it the reverse mode of differentiation.</p>
+          <p>He wasn't thinking about neural networks at all. The same math has been found again and again, by different people for different reasons. Toy 2.2 tells how it reached neural networks.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/blame/toy.js";
+</script>
