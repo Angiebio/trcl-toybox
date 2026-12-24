@@ -443,7 +443,7 @@ export function autoencoderModel({ start, rate = 0.3, cap = 6000 }) {
         out.push({ kind: "dot", at: y, r: 4.5, cls: "rebuild" });
       });
       if (m.odd >= 0 && m.odd < m.points.length) out.push({ kind: "ring", at: m.points[m.odd].x, r: m.points[m.odd].key ? 30 : 16, cls: "odd" });
-      return [...m.extra, ...out];
+      return [...out, ...m.extra]; // the toy's marks on top (Pearson's line can sit right on the squeeze line)
     },
     tick(points) {
       if (!points.length) return { kind: "idle" };

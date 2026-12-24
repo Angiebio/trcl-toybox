@@ -1,0 +1,115 @@
+# tests/e2e/play_autoencoder.py · play Toy 3.3 end to end in Chromium, the way a learner would.
+# v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+# Run: pnpm build, serve dist/ (python -m http.server 4411 --directory dist), then
+#      PYTHONIOENCODING=utf-8 python tests/e2e/play_autoencoder.py 4411
+# It walks the tour, reads the box under the first guess, trains the squeezer until it settles on
+# Pearson's line, checks the ring on the box, swings the line with a crowd of four odd things, then
+# makes a new odd one in free play. Lines to read: the tour titles, the angle, the three ticks,
+# "All three", and "errors: []".
+import sys
+from playwright.sync_api import sync_playwright
+
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4411"
+U = f"http://127.0.0.1:{ARG}" if ARG.isdigit() else ARG
+BOX = {"left": 44, "top": 30, "size": 348}
+CROWD = [(0.05, 0.95), (0.95, 0.05), (0.15, 0.85), (0.9, 0.1)]
+fails = []
+def check(ok, what):
+    print(("ok   " if ok else "FAIL ") + what)
+    if not ok: fails.append(what)
+
+def screen(pg, x, y):
+    pg.evaluate("""() => { const s = document.querySelector('.plane-svg').getBoundingClientRect();
+      if (s.top < 0 || s.bottom > innerHeight) document.querySelector('.plane-svg').scrollIntoView({ block: 'center' }); }""")
+    sx, sy = BOX["left"] + x * BOX["size"], BOX["top"] + (1 - y) * BOX["size"]
+    return pg.evaluate("""([sx, sy]) => { const s = document.querySelector('.plane-svg');
+      const p = new DOMPoint(sx, sy).matrixTransform(s.getScreenCTM()); return [p.x, p.y]; }""", [sx, sy])
+
+def tap(pg, x, y):
+    sx, sy = screen(pg, x, y); pg.mouse.click(sx, sy); pg.wait_for_timeout(80)
+
+def play_until(pg, cond_js, ms):
+    pg.select_option("[data-plane-speed]", "fast"); pg.click("[data-plane-play]")
+    try: pg.wait_for_function(cond_js, timeout=ms)
+    except Exception: pass
+    if pg.inner_text("[data-plane-play]") == "Pause": pg.click("[data-plane-play]")
+    pg.wait_for_timeout(150)
+
+SETTLED = "document.querySelector('#st-mistakes').textContent === 'Settled'"
+with sync_playwright() as p:
+    b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1280, "height": 900})
+    errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" else None)
+    pg.goto(U + "/autoencoder/"); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
+
+    titles = []
+    for i in range(7):
+        titles.append(pg.inner_text("#tour-title"))
+        if i < 6: pg.click("#tour-next"); pg.wait_for_timeout(60)
+    print("tour:", " | ".join(titles))
+    check(len(titles) == 7 and titles[-1] == "Your turn", "seven tour steps")
+    pg.click("#reset"); pg.wait_for_timeout(900)  # the reset link scrolls the bench back smoothly
+
+    # step 2: the first guess keeps the size and guesses a middling weight
+    pg.click("#tour-next"); pg.wait_for_timeout(100)
+    check(pg.locator(".ov-dot.rebuild").count() == 12 and pg.locator(".ov-seg.rebuild-gap").count() == 12, "a rebuild and a gap for each of the twelve things")
+    tap(pg, 0.8, 0.22)
+    print("box, first guess:", pg.inner_text("#sq-who"), "|", pg.inner_text(".sq-vals"), "|", pg.inner_text("#sq-miss"))
+    check(pg.inner_text("#sq-out1") == "0.80" and pg.inner_text("#sq-out2") == "0.50", "the first guess keeps the size and guesses 0.50")
+    tap(pg, 0.9, 0.9)
+    check("the worst" in pg.inner_text("#sq-miss"), "the first guess rebuilds the big dog worst")
+
+    # step 3: train until settled
+    pg.click("#tour-next"); pg.wait_for_timeout(100)
+    play_until(pg, SETTLED, 20000)
+    print("trained:", pg.inner_text("#st-mistakes"), "|", pg.inner_text("#st-more"), "| angle", pg.inner_text("#n-angle"))
+    check(pg.inner_text("#st-mistakes") == "Settled", "the squeezer settles")
+    check(float(pg.inner_text("#n-angle").rstrip("°")) < 0.1, "within a tenth of a degree of Pearson's line")
+    check(pg.get_attribute('[data-tick="close"]', "data-done") == "true", "tick 1 (squeeze it)")
+
+    # step 4: Pearson's line on top; step 5: the ring on the box
+    pg.click("#tour-next"); pg.wait_for_timeout(100)
+    check(pg.locator(".hint.pca").count() == 1, "Pearson's line is drawn")
+    print("step 4 card:", pg.inner_text("#tour-say")[:60])
+    pg.click("#tour-next"); pg.wait_for_timeout(100)
+    ring = pg.get_attribute(".ov-ring.odd", "cx")
+    bx = BOX["left"] + 0.8 * BOX["size"]
+    check(ring is not None and abs(float(ring) - bx) < 1, "the ring is on the box")
+    print("step 5 card:", pg.inner_text("#tour-say")[:70])
+    check("times as long as the next longest" in pg.inner_text("#tour-say"), "Siggy gives the ratio")
+
+    # step 6: a crowd of four odd things swings the line
+    pg.click("#tour-next"); pg.wait_for_timeout(100)
+    for xy in CROWD: tap(pg, *xy)
+    check(pg.locator(".pt-g").count() == 16, "four odd things added")
+    play_until(pg, SETTLED, 30000)
+    print("crowd:", pg.inner_text("#st-mistakes"), "|", pg.inner_text("#st-more"), "| card:", pg.inner_text("#tour-say")[:80])
+    check(pg.inner_text("#tour-say").startswith("There it goes"), "the line swings over, and Siggy says who's worst now")
+    check(pg.get_attribute('[data-tick="swing"]', "data-done") == "true", "tick 3 (swing the line)")
+
+    # free play: a new odd one of the learner's own
+    pg.click("#tour-next"); pg.click("#tour-next"); pg.wait_for_timeout(100)
+    print("mode:", pg.get_attribute("[data-bench]", "data-mode"))
+    pg.click("#restore-points"); pg.wait_for_timeout(80)
+    pg.check('input[name="brush"][value="1"]', force=True); pg.wait_for_timeout(50)
+    tap(pg, 0.05, 0.95)
+    play_until(pg, SETTLED, 20000)
+    print("new odd one:", pg.inner_text("#st-mistakes"), "|", pg.inner_text("#st-more"))
+    check(pg.get_attribute('[data-tick="odd"]', "data-done") == "true", "tick 2 (a new odd one)")
+    print("status:", pg.inner_text("#challenge-status"))
+    check(pg.inner_text("#challenge-status").startswith("All three"), "all three done")
+
+    # the keyboard drag: G, arrows, G moves a thing
+    pg.check('input[name="brush"][value="probe"]', force=True)
+    pg.focus(".plane-svg"); pg.wait_for_timeout(50)
+    before = pg.evaluate("[...document.querySelectorAll('.pt-g')].map(g => g.getAttribute('transform')).join('|')")
+    pg.keyboard.press("g"); pg.keyboard.press("ArrowUp"); pg.keyboard.press("g"); pg.wait_for_timeout(100)
+    after = pg.evaluate("[...document.querySelectorAll('.pt-g')].map(g => g.getAttribute('transform')).join('|')")
+    check(before != after, "keyboard: G, arrows, G moves a thing")
+
+    r = pg.request.get(U + "/autoencoder/agents.md")
+    check(r.ok and "Squeeze and Rebuild" in r.text() and "Pearson" in r.text(), "agents.md serves the guide")
+    print("errors:", errs)
+    check(not errs, "no page errors")
+    b.close()
+sys.exit(1 if fails else 0)

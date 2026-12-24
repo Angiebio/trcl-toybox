@@ -193,6 +193,20 @@ html.instructor .pl-axes text { font-size: 15px; }
 .sw-gap { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--orange-lg); margin-right: 2px; vertical-align: 3px; }
 .sw-rebuild { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--orange-lg); background: #fff; margin-right: 4px; vertical-align: -1px; }
 
+/* Toy 3.3's squeeze figure: two numbers in, one in the middle, two out */
+.sw-line.pca { --t: var(--green-ink); border-top: 3px dashed var(--green-ink); }
+.goal-squeeze { margin-top: 6px; font: 400 12.5px/1.6 var(--mono); color: var(--ink); max-width: 13em; }
+.squeeze-fig { margin: 6px 0 0; }
+.squeeze-fig svg { width: 100%; max-width: 340px; height: auto; display: block; }
+.squeeze-fig line { stroke: var(--purple); stroke-width: 1.5; opacity: .55; }
+.squeeze-fig circle { stroke: var(--purple); stroke-width: 2; }
+.squeeze-fig circle.in, .squeeze-fig circle.out { fill: var(--paper); }
+.squeeze-fig circle.out { stroke: var(--orange-lg); }
+.squeeze-fig circle.mid { fill: var(--lilac-pale); }
+.squeeze-fig text { font: 400 12px var(--mono); fill: var(--ink-soft); }
+.sq-vals { display: flex; flex-wrap: wrap; gap: 2px 10px; font: 400 14px var(--mono); color: var(--ink); margin-top: 4px; }
+.sq-vals b { color: var(--purple); }
+
 /* Toy 3.2's rubber bands: each kind's convex hull, dashed in its colour */
 .ov-poly { fill: none; stroke: var(--purple); stroke-width: 2; stroke-dasharray: 6 5; }
 .ov-poly.band.k0 { stroke: var(--purple); }
