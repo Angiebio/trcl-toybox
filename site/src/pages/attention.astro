@@ -155,8 +155,8 @@ const fmt = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1);
             <tr><td>a word's arrow</td><td>k<sub>i</sub></td><td>its key</td></tr>
             <tr><td>what a word hands over</td><td>v<sub>i</sub></td><td>its value</td></tr>
             <tr><td>how well they match</td><td>q · k<sub>i</sub></td><td>the score (dot-product attention)</td></tr>
-            <tr><td>its share of attention</td><td>softmax(scores)<sub>i</sub></td><td>the attention weight</td></tr>
-            <tr><td>what “it” takes away</td><td>Σ weight<sub>i</sub> v<sub>i</sub></td><td>the attention output (context vector)</td></tr>
+            <tr><td>its share of attention (softmax of the scores)</td><td>w<sub>i</sub></td><td>the attention weight</td></tr>
+            <tr><td>what “it” takes away</td><td>Σ w<sub>i</sub>v<sub>i</sub></td><td>the attention output (context vector)</td></tr>
           </tbody>
         </table>
       </div>

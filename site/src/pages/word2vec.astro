@@ -139,7 +139,7 @@ const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
           </fieldset>
           <fieldset class="group" data-group="diary">
             <legend>Siggy's diary <span>· {DIARY.length} lines; grey words are left out</span></legend>
-            <ol class="w2v-diary" id="diary">
+            <ol class="w2v-diary" id="diary" tabindex="0" aria-label="Siggy's diary, 30 lines (scrolls)">
               {DIARY.map((line) => <li data-line data-words={content(line)}>{tokens(line).map((t, k) => <Fragment>{k > 0 ? " " : ""}{t.little ? <span class="little">{t.w}</span> : <span>{t.w}</span>}</Fragment>)}</li>)}
             </ol>
             <ol class="w2v-diary w2v-diary--mine" id="diary-blorp" aria-label="Blorp's lines"></ol>
