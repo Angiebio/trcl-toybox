@@ -1,6 +1,11 @@
 // search.js · every hill walked from its paw print, and from a grid of starts, by both walkers. The
 // page's claims come from here.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (reviews/newton-gemini/): three more checks the page now states. Damped Newton (a constant
+//   added along the curve's diagonal, Goodfellow §8.6.1) gets home on the soft valley; saddle-free
+//   Newton from anywhere exactly on the double dip's middle line lands on the pass in one leap; and
+//   GD from a tap a hair off that line heads for the pass, then slides into a dip.
+// v0.1: the paw prints and the grids.
 //
 // Practical: paw-print walks for the tour; on the kittens' bowl, Newton from 81 starts (every one
 // lands in one step); on the soft valley, which starts Newton survives, against the threshold
@@ -9,7 +14,9 @@
 // Philosophical: "from anywhere" and "from too far out" are claims about every start, so we tried a
 // grid of them rather than the one start the tour uses.
 
-import { HILLS, BOWL, hillOf, walkPair, runOut, stopped, notesFor, SIZES, cost, DRIVE } from "./world.js";
+import { HILLS, BOWL, hillOf, walkPair, runOut, stopped, notesFor, SIZES, cost, DRIVE, RULES } from "./world.js";
+import { newtonStep } from "../../widgets/landscape/newton.js";
+import { createWalker } from "../../widgets/landscape/walker.js";
 
 const grid = (h, n = 9) => {
   const { x: [x0, x1], y: [y0, y1] } = h.window, out = [];
@@ -24,6 +31,23 @@ export function overshootLine() {
   let lo = 0.5, hi = 2;
   for (let k = 0; k < 80; k++) { const m = (lo + hi) / 2; if (Math.sinh(2 * m) > 4 * m) hi = m; else lo = m; }
   return (lo + hi) / 2;
+}
+
+// Damped Newton: add `alpha` along the curve's diagonal before solving (Goodfellow §8.6.1's
+// "adding a constant, α, along the diagonal of the Hessian", the Levenberg–Marquardt idea). Where the
+// ground barely curves, the leap shrinks toward a plain step of slope ÷ alpha instead of flying off.
+export const DAMP = 1;
+export function damped(key, start, alpha = DAMP) {
+  const h = hillOf(key);
+  const optimizer = {
+    name: "damped-newton",
+    init: () => ({}),
+    next(w, g, s, t, hill) {
+      const [[a, b], [, c]] = hill.curve(w);
+      return { w: newtonStep(w, g, [[a + alpha, b], [b, c + alpha]]), state: s };
+    },
+  };
+  return runOut(createWalker({ surface: h, start, optimizer, ring: h.ring, maxSteps: RULES.maxSteps, margin: 0 }));
 }
 
 let cached = null;
@@ -64,8 +88,15 @@ export function search() {
       outside: outside.length, outsideDip: outside.filter((d) => d.newton === "arrived").length,
       band: 1 / Math.sqrt(3),
     },
+    // exactly on the middle line (setting 2 = 0) saddle-free Newton's first leap lands on the pass
+    lineSaddleFree: [-1.7, -0.9, 0.4, 1.2, 1.9].map((x) => { const p = ends("dip", [x, 0], { saddleFree: true }); return { x, first: p.newton.path[1], stopped: stopped(p.newton) }; }),
+    // a tap a hair off the line (one pixel is 0.008 to 0.02 here, desktop to phone): GD nears the
+    // pass, then finds a dip
+    nearLineGd: [0.0005, 0.004, -0.004, 0.02].map((y) => { const p = ends("dip", [1.2, y]); return { y, home: p.gd.status === "arrived", at: p.gd.arrivedAt, closest: Math.min(...p.gd.path.map(([a, b]) => Math.hypot(a, b))) }; }),
+    damped: { alpha: DAMP, soft: (() => { const w = damped("soft", hillOf("soft").start); return { status: w.status, arrivedAt: w.arrivedAt }; })() },
     sizes: SIZES.map((d) => ({ d, ...cost(d) })),
     firstTooBig: SIZES.find((d) => cost(d).bytes > DRIVE),
+    firstTooBigHalf: SIZES.find((d) => cost(d).halfBytes > DRIVE),
   };
   return cached;
 }

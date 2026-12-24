@@ -1,5 +1,8 @@
 # tests/e2e/play_newton.py · play Toy 4.7 end to end in Chromium, the way a learner would.
-# v0.1 · 23DEC2026 · Flame Johnson
+# v0.2 · 24DEC2026 · Flame Johnson
+#   v0.2 (reviews/newton-gemini/): Fig. 2 names a pass and says the slice arches down from the paw
+#   print; GD waits beside Siggy before a walk; Shift + Down from the paw print puts the start exactly
+#   on the middle line, where even saddle-free lands on the pass; a tap near the line lets GD escape.
 # Run: pnpm build, serve dist/ (python -m http.server 4412 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_newton.py 4412
 # It prints what a learner would see at each beat: the tour titles, one leap, the stop on the pass,
@@ -60,6 +63,10 @@ with sync_playwright() as p:
     check(pg.inner_text("#tour-step").startswith("Free play"), "after the last Next: free play")
 
     pg.click("#reset"); pg.wait_for_timeout(600)
+    face = pg.query_selector("#map .ls__walker").bounding_box()
+    tok = pg.query_selector("#map .ls__token").bounding_box()
+    gap = ((face["x"] + face["width"] / 2 - tok["x"] - tok["width"] / 2) ** 2 + (face["y"] + face["height"] / 2 - tok["y"] - tok["height"] / 2) ** 2) ** 0.5
+    check(gap >= face["width"] / 2 + tok["width"] / 2 - 2, f"before a walk, GD's token sits beside Siggy, not on her face ({gap:.0f}px apart)")
     pg.click("#step-btn"); pg.wait_for_timeout(300)
     n, g = pg.inner_text("#r-newton"), pg.inner_text("#r-gd")
     print("  step 1, one Step on the kittens' bowl: Siggy", n, "· GD", g)
@@ -71,7 +78,9 @@ with sync_playwright() as p:
     print("  the double dip from the paw print: Siggy", n, "· GD", g)
     check("pass" in n, "Newton stops on the pass")
     check("cushion" in g, "GD reaches a dip")
-    check("upside down" in pg.inner_text("#guess-read"), "Fig. 2 says the guessed bowl is upside down")
+    gr = pg.inner_text("#guess-read")
+    print("  Fig. 2:", gr)
+    check("pass" in gr and "arches down" in gr, "Fig. 2 says her sketch is a pass that arches down along her first leap")
     check(pg.inner_text("#notes-count").startswith("0"), "a tour preset earns no field note")
 
     # the challenge, from starts the learner taps
@@ -97,6 +106,22 @@ with sync_playwright() as p:
     check(pg.inner_text("#notes-count") == "4 of 4", "4 of 4 field notes")
     check("blep" in pg.get_attribute("#tour-face", "src"), "Siggy bleps at four notes")
     check(pg.is_visible("#found"), "What we found opens")
+
+    # the middle line (More to try): Shift + Down from the paw print puts the start exactly on it
+    pg.click('.hill-acts input[value="dip"]'); pg.wait_for_timeout(150)  # a new hill starts at its paw print
+    if pg.is_enabled("#paw-btn"):
+        pg.click("#paw-btn"); pg.wait_for_timeout(100)
+    pg.focus("#map"); pg.keyboard.press("Shift+ArrowDown"); pg.wait_for_timeout(150)
+    pg.check("#flip"); pg.wait_for_timeout(150)
+    n, g = walk(pg)
+    print("  saddle-free, exactly on the middle line:", n, "· GD", g)
+    check("pass" in n, "exactly on the middle line, even saddle-free Newton lands on the pass")
+    check("cushion" not in g, "and GD doesn't find a dip there either")
+    pg.uncheck("#flip"); pg.wait_for_timeout(150)
+    tap(pg, "dip", 1.2, 0.0)
+    n, g = walk(pg)
+    print("  a tap on (or a hair off) the middle line:", n, "· GD", g)
+    check("pass" in n, "Newton takes the pass from a tap near the line")
 
     m = b.new_page(viewport={"width": 390, "height": 844})
     m.on("pageerror", lambda e: errs.append(str(e)))
