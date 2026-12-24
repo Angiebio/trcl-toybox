@@ -1,5 +1,8 @@
 // toy.js · the bench for "Padding and Strides": settings in, a window that jumps, a map of some size.
-// v0.1 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+// v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+//   v0.2 (outside reviews): squares never looked at are hatched in every view, not just "how
+//   often", so holes in the middle (a step wider than the window) show too; the readout names
+//   the top-left and bottom-right corners; leftover room is just "left over".
 //
 // Practical: four settings (picture width n, window width k, padding p, step s) drive size.js, the
 // file the page shows. The picture canvas draws the padded picture (pretend paper dotted, squares
@@ -76,7 +79,8 @@ function render() {
   // the picture, padded: ink, pretend paper (dots), squares never reached (hatched)
   const g = createGrid(P, P);
   g.v = new Float64Array(P * P);
-  const vis = state.visits ? visits(n, k, p, s) : null;
+  const vAll = visits(n, k, p, s);
+  const vis = state.visits ? vAll : null;
   for (let r = 0; r < P; r++) for (let c = 0; c < P; c++) {
     const inside = r >= p && c >= p && r < p + n && c < p + n;
     g.v[r * P + c] = !inside ? NaN : vis ? vis.v[(r - p) * n + (c - p)] : pic[r - p][c - p];
@@ -85,7 +89,12 @@ function render() {
   const wy = ex.spots[Math.floor(sp / O)] ?? 0, wx = ex.spots[sp % O] ?? 0;
   paintGrid(picCanvas, g, {
     cell: px, max: vis ? k * k : 1, numbers: Boolean(vis) && px >= 16, format: String,
-    hatch: (c, r) => (c >= reach || r >= reach ? "lines" : (r < p || c < p || r >= p + n || c >= p + n) ? "dots" : vis && g.v[r * P + c] === 0 ? "lines" : false),
+    // hatched: never under the window (past the last stop, or jumped over); dotted: pretend paper
+    hatch: (c, r) => {
+      const inside = r >= p && c >= p && r < p + n && c < p + n;
+      if (!inside) return c >= reach || r >= reach ? "lines" : "dots";
+      return vAll.v[(r - p) * n + (c - p)] === 0 ? "lines" : false;
+    },
     outline: [{ c0: wx, r0: wy, c1: wx + k - 1, r1: wy + k - 1, color: ORANGE, width: Math.max(2, Math.round(px / 6)) }],
   });
   picCanvas.style.width = `${W}px`;
@@ -126,16 +135,16 @@ function render() {
     ? `Across the ${p ? "padded " : ""}row of ${P}, the window's left edge starts at square ${pos.length > 1 ? `${pos.slice(0, -1).join(", ")} and ${pos[pos.length - 1]}` : pos[0]}: ${O} ${O === 1 ? "spot" : "spots"}.`
     : "Press Slide, then count the spots.";
   need("#count-rule").textContent = shownMap
-    ? `Room to move: ${n}${p ? ` + 2 × ${p}` : ""} − ${k} = ${ex.room}. Whole steps of ${s} in ${ex.room}: ${ex.steps}${ex.left ? ` (${ex.left} left over, never used)` : ""}. Plus the first spot: ${ex.steps} + 1 = ${O}. So the map is ${O} by ${O}.`
+    ? `Room to move: ${n}${p ? ` + 2 × ${p}` : ""} − ${k} = ${ex.room}. Whole steps of ${s} in ${ex.room}: ${ex.steps}${ex.left ? ` (${ex.left} left over)` : ""}. Plus the first spot: ${ex.steps} + 1 = ${O}. So the map is ${O} by ${O}.`
     : "";
 
   // how often each square is looked at
   need("#visits").checked = state.visits;
-  const vAll = visits(n, k, p, s);
   const at = (r, c) => vAll.v[r * n + c];
   const mid = Math.floor(n / 2);
   const never = Array.from(vAll.v).filter((x) => x === 0).length;
-  need("#visits-read").textContent = `Corner square: looked at ${times(at(0, 0))}. A middle square: ${times(at(mid, mid))}. ${never ? `${never} ${never === 1 ? "square is" : "squares are"} never looked at.` : "Every square is looked at at least once."}`;
+  const tl = at(0, 0), br = at(n - 1, n - 1);
+  need("#visits-read").textContent = `Top-left corner: looked at ${times(tl)}${br !== tl ? `; bottom-right corner: ${times(br)}` : ""}. A middle square: ${times(at(mid, mid))}. ${never ? `${never} ${never === 1 ? "square is" : "squares are"} never looked at (hatched).` : "Every square is looked at at least once."}`;
 
   // the challenge round
   const p2 = state.progress;

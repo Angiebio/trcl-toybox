@@ -1,5 +1,5 @@
 # tests/e2e/play_stride.py · play Toy 9.2 end to end in Chromium, the way a learner would.
-# v0.1 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+# v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3) (v0.2: the readout's corners; rounds labelled R1-R5)
 # Run: pnpm build, serve dist/ (python -m http.server 4421 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_stride.py 4421
 # It walks the tour (the map hides after every change and comes back with Slide; the counts and
@@ -66,9 +66,9 @@ with sync_playwright() as p:
 
     pg.click("#tour-next"); pg.wait_for_timeout(120)
     read = pg.inner_text("#visits-read")
-    check(pg.is_checked("#visits") and "Corner square: looked at 1 time. A middle square: 9 times." in read, read)
+    check(pg.is_checked("#visits") and "Top-left corner: looked at 1 time. A middle square: 9 times." in read, read)
     setting(pg, "p", 2)
-    check("Corner square: looked at 9 times" in pg.inner_text("#visits-read"), pg.inner_text("#visits-read"))
+    check("Top-left corner: looked at 9 times" in pg.inner_text("#visits-read"), pg.inner_text("#visits-read"))
 
     pg.click("#tour-next"); pg.wait_for_timeout(120)
     do_slide(pg)
@@ -77,7 +77,8 @@ with sync_playwright() as p:
     pg.click("#tour-next"); pg.wait_for_timeout(120)
     check("15 squares are never looked at" in pg.inner_text("#visits-read"), pg.inner_text("#visits-read"))
     do_slide(pg)
-    check("(1 left over, never used)" in pg.inner_text("#count-rule"), pg.inner_text("#count-rule"))
+    check("(1 left over)" in pg.inner_text("#count-rule"), pg.inner_text("#count-rule"))
+    check("bottom-right corner: 0 times" in pg.inner_text("#visits-read"), "the readout names the corner that gets no looks")
     pg.fill("#n", "9"); pg.dispatch_event("#n", "input"); pg.wait_for_timeout(80)
     check("Every square is looked at" in pg.inner_text("#visits-read"), "9 wide: steps of 2 leave nothing out")
 

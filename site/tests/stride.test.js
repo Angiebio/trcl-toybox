@@ -130,7 +130,8 @@ describe("the tour", () => {
   });
   it("step 1: Siggy's 16-wide portrait made a 14-wide map in Toy 9.1; her question is the goal's", () => {
     expect(mapSize(16, 3, 0, 1)).toBe(14);
-    expect(STEPS[0].say).toMatch(/how wide will its map be/);
+    expect(STEPS[0].say).toMatch(/how wide will the map be/);
+    expect(STEPS[0].say).toMatch(/one square of a new grid, the map/);
   });
   it("step 2: 8 − 3 = 5 squares of room, plus the first: 6", () => {
     const x = at(STEPS[1]);
@@ -159,6 +160,30 @@ describe("the tour", () => {
     const v = visits(x.n, x.k, x.p, x.s);
     for (let r = 0; r < 8; r++) expect(v.v[r * 8 + 7]).toBe(0);
     expect(Array.from({ length: N.max - N.min + 1 }, (_, i) => N.min + i).some((n) => explain({ n, k: 3, p: 0, s: 2 }).left === 0)).toBe(true);
+  });
+});
+
+describe("the outside reviews' catches (reviews/stride-v1/)", () => {
+  it("leftover room can land in the padding, leaving every picture square read", () => {
+    const x = ALL_SETTINGS.find((y) => y.p > 0 && explain(y).left > 0 && Array.from(visits(y.n, y.k, y.p, y.s).v).every((v) => v > 0));
+    expect(x).toBeTruthy();
+  });
+  it("a step wider than the window skips squares in the middle even when the steps fit exactly", () => {
+    expect(explain({ n: 7, k: 1, p: 0, s: 2 }).left).toBe(0);
+    const v = visits(7, 1, 0, 2);
+    expect(v.v[1]).toBe(0); // the second square of the top row
+  });
+  it("step 6: the last column and the bottom row, 8 + 8 − 1 = 15 squares, never looked at", () => {
+    expect(Array.from(visits(8, 3, 0, 2).v).filter((x) => x === 0).length).toBe(15);
+  });
+  it("a step of 2 keeps every other row and column of the step-1 stops: 9 of 36 here", () => {
+    expect([mapSize(8, 3, 0, 1) ** 2, mapSize(8, 3, 0, 2) ** 2]).toEqual([36, 9]);
+  });
+  it("step 7's worked example (Rummage's network): 20 across, 15 of room, 7 steps, 8", () => {
+    expect(STEPS[6].say).toMatch(/16 wide plus two rings is 20; a 5-wide window leaves 15 of room; 7 whole steps of 2; plus the first spot, 8/);
+    expect(16 + 4).toBe(20);
+    expect(explain({ n: 16, k: 5, p: 2, s: 2 })).toMatchObject({ room: 15, steps: 7, size: 8 });
+    expect(16).toBeGreaterThan(N.max); // so it can never be a challenge round's numbers
   });
 });
 

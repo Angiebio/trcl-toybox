@@ -1,5 +1,6 @@
 // guide.js · Toy 9.2's briefing for a learner's AI helper, served as /stride/agents.md.
-// v0.1 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+// v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3) (v0.2: leftover room vs skipped squares told apart; every
+//   shortcut says it assumes steps of 1; the 1989 padding as a reconstruction)
 // Practical: built from the toy's own files (steps, world, size.js); tests/stride.test.js checks it.
 // Philosophical: the helper should teach the count, not the formula. A learner who can count the
 // window's starting spots can rebuild the formula any time; one who memorized it can't.
@@ -22,10 +23,12 @@ export function strideGuide(code) {
       "Ask before telling. \"Where can the window's left edge start? Where must it stop?\" works better than the formula.",
       "Teach the count first: the window's left edge starts at 0, s, 2s, ... as long as the whole window fits in the padded picture. The number of starting spots is the map's width. The formula floor((n + 2p − k) / s) + 1 is the same count: the room to move (n + 2p − k), in whole steps of s (round down), plus the first spot.",
       "Don't give the answer to a round. Ask them to say the room to move, then how many whole steps fit, then add the first spot.",
-      "The commonest slips: forgetting the +1 (the first spot), adding padding only once instead of on both sides (2p), and rounding up when a step doesn't fit (it rounds down; the leftover squares are never looked at).",
+      "The commonest slips: forgetting the +1 (the first spot), adding padding only once instead of on both sides (2p), and rounding up when a step doesn't fit (it rounds down: only whole steps count).",
+      "Leftover room and skipped squares are different things. Leftover room may fall in the padding (then every picture square can still be covered) or in the picture (then the last columns and rows are missed). Separately, a step wider than the window jumps over squares in the middle even when the steps fit exactly (try a 1-wide window with steps of 2). The bench hatches every square the window never covers.",
+      "The map has as many rows as columns here, so a 6-wide map is 6 by 6: 36 squares. A step of 2 keeps every other row and every other column of the step-1 stops, about a quarter of them.",
       "The picture is the middle of Siggy's 16-by-16 portrait; its content doesn't change the map's size. The filter is all 1s, so each map square is just the ink under the window: that keeps attention on size.",
       "Pictures and windows are square here, so one number (the width) is the whole answer. For a picture of different width and height, the rule works on each direction separately.",
-      "Use their words first: window, pretend paper, step, map. The textbook words are filter (kernel), zero padding, stride, feature map; \"valid\" (no padding), \"same\" or \"half\" (p = (k − 1)/2 for odd k at stride 1, keeps the size) and \"full\" (p = k − 1).",
+      "Use their words first: window, pretend paper, step, map. The textbook words are filter (kernel), zero padding, stride, feature map. At stride 1: \"valid\" (no padding) gives n − k + 1, \"same\" or \"half\" (p = (k − 1)/2, odd k only) keeps the width n, and \"full\" (p = k − 1) gives n + k − 1. With bigger steps, use the full rule.",
       "The learners are often outside computer science (nursing, pharmacy, law, policy, business, teens). Keep math optional and friendly.",
     ],
     steps: STEPS,
@@ -35,10 +38,10 @@ The rounds' first tries: ${ROUNDS.map((r, i) => `round ${i + 1}: ${fmt(r.tries[0
     glow: "No kitten glow: the orange box on the picture is the window at its current stop, and the orange outline on the map is the square that stop made. Darker map squares had more ink under the window.",
     science: [
       "Output width = floor((n + 2p − k) / s) + 1 (Dumoulin & Visin 2016, arXiv:1603.07285, Relationship 6). Without padding at stride 1: n − k + 1.",
-      "Half (same) padding p = (k − 1)/2 keeps the width for odd k at stride 1; full padding p = k − 1 grows it by k − 1 (Dumoulin & Visin; Goodfellow et al. 2016 §9.5 gives MATLAB's names valid, same and full).",
+      "At stride 1: half (same) padding p = (k − 1)/2 keeps the width for odd k; full padding p = k − 1 grows it by k − 1 (Dumoulin & Visin; Goodfellow et al. 2016 §9.5 gives MATLAB's names valid, same and full).",
       "Without padding, border squares are covered by fewer window stops: on a 5-by-5 picture with a 3-wide window, a corner once and the center nine times; with one ring of padding, the corner four times; with two, every square nine times. Goodfellow et al. (§9.5): border pixels \"influence fewer output pixels\" and can be \"somewhat underrepresented\".",
-      "A stride of s keeps every s-th stop of the stride-1 slide (Dumoulin & Visin §1.1). When (n + 2p − k) isn't a multiple of s, the last squares are never looked at: the floor in the formula.",
-      "Real networks: VGG pads 3x3 convolutions by 1 to keep the size (Simonyan & Zisserman 2015); AlexNet's first layer uses 11x11 filters at stride 4; LeCun et al. (1989) used stride 2 and padded with −1, the blank background in their images' scale, not 0.",
+      "A stride of s keeps every s-th stop of the stride-1 slide, across and down (Dumoulin & Visin §1.1). The floor in the formula drops the leftover room; in an unpadded picture that leaves its last columns and rows unread, as Dumoulin & Visin note (\"some input units are left out\"). With padding the leftover may be pretend paper, and s > k skips squares in the middle regardless.",
+      "Real networks: VGG pads 3x3 convolutions by 1 to keep the size (Simonyan & Zisserman 2015); AlexNet's first layer uses 11x11 filters at stride 4; LeCun et al. (1989) used stride 2 and a 'virtual background plane' of −1 (blank, in their images' scale) past the edges; their first layer's 8-by-8 maps from 16-by-16 digits are reproduced by two equal rings, our reconstruction (the paper doesn't give the arrangement).",
     ],
     refs: [
       "Aggarwal, Neural Networks and Deep Learning: A Textbook, 2nd ed., Springer 2023, doi:10.1007/978-3-031-29642-0 (§9.2.1 padding, §9.2.2 strides).",
