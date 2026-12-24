@@ -76,6 +76,7 @@ being reviewed, so search engines are asked to wait.
 | 12.1 | Where to Look: How much should a word look at each word in its sentence, itself included? Aim one word's query and find out. | §12.2 | [play](https://toybox.therealcat.ai/attention/) | [code](site/src/toys/attention/) | [agents.md](https://toybox.therealcat.ai/attention/agents.md) |
 | 12.2 | Queries, Keys and Values: Every word asks, offers and hands over by the same three recipes. Add places and a second head to tell "Siggy chased the mouse" from its flip. | §12.2.5 | [play](https://toybox.therealcat.ai/self-attention/) | [code](site/src/toys/self-attention/) | [agents.md](https://toybox.therealcat.ai/self-attention/agents.md) |
 | 12.3 | Next Word, Please: How a language model picks its next word, and what the temperature dial really does. | §12.2.6 | [play](https://toybox.therealcat.ai/temperature/) | [code](site/src/toys/temperature/) | [agents.md](https://toybox.therealcat.ai/temperature/agents.md) |
+| 12.5 | Forger and Detective: A generative adversarial network: a forger learns to fake Siggy's naps from a detective's scores alone. Sometimes it learns both kinds; often it fakes one kind and hops. | §12.5 | [play](https://toybox.therealcat.ai/gan/) | [code](site/src/toys/gan/) | [agents.md](https://toybox.therealcat.ai/gan/agents.md) |
 <!-- toys:end -->
 
 More are on the way, chapter by chapter (the full map is on the home page and in `site/src/toys/registry.js`). Run `python tools/readme-toys.py` after a toy goes live.

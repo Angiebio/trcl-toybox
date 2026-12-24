@@ -69,7 +69,8 @@ const barW = gx(BW) - gx(0);
 ---
 <ToyShell slug="gan"
   goal={GOAL}
-  lead="Tap Start, then Play, and watch two tiny networks learn against each other: a forger that turns random numbers into fake nap lengths, and a detective that scores how real a nap length looks. The forger never sees a real nap; it learns only from the detective's score, and which way that score slopes. On the way you'll meet a generative adversarial network (a GAN), mode collapse, and training that goes round in circles."
+  lead="Tap Start, then Play, and watch two tiny networks learn against each other: a forger that turns random numbers into fake nap lengths, and a detective that scores how real a nap length looks. The forger never sees a real nap; it learns only from the detective's score, and which way that score slopes."
+  bookWords="generative adversarial networks (GANs) · mode collapse · non-convergence"
   together="Playing together? One of you guesses where the orange fakes will jump next; the other presses Play. Then race: who can find settings that get more forgers faking both kinds of nap?"
   description="A free toy about generative adversarial networks (GANs): a forger network learns to fake Siggy the lab kitten's nap lengths from a detective network's scores. Watch mode collapse and hops between humps, and find out how the settings change the odds.">
   <div slot="goal" class="goal-fit label" aria-label={`The goal: Siggy's real naps make two humps (purple). The forger's fakes (orange) should land on both humps, not pile on one. Pictured: run no. ${GOAL_RUN}, which gets there.`}>
