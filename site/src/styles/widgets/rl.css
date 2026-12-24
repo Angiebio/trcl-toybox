@@ -152,3 +152,43 @@ html.instructor .rl-status p { font-size: 22px; }
   .rl-row-case { grid-template-columns: 30px minmax(0, 1fr) 34px; }
   .rl-row-case .verdict { display: none; }
 }
+
+/* ---------- the maze ---------- */
+.rl-maze { margin-top: 8px; }
+.rl-maze svg { display: block; width: 100%; max-width: 520px; height: auto; margin: 0 auto; background: #fff; border: 1.5px solid var(--purple); }
+.rl-mz-floor { fill: #fff; }
+.rl-mz-wall { fill: var(--purple); }
+.rl-mz-grid line { stroke: rgba(74, 8, 115, .18); stroke-width: 1; }
+.rl-mz-tri { stroke: rgba(74, 8, 115, .08); stroke-width: .6; transition: fill .2s; }
+.rl-mz-arrow { fill: none; stroke: var(--purple); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.rl-mz-arrow.is-bad { stroke: var(--lilac); }
+.rl-mz-route { fill: none; stroke: var(--green-lg); stroke-width: 4; stroke-dasharray: 7 5; stroke-linejoin: round; stroke-linecap: round; opacity: .9; }
+.rl-mz-route.is-loop { stroke: var(--orange-lg); }
+.rl-mz-trail { fill: none; stroke: var(--purple); stroke-width: 2; stroke-opacity: .35; stroke-linejoin: round; }
+.rl-mz-pay { font: 700 11px var(--mono); fill: var(--purple); paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.rl-mz-siggy { pointer-events: none; }
+.rl-route { margin-top: 6px; font: 400 13.5px/1.4 var(--mono); color: var(--green-ink); font-weight: 700; }
+.rl-k-warm { color: var(--orange-lg); font-weight: 700; }
+.rl-k-cool { color: var(--lilac); font-weight: 700; }
+.rl-k-route { color: var(--green-ink); font-weight: 700; }
+.rl-log { display: flex; flex-wrap: wrap; gap: 2px; min-height: 16px; margin: 4px 0; }
+.rl-log i { display: block; width: 8px; height: 16px; background: var(--hair); }
+.rl-log i[data-end="B"] { background: var(--orange); }
+.rl-log i[data-end="t"] { background: var(--gold); }
+.rl-log i[data-end="V"] { background: var(--lilac); }
+.rl-log i[data-end="nap"] { background: #d9d2c4; }
+.rl-k::before { content: ""; display: inline-block; width: 9px; height: 12px; margin: 0 4px 0 2px; vertical-align: -1px; }
+.rl-k-B::before { background: var(--orange); }
+.rl-k-t::before { background: var(--gold); }
+.rl-k-V::before { background: var(--lilac); }
+.rl-k-nap::before { background: #d9d2c4; }
+@media (prefers-reduced-motion: reduce) { .rl-mz-tri { transition: none; } }
+@media (max-width: 960px) {
+  .rl-maze svg { max-width: min(100%, 52vh); }
+  .rl-route { font-size: 12.5px; margin-top: 4px; }
+}
+@media (max-width: 560px) {
+  .rl-maze svg { max-width: min(100%, 40vh); }
+  .rl-stage .rl-route { font-size: 12px; }
+}
+html.instructor .rl-maze svg { max-width: 760px; }
