@@ -1,5 +1,7 @@
 // world.js · Toy 12.5's little world: Siggy's nap diary (two humps), the settings on the sliders,
 // the page's run, and the field notes.
+// v0.2 · 24DEC2026 · Flame Johnson (gan builder) (v0.2: GOAL_RUN for the goal card; the notes say what
+//   "a run of your own" means)
 // v0.1 · 24DEC2026 · Flame Johnson (gan builder)
 //
 // Practical: the diary is 240 made-up naps, half catnaps (about 20 minutes) and half long naps
@@ -45,6 +47,8 @@ export const M = 16, ROUNDS = 3000, EVERY = 30;
 /** The page's settings (every tour preset uses them) and the page's run. */
 export const PAGE = { rateG: 0.05, rateD: 0.05, k: 1 };
 export const PAGE_RUN = 27;
+/** The goal card's picture: the first run at the page's settings that covers both humps. */
+export const GOAL_RUN = 1;
 /** The twenty forgers: runs 1 to 20, and the field note's bar. */
 export const BATCH = 20, ODDS_NEED = 15;
 
@@ -76,9 +80,9 @@ export function runOnce(s, run, { rounds = ROUNDS, rule } = {}) {
 /** The field notes: what each one asks, in the page's words. */
 export const NOTES = [
   { key: "hop", name: "Caught hopping", short: "Hop",
-    says: "In a run you chose, watch the forger's fakes hop from one hump to the other." },
+    says: "In a run of your own (a new run number or new settings), watch the forger's fakes hop from one hump to the other." },
   { key: "both", name: "Both humps", short: "Both",
-    says: "In a run you chose, train to round 3,000 and end with at least a fifth of the fakes in each hump's zone." },
+    says: "In a run of your own, train to round 3,000 and end with at least a fifth of the fakes in each hump's zone." },
   { key: "odds", name: "Better odds", short: "Odds",
     says: `With settings you chose, train twenty forgers and get at least ${ODDS_NEED} of the ${BATCH} to cover both humps.` },
 ];

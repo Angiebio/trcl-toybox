@@ -1,5 +1,7 @@
 // survey.js · Toy 12.5 over many runs: how often a forger ends up covering both humps, at the
 // page's settings, at a few contrasting settings, and for every setting on the sliders.
+// v0.2 · 24DEC2026 · Flame Johnson (gan builder) (v0.2: fresh runs for the grid's winners, GPT's
+//   point that choosing on the same twenty runs flatters them)
 // v0.1 · 24DEC2026 · Flame Johnson (gan builder)
 //
 // Practical: each function trains runs exactly as the bench does (world.js runOnce) and returns
@@ -38,5 +40,17 @@ export function batchAt(s) {
   for (let run = 1; run <= BATCH; run++) runs.push(surveyRun(s, run));
   return { ...s, both: runs.filter((x) => x[3] === "b").length, runs };
 }
+
+/**
+ * Fresh runs for the settings the grid crowns. The grid picks its winners on runs 1 to 20, which
+ * flatters them a little (the same twenty did the choosing), so each is retried on runs 21 to 220,
+ * which played no part.
+ */
+export const HELD_FROM = 21;
+export const HELDOUT = [
+  { key: "best1", s: { rateG: 0.02, rateD: 0.2, k: 2 } },
+  { key: "best2", s: { rateG: 0.05, rateD: 0.2, k: 5 } },
+  { key: "oneChange", s: { rateG: 0.05, rateD: 0.5, k: 1 } },
+];
 
 export const GRID = TURNS.flatMap((k) => RATES_G.flatMap((rateG) => RATES_D.map((rateD) => ({ rateG, rateD, k }))));

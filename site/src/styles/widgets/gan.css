@@ -1,4 +1,7 @@
 /* toybox.therealcat.ai · src/styles/widgets/gan.css
+   v0.2 · 24DEC2026 · Flame Johnson (gan builder)
+   v0.2 (reviews): phones get a Play on the pinned stage; tablets cap the stage; very short screens
+   don't pin it; labels over bars and lines get a paper halo.
    v0.1 · 24DEC2026 · Flame Johnson (gan builder)
 
    Practical: the GAN widget (Toy 12.5): Fig. 1 (real and fake naps, the detective's score, the
@@ -41,8 +44,8 @@
 .gn-real { fill: rgba(155, 125, 173, 0.22); stroke: var(--purple); stroke-width: 1; }
 .gn-fake { fill: rgba(245, 132, 31, 0.75); stroke: none; }
 .gn-over { fill: var(--orange-lg); }
-.gn-overt { font: 700 8px var(--mono); fill: #a65208; }
-.gn-edge { font: 700 9px var(--mono); fill: #a65208; }
+.gn-overt { font: 700 8px var(--mono); fill: #a65208; paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
+.gn-edge { font: 700 9px var(--mono); fill: #a65208; paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
 .gn-score { fill: none; stroke: var(--green-lg); stroke-width: 2.2; stroke-linejoin: round; }
 .gn-half { stroke: rgba(71, 153, 58, 0.55); stroke-width: 1; stroke-dasharray: 3 3; }
 .gn-floor { stroke: var(--purple); stroke-width: 1.2; }
@@ -67,6 +70,9 @@
 .gn-stage .fit-foot { margin-top: 8px; }
 .gn-stage .read.cat b { color: #6a4a7d; }
 .gn-stage .read.lng b { color: #7a5a07; }
+
+/* the stage's own Play (phones only: there the stage is pinned and the panel's Play scrolls away) */
+.gn-stage-play { display: none; }
 
 /* controls */
 .gn-run { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
@@ -101,15 +107,27 @@
 @media (max-width: 960px) {
   .gn-stage { display: block; padding: 6px 8px 6px; }
   .gn-fig svg { width: 100%; height: auto; }   /* toy.js draws them shorter here, at full width */
+  /* a tablet's full width would blow the drawings up past the tour card: cap the stage, and cap
+     each figure by the screen's height (a landscape phone letterboxes rather than covering all) */
+  .gn-stage { max-width: 480px; margin: 0 auto; }
+  .gn-fig.naps svg { max-height: 30vh; }
+  .gn-fig.ouch svg { max-height: 16vh; }
   .gn-fig + .gn-fig { margin-top: 4px; }
   .gn-cap { font-size: 11px; line-height: 1.3; margin-top: 2px; }
   .gn-cap .cap-long { display: none; }
   .gn-cap .cap-short { display: inline; }
   .gn-stage .fit-foot { margin-top: 4px; }
+  /* it shares the field notes' line, so the pinned stage doesn't grow a line for it */
+  .gn-stage-play { display: inline-block; padding: 5px 12px; font-size: 14px; order: 9; align-self: center; }
+  .gn-stage .notes { order: 10; flex: 1 1 0; min-width: 0; }
 }
 @media (max-width: 560px) {
   .gn-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .turns-row { grid-template-columns: 96px minmax(0, 1fr); gap: 8px; }
   .turns-row > span { font-size: 14.5px; }
+}
+/* very short screens (a phone on its side): don't pin the stage at all, let it scroll */
+@media (max-width: 960px) and (max-height: 480px) {
+  .stage-col { position: relative; }
 }
 html.instructor .gn-cap { font-size: 15px; }

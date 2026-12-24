@@ -1,0 +1,471 @@
+All toys › Chapter 12: Attention, forgers and maps
+
+Toy 12.5 · Aggarwal §12.5
+
+Forger and Detective
+
+Your goal: get the forger to fake both kinds of Siggy's naps, the short catnaps and the long ones, instead of just one kind.
+
+Press Play and watch two tiny networks learn against each other: a forger that turns random numbers into fake nap lengths, and a detective that scores how real a nap length looks. The forger never sees a real nap; it learns only from the detective's score. On the way you'll meet a generative adversarial network (a GAN), mode collapse, and training that goes round in circles.
+
+Start
+Playing together? One of you guesses which hump the fakes will jump to next; the other presses Play. Then race: whose settings get more of the twenty forgers onto both humps?
+
+THE GOAL
+Fake naps (orange) on both humps
+of real naps (purple), not just one.
+Here they're all catnaps.
+
+catnap zone
+long-nap zone
+1
+½
+0
+score
+0
+20
+40
+60
+80
+100
+120 min
+92%
+z = −1
+1
+random numbers in, fake naps out ↑
+
+Fig. 1. Siggy's naps (made up: synthetic). real naps from her diary · the forger's fakes · the detective's “looks real” score (0 to 1, right edge) · shaded: the zones the judge counts · below: each arrow carries a random number up to the fake nap it becomes.
+
+Round 0. Fakes from 45 to 49 minutes: 0% in the catnap zone, 0% in the long-nap zone. Score of a 20-minute nap 0.55, of an 80-minute nap 0.37.
+
+0
+0.5
+1
+1.5
+2
+0
+1,000
+2,000
+3,000 rounds
+ouch
+0.69: every score ½
+fakes
+
+Fig. 2. Each one's ouch, averaged over 30 rounds: detective, forger. The strip: what the fakes covered every 30 rounds, catnaps only, long naps only, both, between. Now no rounds yet.
+
+No checks yet.
+
+Round
+0
+Catnap zone
+0%
+Long-nap zone
+0%
+Hops
+0
+Between humps
+Field notes
+Caught hopping
+Both humps
+Better odds
+0 of 3
+Only runs and settings you chose count. The tour's own run doesn't.
+
+Step 6 of 7 · Siggy says
+
+Change the odds
+
+The 2014 paper warned that the forger “must not be trained too much without updating” the detective. So what if my detective learned faster, or took more turns each round? Or my forger learned slower?
+
+Change one setting, then train 20 forgers again. Did the count go up or down?
+
+A learning rate is how strongly each step follows the slope (Toy 2.3). Changing a setting starts the run on the bench over.
+
+Back
+Skip to free play
+Next
+TRAINING · each round: the detective's turn, then the forger's
+Play
++10 rounds
+Start over
+Speed 
+slow
+medium
+fast
+
+Each step uses 16 naps. Training stops by itself at 3,000 rounds.
+
+SETTINGS · how strongly each one learns, and how many turns
+Forger learns
+0.05
+Detective learns
+0.05
+Detective turns
+1
+2
+3
+5
+
+Each round: 1 detective step, then 1 forger step. These are the page's settings.
+
+The two learning rates are how strongly each network follows its slope (Toy 2.3). Changing a setting starts the run over.
+
+RUNS · each number starts from its own random numbers
+Run no.
+New run
+run no. 27
+TWENTY FORGERS · runs 1 to 20, these settings
+Train 20 forgers
+
+Runs 1 to 20 at these settings, each trained for 3,000 rounds. A hump counts as covered when at least a fifth of the fakes land in its zone (real naps: 48% and 48%).
+
+Start the tour again
+
+Try this
+
+One hop, one success, and better odds.
+
+Collect Siggy's three field notes with the controls beside the paper. They tick themselves, here and under the paper. Only runs and settings you chose count: press New run, pick a run number, tap a forger's tile or move a setting first.
+
+Caught hopping
+
+In a run you chose, watch the forger's fakes hop from one hump to the other.
+
+·
+
+Both humps
+
+In a run you chose, train to round 3,000 and end with at least a fifth of the fakes in each hump's zone.
+
+·
+
+Better odds
+
+With settings you chose, train twenty forgers and get at least 15 of the 20 to cover both humps.
+
+·
+
+0 of 3 field notes so far.
+
+More to try
+Find a run that covers both humps and watch Fig. 2. Where do the two ouches settle? Now find one stuck on one hump. Do the ouches tell them apart?
+Press +10 rounds just before a hop. What does the green line look like in the gap right before the crowd jumps?
+Slow the detective right down (0.005). Can the forger still find a hump? Does it hop?
+Give the detective 0.5 and five turns. Is more detective always better? Count it with the twenty.
+
+What just happened
+
+You trained a forger that never saw the real thing.
+
+Siggy's detective read her diary and learned to score real-looking nap lengths high and the forger's fakes low. Her forger never read the diary at all. Each round it made a handful of fakes, asked the detective for their scores, and nudged itself so each fake would slide a little uphill on the score. Two learners, each chasing a target the other keeps moving: a generative adversarial network.
+
+The ending the textbooks describe is a forger so good that the detective can only shrug: ½ for everything. What you mostly saw was different. The forger found one hump the detective believed and piled everything there (mode collapse). The detective caught on and lowered its score there, and the whole crowd of fakes jumped to the other hump, again and again (oscillation). Some runs did cover both humps, and once they did, they nearly always stayed. Luck decided a lot, and the settings changed the luck: a detective that keeps up helped, up to a point.
+
+ON THE BENCH	IN THE TEXTBOOKS
+the forger	the generator, G
+the detective	the discriminator, D
+the “looks real” score	D(x), the discriminator's output (a score; a probability only for a perfect detective)
+random numbers in	noise z, the generator's input (here evenly likely from −1 to 1)
+each one's ouch	the discriminator's and generator's losses (cross-entropy; the generator's is the “non-saturating” kind)
+a round: detective turns, then a forger turn	alternating updates, k discriminator steps per generator step
+fakes piled on one hump	mode collapse (partial: one mode of two)
+hopping between humps	oscillation, non-convergence
+learning rates and turns	hyperparameters
+
+The science below · optional
+
+For the curious: the game, the score, and the odds.
+
+You don't need any of this to play.
+
+The game, exactly
+
+Ian Goodfellow and seven colleagues introduced the idea in 2014 with an analogy: the generator is “a team of counterfeiters, trying to produce fake currency and use it without detection, while the discriminative model is analogous to the police, trying to detect the counterfeit currency.” Written as a game, the detective tries to make E[log D(x)] + E[log(1 − D(G(z)))] as big as it can (real naps scored near 1, fakes near 0) and the forger tries to make it small. Their training recipe alternates k steps for the detective with one for the forger (“We used k = 1, the least expensive option, in our experiments”), which is Siggy's “detective turns”.
+
+On the bench, the detective's ouch is its log loss averaged over 16 real naps and 16 fakes. The forger's ouch is −log(score) of its fakes, the swap the paper suggests: “Rather than training G to minimize log(1 − D(G(z))) we can train G to maximize log D(G(z)),” because early on a confident detective leaves the original rule with almost no slope. We tried the paper's original rule too: at the page's settings it covered both humps in 112 of 200 runs, against 50 with the swap. Siggy's detective starts out unsure (its first scores run from about 0.3 to 0.7), which isn't the situation the swap was made for. The swap is common practice, not a law.
+
+What the score means (and what the ouches say)
+
+For a fixed forger, the best possible detective scores each nap length preal ÷ (preal + pfake), where preal and pfake are how common that length is among real naps and among fakes (Proposition 1 of the 2014 paper). So a score is a score, not a promise: it's that ratio only when the detective is perfect.
+
+That formula predicts what you saw. If the forger covers one of two equal humps, the perfect detective scores the covered hump ½ ÷ (½ + 1) = ⅓ and the missing hump 1. In run no. 27 at round 1,500, with every fake a catnap, Siggy's detective scored a 20-minute nap 0.34 and an 80-minute nap 0.98. Its ouch over rounds 1,001 to 1,500 averaged 0.49 and the forger's 1.09; for a perfect detective facing a forger on one of two equal humps they'd be 0.48 and 1.10. If the fakes matched the real naps exactly, every score would be ½ and both ouches 0.69, the dashed line in Fig. 2. (A detective that had learned nothing and said ½ to everything would also land on 0.69, so the line alone proves nothing.)
+
+Why one hump, and why the hops
+
+The 2014 paper already warned that the generator “must not be trained too much without updating D, in order to avoid ‘the Helvetica scenario’ in which G collapses too many values of z to the same value of x.” Goodfellow's 2016 tutorial: “Mode collapse, also known as the Helvetica scenario, is a problem that occurs when the generator learns to map several different input z values to the same output point. In practice, complete mode collapse is rare, but partial mode collapse is common.” Siggy's forger shows the partial kind: one hump of two, never one single value. There's no agreed exact definition of mode collapse; Siggy's judge states its own (at least a fifth of the fakes in a zone), and judging stricter (a tenth) or looser (three tenths) relabels only 2 and 8 of the 200 endings at the page's settings.
+
+Collapse isn't the game's best answer. Scored by the 2014 paper's own measure, a forger on one of two separate humps does worse than one that covers both, so the theory prefers both humps; the tutorial suggests GANs make few kinds of sample “due to a defect in the training procedure, rather than due to the divergence they aim to minimize.” The hops have a picture in the literature too: on a ring of eight humps, Luke Metz and colleagues showed a standard GAN whose generator “rotates through the modes of the data distribution,” and the tutorial describes a generator “cycling between different modes as the discriminator learns to reject each one.” Siggy's two humps make that cycle easy to see.
+
+Does it ever settle?
+
+Not by any guarantee. The 2014 paper proved that the forger's fakes would come to match the real data if both networks had enough capacity, the detective reached its best at every step, and the forger's whole distribution of fakes could be changed directly. With real networks, whose weights are what change, the paper's conference version says plainly: “we optimize θg rather than pg itself, so the proofs do not apply.” Goodfellow's tutorial: “Even if each player successfully moves downhill on that player's update, the same update might move the other player uphill,” and “In practice, GANs often seem to oscillate.”
+
+Later work found both kinds of result. Lars Mescheder and colleagues built a one-dimensional example in which plain gradient descent never settles (their real data sit at a single point, unlike Siggy's smooth humps, so the hops here are what we measured, not a theorem). Martin Heusel and colleagues proved that giving each network its own learning rate does settle, near a local balance point, under conditions that include learning rates that shrink over time; Siggy's stay fixed. Charu Aggarwal's own summary of GANs describes the intended ending, the two networks trained “until the discriminator is no longer able to distinguish between real and synthetic samples.” Whether training gets there is the question this toy keeps asking.
+
+The odds, measured (and what they don't say)
+
+Each count above is a survey we ran with the toy's own code: 200 runs at each of seven settings, and the twenty forgers at all 168 settings on the sliders. At the page's settings the twenty give 4 of 20. The best settings gave 20 of 20 (forger 0.02, detective 0.2, 2 turns; and forger 0.05, detective 0.2, 5 turns). One change from the page's settings is enough to reach 15, if it's a big one.
+
+Those counts are about this toy. Goodfellow's advice for real GANs, as of 2016, was more cautious: running more detective steps per forger step “does not usually result in a clear improvement,” and balancing the two networks, “If such balance is desirable and feasible, it has not yet been demonstrated in any compelling fashion.” A large 2018 study by Mario Lucic and colleagues found that most GAN variants “can reach similar scores with enough hyperparameter optimization and random restarts”: settings and luck, as here.
+
+Where GANs came from, and what they aren't
+
+Pitting two networks against each other wasn't new in 2014. The paper's conference version discusses Jürgen Schmidhuber's predictability minimization (1992) as “the most relevant work” and explains how it differs; it also discusses noise-contrastive estimation (Michael Gutmann and Aapo Hyvärinen, 2010), which fits a model by telling data from noise. Schmidhuber later argued that GANs are a special case of his 1990 “artificial curiosity”. GANs became famous for making pictures; Goodfellow said in 2025 that they “did eventually get superseded” by other ideas for generating images.
+
+Two things GANs are not. They aren't “adversarial examples”, the tiny changes that fool a classifier (Aggarwal keeps them apart: §12.4 Adversarial Deep Learning, §12.5 GANs; the 2014 paper's conference version notes that GANs have “been sometimes confused” with them). And a forger that never sees the data isn't proof it can't reproduce any: the generator is “not being updated directly with data examples, but only with gradients flowing through the discriminator,” yet a 2023 study by Nicholas Carlini and colleagues still recovered some training images from GANs.
+
+The data and the networks
+
+Siggy's diary is 240 made-up naps from a fixed seed: half catnaps (a bell curve around 20 minutes, spread 5) and half long naps (around 80, spread 10). The networks see lengths as (minutes − 50) ÷ 30. The forger takes one random number, evenly likely from −1 to 1, through 6 helpers that bend it with tanh, to one nap length; it starts small, so its first fakes huddle between 45 and 49 minutes. The detective takes one nap length through 8 tanh helpers to a sigmoid score. Both learn by plain gradient descent, 16 naps a step, for 3,000 rounds.
+
+Every 30 rounds the judge sorts the forger's fakes for 400 evenly spread random numbers into the catnap zone (10–30 minutes) and the long-nap zone (60–100): about two spreads each side of each hump, where 48% and 48% of the real naps fall. Each run is fixed by its settings and run number, so run no. 27 is the same on every phone and laptop. We picked it from the first 30 runs because its hops are slow enough to watch; most runs hop far more often. Siggy's settings are learning rates 0.005, 0.01, 0.02, 0.05, 0.1, 0.2 for the forger, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5 for the detective, and 1, 2, 3, 5 detective turns.
+
+Read more
+Charu C. Aggarwal, Neural Networks and Deep Learning: A Textbook, 2nd ed. (Springer, 2023), doi:10.1007/978-3-031-29642-0. §12.5 Generative Adversarial Networks (GANs), §12.5.1 Training a Generative Adversarial Network. (The 1st edition numbers this section 10.4.)
+Ian J. Goodfellow, Jean Pouget-Abadie, Mehdi Mirza, Bing Xu, David Warde-Farley, Sherjil Ozair, Aaron Courville and Yoshua Bengio, “Generative adversarial nets,” Advances in Neural Information Processing Systems 27 (2014): 2672–2680, arXiv:1406.2661.
+Ian Goodfellow, “NIPS 2016 tutorial: generative adversarial networks” (2016), arXiv:1701.00160.
+Luke Metz, Ben Poole, David Pfau and Jascha Sohl-Dickstein, “Unrolled generative adversarial networks,” ICLR 2017, arXiv:1611.02163.
+Lars Mescheder, Andreas Geiger and Sebastian Nowozin, “Which training methods for GANs do actually converge?” ICML 2018, arXiv:1801.04406.
+Martin Heusel and colleagues, “GANs trained by a two time-scale update rule converge to a local Nash equilibrium,” NIPS 2017, arXiv:1706.08500.
+Zinan Lin, Ashish Khetan, Giulia Fanti and Sewoong Oh, “PacGAN: the power of two samples in generative adversarial networks,” NeurIPS 2018, arXiv:1712.04086.
+Mario Lucic and colleagues, “Are GANs created equal? A large-scale study,” NeurIPS 2018, arXiv:1711.10337.
+Jürgen Schmidhuber, “Learning factorial codes by predictability minimization,” Neural Computation 4 (1992): 863–879, doi:10.1162/neco.1992.4.6.863; and “Generative adversarial networks are special cases of artificial curiosity (1990) and also closely related to predictability minimization (1991),” Neural Networks 127 (2020): 58–66, doi:10.1016/j.neunet.2020.04.008.
+Nicholas Carlini and colleagues, “Extracting training data from diffusion models,” USENIX Security 2023, arXiv:2301.13188.
+
+Peek at the code
+
+A forger, a detective and a judge, in 180 lines.
+
+This is the exact code the toy runs to train both networks and to judge which humps the fakes cover, with no machine-learning library. You don't need it to play.
+
+Show the forger and the detective
+// gan.js: a forger and a detective, learning against each other.
+// This is the real code "Forger and Detective" runs, with no
+// libraries. The forger turns a random number into a nap length;
+// the detective gives any nap length a "looks real" score from
+// 0 to 1. Nap lengths come in scaled: x = (minutes - 50) / 30.
+// v0.1 · 24DEC2026 · Flame Johnson (gan builder)
+
+import { seeded } from "../fit/rng.js";
+
+const tanh = Math.tanh;
+const squash = (s) => 1 / (1 + Math.exp(-s));   // the sigmoid
+
+// A tiny network: one number in, a few helpers that each bend it
+// with tanh, one number out. a = pull, b = mood, v = say.
+function makeNet(r, helpers, spread, say) {
+  const n = { a: [], b: [], v: [], c: 0, h: new Array(helpers) };
+  for (let j = 0; j < helpers; j++) {
+    n.a.push(spread * (2 * r() - 1));
+    n.b.push(spread * (2 * r() - 1));
+    n.v.push(say * (2 * r() - 1));
+  }
+  return n;
+}
+
+// The answer for one input. Each helper's bend is kept in n.h
+// for the trip back.
+function forward(n, x) {
+  let y = n.c;
+  for (let j = 0; j < n.a.length; j++) {
+    n.h[j] = tanh(n.a[j] * x + n.b[j]);
+    y += n.v[j] * n.h[j];
+  }
+  return y;
+}
+
+// Pass blame back (backpropagation, Toy 2.2). `blame` is how much
+// the ouch moves per unit of the answer. Adds each number's share
+// to g, if given, and returns how much the ouch moves per unit of
+// the input x: which way that input should slide.
+function backward(n, x, blame, g) {
+  let dx = 0;
+  if (g) g.c += blame;
+  for (let j = 0; j < n.a.length; j++) {
+    const back = blame * n.v[j] * (1 - n.h[j] * n.h[j]);
+    if (g) {
+      g.v[j] += blame * n.h[j];
+      g.a[j] += back * x;
+      g.b[j] += back;
+    }
+    dx += back * n.a[j];
+  }
+  return dx;
+}
+
+const zeros = (n) => ({ a: n.a.map(() => 0), b: n.b.map(() => 0),
+  v: n.v.map(() => 0), c: 0 });
+// One step downhill: move every number `rate` times its blame.
+function downhill(n, g, rate) {
+  for (let j = 0; j < n.a.length; j++) {
+    n.a[j] -= rate * g.a[j];
+    n.b[j] -= rate * g.b[j];
+    n.v[j] -= rate * g.v[j];
+  }
+  n.c -= rate * g.c;
+}
+
+// The forger's fake for one random number z between -1 and 1.
+export const fake = (gan, z) => forward(gan.G, z);
+// The detective's "looks real" score for a nap length x.
+export const score = (gan, x) => squash(forward(gan.D, x));
+
+// A new pair from a run number (the seed) and the settings:
+// rateG and rateD (learning rates), k (detective steps per
+// round), m (naps per step). The forger starts small, so its
+// first fakes huddle near 50 minutes.
+export function makeGan(diary, o) {
+  const r = seeded(o.run * 7919 + 17);
+  return {
+    diary, r, rounds: 0, rateG: o.rateG, rateD: o.rateD,
+    k: o.k, m: o.m, rule: o.rule || "trick",
+    G: makeNet(r, 6, 2, 0.1),
+    D: makeNet(r, 8, 2, 0.5),
+    ouchD: NaN, ouchG: NaN,
+  };
+}
+
+// One step for the detective: score m real naps from the diary
+// (it wants 1) and m fakes (it wants 0), then go downhill on its
+// log loss, the ouch of Toy 1.6, averaged over all 2m.
+export function detectiveStep(gan) {
+  const { D, G, r, m, diary } = gan;
+  const g = zeros(D);
+  let ouch = 0;
+  for (let i = 0; i < m; i++) {
+    const x = diary[Math.floor(r() * diary.length)];
+    const s = squash(forward(D, x));
+    backward(D, x, -(1 - s) / (2 * m), g);
+    const f = forward(G, 2 * r() - 1);
+    const t = squash(forward(D, f));
+    backward(D, f, t / (2 * m), g);
+    ouch -= (Math.log(s) + Math.log(1 - t)) / (2 * m);
+  }
+  downhill(D, g, gan.rateD);
+  gan.ouchD = ouch;
+}
+
+// One step for the forger. It never sees a real nap. It makes m
+// fakes, asks the detective to score them, and passes the blame
+// back through the detective (not changing it) to learn which
+// way each fake should slide to score higher, then into itself.
+export function forgerStep(gan) {
+  const { D, G, r, m } = gan;
+  const g = zeros(G);
+  let ouch = 0;
+  for (let i = 0; i < m; i++) {
+    const z = 2 * r() - 1;
+    const f = forward(G, z);
+    const t = squash(forward(D, f));
+    // "trick": push log(score) up (what people use). "paper":
+    // push log(1 - score) down (the 2014 paper's equation).
+    const blame = gan.rule === "trick" ? -(1 - t) / m : -t / m;
+    backward(G, z, backward(D, f, blame, null), g);
+    ouch -= Math.log(t) / m;
+  }
+  downhill(G, g, gan.rateG);
+  gan.ouchG = ouch;
+}
+
+// One round: k detective steps, then one forger step.
+export function round(gan) {
+  for (let i = 0; i < gan.k; i++) detectiveStep(gan);
+  forgerStep(gan);
+  gan.rounds++;
+  if (!Number.isFinite(gan.G.c + gan.D.c)) {
+    throw new Error("gan.js: blew up");
+  }
+}
+
+Fig. 3. gan.js, imported into this page from the same file the bench uses. The “paper” rule is only used for the comparison in the science section.
+Show the judge
+// judge.js: how the toy decides what a forger's fakes cover.
+// This is the exact rule behind every "both humps" on the page.
+// v0.1 · 24DEC2026 · Flame Johnson (gan builder)
+
+import { fake } from "./gan.js";
+
+// 400 random numbers, evenly spread from -1 to 1, so a forger
+// is always judged on the same fakes (no luck in the judging).
+export const ZS = Array.from({ length: 400 },
+  (_, i) => -1 + (i + 0.5) / 200);
+
+// The forger's 400 fakes, as nap lengths.
+export const fakesOf = (gan, toNap) => ZS.map((z) => toNap(fake(gan, z)));
+
+// What share of the naps fall in each hump's zone ([lo, hi] in
+// minutes, ends included).
+export function shares(naps, zones) {
+  const inZone = ([lo, hi]) =>
+    naps.filter((x) => x >= lo && x <= hi).length / naps.length;
+  return { catnap: inZone(zones.catnap), long: inZone(zones.long) };
+}
+
+// A hump counts as covered when at least a fifth of the fakes
+// land in its zone. (Siggy's real naps: about half in each.)
+export const ENOUGH = 0.2;
+export function verdict(s, enough = ENOUGH) {
+  const c = s.catnap >= enough, l = s.long >= enough;
+  return c && l ? "both" : c ? "catnap" : l ? "long" : "neither";
+}
+
+// A hop: the fakes cover one hump only, then later the other
+// one only, with no "both" in between ("neither" checks, while
+// the crowd is on its way, don't break a hop).
+export function hopCounter() {
+  const h = { hops: 0, last: null, at: [] };
+  h.see = (v, round) => {
+    if (v === "both") h.last = null;
+    if (v !== "catnap" && v !== "long") return;
+    if (h.last && h.last !== v) { h.hops++; h.at.push(round); }
+    h.last = v;
+  };
+  return h;
+}
+
+Fig. 4. judge.js: the rule behind every “both humps” and every hop on this page.
+
+From Rummage's history drawer · 2014
+
+A thank-you to a bar.
+
+Most scientific papers end by thanking funders. The 2014 paper that introduced GANs thanks them too, and then: “Finally, we would like to thank Les Trois Brasseurs for stimulating our creativity.” A 2018 MIT Technology Review profile names Les 3 Brasseurs, “a favorite Montreal watering hole”, as the bar where the idea began.
+
+Ian Goodfellow has told the story in interviews since, and these are his recollections. Friends at a going-away party were arguing about how to get a computer to make pictures by itself. He suggested pitting two networks against each other. They doubted it: in his 2025 telling, the objection was “It's hard enough to train one neural network; you can't train a second neural network in the inner loop of training the outer neural net,” which he called “a fair objection.” He went home and coded it that night, and he recalls that it worked the first time. The tellings differ on the details, as memories do: whose party it was, and how fast it went (an hour of work and tens of minutes of training in a 2020 interview; digits “in two minutes” in 2025).
+
+His friends' worry is the very thing on this page: keeping two learners in step. Two and a half years later his tutorial still said, “The largest problem facing GANs that researchers should try to resolve is the issue of non-convergence”: training that never settles, like Siggy's hops.
+
+Using an AI helper?
+
+Give it this toy's guide.
+
+Lots of people learn with an AI assistant beside them. This guide tells it what you're trying to do, the exact code and the science, and asks it to help you find the answer rather than hand it over.
+
+Paste this link into your assistant
+https://toybox.therealcat.ai/gan/agents.md
+
+Copy the link
+Read the guide
+·
+Source on GitHub
+
+That's the newest toy
+Back to all toys
+
+Chapter 12 · Advanced Topics in Deep Learning
+
+12.1
+Where to Look
+12.2
+Queries, Keys and Values
+12.3
+Next Word, Please
+12.4
+Fool the Reader
+coming
+12.5
+Forger and Detective
+you're here
+12.6
+A Map That Sorts Itself
+coming

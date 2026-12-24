@@ -1,5 +1,5 @@
 // tests/gan.test.js · the promises behind Toy 12.5, "Forger and Detective".
-// v0.1 · 24DEC2026 · Flame Johnson (gan builder)
+// v0.2 · 24DEC2026 · Flame Johnson (gan builder) (v0.2: the held-out retries of the grid's winners)
 // Philosophical: this toy's claims are about one run (where the fakes go, what the detective says,
 // when the hops come) and about many runs (how often both humps get covered, and what changes the
 // odds). The run is retrained here; the many runs are read from survey.json, and sample runs are
@@ -14,7 +14,7 @@ import {
 } from "../src/toys/gan/world.js";
 import { STEPS, SHOW_ALL } from "../src/toys/gan/steps.js";
 import { search, summarize, IDEAL_ONE_HUMP } from "../src/toys/gan/search.js";
-import { surveyRun, batchAt, CONTRASTS, RUNS, GRID } from "../src/toys/gan/survey.js";
+import { surveyRun, batchAt, CONTRASTS, RUNS, GRID, HELDOUT, HELD_FROM } from "../src/toys/gan/survey.js";
 import survey from "../src/toys/gan/survey.json";
 import { ganGuide, GOAL } from "../src/toys/gan/guide.js";
 import { agentsMd } from "../src/lib/agents.js";
@@ -121,6 +121,18 @@ describe("survey.json is what training actually gives", () => {
       const want = survey.grid.find((g) => settingsKey(g) === settingsKey(s));
       expect(batchAt(s)).toEqual(want);
     }
+  }, 60000);
+  it("the held-out retries are runs 21 to 220 of the grid's two winners and the one-change setting, as trained", () => {
+    const keys = S.grid.bestAt.map((g) => settingsKey(g));
+    expect(keys).toEqual(["best1", "best2"].map((k) => settingsKey(HELDOUT.find((h) => h.key === k).s)));
+    for (const h of survey.heldout) {
+      expect(h.from).toBe(HELD_FROM);
+      expect(h.runs).toHaveLength(RUNS);
+      expect(h.runs[0][0]).toBe(HELD_FROM);
+      const run = HELD_FROM + 37;
+      expect(surveyRun(h.settings, run)).toEqual(h.runs[37]);
+    }
+    expect(S.grid.oneChange).toBeGreaterThanOrEqual(ODDS_NEED);
   }, 60000);
   it("covers every setting on the sliders, 200 runs per contrast, made with the bench's rules", () => {
     expect(survey.grid).toHaveLength(RATES_G.length * RATES_D.length * TURNS.length);

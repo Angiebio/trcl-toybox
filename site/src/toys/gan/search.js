@@ -1,4 +1,5 @@
 // search.js · every number Toy 12.5's page states, computed rather than typed.
+// v0.2 · 24DEC2026 · Flame Johnson (gan builder) (v0.2: the held-out retries of the grid's winners)
 // v0.1 · 24DEC2026 · Flame Johnson (gan builder)
 //
 // Practical: search() trains the page's run (run no. 27 at the page's settings, about a tenth of a
@@ -52,7 +53,9 @@ export function summarize(S = survey) {
     medianHops: median(page.map((r) => r[4])),
     everBoth: ever.length, keptBoth: ever.filter((r) => r[3] === "b").length,
     relabel10: relabel(0.1), relabel30: relabel(0.3),
-    grid: { n: S.grid.length, reach: reach.length, best, bestAt: S.grid.filter((g) => g.both === best), page: gridPage.both, zero: S.grid.filter((g) => g.both === 0).length },
+    grid: { n: S.grid.length, reach: reach.length, best, oneChange: S.grid.find((g) => settingsKey(g) === settingsKey(S.heldout.find((h) => h.key === "oneChange").settings)).both, bestAt: S.grid.filter((g) => g.both === best), page: gridPage.both, zero: S.grid.filter((g) => g.both === 0).length },
+    // the grid's winners retried on fresh runs that played no part in choosing them
+    held: Object.fromEntries(S.heldout.map((h) => [h.key, { ...h.settings, b: tally(h.runs).b, n: h.runs.length, from: h.from }])),
   };
 }
 

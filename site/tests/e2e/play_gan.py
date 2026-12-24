@@ -1,5 +1,5 @@
 # tests/e2e/play_gan.py · play Toy 12.5 end to end in Chromium, the way a learner would.
-# v0.1 · 24DEC2026 · Flame Johnson (gan builder)
+# v0.2 · 24DEC2026 · Flame Johnson (gan builder) (v0.2: "Neither hump"; the stage's own Play on phones)
 # Run: pnpm build, serve dist/ (python -m http.server 4436 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_gan.py 4436
 # It walks the tour (Play, +10 rounds, the collapse at round 300, the hops to round 3,000, twenty
@@ -73,7 +73,7 @@ with sync_playwright() as p:
     for i in range(7):
         titles.append(pg.inner_text("#tour-title"))
         if i == 0:
-            check(rnd(pg) == 0 and pg.inner_text("#fit-word") == "Between humps", "step 1 starts at round 0, fakes between the humps")
+            check(rnd(pg) == 0 and pg.inner_text("#fit-word") == "Neither hump", "step 1 starts at round 0, fakes between the humps")
             check(pg.locator("#naps .gn-arrow").count() == 21, "21 arrows carry random numbers up to fakes")
             pg.click("#train-play")
             check(wait_for(pg, lambda: rnd(pg) >= 60, 20), "Play trains")
@@ -150,6 +150,10 @@ with sync_playwright() as p:
     ph.goto(U + "/gan/")
     wait_for(ph, lambda: ph.get_attribute("[data-bench]", "data-ready") == "true", 10)
     ph.evaluate("document.querySelector('#train-play').scrollIntoView({block:'center'})"); ph.wait_for_timeout(200)
+    check(ph.is_visible("#stage-play") and not pg.is_visible("#stage-play"), "the stage's own Play shows on phones only")
+    ph.click("#stage-play")
+    check(wait_for(ph, lambda: rnd(ph) > 0, 10), "phone: the stage's Play trains without scrolling to the panel")
+    ph.click("#stage-play")
     top = ph.evaluate("document.querySelector('#naps').getBoundingClientRect().top")
     bottom = ph.evaluate("document.querySelector('.stage-col').getBoundingClientRect().bottom")
     check(-5 <= top < 60, f"phone: Fig. 1 stays pinned (top {top:.0f}px)")

@@ -1,6 +1,9 @@
 // toy.js · the bench for "Forger and Detective": train a forger and a detective against each
 // other, watch the fakes, the score and the two ouches, catch the hops, train twenty forgers at
 // once, and change the settings to change the odds.
+// v0.2 · 24DEC2026 · Flame Johnson (gan builder)
+//   v0.2 (GPT's and Gemini's reviews, reviews/gan-v1/): "neither hump" for fakes in neither zone (it
+//   counts fakes off either end too, not only those between); the batch's readout names each verdict.
 // v0.1 · 24DEC2026 · Flame Johnson (gan builder)
 //
 // Practical: one state object, one render(). Play trains a few rounds per animation frame (gan.js
@@ -37,7 +40,7 @@ const n0 = (n) => n.toLocaleString("en-US");
 const f2 = (n) => (Number.isFinite(n) ? n.toFixed(2) : "\u2013");
 const pc = (v) => `${Math.round(100 * v)}%`;
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const WORD = { both: "Both humps", catnap: "Catnaps only", long: "Long naps only", neither: "Between humps" };
+const WORD = { both: "Both humps", catnap: "Catnaps only", long: "Long naps only", neither: "Neither hump" };
 
 const state = {
   s: { ...PAGE }, run: PAGE_RUN, gan: null,
@@ -175,10 +178,12 @@ function render() {
   need("#announce").textContent = state.said;
 
   // controls
-  const pb = need("#train-play");
-  pb.textContent = state.playing ? "Pause" : g.rounds >= ROUNDS ? "Finished" : g.rounds ? "Play on" : "Play";
-  pb.disabled = g.rounds >= ROUNDS || busy();
-  pb.setAttribute("aria-pressed", String(state.playing));
+  // the panel's Play and the stage's (phones: the stage is pinned, the panel scrolls away)
+  for (const pb of [need("#train-play"), need("#stage-play")]) {
+    pb.textContent = state.playing ? "Pause" : g.rounds >= ROUNDS ? "Finished" : g.rounds ? "Play on" : "Play";
+    pb.disabled = g.rounds >= ROUNDS || busy();
+    pb.setAttribute("aria-pressed", String(state.playing));
+  }
   need("#step10").disabled = g.rounds >= ROUNDS || busy() || state.playing;
   need("#speed").value = state.speed;
   const ig = RATES_G.indexOf(state.s.rateG), id = RATES_D.indexOf(state.s.rateD);
@@ -200,7 +205,7 @@ function render() {
   tiles.hidden = !b;
   if (b) drawTiles(tiles, b);
   need("#batch-read").textContent = !b
-    ? `Runs 1 to ${BATCH} at these settings, each trained for ${n0(ROUNDS)} rounds. A hump counts as covered when at least a fifth of the fakes land in its zone (real naps: ${pc(REAL_SHARES.catnap)} and ${pc(REAL_SHARES.long)}).`
+    ? `Runs 1 to ${BATCH} at these settings, each trained for ${n0(ROUNDS)} rounds. A hump counts as covered when at least a fifth of the fakes land in its zone (real naps: ${pc(REAL_SHARES.catnap)} and ${pc(REAL_SHARES.long)}). That checks for some of each kind, not the whole shape.`
     : !b.done ? `${b.results.length} of ${BATCH} done: ${batchBoth(b)} cover both humps so far.`
     : `${batchBoth(b)} of ${BATCH} cover both humps (${tallyWords(b.results)}). Tap a forger to watch its run.`;
 
@@ -233,7 +238,7 @@ function render() {
 function tallyWords(results) {
   const c = { catnap: 0, long: 0, neither: 0 };
   for (const r of results) if (r.verdict in c) c[r.verdict]++;
-  return `${c.catnap} catnaps only, ${c.long} long naps only, ${c.neither} between humps`;
+  return `${c.catnap} catnaps only, ${c.long} long naps only, ${c.neither} on neither hump`;
 }
 
 function drawTiles(box, b) {
@@ -253,7 +258,7 @@ function drawTiles(box, b) {
     drawTile($("svg", btn), { real: DIARY_MIN, fakes: r.fakes, zones: ZONES, shown: SHOWN });
     btn.dataset.verdict = r.verdict;
     btn.dataset.drawn = "true";
-    $(".tv", btn).textContent = r.verdict === "both" ? "\u2713 both" : r.verdict === "neither" ? "between" : r.verdict === "catnap" ? "catnaps" : "long naps";
+    $(".tv", btn).textContent = r.verdict === "both" ? "\u2713 both" : r.verdict === "neither" ? "neither" : r.verdict === "catnap" ? "catnaps" : "long naps";
     btn.setAttribute("aria-label", `Forger no. ${r.run}: ${WORD[r.verdict].toLowerCase()} (${pc(r.shares.catnap)} catnaps, ${pc(r.shares.long)} long naps). Watch this run.`);
     btn.disabled = false;
   });
@@ -328,7 +333,9 @@ function apply(step) {
 
 // ---------- wiring ----------
 const mine = ({ settings = false } = {}) => { state.own = true; if (settings) state.ownSettings = true; };
-need("#train-play").addEventListener("click", () => { if (state.playing) pause(); else play(); tour.draw(); });
+const playPause = () => { if (state.playing) pause(); else play(); tour.draw(); };
+need("#train-play").addEventListener("click", playPause);
+need("#stage-play").addEventListener("click", playPause);
 need("#step10").addEventListener("click", () => { if (busy()) return; pause(); advance(10); tour.draw(); });
 need("#restart").addEventListener("click", () => { fresh(); state.said = ""; tour.draw(); });
 need("#speed").addEventListener("change", (e) => { state.speed = e.target.value; });

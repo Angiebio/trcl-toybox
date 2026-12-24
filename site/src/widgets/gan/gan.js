@@ -3,7 +3,8 @@
 // libraries. The forger turns a random number into a nap length;
 // the detective gives any nap length a "looks real" score from
 // 0 to 1. Nap lengths come in scaled: x = (minutes - 50) / 30.
-// v0.1 · 24DEC2026 · Flame Johnson (gan builder)
+// v0.2 · 24DEC2026 · Flame Johnson (gan builder) (v0.2: says
+// which ouch each rule reports, after GPT's review)
 
 import { seeded } from "../fit/rng.js";
 
@@ -118,6 +119,7 @@ export function forgerStep(gan) {
     const t = squash(forward(D, f));
     // "trick": push log(score) up (what people use). "paper":
     // push log(1 - score) down (the 2014 paper's equation).
+    // Both rules report -log(score) as the ouch, to compare.
     const blame = gan.rule === "trick" ? -(1 - t) / m : -t / m;
     backward(G, z, backward(D, f, blame, null), g);
     ouch -= Math.log(t) / m;

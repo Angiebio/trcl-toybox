@@ -1,6 +1,8 @@
 // widgets/gan/draw.js · the GAN widget's pictures: real and fake naps with the detective's score
 // and the forger's arrows (Fig. 1), the two ouches with a record of which hump the fakes covered
 // (Fig. 2), and the little tiles for the twenty forgers.
+// v0.2 · 24DEC2026 · Flame Johnson (gan builder) (v0.2: a bar past the top says "of fakes", so its
+//   share can't be read as the detective's confidence; "neither hump" in the record)
 // v0.1 · 24DEC2026 · Flame Johnson (gan builder)
 //
 // Practical: each function draws into an <svg> the page already holds, from numbers only; no state
@@ -94,7 +96,7 @@ export function drawNaps(svg, { real, fakes, score, zones, shown, arrows = [], b
     let j = i, sum = 0;
     while (j < fb.shares.length && fb.shares[j] > yTop) sum += fb.shares[j++];
     const xm = (X(lo + i * binW) + X(lo + j * binW)) / 2;
-    el("text", { class: "gn-overt", x: xm, y: pad.t + 16, "text-anchor": "middle" }, svg, pct(sum));
+    el("text", { class: "gn-overt", x: xm, y: pad.t + 16, "text-anchor": "middle" }, svg, `${pct(sum)} of fakes`);
     i = j;
   }
   // fakes past the edges
@@ -122,7 +124,7 @@ export function drawNaps(svg, { real, fakes, score, zones, shown, arrows = [], b
   }
 }
 
-const STATE_NAME = { c: "catnaps only", l: "long naps only", b: "both humps", n: "between humps" };
+const STATE_NAME = { c: "catnaps only", l: "long naps only", b: "both humps", n: "neither hump" };
 export const stateName = (v) => STATE_NAME[v];
 
 /**
