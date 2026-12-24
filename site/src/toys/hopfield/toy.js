@@ -212,7 +212,7 @@ function render() {
   bench.dataset.result = state.result ? state.result.kind : "";
   need("#remember").disabled = state.running;
   need("#step").disabled = state.running;
-  need("#remember").textContent = state.recall?.done ? "Remember again" : "Remember";
+  need("#remember").textContent = "Remember"; // the same word each time: it starts again from your cue, in a new order
 
   // the votes map: for one square, every other square's vote, or its links
   const i = focusSq;
