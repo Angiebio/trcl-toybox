@@ -11,6 +11,7 @@
 // place, and being fooled by a high accuracy.
 
 import { confusion, measures } from "../../widgets/judge/judge.js";
+import { between } from "../../widgets/judge/display.js";
 import { CATS, CLINIC, SHOW, SPREAD, clinic } from "./world.js";
 
 export const LEVELS = SPREAD.length;
@@ -25,6 +26,13 @@ export function placeName(common) {
   return "a clinic";
 }
 
+/** The cutoff in words: a number strictly between the two score groups it separates. */
+export function cutoffText(levels, cut) {
+  if (cut === 0) return "flags every cat";
+  if (cut === levels.length) return "flags no cat";
+  return `flags scores above ${between(levels[cut - 1].score, levels[cut].score)}`;
+}
+
 /** Everything the bench shows, from the settings alone. */
 export function judge({ common, cut, update }) {
   const levels = clinic(common, update);
@@ -36,8 +44,8 @@ const share = ({ n, d }) => (d ? n / d : null);
 
 export const CASES = [
   {
-    key: "catch", name: "Catch 9 in 10", short: "\u2265 90% caught, fewest alarms",
-    want: "catch at least 9 in 10 sick cats with as few false alarms as possible",
+    key: "catch", name: "Catch 9 in 10", short: "\u2265 90% caught, fewest healthy flagged",
+    want: "catch at least 9 in 10 sick cats while flagging the smallest share of healthy cats you can",
     test: ({ common, cut, update }) => {
       const here = share(judge({ common, cut, update }).m.sensitivity);
       if (here < 0.9) return false;

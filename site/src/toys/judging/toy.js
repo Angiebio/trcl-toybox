@@ -10,13 +10,13 @@
 // Philosophical: nothing on this bench is estimated. Every number is whole cats counted from the
 // same 1,000, so a learner who doubts a percent can count the dots behind it, and be right.
 
-import { auc, calibration, roc } from "../../widgets/judge/judge.js";
+import { auc, calibration, pairs, roc } from "../../widgets/judge/judge.js";
 import { createDots } from "../../widgets/judge/dots.js";
 import { drawCalibration, drawRoc } from "../../widgets/judge/charts.js";
 import { fillMatrix, fillMeasures } from "../../widgets/judge/tables.js";
 import { count, pct, score } from "../../widgets/judge/display.js";
 import { CATS, COMMON, SHOW, clinic } from "./world.js";
-import { CASES, LEVELS, START, casesOf, judge, placeName } from "./cases.js";
+import { CASES, LEVELS, START, casesOf, cutoffText, judge, placeName } from "./cases.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 
@@ -108,8 +108,7 @@ function render() {
 
   // the readouts beside the dots
   const flagged = box.caught + box.falseAlarm;
-  need("#cut-out").textContent = s.cut === LEVELS ? "flags no cat"
-    : s.cut === 0 ? "flags every cat" : `flags scores of ${score(levels[s.cut].score)} and up`;
+  need("#cut-out").textContent = cutoffText(levels, s.cut);
   need("#cut").setAttribute("aria-valuetext", `${need("#cut-out").textContent}: ${count(flagged)} of ${count(CATS)} cats flagged`);
   const sick = box.caught + box.missed;
   need("#place-out").textContent = `${placeName(s.common)}: ${count(sick)} of ${count(CATS)} have whisker wilt`;
@@ -132,7 +131,8 @@ function render() {
   need("#cal-note").textContent = top.cats
     ? `Scores above 0.9: ${count(top.sick)} of ${count(top.cats)} cats really have it (${pct(top.sick, top.cats)}).`
     : "No cat scores above 0.9.";
-  need("#roc-note").textContent = `Area ${area.toFixed(3)}: a random sick cat outscores a random healthy one ${pct(Math.round(area * 1000), 1000)} of the time.`;
+  const pr = pairs(levels);
+  need("#roc-note").textContent = `Area ${area.toFixed(3)}. Pick a random sick cat and a random healthy one: the sick one scores higher ${pct(Math.round(pr.higher * 1000), 1000)} of the time and they tie ${pct(Math.round(pr.tied * 1000), 1000)}; a tie counts half.`;
 
   // the cases: tracker under the dots, rows below
   const now = casesOf(s);
@@ -163,8 +163,10 @@ function card({ mode, step }) {
   const s = settings();
   const { box, m } = judge(s);
   const said = {
-    catch: "Case cracked! At least 9 in 10 sick cats caught, and one notch higher would miss too many. That's the fewest false alarms you can get for it.",
-    coin: `Case cracked! ${count(box.caught)} of the ${count(box.caught + box.falseAlarm)} flagged cats are sick: a positive here is a coin flip.`,
+    catch: "Case cracked! At least 9 in 10 sick cats caught, and one notch higher would miss too many. That's the smallest share of healthy cats you can flag for it, at any place.",
+    coin: s.cut === 0
+      ? `Case cracked, sneakily! A test that flags every cat makes a positive mean exactly how common the illness is: ${count(box.caught)} of ${count(box.caught + box.falseAlarm)}. Can you find a coin flip with a cutoff that really tests?`
+      : `Case cracked! ${count(box.caught)} of the ${count(box.caught + box.falseAlarm)} flagged cats are sick: a positive here is a coin flip.`,
     lazy: "Case cracked! It found no sick cat at all, and it's still 95% \u201caccurate\u201d. That's why accuracy alone can't judge a test for a rare illness.",
   };
   if (state.event && said[state.event]) {
@@ -173,7 +175,7 @@ function card({ mode, step }) {
   }
   if (mode === "free") {
     const done = state.found.size === CASES.length;
-    return { face: done ? "blep" : "happy", say: done ? "Every case cracked. Try the ideas under \u201cMore to try\u201d, or move to a clinic of your own and guess the numbers before you look." : "Everything's on the bench. Crack the three cases: (1) catch at least 9 in 10 sick cats with the fewest false alarms; (2) a coin-flip positive, 45% to 55% of flagged cats truly sick; (3) flag no cat at all and still score 95% on accuracy." };
+    return { face: done ? "blep" : "happy", say: done ? "Every case cracked. Try the ideas under \u201cMore to try\u201d, or move to a clinic of your own and guess the numbers before you look." : "Everything's on the bench. Crack the three cases: (1) catch at least 9 in 10 sick cats while flagging the smallest share of healthy cats; (2) a coin-flip positive, 45% to 55% of flagged cats truly sick; (3) flag no cat at all and still score 95% on accuracy." };
   }
   if (step.id === "trap" && state.moved.cut && s.cut === LEVELS && s.common === SHOW) {
     return { note: `Right about ${count(box.cleared)} of ${count(CATS)} cats (${pct(m.accuracy.n, m.accuracy.d)}), and it found ${box.caught} of the ${count(box.missed)} sick cats. A useless test, and it beats the real one on accuracy.` };

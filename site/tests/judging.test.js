@@ -6,10 +6,10 @@
 // is checked here first, at every setting the bench allows.
 
 import { describe, expect, it } from "vitest";
-import { auc, calibration, confusion, measures, roc } from "../src/widgets/judge/judge.js";
+import { auc, calibration, confusion, measures, pairs, roc } from "../src/widgets/judge/judge.js";
 import { pct, score } from "../src/widgets/judge/display.js";
 import { CATS, CLINIC, COMMON, SHOW, SPREAD, clinic, scoreOf } from "../src/toys/judging/world.js";
-import { CASES, LEVELS, START, casesOf, judge, placeName } from "../src/toys/judging/cases.js";
+import { CASES, LEVELS, START, casesOf, cutoffText, judge, placeName } from "../src/toys/judging/cases.js";
 import { STEPS, SHOW_ALL } from "../src/toys/judging/steps.js";
 import { judgingGuide } from "../src/toys/judging/guide.js";
 import { TOYS } from "../src/toys/registry.js";
@@ -59,6 +59,22 @@ describe("the synthetic cats", () => {
   });
 });
 
+describe("the cutoff's words", () => {
+  it("print a number strictly between the two score groups the cutoff separates, at every cut, tuned or updated", () => {
+    for (const up of [false, true]) {
+      const lv = clinic(CLINIC, up);
+      expect(cutoffText(lv, 0)).toBe("flags every cat");
+      expect(cutoffText(lv, LEVELS)).toBe("flags no cat");
+      for (let cut = 1; cut < LEVELS; cut++) {
+        const x = Number(cutoffText(lv, cut).replace("flags scores above ", ""));
+        expect(x, `cut ${cut}`).toBeGreaterThan(lv[cut - 1].score);
+        expect(x, `cut ${cut}`).toBeLessThan(lv[cut].score);
+      }
+    }
+    expect(cutoffText(clinic(CLINIC), START.cut)).toBe("flags scores above 0.63"); // GPT: not "0.67 and up", which skipped the 2/3s
+  });
+});
+
 describe("what stays put when only the mix changes", () => {
   it("sensitivity and specificity are exactly the same at every place, for every cutoff", () => {
     for (const cut of CUTS) {
@@ -77,10 +93,13 @@ describe("what stays put when only the mix changes", () => {
       expect(auc(clinic(c, up))).toBeCloseTo(area, 14);
     }
   });
-  it("the area is 2213/2500 = 0.8852: '88.5% of the time', as Siggy says", () => {
+  it("the area is 2213/2500 = 0.8852: higher 86.6% of the time, tied 3.8%, ties half (GPT's review: say the ties)", () => {
     expect(auc(clinic(CLINIC))).toBeCloseTo(2213 / 2500, 14);
-    expect(pct(Math.round(auc(clinic(CLINIC)) * 1000), 1000)).toBe("88.5%");
-    expect(STEPS.find((s) => s.id === "roc").say).toContain("88.5%");
+    const pr = pairs(clinic(CLINIC));
+    expect((pr.higher * 100).toFixed(1)).toBe("86.6");
+    expect((pr.tied * 100).toFixed(1)).toBe("3.8");
+    const say = STEPS.find((s) => s.id === "roc").say;
+    for (const bit of ["86.6%", "3.8%", "0.885"]) expect(say).toContain(bit);
   });
 });
 
@@ -187,6 +206,14 @@ describe("the numbers Siggy says, at each step's preset", () => {
     expect(clinic(CLINIC).filter((l) => l.score > 0.9).length).toBe(2); // the top bin is "above 0.9"
     expect(clinic(CLINIC).filter((l) => l.score >= 0.9 && l.score <= 0.9).length).toBe(0);
   });
+  it("update: a fixed number would not: '0.9 and up' flags 230 cats as tuned and 390 after, as Siggy says", () => {
+    const flagged = (up) => clinic(CLINIC, up).filter((l) => l.score >= 0.9).reduce((a, l) => a + l.sick + l.healthy, 0);
+    expect(flagged(false)).toBe(230);
+    expect(flagged(true)).toBe(390);
+    const say = STEPS.find((s) => s.id === "update").say;
+    expect(say).toContain("390 cats");
+    expect(say).toContain("not 230");
+  });
   it("update: the cutoff flags exactly the same cats before and after, at every place", () => {
     for (const c of PLACES) for (const cut of CUTS) expect(judge({ common: c, cut, update: true }).box).toEqual(judge({ common: c, cut, update: false }).box);
   });
@@ -222,7 +249,7 @@ describe("the three cases", () => {
       const ok = CUTS.filter((cut) => casesOf({ common: c, cut, update: false }).includes("catch"));
       expect(ok, `${c}%`).toEqual([5]);
     }
-    expect(score(clinic(CLINIC)[5].score)).toBe("0.20");
+    expect(cutoffText(clinic(CLINIC), 5)).toBe("flags scores above 0.18");
   });
   it("a coin-flip positive is within reach from 12 of the 13 working cutoffs, including the tour's", () => {
     const reach = CUTS.filter((cut) => PLACES.some((c) => casesOf({ common: c, cut, update: false }).includes("coin")));
@@ -248,7 +275,7 @@ describe("choosing a cutoff (the science below)", () => {
     const best = CUTS.reduce((b, c) => (j(c) > j(b) + 1e-12 ? c : b), 0);
     expect(best).toBe(7);
     expect(j(7)).toBeCloseTo(0.68, 12);
-    expect(score(clinic(CLINIC)[7].score)).toBe("0.60");
+    expect(cutoffText(clinic(CLINIC), 7)).toBe("flags scores above 0.50");
   });
   it("the fewest mistakes: the same cutoff at Siggy's clinic, 'flag no cat' (50 mistakes) at the cat show", () => {
     const fewest = (c) => CUTS.reduce((b, cut) => (errors(c, cut) < errors(c, b) ? cut : b), 0);
@@ -256,13 +283,14 @@ describe("choosing a cutoff (the science below)", () => {
     expect(fewest(SHOW)).toBe(LEVELS);
     expect(errors(SHOW, LEVELS)).toBe(50);
   });
-  it("the two rules pick the same cutoff from 40% to 55% and drift apart beyond; 'flag every cat' from 90% up", () => {
-    const fewest = (c) => CUTS.reduce((b, cut) => (errors(c, cut) < errors(c, b) ? cut : b), 0);
+  it("Youden's cutoff makes the fewest mistakes from 40% to 60% (tied with a neighbor at 40% and 60%), not beyond; 'flag every cat' wins from 90% up", () => {
+    const min = (c) => Math.min(...CUTS.map((cut) => errors(c, cut)));
     for (const c of PLACES) {
-      if (c >= 40 && c <= 55) expect(fewest(c), `${c}%`).toBe(7);
-      else expect(fewest(c), `${c}%`).not.toBe(7);
-      expect(fewest(c) === 0, `${c}%`).toBe(c >= 90);
+      expect(errors(c, 7) === min(c), `${c}%`).toBe(c >= 40 && c <= 60);
+      expect(errors(c, 0) === min(c), `${c}%`).toBe(c >= 90);
     }
+    for (const c of [40, 60]) expect(CUTS.filter((cut) => errors(c, cut) === min(c)), `${c}%`).toHaveLength(2);
+    for (const c of [45, 50, 55]) expect(CUTS.filter((cut) => errors(c, cut) === min(c)), `${c}%`).toEqual([7]);
   });
 });
 
@@ -287,6 +315,8 @@ describe("the names and the guide", () => {
     expect(g.world).toContain("PPV 39 of 153 (25.5%)");
     expect(g.world).toContain("accuracy 950 of 1000 (95%)");
     expect(g.world).toContain(auc(clinic(CLINIC)).toFixed(4));
+    expect(g.world).toContain("flags scores above 0.63");
+    expect(g.goal).toContain("1,000 cats");
     // no control the page doesn't have
     expect(g.tutoring.join(" ") + g.goal).not.toMatch(/temperature|button for each|dropdown/i);
     expect(g.steps).toBe(STEPS);

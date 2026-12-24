@@ -389,6 +389,22 @@ predictions were scored by percent correct. C. S. Peirce printed the counts in *
 - Why it fits the toy: it is the accuracy trap with a real dataset. With a rare condition, a model that says
   "healthy" to every cat looks very accurate.
 
+**F7.3 The order of events, from Murphy (1996), read (added 23 Dec 2026 after GPT's review of the page).**
+Murphy, A. H. (1996), cited above; read in a text-extractable copy
+(https://www.spaceweather.gov/sites/default/files/images/u30/Murphy%2C%20A.H.%2C%201996%20-%20The%20Finely%20Affair.pdf).
+- Finley's paper appeared "in July 1884"; Murphy's Table 3 builds the 2 × 2 table from Finley's Table 1
+  ("Finley's paper contains no such contingency tables"): 28, 72, 23, 2680; "The overall value of iF (%) for
+  Finley's tornado forecasts is 96.6%."
+- Gilbert came first: "Only two months after the appearance of Finley (1884), a paper by G. K. Gilbert (Gilbert
+  1884) was published in the same journal." He pointed out "that predictions of no tornadoes on all 2803
+  occasions, a strategy that did not require ``any study of the meteorological record (p. 166),'' would yield a
+  numerical value of the measure iF (%) equal to 98.2%".
+- Peirce came after: "In November 1884, C. S. Peirce, a well-known logician and philosopher, published a short
+  paper in Science (Peirce 1884), in which he proposed an alternative to Gilbert's and Finley's measures".
+- So the 98.2% argument is Gilbert's (September 1884), not a reply to Peirce. This upgrades F7.2's "medium"
+  on crediting Gilbert to high (via Murphy). The page's drawer was reordered to match.
+- Confidence: high.
+
 ---
 
 ## 8. Sensitivity and specificity in real clinics are not always fixed

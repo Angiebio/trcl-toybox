@@ -60,20 +60,27 @@ export function roc(levels) {
   return points;
 }
 
-// The area under that curve, worked out the slow, honest way: pair
-// every sick cat with every healthy cat. If the sick one scores
-// higher, the pair counts 1; a tie counts a half; lower counts 0.
-export function auc(levels) {
-  let pairs = 0, wins = 0, healthyBelow = 0;
+// Pair every sick cat with every healthy cat. In what share of the
+// pairs does the sick one score higher? In what share do they tie?
+export function pairs(levels) {
+  let higher = 0, tied = 0, healthyBelow = 0;
   let sick = 0, healthy = 0;
   for (const lv of levels) {
-    wins += lv.sick * (healthyBelow + lv.healthy / 2);
+    higher += lv.sick * healthyBelow; // healthy cats scored lower
+    tied += lv.sick * lv.healthy;     // healthy cats, same score
     healthyBelow += lv.healthy;
     sick += lv.sick;
     healthy += lv.healthy;
   }
-  pairs = sick * healthy;
-  return wins / pairs;
+  const all = sick * healthy;
+  return { higher: higher / all, tied: tied / all };
+}
+
+// The area under the ROC curve is that ranking score: a win counts
+// 1 and a tie counts a half (Hanley & McNeil, 1982).
+export function auc(levels) {
+  const { higher, tied } = pairs(levels);
+  return higher + tied / 2;
 }
 
 // Calibration: sort the cats into bins by score (0 to 0.1, 0.1 to

@@ -8,6 +8,7 @@
 //   score(s)    a test score: two decimals in the middle, three near 0 and 1, so two different
 //               scores never print the same and a tiny score never reads as 0.00.
 //   count(n)    a whole number of cats with a thousands comma ("1,000").
+//   between(lo, hi)  a cutoff's number, strictly between the two score groups it separates.
 // Philosophical: the page's promise is natural frequencies, whole cats out of 1,000. A percent is
 // only ever a second way to say a count that's on screen beside it, so it must never disagree
 // with that count, not even in the last digit.
@@ -22,6 +23,19 @@ export function pct(n, d) {
   if (r === 0) return "<0.1%";
   if (r === 100) return ">99.9%";
   return `${r.toFixed(1)}%`;
+}
+
+// A cutoff sits between two score groups, so it's printed as a number strictly between them
+// (GPT's review: "flags scores of 0.67 and up" excluded the cats scoring exactly 2/3). The
+// fewest digits that land strictly between, from two up.
+export function between(lo, hi) {
+  if (!(lo < hi)) throw new Error(`display.js: no number between ${lo} and ${hi}`);
+  const mid = (lo + hi) / 2;
+  for (let d = 2; d <= 6; d++) {
+    const t = mid.toFixed(d);
+    if (Number(t) > lo && Number(t) < hi) return t;
+  }
+  throw new Error(`display.js: ${lo} and ${hi} are too close to print apart`);
 }
 
 export function score(s) {

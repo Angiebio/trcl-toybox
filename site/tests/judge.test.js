@@ -5,8 +5,8 @@
 // do it the slow way too, cat by cat, and demand the same answers.
 
 import { describe, expect, it } from "vitest";
-import { auc, calibration, confusion, measures, roc } from "../src/widgets/judge/judge.js";
-import { count, pct, score } from "../src/widgets/judge/display.js";
+import { auc, calibration, confusion, measures, pairs, roc } from "../src/widgets/judge/judge.js";
+import { between, count, pct, score } from "../src/widgets/judge/display.js";
 
 // A tiny crowd: three levels, lowest score first.
 const tiny = [
@@ -83,6 +83,15 @@ describe("roc and auc", () => {
     for (let i = 1; i < pts.length; i++) area += (pts[i].x - pts[i - 1].x) * (pts[i].y + pts[i - 1].y) / 2;
     expect(auc(tiny)).toBeCloseTo(area, 14);
   });
+  it("pairs splits the area into wins and ties, cat by cat", () => {
+    const all = cats(tiny), sick = all.filter((c) => c.sick), well = all.filter((c) => !c.sick);
+    let hi = 0, tie = 0;
+    for (const s of sick) for (const h of well) { if (s.score > h.score) hi++; else if (s.score === h.score) tie++; }
+    const pr = pairs(tiny);
+    expect(pr.higher).toBeCloseTo(hi / (sick.length * well.length), 14);
+    expect(pr.tied).toBeCloseTo(tie / (sick.length * well.length), 14);
+    expect(auc(tiny)).toBeCloseTo(pr.higher + pr.tied / 2, 14);
+  });
   it("a useless test (same mix at every score) gets 0.5, a coin toss", () => {
     expect(auc([{ sick: 2, healthy: 4, score: 0.2 }, { sick: 1, healthy: 2, score: 0.7 }])).toBeCloseTo(0.5, 14);
   });
@@ -127,6 +136,16 @@ describe("display", () => {
     expect(score(1 / 82)).toBe("0.012");
     expect(score(10 / 11)).toBe("0.909");
     expect(() => score(1.2)).toThrow(/0 to 1/);
+  });
+  it("prints a cutoff strictly between two scores, with as few digits as it can", () => {
+    expect(between(0.6, 2 / 3)).toBe("0.63");
+    expect(between(0.1, 1 / 9)).toBe("0.11");
+    expect(between(10 / 11, 11 / 12)).toBe("0.91");
+    const t = between(0.5, 0.505);
+    expect(t).toMatch(/^0\.50\d$/);
+    expect(Number(t)).toBeGreaterThan(0.5);
+    expect(Number(t)).toBeLessThan(0.505);
+    expect(() => between(0.5, 0.5)).toThrow(/no number between/);
   });
   it("counts with a thousands comma", () => {
     expect(count(1000)).toBe("1,000");
