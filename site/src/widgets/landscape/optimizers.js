@@ -1,9 +1,11 @@
 // optimizers.js: the six racers in "The Optimizer Race".
 // This is the real code the toy runs, shown as it is. No libraries.
 //
-// Each step, every racer is handed the same three things: where
-// it stands (w), the slope there (g), and its own notes from the
-// steps before (s). w and g are pairs, one number per setting:
+// Each step, every racer is handed where it stands (w), the slope
+// there (g), its own notes from the steps before (s), the step
+// count (t) and the hill. Most use only w, g and s; Adam also uses
+// t, and Nesterov ignores g and feels the slope a little ahead on
+// the hill instead. w and g are pairs, one number per setting:
 // [setting 1, setting 2]. It hands back where it goes next and
 // its updated notes. That's all an optimizer is.
 
@@ -55,9 +57,10 @@ export function nesterov({ rate, keep = 0.9 }) {
 // AdaGrad (Duchi, Hazan and Singer, 2011): every setting gets
 // its own step size. Add up each setting's squared slopes, and
 // divide its step by the square root of its total. Steep
-// settings slow down, gentle ones speed up. Totals only grow,
-// so the number each slope is multiplied by only ever shrinks
-// (a much steeper slope can still make a longer step).
+// settings slow down more than gentle ones, so gentle settings
+// get relatively bigger steps. Totals only grow, so the number
+// each slope is multiplied by only ever shrinks (a much steeper
+// slope can still make a longer step).
 export function adagrad({ rate }) {
   return {
     name: "adagrad",
