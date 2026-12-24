@@ -1,0 +1,90 @@
+// steps.js · the guided tour of toy 5.3, "Judging a Model", as data.
+// v0.1 · 23DEC2026 · Flame Johnson
+//
+// Practical: `show` reveals parts of the bench (matrix, rates, accuracy, predictive, common,
+// roc, cal, update, cases; the dots and the cutoff are always there); `set` puts every setting
+// back to a known place: how common whisker wilt is (percent), the cutoff (a level, 0 to 13) and
+// whether the overconfident update is on. Every number a step's words state is checked against
+// that step's preset in tests/judging.test.js, and no preset solves a case.
+// Philosophical: Siggy works in a clinic here, and she learns what clinicians learn the hard way:
+// a test's numbers answer different questions, and the one you need at the bedside (this cat
+// tested positive: is she sick?) depends on where you are standing.
+
+export const SHOW_ALL = ["matrix", "rates", "accuracy", "predictive", "common", "roc", "cal", "update", "cases"];
+const START = { common: 50, cut: 8, update: false };
+
+export const STEPS = [
+  {
+    id: "meet",
+    title: "A thousand cats, one quick test",
+    face: "amazed",
+    say: "Welcome to my clinic! This month 1,000 cats came in with droopy whiskers, and every dot is one of them. The dark dots below the line have whisker wilt (a made-up cat illness, so nobody panic); the light dots above it don't. The vet's quick test gives each cat a score, low on the left, high on the right, and says \u201chas it\u201d for every cat right of the cutoff. So every cat lands in one of four boxes: caught, missed, false alarm or cleared.",
+    task: "Drag the cutoff, just under the dots. Watch cats change box, and the table count them.",
+    show: ["matrix"],
+    set: { ...START },
+  },
+  {
+    id: "trade",
+    title: "Catching or clearing?",
+    face: "puzzled",
+    say: "Two numbers judge the test on cats whose truth we know. Of the sick cats, what share does it catch? That's its sensitivity. Of the healthy cats, what share does it clear? That's its specificity. Slide the cutoff left and it catches more sick cats, but flags more healthy ones too. Slide it right and it's the other way round. Every cutoff is a trade.",
+    task: "Find a cutoff where both are at least 80%. Is there more than one?",
+    show: ["matrix", "rates"],
+    set: { ...START },
+  },
+  {
+    id: "trap",
+    title: "The lazy test",
+    face: "blep",
+    say: "Now the cat show: 1,000 cats with perky whiskers, and only 50 of them have whisker wilt. Accuracy counts every right answer, sick or healthy. Right now the test is right about 875 of the 1,000 cats (87.5%). Here's a trick: a \u201ctest\u201d that says \u201cfine\u201d to every single cat.",
+    task: "Drag the cutoff all the way right, so the test flags no cat. What happens to accuracy? How many sick cats did it find?",
+    show: ["matrix", "rates", "accuracy"],
+    set: { common: 5, cut: 8, update: false },
+  },
+  {
+    id: "positive",
+    title: "What does a positive mean?",
+    face: "puzzled",
+    say: "A cat tests positive. Is she sick? Of the cats the test flags, the share who really are is its positive predictive value. At my clinic, 390 of the 450 flagged cats really have whisker wilt (86.7%). The negative predictive value asks the same of the cleared cats: how many are really healthy?",
+    task: "Slide \u201chow common\u201d from 50% down to 5%, the cat show, and leave the cutoff alone. Do caught and cleared move? How many flagged cats are truly sick now?",
+    note: "Here only the mix of sick and healthy cats changes, so caught and cleared stay put. In real clinics, the things that change the mix (who gets sent, how sick they are) can shift them too.",
+    show: ["matrix", "rates", "accuracy", "predictive", "common"],
+    set: { ...START },
+  },
+  {
+    id: "roc",
+    title: "Every cutoff at once",
+    face: "happy",
+    say: "Each cutoff gives the test a pair of numbers: the share of sick cats it catches, and the share of healthy cats it flags by mistake. Plot every cutoff's pair and you get this curve, an ROC curve. The area under it says how well the scores rank the cats: pick one sick cat and one healthy cat at random, and the sick one scores higher 88.5% of the time (a tie counts half).",
+    task: "Move the cutoff and watch the orange dot ride the curve. Then change how common whisker wilt is. Does the curve move?",
+    show: ["matrix", "rates", "accuracy", "predictive", "common", "roc"],
+    set: { ...START },
+  },
+  {
+    id: "cal",
+    title: "Does 0.9 mean 9 in 10?",
+    face: "puzzled",
+    say: "The test prints its scores like chances, from 0 to 1. Are they honest? Sort the cats into bins by score, and check what share of each bin really has whisker wilt. The test was tuned here at my clinic, so every bin sits on the diagonal: of the cats scoring above 0.9, about 9 in 10 have it.",
+    task: "Now slide to the cat show, 5%. Of the cats scoring above 0.9, how many really have whisker wilt? Look under the chart.",
+    show: ["matrix", "rates", "accuracy", "predictive", "common", "roc", "cal"],
+    set: { ...START },
+  },
+  {
+    id: "update",
+    title: "Same order, new numbers",
+    face: "amazed",
+    say: "Like the neuron in Toy 1.1, the test works out a raw score and squashes it between 0 and 1. Now the maker sends an update that doubles every raw score before the squash (Toy 1.5 did that to my toys). Not one cat changes place in line, so every cutoff flags exactly the same cats, and the curve and its area don't budge. But the scores get more extreme.",
+    task: "Switch on the overconfident update and watch the calibration chart. Which scores now promise too much, and which too little?",
+    show: ["matrix", "rates", "accuracy", "predictive", "common", "roc", "cal", "update"],
+    set: { ...START },
+  },
+  {
+    id: "cases",
+    title: "Your turn: three cases",
+    face: "happy",
+    say: "Now the challenge, and from here on your settings count. Case 1: catch at least 9 in 10 sick cats with as few false alarms as possible. Case 2: find a place and a cutoff where a positive is a coin flip, with 45% to 55% of the flagged cats truly sick. Case 3: make a test that calls every cat healthy score 95% or more on accuracy.",
+    task: "Use the cutoff and how common whisker wilt is. The tracker under the dots ticks each case you crack.",
+    show: SHOW_ALL,
+    set: { ...START },
+  },
+];

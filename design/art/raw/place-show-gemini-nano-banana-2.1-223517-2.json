@@ -1,0 +1,16 @@
+{
+  "job": "place-show",
+  "model": "google/gemini-nano-banana-2.1",
+  "prompt": "A small group vignette: a cat show judging table with three cartoon cats on it, proud and alert, their whiskers perky and fanned out wide: a fluffy cream Persian sitting on a small round velvet cushion in the middle, a sleek grey cat and a ginger cat on either side. A blank satin rosette ribbon with no writing lies on the table. Cheerful and a little grand. No signs, no banners, no numbers, no writing on anything. None of the cats is black (no black cats at all). The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image.",
+  "references": [
+    "child1-card.png",
+    "potato-card.png",
+    "governance-card.png"
+  ],
+  "style": "cast",
+  "aspect": "1:1",
+  "made": "2026-12-24T03:35:17+00:00",
+  "cost_usd": 0.0412395,
+  "seconds": 7.1,
+  "made_by": "Flame Johnson, via OpenRouter"
+}
