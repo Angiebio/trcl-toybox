@@ -1,5 +1,6 @@
 /* toybox.therealcat.ai · src/styles/widgets/augment.css
-   v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+   v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4) (v0.2: toggles stack their small print;
+   grids align at the bottom; the recipe's caption steps aside on phones)
 
    Practical: Toy 9.4's bench ("Same Cat, New Angle"), on the pixel widget (pixels.css and
    conv.css are imported alongside for .px-view, .cv-foot, .cv-chip, .cv-btn). Everything here is

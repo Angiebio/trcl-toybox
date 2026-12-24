@@ -1,5 +1,5 @@
 # tests/e2e/play_augment.py · play Toy 9.4 end to end in Chromium, the way a learner would.
-# v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+# v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4) (v0.2: the up-and-down part, earned by hand)
 # Run: pnpm build, serve dist/ (python -m http.server 4432 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_augment.py 4432
 # It waits for the plain reader to be taught in the browser and checks its numbers against the

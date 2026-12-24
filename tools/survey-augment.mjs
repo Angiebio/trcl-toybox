@@ -1,5 +1,5 @@
 // tools/survey-augment.mjs · Toy 9.4's survey: every recipe the page talks about, taught 20 times.
-// v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4) (v0.2: up-and-down and upside-down-with-nudges recipes)
 // Run from the repo root: node tools/survey-augment.mjs [digits.json] [out.json]
 //   (about three minutes; deterministic). With no arguments it reads site/src/toys/augment/digits.json
 //   (the strangers' test) and writes site/src/toys/augment/survey.json beside it.
@@ -51,7 +51,7 @@ for (const key of SURVEYED) {
 const y0 = recipes.none.rows[0].y;
 const file = {
   made: "tools/survey-augment.mjs",
-  version: "0.1 · 24DEC2026",
+  version: "0.2 · 24DEC2026",
   digits: { test: data.source.test, testWriters: data.source.testWriters, lessons: data.lessons.length, tested: digits.length },
   runs: RUNS,
   first: { recipe: "none", run: 1, ...first },

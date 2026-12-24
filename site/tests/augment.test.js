@@ -1,6 +1,6 @@
 // tests/augment.test.js · the changes, the network, the survey, and every promise the "Same Cat,
 // New Angle" page makes.
-// v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4) (v0.2: the reviews' fixes, each with a test)
 // Practical: the five changes (exhaustively, on all 700 digits: nudges of up to two squares never
 // lose ink and undo exactly; mirror and upside down undo themselves); the network's sizes, its
 // forward pass and its blame (checked against finite differences); re-teaching sample runs and

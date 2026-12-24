@@ -1,5 +1,5 @@
 // world.js · Toy 9.4's little world: the digits, the survey's numbers, and the words built from them.
-// v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4) (v0.2: the up-and-down recipe, the challenge's new part)
 //
 // Practical: digits.json holds the 200 lessons (20 of each digit, by the 30 training writers) and
 // the 500 test digits (50 of each, by 13 other writers), both made by tools/export-augment.py.
