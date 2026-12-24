@@ -1,0 +1,19 @@
+---
+// FitPlot.astro · the fit widget's markup: a sheet of graph paper with an SVG on it (plot.js draws
+// everything at the SVG's real pixel size), the axis names, and a live region for dot edits.
+// v0.1 · 23DEC2026 · Flame Johnson
+// Practical: plot.js finds .fp__svg and .fp__live inside the element with this id. When the toy
+// lets learners edit dots, the plot is focusable and takes arrow keys (plot.js lists them).
+// Philosophical: the SVG is a picture; what a screen reader needs (the misses, the warnings) is said
+// in the toy's own readouts, in sentences.
+interface Props { id: string; label: string; x: string; y: string; editable?: boolean }
+const { id, label, x, y, editable = false } = Astro.props;
+---
+<div class="fp" id={id} role="group" aria-label={label} tabindex={editable ? "0" : undefined} data-editable={String(editable)}>
+  <p class="fp__y" aria-hidden="true"><span class="fp__arrow">↑</span> {y}</p>
+  <div class="fp__paper paper">
+    <svg class="fp__svg" aria-hidden="true"></svg>
+  </div>
+  <p class="fp__x" aria-hidden="true">{x} <span class="fp__arrow">→</span></p>
+  <p class="sr fp__live" aria-live="polite"></p>
+</div>

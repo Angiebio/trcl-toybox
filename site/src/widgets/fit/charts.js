@@ -1,0 +1,188 @@
+// widgets/fit/charts.js · the small figures beside the fit plot: misses against wiggle (or leash),
+// bias and variance stacked up, a curve's weights as bars, and the two-weight leash picture.
+// v0.1 · 23DEC2026 · Flame Johnson
+//
+// Practical: each draws into an <svg> the page already holds (viewBox 0 0 320 200), from numbers
+// only; no state lives here. Values past the top of a chart are drawn at the edge with an arrow, so
+// "huge" never looks like "a bit high".
+//   drawErrors(svg, { ticks, series: [{ values, cls }], at, best, yMax, floor, xTitle, yTitle })
+//   drawBiasVariance(svg, { rows: [{ bias2, variance, noise2 }], ticks, at, yMax })
+//   drawWeights(svg, { names, weights, max, ghost })
+//   drawLeash(svg, { two, kind, w, budget })   (two: measure.js twoTerms())
+//
+// Philosophical: a learner moves one slider and three pictures answer. Each is the same fit seen
+// from a different side: how it scores, why it scores that way, and what it's made of.
+
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent, text) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) e.setAttribute(k, String(v));
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.append(e);
+  return e;
+};
+const W = 320, H = 200;
+const fmtTick = (v) => (Math.abs(v) < 1e-9 ? "0" : (v < 0 ? "\u2212" : "") + String(+Math.abs(v).toFixed(2)));
+
+function frame(svg, pad, { yMax, yTicks, yTitle, xTitle }) {
+  svg.replaceChildren();
+  const g = el("g", { class: "fc-axes" }, svg);
+  el("line", { x1: pad.l, x2: W - pad.r, y1: H - pad.b, y2: H - pad.b }, g);
+  el("line", { x1: pad.l, x2: pad.l, y1: pad.t, y2: H - pad.b }, g);
+  const Y = (v) => H - pad.b - (Math.min(v, yMax) / yMax) * (H - pad.t - pad.b);
+  for (const t of yTicks) {
+    el("line", { class: "fc-grid", x1: pad.l, x2: W - pad.r, y1: Y(t), y2: Y(t) }, g);
+    el("text", { x: pad.l - 4, y: Y(t) + 3.5, "text-anchor": "end" }, g, fmtTick(t));
+  }
+  if (yTitle) el("text", { x: pad.l + 4, y: pad.t - 3 }, g, yTitle);
+  if (xTitle) el("text", { x: W - pad.r, y: H - 3, "text-anchor": "end" }, g, xTitle);
+  return { Y, g };
+}
+
+/**
+ * Misses against a dial (wiggle or leash). ticks: one label per position (or "" to skip); series:
+ * [{ values, cls }] drawn as lines with dots; at: the current position (a band); best: a position to
+ * ring; floor: a dashed line (the lowest miss any curve could expect).
+ */
+export function drawErrors(svg, { ticks, series, at = null, best = null, yMax, yStep = 1, floor = null, xTitle, yTitle = "typical miss" }) {
+  const pad = { l: 30, r: 10, t: 16, b: 30 };
+  const n = ticks.length;
+  const X = (i) => pad.l + 8 + (i / Math.max(1, n - 1)) * (W - pad.l - pad.r - 16);
+  const yTicks = []; for (let v = 0; v <= yMax + 1e-9; v += yStep) yTicks.push(+v.toFixed(4));
+  const { Y, g } = frame(svg, pad, { yMax, yTicks, yTitle, xTitle });
+  ticks.forEach((t, i) => { if (t !== "") el("text", { x: X(i), y: H - pad.b + 12, "text-anchor": "middle" }, g, t); });
+  if (at !== null && at >= 0) el("rect", { class: "fc-at", x: X(at) - 7, y: pad.t, width: 14, height: H - pad.t - pad.b }, svg);
+  if (floor !== null) el("line", { class: "fc-floor", x1: pad.l, x2: W - pad.r, y1: Y(floor), y2: Y(floor) }, svg);
+  for (const s of series) {
+    let d = "", pen = false;
+    s.values.forEach((v, i) => {
+      if (!Number.isFinite(v)) { pen = false; return; }
+      d += `${pen ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`; pen = true;
+    });
+    el("path", { class: `fc-line ${s.cls}`, d }, svg);
+    s.values.forEach((v, i) => {
+      if (!Number.isFinite(v)) return;
+      if (v > yMax) el("path", { class: `fc-over ${s.cls}`, d: `M${X(i) - 4} ${pad.t + 7}L${X(i)} ${pad.t}L${X(i) + 4} ${pad.t + 7}Z` }, svg);
+      else el("circle", { class: `fc-dot ${s.cls}${i === at ? " is-at" : ""}`, cx: X(i), cy: Y(v), r: i === at ? 4.2 : 2.6 }, svg);
+    });
+  }
+  if (best !== null && best >= 0) {
+    const s = series[series.length - 1], v = s.values[best];
+    if (Number.isFinite(v)) el("circle", { class: "fc-best", cx: X(best), cy: Y(Math.min(v, yMax)), r: 7 }, svg);
+  }
+}
+
+/** Bias², variance and the world's own wobble, stacked: together, the squared miss on a new day. */
+export function drawBiasVariance(svg, { rows, ticks, at = null, yMax, yStep = 1 }) {
+  const pad = { l: 30, r: 10, t: 16, b: 30 };
+  const n = rows.length;
+  const slot = (W - pad.l - pad.r) / n, bw = Math.min(16, slot * 0.66);
+  const X = (i) => pad.l + slot * (i + 0.5);
+  const yTicks = []; for (let v = 0; v <= yMax + 1e-9; v += yStep) yTicks.push(v);
+  const { Y, g } = frame(svg, pad, { yMax, yTicks, yTitle: "squared miss", xTitle: "wiggle →" });
+  ticks.forEach((t, i) => { if (t !== "") el("text", { x: X(i), y: H - pad.b + 12, "text-anchor": "middle" }, g, t); });
+  rows.forEach((r, i) => {
+    if (!r) return;
+    let base = 0;
+    for (const [key, cls] of [["noise2", "fc-noise"], ["bias2", "fc-bias"], ["variance", "fc-var"]]) {
+      const v = r[key];
+      const y0 = Y(base), y1 = Y(base + v);
+      if (y0 - y1 > 0.3) el("rect", { class: cls + (i === at ? " is-at" : ""), x: X(i) - bw / 2, y: y1, width: bw, height: y0 - y1 }, svg);
+      base += v;
+    }
+    if (base > yMax) el("path", { class: "fc-over fc-var", d: `M${X(i) - 4} ${pad.t + 7}L${X(i)} ${pad.t}L${X(i) + 4} ${pad.t + 7}Z` }, svg);
+  });
+  if (at !== null) el("rect", { class: "fc-at-frame", x: X(at) - bw / 2 - 3, y: pad.t - 2, width: bw + 6, height: H - pad.t - pad.b + 2 }, svg);
+}
+
+const SUP = { 0: "\u2070", 1: "\u00b9", 2: "\u00b2", 3: "\u00b3", 4: "\u2074", 5: "\u2075", 6: "\u2076", 7: "\u2077", 8: "\u2078", 9: "\u2079" };
+/** "u^11" → "u¹¹", for labels. */
+export const pretty = (name) => name.replace(/\^(\d+)/, (_, k) => [...k].map((c) => SUP[c]).join(""));
+
+/** A curve's weights as bars, one per term; exact zeros get a small "0", bars past the edge an arrow. */
+export function drawWeights(svg, { names, weights, max = 6, ghost = null }) {
+  const pad = { l: 10, r: 10, t: 14, b: 26 };
+  svg.replaceChildren();
+  const n = names.length;
+  const slot = (W - pad.l - pad.r) / n, bw = Math.min(16, slot * 0.6);
+  const X = (i) => pad.l + slot * (i + 0.5);
+  const mid = pad.t + (H - pad.t - pad.b) / 2, half = (H - pad.t - pad.b) / 2 - 6;
+  const Yv = (v) => mid - (Math.max(-max, Math.min(max, v)) / max) * half;
+  const g = el("g", { class: "fc-axes" }, svg);
+  el("line", { x1: pad.l, x2: W - pad.r, y1: mid, y2: mid }, g);
+  el("text", { x: pad.l, y: pad.t - 3 }, g, `weight (bars stop at \u00b1${max})`);
+  names.forEach((nm, i) => {
+    el("text", { x: X(i), y: H - pad.b + 14, "text-anchor": "middle" }, g, pretty(nm));
+    if (ghost) {
+      const gv = ghost[i];
+      el("rect", { class: "fc-wghost", x: X(i) - bw / 2 - 2, y: Math.min(mid, Yv(gv)), width: bw + 4, height: Math.abs(Yv(gv) - mid) }, svg);
+    }
+    const v = weights[i];
+    if (v === 0) { el("text", { class: "fc-zero", x: X(i), y: mid - 4, "text-anchor": "middle" }, svg, "0"); return; }
+    const y = Yv(v);
+    el("rect", { class: v > 0 ? "fc-wpos" : "fc-wneg", x: X(i) - bw / 2, y: Math.min(mid, y), width: bw, height: Math.max(1, Math.abs(y - mid)) }, svg);
+    if (Math.abs(v) > max) {
+      const top = v > 0;
+      const yy = top ? pad.t + 2 : H - pad.b - 2;
+      el("path", { class: v > 0 ? "fc-wpos" : "fc-wneg", d: top ? `M${X(i) - 5} ${yy + 7}L${X(i)} ${yy}L${X(i) + 5} ${yy + 7}Z` : `M${X(i) - 5} ${yy - 7}L${X(i)} ${yy}L${X(i) + 5} ${yy - 7}Z` }, svg);
+    }
+  });
+}
+
+/**
+ * The two-weight picture (Tibshirani 1996, Fig. 2; ESL Fig. 3.11), drawn from real numbers: purple
+ * rings are levels of the practice error around the no-leash best (the plus), the shaded shape is
+ * every pair of weights the leash allows (a diamond for L1, a circle for L2), and the orange dot is
+ * the best pair inside it. The ring through the dot just touches the shape.
+ */
+export function drawLeash(svg, { two, kind, w, budget }) {
+  svg.replaceChildren();
+  const S = 200, pad = 14;
+  const [b1, b2] = two.ols;
+  const span = Math.max(Math.abs(b1), Math.abs(b2), 0.5) * 1.3;
+  const c = [b1 / 2, b2 / 2];
+  const half = Math.max(span, Math.abs(b1 - c[0]) + 0.4 * span, Math.abs(b2 - c[1]) + 0.4 * span);
+  const X = (v) => pad + ((v - (c[0] - half)) / (2 * half)) * (S - 2 * pad);
+  const Y = (v) => S - pad - ((v - (c[1] - half)) / (2 * half)) * (S - 2 * pad);
+  svg.setAttribute("viewBox", `0 0 ${S} ${S}`);
+  const clipId = `lc${Math.random().toString(36).slice(2, 7)}`;
+  const defs = el("defs", {}, svg);
+  el("rect", { x: pad, y: pad, width: S - 2 * pad, height: S - 2 * pad }, el("clipPath", { id: clipId }, defs));
+  const body = el("g", { "clip-path": `url(#${clipId})` }, svg);
+  el("rect", { class: "lc-bg", x: pad, y: pad, width: S - 2 * pad, height: S - 2 * pad }, body);
+  // axes through zero
+  el("line", { class: "lc-axis", x1: X(c[0] - half), x2: X(c[0] + half), y1: Y(0), y2: Y(0) }, body);
+  el("line", { class: "lc-axis", x1: X(0), x2: X(0), y1: Y(c[1] - half), y2: Y(c[1] + half) }, body);
+  // error rings: (v − ols)ᵀ G (v − ols) = level, drawn through the eigen-axes of G
+  const G = two.G;
+  const tr = G[0][0] + G[1][1], det = G[0][0] * G[1][1] - G[0][1] ** 2, disc = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+  const l1 = tr / 2 + disc, l2 = tr / 2 - disc;
+  const v1 = Math.abs(G[0][1]) < 1e-12 ? (G[0][0] >= G[1][1] ? [1, 0] : [0, 1]) : (() => { const v = [G[0][1], l1 - G[0][0]], n = Math.hypot(...v); return [v[0] / n, v[1] / n]; })();
+  const v2 = [-v1[1], v1[0]];
+  const ring = (level) => {
+    const a = Math.sqrt(level / l1), b = Math.sqrt(level / Math.max(l2, 1e-12));
+    let d = "";
+    for (let k = 0; k <= 96; k++) {
+      const t = (k / 96) * 2 * Math.PI, ca = a * Math.cos(t), sb = b * Math.sin(t);
+      const px = b1 + ca * v1[0] + sb * v2[0], py = b2 + ca * v1[1] + sb * v2[1];
+      d += `${k ? "L" : "M"}${X(px).toFixed(1)} ${Y(py).toFixed(1)}`;
+    }
+    return d + "Z";
+  };
+  const q = (v) => { const d0 = v[0] - b1, d1 = v[1] - b2; return G[0][0] * d0 * d0 + 2 * G[0][1] * d0 * d1 + G[1][1] * d1 * d1; };
+  const touch = q(w);
+  const lv = touch > 1e-9 ? touch : q([0, 0]) / 6;
+  for (const f of [0.25, 0.6, 1.6, 2.6, 4]) el("path", { class: "lc-ring", d: ring(lv * f) }, body);
+  // the leash: every pair it allows
+  if (kind !== "none" && budget > 0) {
+    if (kind === "l1") el("path", { class: "lc-region", d: `M${X(budget)} ${Y(0)}L${X(0)} ${Y(budget)}L${X(-budget)} ${Y(0)}L${X(0)} ${Y(-budget)}Z` }, body);
+    else el("ellipse", { class: "lc-region", cx: X(0), cy: Y(0), rx: X(budget) - X(0), ry: Y(0) - Y(budget) }, body);
+  }
+  if (touch > 1e-9) el("path", { class: "lc-ring lc-touch", d: ring(touch) }, body);
+  // the no-leash best (a plus) and the leashed best (the dot)
+  el("path", { class: "lc-ols", d: `M${X(b1) - 5} ${Y(b2)}h10M${X(b1)} ${Y(b2) - 5}v10` }, body);
+  el("circle", { class: "lc-dot", cx: X(w[0]), cy: Y(w[1]), r: 5 }, body);
+  el("rect", { class: "lc-frame", x: pad, y: pad, width: S - 2 * pad, height: S - 2 * pad }, svg);
+  el("text", { x: S - pad, y: Y(0) - 4, "text-anchor": "end" }, svg, "u's weight →");
+  el("text", { x: X(0) + 4, y: pad + 10 }, svg, "u\u00b2's weight ↑");
+}
