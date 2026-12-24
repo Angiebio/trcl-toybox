@@ -10,7 +10,7 @@
 // Philosophical: "wide bumps make huge weights but a calm curve" is a claim about numbers, so here
 // are the numbers, and the build fails if the world ever stops saying what the page says.
 
-import { HOURS, WIDTHS, LEASHES, FEW, NUDGE, NUDGE_DOT, PAGE_DAY, RULES, exactDots, dayDots, fitFor, offBy, sag, SHAKY, DAY } from "./world.js";
+import { HOURS, WIDTHS, LEASHES, FEW, NUDGE, NUDGE_DOT, PAGE_DAY, RULES, exactDots, dayDots, fitFor, offBy, sag, SHAKY, DAY, RHYTHM, throughBest } from "./world.js";
 
 let cache = null;
 const biggest = (w) => Math.max(...w.map(Math.abs));
@@ -59,6 +59,8 @@ export function search({ days = 200 } = {}) {
   // the widest fits, beside the polynomial through all twelve dots
   const poly = polyThrough(exact);
   const polyOff = offBy(poly);
+  // the same, but only between the first and last reading: outside them the polynomial is guessing
+  const polyInside = Math.sqrt(INSIDE.reduce((a, x) => a + (poly(x) - RHYTHM(x)) ** 2, 0) / INSIDE.length);
   const toward = ok.filter((r) => r.sigma >= best.sigma).map((r) => ({ sigma: r.sigma, off: r.off, fromPoly: insideGap(fitFor({ dots: exact, sigma: r.sigma }).predict, poly) }));
 
   // the Nudge button, at the best width and at a shaky one
@@ -68,26 +70,20 @@ export function search({ days = 200 } = {}) {
   // best a leash or a few bumps can do
   const dayStats = (d) => {
     const dots = dayDots(d);
-    let interp = { off: Infinity }, smooth = { off: Infinity }, under = 0;
+    const interp = throughBest(dots);
+    let smooth = { off: Infinity }, beat = 0, tried = 0;
+    const consider = (f, setting) => {
+      if (!f.ok) return;
+      const o = offBy(f.predict);
+      tried++;
+      if (o < interp.off) beat++;
+      if (o < smooth.off) smooth = { off: o, ...setting };
+    };
     for (const sigma of WIDTHS) {
-      const e = fitFor({ dots, sigma });
-      if (e.ok && offBy(e.predict) < interp.off) interp = { off: offBy(e.predict), sigma };
-      for (const leash of LEASHES.slice(1)) {
-        const f = fitFor({ dots, sigma, leash });
-        if (!f.ok) continue;
-        const o = offBy(f.predict);
-        if (o < RULES.smooth) under++;
-        if (o < smooth.off) smooth = { off: o, sigma, leash, mode: "every" };
-      }
-      for (let count = FEW.min; count <= FEW.max; count++) {
-        const f = fitFor({ dots, mode: "few", count, sigma });
-        if (!f.ok) continue;
-        const o = offBy(f.predict);
-        if (o < RULES.smooth) under++;
-        if (o < smooth.off) smooth = { off: o, sigma, count, mode: "few" };
-      }
+      for (const leash of LEASHES.slice(1)) consider(fitFor({ dots, sigma, leash }), { sigma, leash, mode: "every" });
+      for (let count = FEW.min; count <= FEW.max; count++) consider(fitFor({ dots, mode: "few", count, sigma }), { sigma, count, mode: "few" });
     }
-    return { day: d, interp, smooth, under };
+    return { day: d, interp, smooth, beat, tried };
   };
   const page = dayStats(PAGE_DAY);
   const many = Array.from({ length: days }, (_, i) => dayStats(i + 1));
@@ -95,7 +91,7 @@ export function search({ days = 200 } = {}) {
   const wins = many.map((r) => r.interp.off - r.smooth.off).sort((a, b) => a - b);
 
   cache = {
-    hours: HOURS, table, picket, hug, best, firstShaky, firstRefused, poly: { off: polyOff }, toward, calm, wild,
+    hours: HOURS, table, picket, hug, best, firstShaky, firstRefused, poly: { off: polyOff, inside: polyInside }, toward, calm, wild,
     page,
     days: { n: days, smoothWins: many.filter((r) => r.smooth.off < r.interp.off).length, interp: mean(many.map((r) => r.interp.off)), smooth: mean(many.map((r) => r.smooth.off)), medianWin: wins[Math.floor(days / 2)] },
   };

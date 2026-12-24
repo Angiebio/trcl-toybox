@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { bump, spaced, fitBumps } from "../src/widgets/fit/bumps.js";
 import { solve, svd } from "../src/widgets/fit/svd.js";
 import { SHAKY, NONSENSE } from "../src/widgets/fit/fit.js";
-import { HOURS, WIDTHS, LEASHES, FEW, NUDGE, NUDGE_DOT, PAGE_DAY, RULES, NOTES, exactDots, dayDots, fitFor, offBy, sag, through, notesFor, words, centresFor } from "../src/toys/interpolate/world.js";
+import { HOURS, WIDTHS, LEASHES, FEW, NUDGE, NUDGE_DOT, PAGE_DAY, RULES, NOTES, exactDots, dayDots, fitFor, offBy, sag, through, notesFor, words, centresFor, throughBest } from "../src/toys/interpolate/world.js";
 import { STEPS, SHOW_ALL } from "../src/toys/interpolate/steps.js";
 import { search, polyThrough, nudge } from "../src/toys/interpolate/search.js";
 import { interpolateGuide, GOAL } from "../src/toys/interpolate/guide.js";
@@ -133,7 +133,8 @@ describe("the exact readings, width by width (the page's sentences)", () => {
     expect(F.table.find((r) => r.sigma === 5).biggest).toBeGreaterThan(5e5);
     expect(F.table.find((r) => r.sigma === 6).biggest).toBeGreaterThan(1e7);
   });
-  it("very wide bumps drift toward the one polynomial through all twelve dots", () => {
+  it("very wide bumps drift toward the one polynomial of degree 11 or less through all twelve dots; its big miss is mostly extrapolation", () => {
+    expect(F.poly.inside).toBeLessThan(F.poly.off / 3);
     const poly = polyThrough(exactDots());
     exactDots().forEach((d) => expect(poly(d.x)).toBeCloseTo(d.y, 8));
     for (let i = 1; i < F.toward.length; i++) expect(F.toward[i].fromPoly).toBeLessThan(F.toward[i - 1].fromPoly);
@@ -151,15 +152,28 @@ describe("the exact readings, width by width (the page's sentences)", () => {
 });
 
 describe("wobbly days", () => {
-  it("on the page's day, no curve through every dot gets within 0.8 of her rhythm at any width; a leash or a few bumps can, at many settings", () => {
-    expect(F.page.interp.off).toBeGreaterThan(RULES.smooth + 0.05);
-    expect(F.page.smooth.off).toBeLessThan(RULES.smooth - 0.05);
-    expect(F.page.under).toBeGreaterThan(20);
+  it("on the page's day, a leash or a few bumps beat the best curve through every dot, at many settings", () => {
+    expect(throughBest(dayDots(PAGE_DAY))).toEqual(F.page.interp);
+    expect(F.page.smooth.off).toBeLessThan(F.page.interp.off - 0.1);
+    expect(F.page.beat).toBeGreaterThan(20);
   });
-  it("step 6's preset width (3 hours) can reach it with the leash alone", () => {
-    const dots = dayDots(PAGE_DAY), wi = STEPS.find((s) => s.id === "leash").set.wi;
-    expect(LEASHES.some((leash) => leash && offBy(fitFor({ dots, sigma: WIDTHS[wi], leash }).predict) < RULES.smooth)).toBe(true);
-    expect(offBy(fitFor({ dots, sigma: WIDTHS[wi] }).predict)).toBeGreaterThan(RULES.smooth);
+  it("step 6's preset width (3 hours) beats it with the leash alone, and too much leash loses again (underfitting)", () => {
+    const dots = dayDots(PAGE_DAY), wi = STEPS.find((s) => s.id === "leash").set.wi, bench = throughBest(dots).off;
+    const offs = LEASHES.map((leash) => offBy(fitFor({ dots, sigma: WIDTHS[wi], leash }).predict));
+    expect(offs.some((o, i) => i > 0 && o < bench)).toBe(true);
+    expect(offs[0]).toBeGreaterThan(bench);
+    expect(offs.at(-1)).toBeGreaterThan(bench); // the firmest leash: worse than the best curve through every dot
+    expect(offs.at(-1)).toBeGreaterThan(Math.min(...offs) + 1);
+  });
+  it("the smoothing note is reachable on every one of 200 days, and a curve through every dot can never earn it", () => {
+    for (let d = 1; d <= 200; d++) {
+      const dots = dayDots(d), bench = throughBest(dots);
+      for (const sigma of [1, 2.5, 4]) {
+        const exactFit = fitFor({ dots, sigma });
+        expect(notesFor({ touched: true, data: "day", mode: "every", leash: 0, fit: exactFit, bench }).smooth).toBe(false);
+      }
+    }
+    expect(F.days.smoothWins).toBe(200); // some leash or few-bump setting beats each day's bench
   });
   it("over 200 days smoothing beat the best curve through every dot on every one, and the page's day is typical", () => {
     expect(F.days.smoothWins).toBe(F.days.n);
@@ -176,19 +190,20 @@ describe("wobbly days", () => {
 
 describe("the tour and the field notes", () => {
   const presetFit = (set) => fitFor({ dots: set.data === "day" ? dayDots(PAGE_DAY) : exactDots(), mode: set.mode, count: FEW.start, sigma: WIDTHS[set.wi], leash: LEASHES[set.li] });
+  const presetBench = (set) => (set.data === "day" ? throughBest(dayDots(PAGE_DAY)) : null);
   it("has seven steps whose shows name real groups", () => {
     expect(STEPS).toHaveLength(7);
     for (const s of STEPS) for (const g of s.show) expect(SHOW_ALL).toContain(g);
   });
   it("no preset earns a note: they count only after the learner sets something", () => {
     for (const s of STEPS) {
-      const earned = notesFor({ touched: false, data: s.set.data, mode: s.set.mode, leash: LEASHES[s.set.li], fit: presetFit(s.set) });
+      const earned = notesFor({ touched: false, data: s.set.data, mode: s.set.mode, leash: LEASHES[s.set.li], fit: presetFit(s.set), bench: presetBench(s.set) });
       expect(Object.values(earned).some(Boolean)).toBe(false);
     }
   });
   it("even counted, only the two steps that show a problem on purpose would meet a note's condition (fence: picket; giveup: shaky); the challenge preset meets none", () => {
     const met = STEPS.map((s) => {
-      const e = notesFor({ touched: true, data: s.set.data, mode: s.set.mode, leash: LEASHES[s.set.li], fit: presetFit(s.set) });
+      const e = notesFor({ touched: true, data: s.set.data, mode: s.set.mode, leash: LEASHES[s.set.li], fit: presetFit(s.set), bench: presetBench(s.set) });
       return [s.id, Object.keys(e).filter((k) => e[k])];
     });
     expect(Object.fromEntries(met)).toEqual({ fence: ["picket"], parts: [], wide: [], giveup: ["shaky"], wobbles: [], leash: [], challenge: [] });
@@ -203,7 +218,7 @@ describe("the tour and the field notes", () => {
   });
   it("every note can be earned from the bench", () => {
     const dots = exactDots(), day = dayDots(PAGE_DAY);
-    const e = (data, d, sigma, leash = 0) => notesFor({ touched: true, data, mode: "every", leash, fit: fitFor({ dots: d, sigma, leash }) });
+    const e = (data, d, sigma, leash = 0) => notesFor({ touched: true, data, mode: "every", leash, fit: fitFor({ dots: d, sigma, leash }), bench: data === "day" ? throughBest(d) : null });
     expect(e("exact", dots, 0.35).picket).toBe(true);
     expect(e("exact", dots, 2.5).hug).toBe(true);
     expect(e("exact", dots, 5).shaky).toBe(true);

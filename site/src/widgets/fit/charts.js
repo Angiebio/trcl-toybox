@@ -11,9 +11,9 @@
 // "huge" never looks like "a bit high".
 //   drawErrors(svg, { ticks, series: [{ values, cls }], at, best, yMax, floor, xTitle, yTitle })
 //   drawBiasVariance(svg, { rows: [{ bias2, variance, noise2 }], ticks, at, yMax })
-//   drawWeights(svg, { names, weights, max, ghost })
+//   drawWeights(svg, { names, weights, max, ghost, log })   (log: v0.2)
 //   drawLeash(svg, { two, kind, w, budget })   (two: measure.js twoTerms())
-//   drawGauge(svg, { value, marks: [{ at, label, cls }], max })            (v0.2)
+//   drawGauge(svg, { value, marks: [{ at, label, cls }], max, height })    (v0.2)
 //   drawTraining(svg, { series: [{ t, v, cls }], tMax, yMax, at, best, stop }) (v0.2)
 //
 // Philosophical: a learner moves one slider and three pictures answer. Each is the same fit seen
@@ -102,21 +102,36 @@ export function drawBiasVariance(svg, { rows, ticks, at = null, yMax, yStep = 1 
 }
 
 const SUP = { 0: "\u2070", 1: "\u00b9", 2: "\u00b2", 3: "\u00b3", 4: "\u2074", 5: "\u2075", 6: "\u2076", 7: "\u2077", 8: "\u2078", 9: "\u2079" };
+const sup = (k) => [...String(k)].map((c) => (c === "-" ? "\u207b" : SUP[c])).join("");
 /** "u^11" → "u¹¹", for labels. */
 export const pretty = (name) => name.replace(/\^(\d+)/, (_, k) => [...k].map((c) => SUP[c]).join(""));
 
-/** A curve's weights as bars, one per term; exact zeros get a small "0", bars past the edge an arrow. */
-export function drawWeights(svg, { names, weights, max = 6, ghost = null }) {
-  const pad = { l: 10, r: 10, t: 14, b: 26 };
+/**
+ * A curve's weights as bars, one per term; exact zeros get a small "0", bars past the edge an arrow.
+ * v0.2 (Toy 6.2): `log: true` draws each bar's height on a scale of powers of ten (sign kept), so a
+ * weight of 15 and one of 15 million both fit, with faint lines at ±1, ±100, ±10,000 ...; `ghost`
+ * (dashed outlines, e.g. the weights before a nudge) works on either scale.
+ */
+export function drawWeights(svg, { names, weights, max = 6, ghost = null, log = false }) {
+  const pad = { l: log ? 34 : 10, r: 10, t: 14, b: 26 };
   svg.replaceChildren();
   const n = names.length;
-  const slot = (W - pad.l - pad.r) / n, bw = Math.min(16, slot * 0.6);
+  const slot = (W - pad.l - pad.r) / Math.max(1, n), bw = Math.min(16, slot * 0.6);
   const X = (i) => pad.l + slot * (i + 0.5);
   const mid = pad.t + (H - pad.t - pad.b) / 2, half = (H - pad.t - pad.b) / 2 - 6;
-  const Yv = (v) => mid - (Math.max(-max, Math.min(max, v)) / max) * half;
+  const top = Math.log10(1 + max);
+  const f = (v) => (log ? Math.sign(v) * Math.log10(1 + Math.abs(v)) / top : v / max);
+  const Yv = (v) => mid - Math.max(-1, Math.min(1, f(v))) * half;
   const g = el("g", { class: "fc-axes" }, svg);
+  if (log) {
+    for (let k = 2; 10 ** k <= max; k += 2) {
+      for (const sgn of [1, -1]) el("line", { class: "fc-grid", x1: pad.l, x2: W - pad.r, y1: Yv(sgn * 10 ** k), y2: Yv(sgn * 10 ** k) }, g);
+      el("text", { x: pad.l - 4, y: Yv(10 ** k) + 3.5, "text-anchor": "end" }, g, k === 0 ? "1" : `10${sup(k)}`);
+      el("text", { x: pad.l - 4, y: Yv(-(10 ** k)) + 3.5, "text-anchor": "end" }, g, k === 0 ? "\u22121" : `\u221210${sup(k)}`);
+    }
+  }
   el("line", { x1: pad.l, x2: W - pad.r, y1: mid, y2: mid }, g);
-  el("text", { x: pad.l, y: pad.t - 3 }, g, `weight (bars stop at \u00b1${max})`);
+  el("text", { x: pad.l, y: pad.t - 3 }, g, log ? "weight (each faint line is 100\u00d7 the last)" : `weight (bars stop at \u00b1${max})`);
   names.forEach((nm, i) => {
     el("text", { x: X(i), y: H - pad.b + 14, "text-anchor": "middle" }, g, pretty(nm));
     if (ghost) {
@@ -128,9 +143,9 @@ export function drawWeights(svg, { names, weights, max = 6, ghost = null }) {
     const y = Yv(v);
     el("rect", { class: v > 0 ? "fc-wpos" : "fc-wneg", x: X(i) - bw / 2, y: Math.min(mid, y), width: bw, height: Math.max(1, Math.abs(y - mid)) }, svg);
     if (Math.abs(v) > max) {
-      const top = v > 0;
-      const yy = top ? pad.t + 2 : H - pad.b - 2;
-      el("path", { class: v > 0 ? "fc-wpos" : "fc-wneg", d: top ? `M${X(i) - 5} ${yy + 7}L${X(i)} ${yy}L${X(i) + 5} ${yy + 7}Z` : `M${X(i) - 5} ${yy - 7}L${X(i)} ${yy}L${X(i) + 5} ${yy - 7}Z` }, svg);
+      const up = v > 0;
+      const yy = up ? pad.t + 2 : H - pad.b - 2;
+      el("path", { class: v > 0 ? "fc-wpos" : "fc-wneg", d: up ? `M${X(i) - 5} ${yy + 7}L${X(i)} ${yy}L${X(i) + 5} ${yy + 7}Z` : `M${X(i) - 5} ${yy - 7}L${X(i)} ${yy}L${X(i) + 5} ${yy - 7}Z` }, svg);
     }
   });
 }
@@ -198,7 +213,6 @@ export function drawLeash(svg, { two, kind, w, budget }) {
 
 // ---------- v0.2 · 24DEC2026 ----------
 
-const sup = (k) => [...String(k)].map((c) => (c === "-" ? "\u207b" : SUP[c])).join("");
 
 /**
  * How shaky a fit is: its condition number on a bar marked in powers of ten (1, 10, 100, ...), so
@@ -206,14 +220,15 @@ const sup = (k) => [...String(k)].map((c) => (c === "-" ? "\u207b" : SUP[c])).jo
  * marks: [{ at, label, cls }] are lines across the bar (where "shaky" starts, where the toy gives
  * up). A value past `max` is drawn at the end with an arrow; Infinity (no answer) says so in words.
  */
-export function drawGauge(svg, { value, marks = [], max = 1e16 }) {
+export function drawGauge(svg, { value, marks = [], max = 1e16, height = 90 }) {
   svg.replaceChildren();
-  const pad = { l: 14, r: 14, t: 34, b: 30 }, top = Math.log10(max);
+  svg.setAttribute("viewBox", `0 0 ${W} ${height}`);
+  const pad = { l: 14, r: 16, t: 26 }, top = Math.log10(max);
   const X = (v) => pad.l + (Math.min(Math.max(Math.log10(Math.max(v, 1)), 0), top) / top) * (W - pad.l - pad.r);
   const g = el("g", { class: "fc-axes" }, svg);
-  const barY = pad.t, barH = 26;
+  const barY = pad.t, barH = 22;
   el("rect", { class: "gg-bar", x: pad.l, y: barY, width: W - pad.l - pad.r, height: barH }, svg);
-  const shown = Number.isFinite(value) ? value : max;
+  const shown = Number.isFinite(value) ? Math.min(value, max) : max;
   el("rect", { class: "gg-fill", x: pad.l, y: barY, width: Math.max(1.5, X(shown) - pad.l), height: barH }, svg);
   for (let k = 0; k <= top; k += 2) {
     el("line", { x1: X(10 ** k), x2: X(10 ** k), y1: barY + barH, y2: barY + barH + 4 }, g);
@@ -221,13 +236,13 @@ export function drawGauge(svg, { value, marks = [], max = 1e16 }) {
   }
   for (const m of marks) {
     const x = X(m.at);
-    el("line", { class: `gg-mark ${m.cls || ""}`, x1: x, x2: x, y1: barY - 6, y2: barY + barH + 2 }, svg);
-    el("text", { class: `gg-label ${m.cls || ""}`, x, y: barY - 10, "text-anchor": "middle" }, svg, m.label);
+    el("line", { class: `gg-mark ${m.cls || ""}`, x1: x, x2: x, y1: barY - 5, y2: barY + barH }, svg);
+    el("text", { class: `gg-label ${m.cls || ""}`, x, y: barY - 9, "text-anchor": "middle" }, svg, m.label);
   }
-  const x = X(shown);
-  el("path", { class: "gg-needle", d: `M${x} ${barY + barH + 2}L${x - 6} ${barY + barH + 13}L${x + 6} ${barY + barH + 13}Z` }, svg);
+  // where the fit is now: a bold line across the bar (an arrow past the end if it's off the scale)
+  el("line", { class: "gg-now", x1: X(shown), x2: X(shown), y1: barY - 2, y2: barY + barH + 2 }, svg);
   if (!(value <= max)) el("path", { class: "gg-needle", d: `M${W - pad.r + 2} ${barY + 4}L${W - pad.r + 10} ${barY + barH / 2}L${W - pad.r + 2} ${barY + barH - 4}Z` }, svg);
-  el("text", { x: pad.l, y: H - 6 }, g, "how far a nudge to one dot can be magnified \u2192");
+  el("text", { x: pad.l, y: height - 6 }, g, "shakier \u2192 (each labelled mark is 100\u00d7 the last)");
 }
 
 /**

@@ -67,26 +67,47 @@ export function words(n) {
 
 export const RULES = {
   picket: 1,     // the curve sags below this between dots
-  hug: 0.1,      // off her real rhythm by less than this, and not shaky
-  smooth: 0.8,   // on the wobbly day: off her real rhythm by less than this (no exact fit can)
+  hug: 0.1,      // off her real rhythm by less than this (the typical gap), and not shaky
 };
 
+/**
+ * The best a curve through every dot can do on a set of dots: the lowest "off her real rhythm" of
+ * any width on the slider, with one bump on every dot and no leash. The smoothing note asks the
+ * learner to beat this on the day in front of them (GPT's review of v0.1: a fixed bar could be met
+ * without smoothing on some days and not at all on others).
+ */
+const benchCache = new Map();
+export function throughBest(dots) {
+  const key = dots.map((d) => `${d.x},${d.y}`).join(";");
+  if (!benchCache.has(key)) {
+    let best = { off: Infinity, sigma: null };
+    for (const sigma of WIDTHS) {
+      const m = fitFor({ dots, sigma });
+      if (m.ok && offBy(m.predict) < best.off) best = { off: offBy(m.predict), sigma };
+    }
+    benchCache.set(key, best);
+  }
+  return benchCache.get(key);
+}
+
 export const NOTES = [
-  { key: "picket", name: "Picket fence", short: "fence", says: `a bump on every exact reading, narrow enough that the curve sags below ${RULES.picket} between dots` },
-  { key: "hug", name: "Hug the rhythm", short: "hug", says: `a bump on every exact reading that stays within ${RULES.hug} of her real rhythm without turning shaky` },
-  { key: "shaky", name: "Shaky", short: "shaky", says: `a bump on every exact reading, wide enough that the fit turns shaky (past ${SHAKY.toLocaleString("en-US")})` },
-  { key: "smooth", name: "Smooth the wobbles", short: "smooth", says: `the wobbly day's curve within ${RULES.smooth} of her real rhythm, closer than any curve through every dot can get` },
+  { key: "picket", name: "Picket fence", short: "fence", says: `with exact readings, a bump on every dot and no leash, a width so narrow that the curve sags below ${RULES.picket} between dots` },
+  { key: "hug", name: "Hug the rhythm", short: "hug", says: `with exact readings, a bump on every dot and no leash, a width where "off her real rhythm" (the typical gap) is under ${RULES.hug} and the fit isn't shaky` },
+  { key: "shaky", name: "Shaky", short: "shaky", says: `with exact readings, a bump on every dot and no leash, a width so wide that the shakiness passes ${SHAKY.toLocaleString("en-US")}` },
+  { key: "smooth", name: "Smooth the wobbles", short: "smooth", says: "on a wobbly day, a leash or a few bumps that bring the curve closer to her real rhythm than the best curve through every dot can get that day" },
 ];
 
 /** Which field notes the bench earns right now (only after the learner has set something). */
-export function notesFor({ touched, data, mode, leash, fit }) {
+export function notesFor({ touched, data, mode, leash, fit, bench = null }) {
   const none = { picket: false, hug: false, shaky: false, smooth: false };
-  if (!touched || !fit || !fit.ok) return { ...none, shaky: Boolean(touched && fit && data === "exact" && mode === "every" && !leash && fit.status === "nonsense") };
+  if (!touched || !fit) return none;
   const exactEvery = data === "exact" && mode === "every" && !leash;
+  if (!fit.ok) return { ...none, shaky: exactEvery && fit.status === "nonsense" };
+  const smoothing = Boolean(leash) || mode === "few";
   return {
     picket: exactEvery && sag(fit.predict) < RULES.picket,
     hug: exactEvery && fit.status === "ok" && offBy(fit.predict) < RULES.hug,
     shaky: exactEvery && fit.status === "shaky",
-    smooth: data === "day" && offBy(fit.predict) < RULES.smooth,
+    smooth: data === "day" && smoothing && Boolean(bench) && offBy(fit.predict) < bench.off,
   };
 }

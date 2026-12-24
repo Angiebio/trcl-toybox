@@ -227,3 +227,4 @@ html.instructor .fit-word { font-size: 30px; }
 .tc-now { stroke: rgba(245, 132, 31, 0.5); stroke-width: 1.5; }
 .tc-stop { stroke: var(--green-ink); stroke-width: 2; }
 .tc-flag { fill: var(--green-lg); }
+.gg-now { stroke: var(--orange-lg); stroke-width: 3.5; }

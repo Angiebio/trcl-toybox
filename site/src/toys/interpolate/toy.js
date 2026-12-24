@@ -1,5 +1,9 @@
 // toy.js · the bench for "Connect the Bumps": a bump on every dot, wide or narrow, exact or wobbly
 // dots, a leash or a few bumps, the weights, the shakiness, and a nudge that tests them.
+// v0.2 · 24DEC2026 · Flame Johnson (bumps builder)
+//   v0.2 (GPT's and Gemini's reviews): misses to three decimals, a tiny miss never shown as 0; the
+//   wobbly day's own benchmark on screen, and the smoothing note measured against it; weights on a
+//   powers-of-ten scale with the before-nudge weights as dashed outlines (bars clipped at ±10 froze).
 // v0.1 · 24DEC2026 · Flame Johnson (bumps builder)
 //
 // Practical: one state object, one render(). The fit comes from bumps.js through world.js fitFor;
@@ -13,7 +17,7 @@
 // Philosophical: the toy puts the weights beside the curve on purpose. A curve can look calm while
 // the numbers holding it up are screaming; you only see that if someone shows you both.
 
-import { HOURS, WIDTHS, LEASHES, FEW, NUDGE, NUDGE_DOT, PAGE_DAY, RULES, NOTES, DAY, WINDOW, HOUR_TICKS, RHYTHM, SHAKY, NONSENSE, clock, exactDots, dayDots, fitFor, offBy, sag, through, notesFor, words } from "./world.js";
+import { HOURS, WIDTHS, LEASHES, FEW, NUDGE, NUDGE_DOT, PAGE_DAY, RULES, NOTES, DAY, WINDOW, HOUR_TICKS, RHYTHM, SHAKY, NONSENSE, clock, exactDots, dayDots, fitFor, offBy, sag, through, notesFor, words, throughBest } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createFitPlot } from "../../widgets/fit/plot.js";
 import { drawWeights, drawGauge } from "../../widgets/fit/charts.js";
@@ -27,7 +31,9 @@ const need = (sel) => {
   if (!el) throw new Error(`interpolate/toy.js: the page is missing ${sel}`);
   return el;
 };
-const fmt = (n, d = 2) => (!Number.isFinite(n) ? "–" : (n < 0 ? "\u2212" : "") + Math.abs(n).toFixed(d));
+const fmt = (n, d = 3) => (!Number.isFinite(n) ? "–" : (n < 0 ? "\u2212" : "") + Math.abs(n).toFixed(d));
+// a miss to three decimals; exactly through the dots is "0", and a tiny miss is never shown as 0
+const fmtMiss = (n) => (!Number.isFinite(n) ? "–" : n < 1e-9 ? "0" : n < 0.0005 ? "<0.001" : n.toFixed(3));
 const state = {
   data: "exact", day: PAGE_DAY, mode: "every", count: FEW.start, wi: 0, li: 0,
   parts: false, truth: false, nudged: false, touched: false,
@@ -49,6 +55,7 @@ function render() {
   const fit = fitFor({ dots, ...setting() });
   const before = state.nudged ? fitFor({ dots: base, ...setting() }) : null;
   const sigma = WIDTHS[state.wi], leash = LEASHES[state.li];
+  const bench = state.data === "day" ? throughBest(base) : null;
 
   // ---- the paper ----
   const curves = [];
@@ -66,7 +73,7 @@ function render() {
   });
 
   // ---- readouts ----
-  need("#r-through").textContent = fit.ok ? fmt(through(fit.predict, dots)) : "–";
+  need("#r-through").textContent = fit.ok ? fmtMiss(through(fit.predict, dots)) : "–";
   need("#r-off").textContent = fit.ok ? fmt(offBy(fit.predict)) : "–";
   need("#r-shaky").textContent = Number.isFinite(fit.cond) ? words(fit.cond) : "–";
   const word = need("#fit-word");
@@ -75,20 +82,23 @@ function render() {
   if (!fit.ok) { w = fit.status === "nonsense" ? "Can't trust it" : ""; tone = "bad"; }
   else if (fit.status === "shaky") { w = "Shaky"; tone = "bad"; }
   else if (exactEvery && sag(fit.predict) < RULES.picket) w = "Picket fence";
-  else if (through(fit.predict, dots) < 1e-6) { w = "Through every dot"; tone = offBy(fit.predict) < RULES.hug ? "good" : ""; }
-  else { w = "Smoothed"; tone = offBy(fit.predict) < RULES.smooth ? "good" : ""; }
+  else if (through(fit.predict, dots) < 1e-6) { w = "Through every dot"; tone = exactEvery && offBy(fit.predict) < RULES.hug ? "good" : ""; }
+  else { w = "Smoothed"; tone = bench && offBy(fit.predict) < bench.off ? "good" : ""; }
   word.textContent = w;
   word.dataset.tone = tone;
   need("#fit-warn").textContent = !fit.ok
     ? (fit.status === "nonsense"
       ? `I won't draw this one. These bumps overlap so much that the weights would need more digits than the computer keeps (shakiness ${words(fit.cond)}, past my limit of ${words(NONSENSE)}).`
       : "Pick a width.")
-    : fit.status === "shaky" ? `Shaky (${words(fit.cond)}): a tiny change to one dot could be magnified that many times in the weights.` : "";
+    : fit.status === "shaky" ? `Shaky (${words(fit.cond)}): in the worst case a small slip in the dots can grow about that many times over in the weights, as a share of their size.` : "";
 
   // ---- controls ----
   $$('input[name="data"]').forEach((r) => { r.checked = r.value === state.data; });
   need("#new-day").disabled = state.data !== "day";
   need("#day-out").textContent = state.data === "day" ? `day no. ${state.day}` : "";
+  need("#bench-read").textContent = bench
+    ? `The best a curve through every dot can do on this day: off by ${fmt(bench.off)} (at ${bench.sigma} h wide).`
+    : "Exact readings: her real rhythm with no wobble.";
   const ws = need("#width");
   ws.value = String(state.wi);
   need("#width-out").textContent = `${sigma} h`;
@@ -108,17 +118,17 @@ function render() {
   nb.textContent = state.nudged ? "Put the dot back" : "Nudge a dot";
   const at = clock(HOURS[NUDGE_DOT]);
   need("#nudge-read").textContent = !state.nudged
-    ? `Lifts the ${at} dot by ${NUDGE} of a point, a change too small to see.`
+    ? `Lifts the ${at} dot by ${NUDGE} of a point, about ${(100 * NUDGE / base[NUDGE_DOT].y).toFixed(1)}% of its height: too small to see.`
     : fit.ok && before && before.ok
-      ? `The ${at} dot went up by ${NUDGE}. The weights moved by up to ${words(Math.max(...fit.weights.map((v, j) => Math.abs(v - before.weights[j]))))}; the curve moved by at most ${fmt(Math.max(...gridAll.map((x) => Math.abs(fit.predict(x) - before.predict(x)))), 3)} (the faint line is the curve from before).`
+      ? `The ${at} dot went up by ${NUDGE}. The weights moved by up to ${words(Math.max(...fit.weights.map((v, j) => Math.abs(v - before.weights[j]))))}; the curve moved by at most ${fmt(Math.max(...gridAll.map((x) => Math.abs(fit.predict(x) - before.predict(x)))), 3)} (the faint line is the curve from before; dashed outlines in Fig. 2 are the weights from before).`
       : `The ${at} dot went up by ${NUDGE}, and at this width there's no curve I trust to compare.`;
 
   // ---- Fig. 2 and Fig. 3 ----
   if (show.includes("weights")) {
     const names = fit.ok ? fit.centres.map((_, j) => `b${j + 1}`) : [];
-    drawWeights(need("#weights"), { names, weights: fit.ok ? fit.weights : [], max: 10 });
+    drawWeights(need("#weights"), { names, weights: fit.ok ? fit.weights : [], max: 1e8, log: true, ghost: fit.ok && before && before.ok ? before.weights : null });
     need("#weights-read").textContent = fit.ok
-      ? `the biggest is ${words(Math.max(...fit.weights.map(Math.abs)))}${Math.max(...fit.weights.map(Math.abs)) > 10 ? " (bars stop at 10)" : ""}.`
+      ? `the biggest is ${words(Math.max(...fit.weights.map(Math.abs)))}${Math.max(...fit.weights.map(Math.abs)) > 1e8 ? " (bars stop at 100 million)" : ""}.`
       : "no weights I trust at this width.";
   }
   if (show.includes("gauge")) {
@@ -131,7 +141,7 @@ function render() {
 
   // ---- field notes ----
   if (state.touched) {
-    const earned = notesFor({ touched: true, data: state.data, mode: state.mode, leash, fit });
+    const earned = notesFor({ touched: true, data: state.data, mode: state.mode, leash, fit, bench });
     let changed = false;
     for (const n of NOTES) if (earned[n.key] && !state.notes[n.key]) { state.notes[n.key] = true; changed = true; }
     if (changed) tour.save({ notes: state.notes, ...(NOTES.every((n) => state.notes[n.key]) ? { solved: true } : {}) });
@@ -155,7 +165,7 @@ function render() {
   need("#challenge-status").textContent = solved ? `All ${NOTES.length} field notes. Now read what we found below.` : `${got} of ${NOTES.length} field notes so far.`;
   need("[data-bench]").dataset.solved = String(solved);
   need("#found").hidden = !solved;
-  cardNow = { fit, sigma, leash, exactEvery, touched: state.touched };
+  cardNow = { fit, sigma, leash, exactEvery, bench, smoothing: Boolean(leash) || state.mode === "few", touched: state.touched };
 }
 const gridAll = Array.from({ length: 480 }, (_, i) => DAY[0] + ((i + 0.5) / 480) * (DAY[1] - DAY[0]));
 
@@ -178,8 +188,8 @@ function card({ mode, step }) {
   if (step.id === "giveup" && !f.ok && f.status === "nonsense") {
     return { face: "puzzled", say: `There: I won't draw it. My shakiness would be ${words(f.cond)}, past my limit of ${words(NONSENSE)}, and the weights would be mostly rounding error. Bring the width back down to one I can trust.` };
   }
-  if (step.id === "leash" && f.ok && offBy(f.predict) < RULES.smooth) {
-    return { face: "blep", say: `Off my real rhythm by ${fmt(offBy(f.predict))}: closer than any curve through all twelve dots can get on this day. My curve misses the dots a little and the wobbles partly cancel.` };
+  if (step.id === "leash" && f.ok && c.bench && c.smoothing && offBy(f.predict) < c.bench.off) {
+    return { face: "blep", say: `Off my real rhythm by ${fmt(offBy(f.predict))}: closer than any curve through all twelve dots can get today (${fmt(c.bench.off)}). My curve misses each dot a little, and the wobbles partly cancel. Now try going past your best.` };
   }
   if (step.id === "challenge" && solved) return { face: "blep" };
   return {};

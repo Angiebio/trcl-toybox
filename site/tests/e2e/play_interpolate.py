@@ -50,7 +50,7 @@ with sync_playwright() as p:
         titles.append(pg.inner_text("#tour-title"))
         if i == 0:
             check(pg.inner_text("#fit-word") == "Picket fence", "step 1 opens on a picket fence")
-            check(pg.inner_text("#r-through") == "0.00", "the curve passes through every dot")
+            check(pg.inner_text("#r-through") == "0", f"the curve passes through every dot ({pg.inner_text('#r-through')})")
             width(pg, 1)
             check(pg.inner_text("#fit-word") == "Through every dot", "widening fills in the gaps")
             check(note(pg, "picket") != "true", "a picket fence the learner didn't make earns nothing")
@@ -81,11 +81,13 @@ with sync_playwright() as p:
                 t = pg.inner_text("#r-off")
                 if t != "–":
                     offs.append(float(t))
-            check(min(offs) > 0.8, f"no width gets a curve through every dot within 0.8 (best {min(offs):.2f})")
+            bench = float(pg.inner_text("#bench-read").split("off by ")[1].split(" ")[0])
+            check(abs(min(offs) - bench) < 0.0011, f"the benchmark on screen is the best curve through every dot ({min(offs):.3f} vs {bench:.3f})")
         if i == 5:
             slide(pg, "#leash", LEASHES.index(0.01))
             off = float(pg.inner_text("#r-off"))
-            check(off < 0.8 and pg.inner_text("#fit-word") == "Smoothed", f"a leash at 3 hours gets within 0.8 ({off})")
+            bench = float(pg.inner_text("#bench-read").split("off by ")[1].split(" ")[0])
+            check(off < bench and pg.inner_text("#fit-word") == "Smoothed", f"a leash at 3 hours beats today's best curve through every dot ({off} < {bench})")
             check(note(pg, "smooth") == "true", "and earns 'smooth the wobbles'")
         pg.click("#tour-next")
         pg.wait_for_timeout(80)
