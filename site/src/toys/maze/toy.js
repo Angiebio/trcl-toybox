@@ -220,7 +220,7 @@ function verdict(r) {
   if (r.end === "t") {
     if (state.moved.gamma && optimumEnd() === "t") return `\u2713 Short-sighted at patience ${pat} (already ticked). ${done}${next}`;
     if (optimumEnd() === "t") return `Short-sighted, but that patience is the tour's: move the patience dial yourself so it counts.`;
-    return `She's stuck, not short-sighted: at patience ${pat} the bowl is worth more. For 2, turn patience down; for 1, explore more.`;
+    return `Stuck, not short-sighted: at patience ${pat} the bowl wins. For 2, lower it.`;
   }
   return `Her route goes ${ROUTE[r.end] || "nowhere yet"}. Keep fast-forwarding. ${done}`;
 }

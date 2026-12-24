@@ -80,7 +80,7 @@ with sync_playwright() as p:
     ff(pg, 60)
     st = pg.inner_text("#challenge-status")
     print("  wrong (preset dials, 60 trips):", route(pg), "|", st, "| stage line:", pg.inner_text(".stage-say"))
-    assert pg.inner_text("#case-count") == "0 of 3" and st.startswith(("She's stuck, not short-sighted", "Not yet:", "Her route goes")), st
+    assert pg.inner_text("#case-count") == "0 of 3" and st.startswith(("Stuck, not short-sighted", "Not yet:", "Her route goes")), st
     pg.click("#replay"); pg.wait_for_timeout(60)
     setv(pg, "#eps", "1"); ff(pg, 150)
     print("  teach 1 (explore 100%, 150 trips):", route(pg), "|", pg.inner_text("#case-count"))
@@ -89,6 +89,7 @@ with sync_playwright() as p:
     print("  teach 2 (patience 0.60, new Siggy):", route(pg), "|", pg.inner_text("#case-count"))
     setv(pg, "#gamma", "0.9"); setv(pg, "#alpha", "0.2"); pg.check("#mopped"); pg.click("#new-siggy"); ff(pg, 450)
     print("  teach 3 (mopped, rate 0.20, new Siggy):", route(pg), "|", pg.inner_text("#flick-out"), "|", pg.inner_text("#case-count"))
+    pg.wait_for_selector("#win-banner", state="visible", timeout=3000)  # it shows a beat after the last find
     print("status:", pg.inner_text("#challenge-status"), "| banner:", pg.is_visible("#win-banner"))
     assert pg.is_visible("#win-banner")
     print("stored:", pg.evaluate("localStorage.getItem('trcl-toys:maze')"))
