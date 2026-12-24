@@ -2,6 +2,7 @@
 // time and guesses the next. The real code Toy 8.2 runs, with
 // the numbers it learned (in the toy's model-weights.json).
 // No libraries.
+// v0.2 · 24DEC2026 · Flame Johnson (comments only, after reviews)
 //
 // It knows 28 symbols: the letters a to z, the space and the
 // period. Its memory, h, is a list of numbers, each between
