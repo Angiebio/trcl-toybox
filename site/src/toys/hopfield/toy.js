@@ -211,8 +211,8 @@ function recallVerdict(r) {
   if (state.from && r.key === state.from) {
     if (r.cueOff >= REBUILD_MIN) return `Rebuilt again: you have that one. ${andNext()}`;
     return r.cueOff
-      ? `Not yet: your cue had only ${r.cueOff} squares wrong, and a rebuild needs ${REBUILD_MIN}. Rub out more. ${found()} of 3 found.`
-      : `Not yet: your cue was unspoiled, and a rebuild needs ${REBUILD_MIN} squares wrong. Rub some out. ${found()} of 3 found.`;
+      ? `Not yet: your cue had ${r.cueOff} squares wrong; a rebuild needs ${REBUILD_MIN}. ${found()} of 3 found.`
+      : `Not yet: your cue was unspoiled; a rebuild needs ${REBUILD_MIN} wrong. ${found()} of 3 found.`;
   }
   return `She settled on ${nameOf(r.key)}, one of her own pictures: not a ghost. ${found()} of 3 found.`;
 }

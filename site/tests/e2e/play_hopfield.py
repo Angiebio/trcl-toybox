@@ -120,7 +120,7 @@ with sync_playwright() as p:
     check(says(pg, ".stage-say", "the tour's own cue, so it doesn't count"), f"the preset cue doesn't count, and says so: {pg.inner_text('#challenge-status')}")
     pg.click("#smudge"); pg.click("#smudge"); pg.wait_for_timeout(80)
     remember(pg)
-    check(says(pg, ".stage-say", "Not yet: your cue had only", "a rebuild needs 30", "0 of 3 found"), f"wrong: {pg.inner_text('#challenge-status')}")
+    check(says(pg, ".stage-say", "Not yet: your cue had", "a rebuild needs 30", "0 of 3 found"), f"wrong: {pg.inner_text('#challenge-status')}")
     check("the challenge needs 30" in pg.inner_text("#status") and pg.get_attribute("[data-bench]", "data-short") == "true", f"the status keeps the rule, and isn't green: {pg.inner_text('#status')}")
     pg.click('[data-cue="siggy"]'); pg.wait_for_timeout(80)
     rub_left_half(pg)

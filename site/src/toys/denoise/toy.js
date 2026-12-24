@@ -169,9 +169,9 @@ function saveProgress() { tour.save({ found: state.progress, ...(solvedCount(sta
 const words = { rescued: "A rescue: ticked.", fooled: "Tipped into another digit: ticked.", doodle: "A doodle made more digit-like: ticked." };
 // The three parts in the order the tracker shows them, said short enough for the stage's line.
 const NEXT = {
-  rescued: "a rescue (smudge it till only the cleaned one reads right)",
-  fooled: "tip it (smudge it till the cleaned one reads another digit)",
-  doodle: `a doodle the cleaner makes ${CLOSER} squares more digit-like`,
+  rescued: "a rescue (only the cleaned one reads right)",
+  fooled: "tip it (the cleaned one reads another digit)",
+  doodle: `a doodle made ${CLOSER} squares more digit-like`,
 };
 const PART = { rescued: "A rescue", fooled: "Tipped into another digit", doodle: "A doodle made more digit-like" };
 const nextPart = () => NEXT[["rescued", "fooled", "doodle"].find((k) => !state.progress[k])] || "";
@@ -181,19 +181,19 @@ const andNext = () => { const n = solvedCount(state.progress); return `${n} of 3
 function verdictNow() {
   const L = state.last, p = state.progress;
   if (inkTotal(pad.grid) < 0.5) return "";
-  if (state.plain) return "The twin's cleaning doesn't count: switch back to the cleaner to earn a tick.";
+  if (state.plain) return "The twin's cleaning doesn't count: switch back to the cleaner.";
   if (state.earned.length) return `\u2713 ${state.earned.map((k) => PART[k]).join(", and ")}! ${andNext()}`;
   const d = state.from?.digit;
   if (state.from) {
-    if (readPicture(state.from.grid.v).digit !== d) return `The reader misreads this ${d} even unsmudged, so it can't count. Press ${d} for another.`;
+    if (readPicture(state.from.grid.v).digit !== d) return `The reader misreads this ${d} even clean, so it can't count: press ${d} again.`;
     if (L.rc.digit !== d) return `Tipped again: you have that one. ${andNext()}`;
     if (L.rs.digit !== d) return `A rescue again: you have that one. ${andNext()}`;
-    return `Not yet: the reader still reads both pictures as ${d}. Smudge more. ${solvedCount(p)} of 3 found.`;
+    return `Not yet: both pictures still read as ${d}. Smudge more. ${solvedCount(p)} of 3 found.`;
   }
-  if (inkTotal({ v: L.x }) < MIN_INK) return `Keep drawing: a doodle needs more ink before it counts. ${solvedCount(p)} of 3 found.`;
+  if (inkTotal({ v: L.x }) < MIN_INK) return `Keep drawing: a doodle needs more ink to count. ${solvedCount(p)} of 3 found.`;
   const closer = L.nearS.dist - L.nearC.dist;
   if (closer >= CLOSER) return `A doodle again: you have that one. ${andNext()}`;
-  return `Not yet: cleaning brought it ${Math.max(0, closer)} ${closer === 1 ? "square" : "squares"} closer to a real digit, and a doodle needs ${CLOSER}. ${solvedCount(p)} of 3 found.`;
+  return `Not yet: only ${Math.max(0, closer)} ${closer === 1 ? "square" : "squares"} more digit-like (needs ${CLOSER}). ${solvedCount(p)} of 3 found.`;
 }
 function judgeNow() {
   measure();
