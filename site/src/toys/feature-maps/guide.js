@@ -11,7 +11,7 @@ import { SCORE, FACTS, FILTERS, FAVORITES } from "./world.js";
 import { PARTS } from "./rules.js";
 import { COVER } from "./inside.js";
 
-export const GOAL = "look inside a little network that reads digits: see where each of its six pattern-spotters (filters) lights up, then cover parts of a digit to test what its answer depends on, and find out how that test can fool you.";
+export const GOAL = "look inside a little network that reads digits: see where its six pattern-spotters light up, then cover parts of a digit to test what its answer depends on.";
 
 // The registry's blurb says "see what each filter lights up for"; the page says this instead.
 export const BLURB = "Look inside a small trained network: see where each filter lights up, cover parts of a digit to test its answer, and find out why a pretty map isn't proof.";

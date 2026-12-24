@@ -67,6 +67,7 @@ const squares = svgSquares;
 <ToyShell slug="feature-maps"
   goal={GOAL}
   lead="In a network that sees, each filter makes a map of where its little pattern shows up (Toy 9.1). This one learned to read handwritten digits, and here it is opened up: its six maps for any digit, what each filter lights up for most, and a test people use to ask what an answer depends on: cover part of the picture and watch. Press Start."
+  bookWords="feature maps · visualizing a trained network · occlusion sensitivity (Zeiler and Fergus, 2014)"
   together="Playing together? One of you points to a spot on the digit; the other predicts whether covering it will change the answer. Then tap it to check, and swap."
   description="A free toy about looking inside a trained convolutional network: see six filters' feature maps for real handwritten digits, run an occlusion test, and compare with the same network before training.">
   <div slot="goal" class="goal-card label fm-goal" aria-label={`The goal, pictured: a stranger's ${g.digit}, filter ${STAR + 1}'s map of it, and the same ${g.digit} with a 4-by-4 paper cover, which it then reads as ${gflip.paper}.`}>

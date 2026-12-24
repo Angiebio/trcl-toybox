@@ -189,12 +189,12 @@ export const TOYS = [
   { n: "9.3", chapter: 9, slug: "pooling", status: "live", widget: "pixels", minutes: 10, book: "§9.2.4",
     title: "Pool It Down", em: "It Down",
     blurb: "Shrink Siggy's portrait with max or average pooling, then slide a dot to find exactly how much shifting the smaller map forgives." },
-  { n: "9.4", chapter: 9, slug: "augment", status: "planned", widget: "pixels", book: "§9.3.4",
+  { n: "9.4", chapter: 9, slug: "augment", status: "live", widget: "pixels", minutes: 12, book: "§9.3.4",
     title: "Same Cat, New Angle", em: "New Angle",
-    blurb: "Data augmentation: flip, shift and turn the pictures so the network learns the cat, not the pose." },
-  { n: "9.5", chapter: 9, slug: "feature-maps", status: "planned", widget: "pixels", book: "§9.5",
+    blurb: "Teach a small network on nudged, turned and flipped copies of its lessons. It learns to ignore the changes you show it, and learns wrong answers from changes that turn one digit into another." },
+  { n: "9.5", chapter: 9, slug: "feature-maps", status: "live", widget: "pixels", minutes: 12, book: "§9.5.1",
     title: "What the Filters Saw", em: "the Filters Saw",
-    blurb: "Look inside a small trained network and see what each filter lights up for." },
+    blurb: "Look inside a small trained network: see where each filter lights up, cover parts of a digit to test its answer, and find out why a pretty map isn't proof." },
 
   // ---- Chapter 10 ----
   { n: "10.1", chapter: 10, slug: "message-passing", status: "live", widget: "graphnet", minutes: 15, book: "§10.3, 10.3.1",

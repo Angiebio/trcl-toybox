@@ -86,7 +86,8 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
 ---
 <ToyShell slug="augment"
   goal={GOAL}
-  lead="A filter network (Toys 9.1 to 9.3) that learned from 200 tidy, centered digits reads strangers' digits well, until they're nudged a square or two. Data augmentation is the fix people use: teach on changed copies of the lessons. Press Start, see how badly it stumbles, then choose the changes yourself, and find out which ones teach it the truth."
+  lead="A filter network (Toys 9.1 to 9.3) that learned from 200 tidy, centered digits reads strangers' digits well, until they're nudged a square or two. The usual fix is to teach on changed copies of the lessons. Press Start, see how badly it stumbles, then choose the changes yourself, and find out which ones teach it the truth."
+  bookWords="data augmentation · translation invariance · label-preserving transformations"
   together="Playing together? Before each Teach, one of you predicts which squares of the grid will light up and what happens to the 6s; the other picks the changes. Then swap."
   description="A free toy about data augmentation: teach a small filter network on nudged, turned and flipped copies of real handwritten digits, see which changes help it read off-center digits, and which teach it wrong answers.">
   <div slot="goal" class="goal-card label ag-goal" aria-label="The goal, pictured: a lesson 7, the same 7 nudged two squares right and one down, and a 6 turned upside down that is still labeled 6. Which copies teach the truth?">
