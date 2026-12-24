@@ -914,6 +914,15 @@ amplifies pre-existing errors, in this case, estimation errors in g." Martens 20
 robust to changes in the B matrix while it is running", so the mini-batch must stay fixed during a CG run.
 - Confidence: high.
 
+**F9.8 GPT-3's size, for the dial (added by the builder, 23 Dec 2026).** Brown et al. 2020 (F2.10),
+abstract, checked on the arXiv page (https://arxiv.org/abs/2005.14165): "we train GPT-3, an autoregressive
+language model with 175 billion parameters, 10x more than any previous non-sparse language model".
+- Computed: a 175-billion-parameter Hessian would have (1.75 × 10¹¹)² = 3.06 × 10²² entries, 1.225 × 10²³
+  bytes at 4 bytes each (about 123 zettabytes, or about 123 billion one-terabyte drives), and a solve would
+  take on the order of (1.75 × 10¹¹)³ ≈ 5.4 × 10³³ operations.
+- Confidence: high for the quote; the rest is arithmetic. GPT-3 is a Transformer, not a recurrent network,
+  and it was trained with Adam (F2.10).
+
 ---
 
 ## 10. History drawer: stories that hold up

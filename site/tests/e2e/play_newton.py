@@ -1,0 +1,114 @@
+# tests/e2e/play_newton.py · play Toy 4.7 end to end in Chromium, the way a learner would.
+# v0.1 · 23DEC2026 · Flame Johnson
+# Run: pnpm build, serve dist/ (python -m http.server 4412 --directory dist), then
+#      PYTHONIOENCODING=utf-8 python tests/e2e/play_newton.py 4412
+# It prints what a learner would see at each beat: the tour titles, one leap, the stop on the pass,
+# the overshoot, the dial, each field note as it ticks, "4 of 4", the blep face, and "errors: []".
+# It exits non-zero if a promise breaks.
+import sys
+from playwright.sync_api import sync_playwright
+
+PORT = sys.argv[1] if len(sys.argv) > 1 else "4412"
+U = f"http://127.0.0.1:{PORT}"
+fails = []
+WIN = {"dip": (-2, 2, -2, 2), "soft": (-3, 3, -3, 3), "bowl": (300, 900, -200, 400)}
+
+
+def check(ok, what):
+    print(("  ok  " if ok else "  FAIL ") + what)
+    if not ok:
+        fails.append(what)
+
+
+def walk(pg):
+    """Press Walk and wait until both walkers are done."""
+    pg.click("#walk-btn")
+    pg.wait_for_function("() => /again/.test(document.querySelector('#walk-btn').textContent)", timeout=60000)
+    pg.wait_for_timeout(120)
+    return pg.inner_text("#r-newton"), pg.inner_text("#r-gd")
+
+
+def tap(pg, hill, x, y):
+    x0, x1, y0, y1 = WIN[hill]
+    box = pg.query_selector("#map .ls__plot").bounding_box()
+    pg.mouse.click(box["x"] + box["width"] * (x - x0) / (x1 - x0), box["y"] + box["height"] * (1 - (y - y0) / (y1 - y0)))
+    pg.wait_for_timeout(150)
+
+
+def note(pg, key):
+    return pg.eval_on_selector(f'.note[data-note="{key}"]', "e => e.dataset.done")
+
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page(viewport={"width": 1280, "height": 900})
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.on("console", lambda m: errs.append("console: " + m.text) if m.type == "error" else None)
+    pg.goto(U + "/newton/")
+    pg.evaluate("localStorage.clear()")
+    pg.reload()
+    pg.wait_for_timeout(400)
+    check("curves" in pg.inner_text(".goal-line"), "the goal line names the curve")
+
+    titles = []
+    for i in range(7):
+        titles.append(pg.inner_text("#tour-title"))
+        pg.click("#tour-next")
+        pg.wait_for_timeout(60)
+    print("tour:", " | ".join(titles))
+    check(pg.inner_text("#tour-step").startswith("Free play"), "after the last Next: free play")
+
+    pg.click("#reset"); pg.wait_for_timeout(600)
+    pg.click("#step-btn"); pg.wait_for_timeout(300)
+    n, g = pg.inner_text("#r-newton"), pg.inner_text("#r-gd")
+    print("  step 1, one Step on the kittens' bowl: Siggy", n, "· GD", g)
+    check("cushion in 1" in n, "Newton is home in one leap")
+    check("walking" in g, "GD is still walking")
+
+    pg.click("[data-dot]:nth-child(4)"); pg.wait_for_timeout(150)
+    n, g = walk(pg)
+    print("  the double dip from the paw print: Siggy", n, "· GD", g)
+    check("pass" in n, "Newton stops on the pass")
+    check("cushion" in g, "GD reaches a dip")
+    check("upside down" in pg.inner_text("#guess-read"), "Fig. 2 says the guessed bowl is upside down")
+    check(pg.inner_text("#notes-count").startswith("0"), "a tour preset earns no field note")
+
+    # the challenge, from starts the learner taps
+    pg.click("[data-dot]:nth-child(7)"); pg.wait_for_timeout(150)
+    tap(pg, "bowl", 380, 300)
+    n, g = walk(pg)
+    print("  kittens' bowl from a tapped start:", n, "· GD", g)
+    check(note(pg, "leap") == "true", "One leap ticks")
+    pg.click('.hill-acts input[value="dip"]'); pg.wait_for_timeout(150)
+    tap(pg, "dip", 1.0, 0.25)
+    n, g = walk(pg)
+    print("  double dip from a tapped start:", n, "· GD", g)
+    check(note(pg, "wrong") == "true", "Wrong way ticks")
+    pg.click('.hill-acts input[value="soft"]'); pg.wait_for_timeout(150)
+    tap(pg, "soft", 2.2, -0.5)
+    n, g = walk(pg)
+    print("  soft valley from a tapped start:", n, "· GD", g)
+    check(note(pg, "over") == "true", "Overshoot ticks")
+    pg.eval_on_selector("#size", "(el)=>{el.value='3';el.dispatchEvent(new Event('input',{bubbles:true}))}")
+    pg.wait_for_timeout(150)
+    print("  the dial at", pg.inner_text("#size-out"), ":", pg.inner_text("#c-curve"), "·", pg.inner_text("#c-drives"))
+    check(note(pg, "big") == "true", "Too big ticks")
+    check(pg.inner_text("#notes-count") == "4 of 4", "4 of 4 field notes")
+    check("blep" in pg.get_attribute("#tour-face", "src"), "Siggy bleps at four notes")
+    check(pg.is_visible("#found"), "What we found opens")
+
+    m = b.new_page(viewport={"width": 390, "height": 844})
+    m.on("pageerror", lambda e: errs.append(str(e)))
+    m.goto(U + "/newton/"); m.wait_for_timeout(400)
+    for w in (360, 390, 768, 1440, 1920):
+        m.set_viewport_size({"width": w, "height": 900}); m.wait_for_timeout(150)
+        ov = m.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        check(ov <= 0, f"no sideways scroll at {w}px ({ov})")
+    print("errors:", errs)
+    check(not errs, "no page errors")
+    b.close()
+
+if fails:
+    print(f"{len(fails)} FAILED"); sys.exit(1)
+print("all good")

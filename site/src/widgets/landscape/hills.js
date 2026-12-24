@@ -141,7 +141,9 @@ export function doubleDip() {
     // across the band |y| < 1/√3 the hill curves like a dome from bottom to top: the pass's shoulders
     dome: ([, y]) => 12 * y * y - 4 < 0,
     saddle: [0, 0], dips: [[0, 1], [0, -1]],
-    window: { x: [-2, 2], y: [-2, 2] }, labels: ABSTRACT, goal: [0, 1], floor: 0, ring: 0.02, gap: 0.02, start: [1.4, 0.3],
+    // the paw print sits in the middle of the dome band, close enough to the middle line that Newton's
+    // first leap runs mostly up and down, where its guessed bowl is upside down (Toy 4.7's Fig. 2)
+    window: { x: [-2, 2], y: [-2, 2] }, labels: ABSTRACT, goal: [0, 1], floor: 0, ring: 0.02, gap: 0.02, start: [0.4, 0.4],
     about: "A made-up hill for teaching: two dips with a pass between them, x² + (y² − 1)².",
   };
 }
