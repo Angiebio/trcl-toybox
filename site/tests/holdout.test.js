@@ -113,3 +113,30 @@ describe("the guide for AI helpers", () => {
     expect(md).not.toContain("NaN");
   });
 });
+
+describe("v0.2: what GPT's review asked us to make true", () => {
+  it("the turns pool every quiz miss into one typical miss (not an average of five)", () => {
+    expect(STEPS.find((s) => s.id === "turns").say).toMatch(/all 40 quiz misses together/);
+    expect(STEPS.find((s) => s.id === "turns").say).not.toMatch(/average the five/);
+  });
+  it("peeking is described as choosing, not training", () => {
+    const say = STEPS.find((s) => s.id === "why").say;
+    expect(say).toMatch(/learned only from the notebook/);
+    expect(say).not.toMatch(/more practice/);
+  });
+  it("step 1 explains a miss before asking for anything, and never says the practice miss keeps falling", () => {
+    expect(STEPS[0].note).toMatch(/miss of 2/);
+    expect(STEPS[0].task).toMatch(/never goes up/);
+  });
+  it("a kept favorite tested on a fresh envelope is the same curve, and usually scores worse there than on the envelope that chose it", () => {
+    let worse = 0;
+    for (let w = 1; w <= 40; w++) {
+      const nb = notebookOf(w);
+      const fav = peeks(nb, envelopeOf(w, 1), 20, peekSeed(w, 1)).favs.at(-1);
+      const fresh = envelopeOf(w, 2);
+      const m = Math.sqrt(fresh.reduce((a, d) => a + (fav.model.predict(d.x) - d.y) ** 2, 0) / fresh.length);
+      if (m > fav.envelope) worse++;
+    }
+    expect(worse / 40).toBeGreaterThan(0.6);
+  }, 60000);
+});

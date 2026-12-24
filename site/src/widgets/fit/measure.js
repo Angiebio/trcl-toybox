@@ -106,10 +106,43 @@ export function twoTerms(dots, domain, pick = [1, 2]) {
   const G = [0, 1].map((j) => [0, 1].map((k) => Z.reduce((a, z) => a + z[j] * z[k], 0) / N));
   const c = [0, 1].map((j) => Z.reduce((a, z, i) => a + z[j] * (dots[i].y - ybar), 0) / N);
   const at = (kind, lam) => fitCurve(dots, { terms, leash: lam ? kind : "none", lam }).weights;
-  return {
-    G, c, names: terms.names, ols: at("none", 0), at,
-    budget: (kind, w) => (kind === "l1" ? Math.abs(w[0]) + Math.abs(w[1]) : Math.hypot(w[0], w[1])),
+  const ols = at("none", 0);
+  const budget = (kind, w) => (kind === "l1" ? Math.abs(w[0]) + Math.abs(w[1]) : Math.hypot(w[0], w[1]));
+  // the practice error, up to a constant: ½ (w − ols)ᵀ G (w − ols)
+  const err = (w) => { const a = w[0] - ols[0], b = w[1] - ols[1]; return 0.5 * (G[0][0] * a * a + 2 * G[0][1] * a * b + G[1][1] * b * b); };
+  /**
+   * The leash as a length (Tibshirani's own way of writing it: "subject to Σ|w| ≤ t"): the best pair
+   * of weights whose size fits within `len`. L1: the lowest error on the diamond's four edges (each a
+   * straight segment, so the best point on it has a closed form). L2: the point on the circle where
+   * (G + μI) w = G·ols, found by halving μ until |w| = len. Exact up to rounding.
+   */
+  const within = (kind, len) => {
+    if (len <= 0) return [0, 0];
+    if (budget(kind, ols) <= len) return ols.slice();
+    const Gols = [G[0][0] * ols[0] + G[0][1] * ols[1], G[1][0] * ols[0] + G[1][1] * ols[1]];
+    if (kind === "l1") {
+      const corners = [[len, 0], [0, len], [-len, 0], [0, -len]];
+      let best = null;
+      for (let k = 0; k < 4; k++) {
+        const A = corners[k], B = corners[(k + 1) % 4], d = [B[0] - A[0], B[1] - A[1]];
+        const Gd = [G[0][0] * d[0] + G[0][1] * d[1], G[1][0] * d[0] + G[1][1] * d[1]];
+        const t = Math.max(0, Math.min(1, -(Gd[0] * (A[0] - ols[0]) + Gd[1] * (A[1] - ols[1])) / (Gd[0] * d[0] + Gd[1] * d[1])));
+        // land exactly on a corner when the best point is one (so a zero is exactly zero)
+        const w = t === 0 ? A.slice() : t === 1 ? B.slice() : [A[0] + t * d[0], A[1] + t * d[1]];
+        if (!best || err(w) < err(best)) best = w;
+      }
+      return best;
+    }
+    const solveMu = (mu) => {
+      const a = G[0][0] + mu, b = G[0][1], dd = G[1][1] + mu, det = a * dd - b * b;
+      return [(dd * Gols[0] - b * Gols[1]) / det, (a * Gols[1] - b * Gols[0]) / det];
+    };
+    let lo = 0, hi = 1;
+    while (Math.hypot(...solveMu(hi)) > len) hi *= 2;
+    for (let k = 0; k < 200; k++) { const mid = (lo + hi) / 2; if (Math.hypot(...solveMu(mid)) > len) lo = mid; else hi = mid; }
+    return solveMu(hi);
   };
+  return { G, c, names: terms.names, ols, at, within, budget, err };
 }
 
 /** Evenly spaced points across a domain, for averaging over "any time of day". */

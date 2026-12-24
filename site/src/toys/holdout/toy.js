@@ -37,6 +37,7 @@ const state = {
   degree: 1, mode: "all", quiz: 1, folds: 1, turn: 0,
   env: { n: 1, open: false, openedAt: null, peeked: false },
   peekCount: 0, showFav: false,
+  keptFav: null,      // the last envelope's favorite, kept exactly as it was, to test on a fresh one
   touched: false, picksSeen: new Set(), openedHonest: false,
   notes: { quiz: false, luck: false, honest: false, flatter: false },
 };
@@ -111,7 +112,7 @@ function render() {
   need("#open-env").disabled = state.env.open;
   need("#env-read").textContent = !state.env.open
     ? `Envelope no. ${state.env.n}: ${envelope().length} checks, sealed. When you open it, it scores the curve with your wiggle, practiced on all ${NOTEBOOK} notebook checks.`
-    : `${state.showFav && fav ? `Your peeked favorite (wiggle ${fav.degree})` : `Wiggle ${state.degree}, on all ${NOTEBOOK} checks`}: the envelope says ${fmt(envMiss)}. Its real miss on new checks, which only the toy knows: ${fmt(realMiss)}.${state.env.peeked || state.showFav ? " Peeked: the envelope helped choose this curve, so its score is no longer an honest test." : ""}`;
+    : `${state.showFav && fav ? `Your peeked favorite (wiggle ${fav.degree})` : `Wiggle ${state.degree}, on all ${NOTEBOOK} checks`}: the envelope says ${fmt(envMiss)}. Its real miss on new checks, which only the toy knows: ${fmt(realMiss)}.${state.env.peeked || state.showFav ? " Peeked: the envelope helped choose this curve, so its score is no longer an independent test." : ""}${state.keptFav ? ` Your favorite from envelope no. ${state.env.n - 1} (wiggle ${state.keptFav.degree}), exactly as it was, scores ${fmt(miss(state.keptFav.model.predict, envelope()))} on this fresh envelope; its real miss is ${fmt(state.keptFav.real)}, and its old envelope said ${fmt(state.keptFav.envelope)}.` : ""}`;
   const word = need("#fit-word");
   const w = !state.env.open ? "" : state.env.peeked || state.showFav ? "Peeked" : state.openedHonest && state.degree === state.env.openedAt ? "Honest score" : "Opened";
   word.textContent = w;
@@ -126,11 +127,13 @@ function render() {
       for (let k = 0; k < TURNS; k++) series.push({ values: cvTable().map((r) => r.perFold[k]), cls: "fold" });
       series.push({ values: wholeTable().map((r) => r.practice), cls: "prac" }, { values: cvTable().map((r) => r.average), cls: "cv" });
     } else series.push({ values: wholeTable().map((r) => r.practice), cls: "prac" });
-    if (state.env.open) series.push({ values: wholeTable().map((r) => r.hidden), cls: "env" });
+    // the envelope's score at every wiggle is itself a peek, so it only shows once the learner has peeked
+    const peeking = state.env.open && (state.env.peeked || state.peekCount > 0);
+    if (peeking) series.push({ values: wholeTable().map((r) => r.hidden), cls: "env" });
     drawErrors(need("#chart"), { ticks: DEGREES.map(String), at: state.degree, yMax: 3, yStep: 0.5, xTitle: "wiggle →", series });
     need("#chart-key-quiz").hidden = state.mode !== "quiz";
     need("#chart-key-turns").hidden = state.mode !== "turns";
-    need("#chart-key-env").hidden = !state.env.open;
+    need("#chart-key-env").hidden = !peeking;
   }
   // Fig. 3: the peeks
   if (show.includes("peek")) {
@@ -194,6 +197,9 @@ function card({ mode, step }) {
 }
 
 function sealFresh(n) {
+  // keep the last favorite, exactly as it was, so a fresh envelope can test it (GPT's catch: refitting
+  // at the same wiggle on all 40 checks would be a different curve)
+  state.keptFav = state.peekCount && n > state.env.n ? peekRun().favs[Math.min(state.peekCount, peekRun().favs.length) - 1] : null;
   state.env = { n, open: false, openedAt: null, peeked: false };
   state.peekCount = 0; state.showFav = false; state.openedHonest = false;
 }

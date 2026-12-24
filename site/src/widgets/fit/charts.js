@@ -139,9 +139,10 @@ export function drawLeash(svg, { two, kind, w, budget }) {
   svg.replaceChildren();
   const S = 200, pad = 14;
   const [b1, b2] = two.ols;
-  const span = Math.max(Math.abs(b1), Math.abs(b2), 0.5) * 1.3;
+  // centred between the origin and the no-leash best, big enough that the widest leash shape (the
+  // diamond whose corners sit at ±(|b1| + |b2|)) fits whole
   const c = [b1 / 2, b2 / 2];
-  const half = Math.max(span, Math.abs(b1 - c[0]) + 0.4 * span, Math.abs(b2 - c[1]) + 0.4 * span);
+  const half = 1.08 * (Math.abs(b1) + Math.abs(b2) + Math.max(Math.abs(c[0]), Math.abs(c[1]))) || 1;
   const X = (v) => pad + ((v - (c[0] - half)) / (2 * half)) * (S - 2 * pad);
   const Y = (v) => S - pad - ((v - (c[1] - half)) / (2 * half)) * (S - 2 * pad);
   svg.setAttribute("viewBox", `0 0 ${S} ${S}`);
@@ -183,6 +184,7 @@ export function drawLeash(svg, { two, kind, w, budget }) {
   el("path", { class: "lc-ols", d: `M${X(b1) - 5} ${Y(b2)}h10M${X(b1)} ${Y(b2) - 5}v10` }, body);
   el("circle", { class: "lc-dot", cx: X(w[0]), cy: Y(w[1]), r: 5 }, body);
   el("rect", { class: "lc-frame", x: pad, y: pad, width: S - 2 * pad, height: S - 2 * pad }, svg);
-  el("text", { x: S - pad, y: Y(0) - 4, "text-anchor": "end" }, svg, "u's weight →");
-  el("text", { x: X(0) + 4, y: pad + 10 }, svg, "u\u00b2's weight ↑");
+  // axis names outside the frame, so they never sit on the shapes
+  el("text", { x: S - pad, y: S - 3, "text-anchor": "end" }, svg, "across: u's weight →");
+  el("text", { x: pad, y: 10 }, svg, "up: u\u00b2's weight ↑");
 }

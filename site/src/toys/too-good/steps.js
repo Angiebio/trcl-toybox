@@ -20,7 +20,7 @@ export const STEPS = [
     id: "log",
     title: "Siggy's busy day",
     face: "happy",
-    say: "I'm studying my own zoomies! Each filled dot is a check on how lively I was at that hour, from 0 (fast asleep) to 10 (bouncing off the walls). The hollow dots are checks my lab partner kept hidden from me. I want a curve that guesses my liveliness at any hour, so the hidden dots are the real test.",
+    say: "I'm studying my own zoomies! Each filled dot is a check on how lively I was at that hour, from 0 (very quiet) to 10 (bouncing off the walls). The hollow dots are checks my lab partner kept hidden from me. I want a curve that guesses my liveliness at any hour, so the hidden dots are the real test.",
     task: "Move the wiggle slider and watch both misses under the chart: practice (the filled dots) and hidden (the hollow ones).",
     note: "A miss is how far the curve is from a dot: if the curve guesses 7 and I scored 4, that's a miss of 3. The typical miss combines all of them, counting big misses extra (it's the square root of the average squared miss). Lower is better.",
     show: ["wiggle"],
