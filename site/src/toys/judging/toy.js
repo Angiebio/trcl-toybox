@@ -57,7 +57,7 @@ const rowsFor = (per) => {
 
 // ---------- the widget ----------
 const dots = createDots(need("#dots"), need("#cut"), {
-  levels: LEVELS, rows: rowsFor, perRow,
+  levels: LEVELS, rows: rowsFor, perRow, labelled: true,
   onCut: (c) => { state.cut = c; state.moved.cut = true; learnerMoved(); },
 });
 need("#common").addEventListener("input", (e) => {
@@ -102,7 +102,8 @@ function render() {
   const s = settings();
   const { levels, box, m } = judge(s);
 
-  dots.draw({ levels, cut: s.cut });
+  // each column wears its score, so the update visibly relabels cats without moving one
+  dots.draw({ levels, cut: s.cut, labels: levels.map((l) => score(l.score)) });
   fillMatrix(need("#matrix"), box);
   fillMeasures(need("#nums"), m);
 
@@ -167,7 +168,7 @@ function card({ mode, step }) {
     coin: s.cut === 0
       ? `Case cracked, sneakily! A test that flags every cat makes a positive mean exactly how common the illness is: ${count(box.caught)} of ${count(box.caught + box.falseAlarm)}. Can you find a coin flip with a cutoff that really tests?`
       : `Case cracked! ${count(box.caught)} of the ${count(box.caught + box.falseAlarm)} flagged cats are sick: a positive here is a coin flip.`,
-    lazy: "Case cracked! It found no sick cat at all, and it's still 95% \u201caccurate\u201d. That's why accuracy alone can't judge a test for a rare illness.",
+    panicky: "Case cracked! It flags every cat, healthy or not, and it's still 95% \u201caccurate\u201d, because here nearly every cat is sick. Accuracy leans on whichever group is bigger, at either end.",
   };
   if (state.event && said[state.event]) {
     const done = state.found.size === CASES.length;
@@ -175,7 +176,7 @@ function card({ mode, step }) {
   }
   if (mode === "free") {
     const done = state.found.size === CASES.length;
-    return { face: done ? "blep" : "happy", say: done ? "Every case cracked. Try the ideas under \u201cMore to try\u201d, or move to a clinic of your own and guess the numbers before you look." : "Everything's on the bench. Crack the three cases: (1) catch at least 9 in 10 sick cats while flagging the smallest share of healthy cats; (2) a coin-flip positive, 45% to 55% of flagged cats truly sick; (3) flag no cat at all and still score 95% on accuracy." };
+    return { face: done ? "blep" : "happy", say: done ? "Every case cracked. Try the ideas under \u201cMore to try\u201d, or move to a clinic of your own and guess the numbers before you look." : "Everything's on the bench. Crack the three cases: (1) catch at least 9 in 10 sick cats while flagging the smallest share of healthy cats; (2) a coin-flip positive, 45% to 55% of flagged cats truly sick; (3) flag every single cat and still score 95% on accuracy." };
   }
   if (step.id === "trap" && state.moved.cut && s.cut === LEVELS && s.common === SHOW) {
     return { note: `Right about ${count(box.cleared)} of ${count(CATS)} cats (${pct(m.accuracy.n, m.accuracy.d)}), and it found ${box.caught} of the ${count(box.missed)} sick cats. A useless test, and it beats the real one on accuracy.` };

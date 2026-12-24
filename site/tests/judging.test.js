@@ -51,6 +51,12 @@ describe("the synthetic cats", () => {
       expect(scoreOf(SPREAD[i], true)).toBeGreaterThan(scoreOf(SPREAD[i - 1], true));
     }
   });
+  it("each score is the sigmoid of a raw score, log(sick ÷ healthy), doubled by the update", () => {
+    for (const p of SPREAD) for (const up of [false, true]) {
+      expect(scoreOf(p, up)).toBeCloseTo(sigmoid((up ? 2 : 1) * Math.log(p[0] / p[1])), 12);
+    }
+    expect(score(scoreOf(SPREAD[0]))).toBe("0.10"); // exactly 1/10, not a hair under
+  });
   it("no two levels print the same score, as tuned or after the update", () => {
     for (const up of [false, true]) {
       const printed = SPREAD.map((p) => score(scoreOf(p, up)));
@@ -175,6 +181,13 @@ describe("the numbers Siggy says, at each step's preset", () => {
     });
     expect(both).toEqual([7]);
   });
+  it("roc: at the tour's cutoff, 0.78 up and 0.12 across, as Siggy says", () => {
+    const pt = roc(clinic(CLINIC)).find((p) => p.cut === START.cut);
+    expect(pt.y).toBeCloseTo(0.78, 12);
+    expect(pt.x).toBeCloseTo(0.12, 12);
+    expect(step("roc").say).toContain("0.78 up");
+    expect(step("roc").say).toContain("0.12 across");
+  });
   it("trap: the cat show has 50 sick cats; the test is right about 875 (87.5%); flagging none, 950 and no sick cat found", () => {
     const s = step("trap");
     expect(s.set.common).toBe(SHOW);
@@ -195,6 +208,8 @@ describe("the numbers Siggy says, at each step's preset", () => {
     expect(s.say).toContain("390 of the 450");
     expect(s.say).toContain(pct(390, 450));
     expect(there.m.ppv).toEqual({ n: 39, d: 153 });
+    // "three in four positives are false alarms" at the cat show (What just happened)
+    expect(there.box.falseAlarm / (there.box.caught + there.box.falseAlarm)).toBeCloseTo(0.745, 3);
     expect(share(there.m.sensitivity)).toBe(share(here.m.sensitivity));
     expect(share(there.m.specificity)).toBe(share(here.m.specificity));
   });
@@ -258,10 +273,14 @@ describe("the three cases", () => {
     // e.g. the tour's cutoff at 15%: 117 caught, 102 false alarms
     expect(judge({ ...START, common: 15 }).m.ppv).toEqual({ n: 117, d: 219 });
   });
-  it("the lazy test needs the rarest place and a cutoff that flags no cat", () => {
+  it("the panicky test (the tour's lazy test, mirrored) needs the commonest place and a cutoff that flags every cat", () => {
     const ok = [];
-    for (const c of PLACES) for (const cut of CUTS) if (casesOf({ common: c, cut, update: false }).includes("lazy")) ok.push([c, cut]);
-    expect(ok).toEqual([[SHOW, LEVELS]]);
+    for (const c of PLACES) for (const cut of CUTS) if (casesOf({ common: c, cut, update: false }).includes("panicky")) ok.push([c, cut]);
+    expect(ok).toEqual([[COMMON.max, 0]]);
+    expect(judge({ common: COMMON.max, cut: 0, update: false }).m.accuracy).toEqual({ n: 950, d: 1000 });
+  });
+  it("the tour's lazy test is not a case any more (Gemini: step 3 had walked through it)", () => {
+    expect(CASES.map((c) => c.key)).toEqual(["catch", "coin", "panicky"]);
   });
   it("the update never changes a case (they're about counts, not scores)", () => {
     for (const c of PLACES) for (const cut of CUTS) expect(casesOf({ common: c, cut, update: true })).toEqual(casesOf({ common: c, cut, update: false }));

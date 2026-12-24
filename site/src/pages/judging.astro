@@ -61,8 +61,8 @@ const sensF = home.m.sensitivity.n / home.m.sensitivity.d, specF = home.m.specif
 const codeLines = code.trimEnd().split("\n").length;
 ---
 <ToyShell slug="judging"
-  together="Playing together? One of you picks a place and a cutoff; the other guesses how many flagged cats are truly sick before looking."
-  goal="slide the cutoff on a vet's quick test for 1,000 cats, and find out how often a positive result really means a sick cat, at Siggy's clinic and at a cat show."
+  together="Playing together? Once you reach free play, one of you picks a place and a cutoff; the other guesses how many flagged cats are truly sick before looking."
+  goal="slide the cutoff on a vet's quick test for 1,000 cats, and find out how often a positive result really means a sick cat, at Siggy's clinic and at a cat show. Then crack three cases."
   lead="These are the same questions doctors, nurses and pharmacists ask of any medical test, and machine learners ask of any model that says yes or no. You'll meet their textbook names (sensitivity, predictive value, the ROC curve, calibration) one at a time on Siggy's tour. The illness and the cats are synthetic: invented, with exact numbers, no real patients and no medical advice."
   description="A free toy about judging a test or a classifier: slide the cutoff on a synthetic screening test for 1,000 cats and see sensitivity, specificity, predictive values, accuracy, the ROC curve and calibration, and why a positive means less where an illness is rare.">
   <div slot="goal" class="goal-card label jd-goal" aria-label={`The goal: one quick test at two places, Siggy's clinic (${f(CATS * CLINIC / 100)} of ${f(CATS)} cats have whisker wilt) and a cat show (${f(CATS * SHOW / 100)} of ${f(CATS)}), and three cases to crack.`}>
@@ -83,7 +83,7 @@ const codeLines = code.trimEnd().split("\n").length;
     <div class="bench__in">
       <div class="stage-col">
         <figure class="stage paper fig jd-stage">
-          <p class="jd-key"><span><i class="jd-sw jd-sw--healthy" aria-hidden="true"></i>above<span class="wide-only"> the line</span>: healthy</span><span><i class="jd-sw jd-sw--sick" aria-hidden="true"></i>below: has <span class="wide-only">whisker wilt</span><span class="jd-narrow">it</span></span><span><i class="jd-sw jd-sw--flag" aria-hidden="true"></i>shaded: <span class="wide-only">test says “has it”</span><span class="jd-narrow">flagged</span></span></p>
+          <p class="jd-key"><span>↑ above<span class="wide-only"> the line</span>: healthy</span><span>↓ below: has <span class="wide-only">whisker wilt</span><span class="jd-narrow">it</span></span><span><i class="jd-sw jd-sw--flag" aria-hidden="true"></i>shaded: <span class="wide-only">test says “has it”</span><span class="jd-narrow">flagged</span></span></p>
           <div class="jd-plot"><svg id="dots" role="img" aria-label="The 1,000 cats, lined up by test score."></svg></div>
           <input type="range" id="cut" class="jd-cut" min="0" max={K} step="1" value={START.cut} aria-label="Cutoff: the test says has it from here up" />
           <p class="jd-ends"><span>← lower scores</span><span>higher scores →</span></p>
@@ -97,7 +97,7 @@ const codeLines = code.trimEnd().split("\n").length;
             {CASES.map((c, i) => <span class="jd-badge" data-case-key={c.key} data-found="false" role="img" aria-label={`${c.name}: not yet`}>{i + 1}<span class="jd-bname">. {c.name}</span><i aria-hidden="true"></i></span>)}
             <b id="case-count">0 of {CASES.length}</b>
           </div>
-          <figcaption><b>Fig. 1.</b> 1,000 cats, one dot each, lined up by the test's score. Right of the cutoff (shaded), the test says “has it”. Each dot's colour is its box, as in the table.</figcaption>
+          <figcaption><b>Fig. 1.</b> 1,000 cats, one dot each, lined up in score order: one column per score, printed underneath. Right of the cutoff (shaded), the test says “has it”. Each dot's colour is its box, as in the table.</figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
       </div>
@@ -161,7 +161,7 @@ const codeLines = code.trimEnd().split("\n").length;
           <li>Slide to 95%, a ward where nearly every cat has whisker wilt. How reassuring is a negative test now?</li>
           <li>In free play, turn on the overconfident update (under “The test's scores”) at the cat show. Which score group is furthest from the diagonal?</li>
           <li>Can you make the area under the ROC curve change with these controls? Why not?</li>
-          <li>Find the cutoff where sick cats caught plus healthy cats cleared is biggest. Does it change from place to place? Does the fewest-mistakes cutoff?</li>
+          <li>Find the cutoff where the share of sick cats caught plus the share of healthy cats cleared is biggest. Does it change from place to place? Does the fewest-mistakes cutoff?</li>
           <li>Playing together: one of you sets a place and a cutoff; the other guesses how many of the flagged cats are truly sick, then looks.</li>
         </ul>
       </div>
@@ -172,8 +172,8 @@ const codeLines = code.trimEnd().split("\n").length;
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You judged one test <em>four ways.</em></h2>
         <p style="margin-top:14px">Every cat landed in a box: caught, missed, false alarm or cleared. Sensitivity and specificity count inside the truth's groups: of the sick cats, how many the test caught; of the healthy cats, how many it cleared. Moving the cutoff trades one for the other.</p>
-        <p>Predictive values count inside the test's groups: of the flagged cats, how many are sick; of the cats it called fine, how many are healthy. Those depend on how common the illness is, so a positive meant a sick cat {pct(home.m.ppv.n, home.m.ppv.d)} of the time at Siggy's clinic and {pct(show.m.ppv.n, show.m.ppv.d)} of the time at the cat show. Accuracy mixes everything, weighted toward whichever group is bigger, so a test that never found a sick cat looked {pct(lazy.m.accuracy.n, lazy.m.accuracy.d)} accurate where sick cats were rare.</p>
-        <p>The ROC curve showed every cutoff at once. Its area ({area.toFixed(3)}) measures how well the scores rank the cats, and it never moved, because the slider keeps the cutoff between the same groups of cats. Calibration asked a different question: does a score of 0.9 mean 9 in 10? It did where the test was tuned and nowhere else, and the update showed a test can rank just as well while its numbers stop matching what happens. A score is not a promise.</p>
+        <p>Predictive values count inside the test's groups: of the flagged cats, how many are sick; of the cats it called fine, how many are healthy. Those depend on how common the illness is, so a positive meant a sick cat {pct(home.m.ppv.n, home.m.ppv.d)} of the time at Siggy's clinic and {pct(show.m.ppv.n, show.m.ppv.d)} of the time at the cat show. Accuracy mixes everything, weighted toward whichever group is bigger, so a test that never found a sick cat looked {pct(lazy.m.accuracy.n, lazy.m.accuracy.d)} accurate where sick cats were rare, and one that flagged every cat looked just as good where nearly all were sick.</p>
+        <p>The ROC curve showed every cutoff at once. Its area ({area.toFixed(3)}) measures how well the scores rank the cats, and it never moved, because the slider keeps the cutoff between the same groups of cats. That's also its blind spot: a high area won't warn you that at the cat show three in four positives are false alarms. Calibration asked a different question: does a score of 0.9 mean 9 in 10? It did where the test was tuned and nowhere else, and the update showed a test can rank just as well while its numbers stop matching what happens. A score is not a promise.</p>
         <p>On this bench only the mix of cats changes from place to place. Real clinics differ in more ways than that, which is why a real test's numbers are checked again in each new setting (see “Do sensitivity and specificity really stay put?” below).</p>
         <table class="map jd-map">
           <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>

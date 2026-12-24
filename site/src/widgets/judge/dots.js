@@ -16,9 +16,12 @@
 //                          //   toy allows, so the plot keeps one height as the crowd changes;
 //                          //   or (perRow) => rows when perRow depends on the width
 //     thumb: 24,           // the range thumb's width in px (global.css: 24)
+//     labelled: false,     // true: leave a band under the columns for draw()'s labels
 //     onCut: (cut) => {},  // the learner moved the cutoff (slider or plot)
 //   });
-//   dots.draw({ levels: [{ sick, healthy }, ...], cut });   // redraws; no callback
+//   dots.draw({ levels: [{ sick, healthy }, ...], cut, labels });   // redraws; no callback
+//     labels (optional): one string per column, printed under it (the column's score); on a narrow
+//     plot the leading zero is dropped (".67") so five columns' worth still fit
 //
 // Each dot's quadrant is a data attribute on its column group: data-sick (true/false) and
 // data-flag (true/false). styles/widgets/judge.css colours them: caught, missed, false alarm,
@@ -39,7 +42,7 @@ const el = (tag, attrs = {}, parent) => {
 export function createDots(svg, input, options) {
   if (!svg || svg.namespaceURI !== NS) throw new Error("dots: createDots needs an <svg>");
   if (!input || input.type !== "range") throw new Error("dots: createDots needs a range input");
-  const o = { perRow: 7, thumb: 24, onCut: null, ...options };
+  const o = { perRow: 7, thumb: 24, onCut: null, labelled: false, ...options };
   if (!(o.levels > 0) || !o.rows) throw new Error("dots: levels and rows are required");
   const perRowAt = (w) => (typeof o.perRow === "function" ? o.perRow(w) : o.perRow);
   const rowsFor = (per) => (typeof o.rows === "function" ? o.rows(per) : o.rows);
@@ -56,8 +59,9 @@ export function createDots(svg, input, options) {
     const gap = Math.max(1, colW * 0.08);              // a sliver between columns
     const perRow = perRowAt(W), rows = rowsFor(perRow);
     const pitch = (colW - gap) / perRow;
-    const H = Math.ceil(rows * pitch + 4);
-    return { W, H, x0, x1, colW, gap, pitch, perRow, rows, edge: (i) => x0 + i * colW };
+    const band = o.labelled ? 13 : 0;                // room for the scores under the columns
+    const H = Math.ceil(rows * pitch + 4) + band;
+    return { W, H, x0, x1, colW, gap, pitch, perRow, rows, band, edge: (i) => x0 + i * colW };
   }
 
   // ---------- draw ----------
@@ -65,12 +69,14 @@ export function createDots(svg, input, options) {
     a.every((l, i) => l.sick === b[i].sick && l.healthy === b[i].healthy);
   let drawnWidth = -1;
 
-  function draw({ levels, cut }) {
+  function draw({ levels, cut, labels = null }) {
+    if (labels && labels.length !== o.levels) throw new Error("dots: one label per column, please");
     if (levels.length !== o.levels) throw new Error("dots: one level per column, please");
     if (!Number.isInteger(cut) || cut < 0 || cut > o.levels) throw new Error(`dots: no cutoff at ${cut}`);
     // Only the cutoff moved: re-flag the columns and move the line (a drag stays smooth).
-    if (last && drawnWidth === width && sameCrowd(last.levels, levels)) {
-      last = { levels, cut };
+    const sameLabels = !labels || (last && last.labels && labels.every((t, i) => t === last.labels[i]));
+    if (last && drawnWidth === width && sameCrowd(last.levels, levels) && sameLabels) {
+      last = { levels, cut, labels };
       const g = geo(), x = g.edge(cut);
       svg.querySelectorAll("[data-col]").forEach((c) => c.setAttribute("data-flag", String(Number(c.dataset.col) >= cut)));
       const rect = svg.querySelector(".jd-flagged"), line = svg.querySelector(".jd-cutline");
@@ -79,7 +85,7 @@ export function createDots(svg, input, options) {
       input.value = String(cut);
       return;
     }
-    last = { levels, cut };
+    last = { levels, cut, labels };
     drawnWidth = width;
     const g = geo();
     svg.setAttribute("viewBox", `0 0 ${g.W} ${g.H}`);
@@ -95,7 +101,7 @@ export function createDots(svg, input, options) {
     const r = Math.max(1, g.pitch * 0.4);
 
     const flagX = g.edge(cut);
-    el("rect", { class: "jd-flagged", x: flagX, y: 0, width: Math.max(0, g.x1 - flagX), height: g.H }, svg);
+    el("rect", { class: "jd-flagged", x: flagX, y: 0, width: Math.max(0, g.x1 - flagX), height: g.H - g.band }, svg);
     const cols = el("g", { class: "jd-cols" }, svg);
     levels.forEach((lv, i) => {
       const left = g.edge(i) + g.gap / 2;
@@ -110,7 +116,15 @@ export function createDots(svg, input, options) {
       }
     });
     el("line", { class: "jd-axis", x1: g.x0, x2: g.x1, y1: axis, y2: axis }, svg);
-    el("line", { class: "jd-cutline", x1: flagX, x2: flagX, y1: 0, y2: g.H }, svg);
+    if (labels) {
+      const narrow = g.colW < 32;
+      const row = el("g", { class: "jd-collabels", "aria-hidden": "true" }, svg);
+      labels.forEach((t, i) => {
+        const txt = el("text", { x: (g.edge(i) + g.colW / 2).toFixed(1), y: g.H - 3, "text-anchor": "middle", "font-size": narrow ? 8 : 9.5 }, row);
+        txt.textContent = narrow ? t.replace(/^0\./, ".") : t;
+      });
+    }
+    el("line", { class: "jd-cutline", x1: flagX, x2: flagX, y1: 0, y2: g.H - g.band }, svg);
     input.value = String(cut);
   }
 

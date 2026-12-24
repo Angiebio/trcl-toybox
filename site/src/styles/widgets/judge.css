@@ -14,9 +14,7 @@
 .jd-stage { padding: 14px 16px 12px; }
 .jd-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 12.5px/1.35 var(--mono); color: var(--ink-soft); }
 .jd-key > span { display: inline-block; white-space: nowrap; }  /* only the items: inner spans stay inline, so .wide-only can hide them */
-.jd-sw { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
-.jd-sw--healthy { background: var(--cleared); }
-.jd-sw--sick { background: var(--caught); }
+.jd-sw { display: inline-block; width: 11px; height: 11px; margin-right: 5px; vertical-align: -1px; }
 .jd-sw--flag { border-radius: 0; background: rgba(245, 132, 31, 0.18); border: 1px solid rgba(207, 105, 15, 0.55); }
 
 /* the crowd */
@@ -29,6 +27,7 @@
 .jd-plot .jd-flagged { fill: rgba(245, 132, 31, 0.1); }
 .jd-plot .jd-axis { stroke: var(--purple); stroke-width: 1; opacity: .55; }
 .jd-plot .jd-cutline { stroke: var(--purple); stroke-width: 2.5; }
+.jd-plot .jd-collabels text { font-family: var(--mono); fill: var(--ink-soft); }
 .jd-cut { display: block; margin-top: -2px; }
 .jd-ends { display: flex; justify-content: space-between; font: 400 12px var(--mono); color: var(--ink-soft); margin-top: -6px; }
 .jd-read { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin-top: 6px; font: 400 13.5px/1.4 var(--mono); color: var(--ink); }

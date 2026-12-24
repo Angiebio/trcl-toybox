@@ -3,7 +3,7 @@
 # Run: pnpm build, serve dist/ (python -m http.server 4416 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_judging.py 4416
 # Lines to read: the tour titles; the matrix moving with the cutoff; 87.5% then 95% at the cat show;
-# PPV 86.7% -> 25.5% with sensitivity unchanged; the ROC note; 21 of 59 above 0.9 at the cat show;
+# PPV 86.7% -> 25.5% with sensitivity unchanged; then 87.5% and 95% at the cat show; the ROC note; 21 of 59 above 0.9 at the cat show;
 # the update's note; "3 of 3"; a keyboard step and a mouse drag on the dots; a finger drag on a
 # phone with the dots, the cutoff and the matrix all on screen together; "errors: []".
 import sys
@@ -44,12 +44,12 @@ with sync_playwright() as p:
         if i == 1:
             setv(pg, "#cut", 7)
             print("step 2 at cut 7:", num(pg, "sensitivity"), num(pg, "specificity"))
-        if i == 2:
-            print("step 3 cat show:", pg.inner_text("#place-out"), "| accuracy", num(pg, "accuracy"))
+        if i == 3:
+            print("step 4 cat show:", pg.inner_text("#place-out"), "| accuracy", num(pg, "accuracy"))
             setv(pg, "#cut", 13)
             print("  flag no cat:", num(pg, "accuracy"), "| caught", cells(pg)["caught"], "| note:", pg.inner_text("#tour-note")[:90])
-        if i == 3:
-            print("step 4 clinic: PPV", num(pg, "ppv"), "| sens", num(pg, "sensitivity"))
+        if i == 2:
+            print("step 3 clinic: PPV", num(pg, "ppv"), "| sens", num(pg, "sensitivity"))
             setv(pg, "#common", 5)
             print("  cat show:    PPV", num(pg, "ppv"), "| sens", num(pg, "sensitivity"), "| spec", num(pg, "specificity"))
         if i == 4:
@@ -73,7 +73,8 @@ with sync_playwright() as p:
     # the three cases, by hand, in the challenge step
     setv(pg, "#cut", 5); print("  case 1 (cut 5):", pg.inner_text("#case-count"), "| say:", pg.inner_text("#tour-say")[:70])
     setv(pg, "#common", 15); setv(pg, "#cut", 8); print("  case 2 (15%, cut 8): PPV", num(pg, "ppv"), "|", pg.inner_text("#case-count"))
-    setv(pg, "#common", 5); setv(pg, "#cut", 13); print("  case 3 (5%, flag none):", num(pg, "accuracy"), "|", pg.inner_text("#case-count"))
+    setv(pg, "#common", 5); setv(pg, "#cut", 13); print("  the tour's lazy test (5%, flag none) is not a case:", num(pg, "accuracy"), "|", pg.inner_text("#case-count"))
+    setv(pg, "#common", 95); setv(pg, "#cut", 0); print("  case 3 (95%, flag every cat):", num(pg, "accuracy"), "|", pg.inner_text("#case-count"), "| say:", pg.inner_text("#tour-say")[:60])
     print("status:", pg.inner_text("#case-status"))
     print("stored:", pg.evaluate("localStorage.getItem('trcl-toys:judging')"))
 
@@ -97,13 +98,13 @@ with sync_playwright() as p:
     ph = ctx.new_page()
     ph.on("pageerror", lambda e: errs.append("phone: " + str(e)))
     ph.goto(U + "/judging/"); ph.evaluate("localStorage.clear()"); ph.reload(); ph.wait_for_timeout(400)
-    for _ in range(3):
+    for _ in range(2):
         ph.click("#tour-next"); ph.wait_for_timeout(120)
     ph.evaluate("document.querySelector('#tour-task').scrollIntoView({block:'center'})"); ph.wait_for_timeout(300)
     vis = ph.evaluate("""() => ['#dots', '#cut', '#matrix', '#tour-task'].map(s => {
         const r = document.querySelector(s).getBoundingClientRect();
         return s + ':' + (r.top >= 0 && r.bottom <= innerHeight ? 'in view' : `OUT (${Math.round(r.top)}..${Math.round(r.bottom)})`); })""")
-    print("phone step 4, reading the task:", vis, "| stage height", ph.evaluate("Math.round(document.querySelector('.stage-col').getBoundingClientRect().height)"))
+    print("phone step 3, reading the task:", vis, "| stage height", ph.evaluate("Math.round(document.querySelector('.stage-col').getBoundingClientRect().height)"))
     sl = ph.locator("#cut").bounding_box()
     sy = sl["y"] + sl["height"] / 2
     x0 = sl["x"] + 12 + (sl["width"] - 24) * 8 / 13

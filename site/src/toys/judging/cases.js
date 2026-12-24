@@ -63,11 +63,13 @@ export const CASES = [
     },
   },
   {
-    key: "lazy", name: "The lazy test", short: "flag no cat, 95% right",
-    want: "make a \u201ctest\u201d that calls every cat healthy, yet scores 95% or more on accuracy",
+    // The tour's "lazy test" calls every cat healthy; this is its mirror, so the case asks for
+    // the idea again, not the same move (Gemini's review: step 3 had walked through the old case).
+    key: "panicky", name: "The panicky test", short: "flag every cat, 95% right",
+    want: "make a \u201ctest\u201d that flags every single cat as sick, yet scores 95% or more on accuracy",
     test: (s) => {
       const { box, m } = judge(s);
-      return box.caught + box.falseAlarm === 0 && share(m.accuracy) >= 0.95;
+      return box.missed + box.cleared === 0 && share(m.accuracy) >= 0.95;
     },
   },
 ];

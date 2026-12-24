@@ -23,12 +23,14 @@ export const SHOW = 5;    // the cat show: perky whiskers
 
 // The test was tuned at Siggy's clinic, where half the cats have
 // whisker wilt. There, a level's score is exactly the share of
-// its cats who have it: sick / (sick + healthy). As a network
-// would write it: a raw score, then the sigmoid squash.
-// The "overconfident update" doubles every raw score first.
+// its cats who have it: sick / (sick + healthy). A network would
+// get there with a raw score, log(sick / healthy), then the
+// sigmoid squash, 1 / (1 + e^-raw): the same number.
+// The "overconfident update" doubles every raw score first, which
+// works out to sick² / (sick² + healthy²).
 export function scoreOf([sick, healthy], update = false) {
-  const raw = Math.log(sick / healthy) * (update ? 2 : 1);
-  return 1 / (1 + Math.exp(-raw));
+  const k = update ? 2 : 1;
+  return sick ** k / (sick ** k + healthy ** k);
 }
 
 // One clinic: 1,000 cats, `common` percent of them sick, each
