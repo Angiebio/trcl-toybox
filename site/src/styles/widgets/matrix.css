@@ -1,0 +1,130 @@
+/* toybox.therealcat.ai · src/styles/widgets/matrix.css
+   v0.1 · 24DEC2026 · Flame Johnson (somrec builder)
+
+   Practical: the matrix widget (.mx-grid, the ratings table; .mx-tastes, the tastes map; the
+   practice curve) and Toy 3.4's bench (.mx-*). Real ratings are bold purple ink; guesses are light
+   italic; a sealed rating is a "?" on a dashed square; Nova's row holds menus. Shading is purple,
+   darker for more paws, and every square's meaning is also in its text.
+
+   Philosophical: the difference between a rating and a guess is the whole subject of the toy, so
+   the two never look alike: one is ink, the other is pencil. */
+
+/* ---------- the ratings grid ---------- */
+.mx-grid { width: 100%; }
+.mx-t { border-collapse: separate; border-spacing: 3px; width: 100%; table-layout: fixed; font: 400 15px var(--mono); }
+.mx-t th { color: var(--purple); font: 700 12.5px var(--mono); padding: 2px 2px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-t tbody th { text-align: right; padding-right: 6px; width: 4.6em; }
+.mx-t .mx-corner { width: 4.6em; height: auto; background: none; cursor: default; }
+.mx-t td { height: 44px; text-align: center; vertical-align: middle; cursor: pointer; border: 1.5px solid transparent;
+  background: color-mix(in srgb, var(--purple) calc(var(--s, 0) * 62%), #fff); color: var(--night); line-height: 1.1; padding: 0 1px; }
+.mx-t td[data-dark="true"] { color: #fff; }
+.mx-t td[data-picked="true"] { outline: 3px solid var(--orange); outline-offset: -1px; }
+.mx-t:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+.mx-v { font: 800 18px var(--sans); }
+.mx-g { display: block; font: italic 400 13.5px var(--sans); opacity: .95; }
+.mx-t td[data-kind="known"] .mx-g { display: none; }
+.mx-t td[data-kind="never"] { border: 1.5px dotted var(--lilac); }
+.mx-t td[data-kind="sealed"] { border: 1.5px dashed var(--purple); }
+.mx-t td[data-kind="sealed"][data-open="true"] { border: 2px solid var(--green-lg); }
+.mx-t td[data-kind="sealed"][data-open="true"] .mx-g { font-size: 11.5px; }
+.mx-seal { font: 800 16px var(--mono); }
+.mx-t td[data-kind="edit"] { background: color-mix(in srgb, var(--orange) calc(var(--s, 0) * 40%), #fff8ef); border: 1.5px solid var(--orange); color: var(--night); }
+.mx-t td[data-kind="edit"] select { font: 700 14px var(--mono); color: var(--purple); background: #fff; border: 1px solid var(--purple); padding: 1px 0; max-width: 100%; }
+.mx-t td[data-kind="edit"] .mx-g { font-size: 12px; color: var(--night); }
+.mx-t tr[data-row="6"] th { color: #9a4d06; }
+
+/* ---------- the tastes map and the curve ---------- */
+.mx-tastes svg { width: 100%; max-width: 340px; height: auto; background: var(--paper); border: 1px solid var(--hair); display: block; }
+.mx-tastes .tick { stroke: rgba(155, 125, 173, 0.22); stroke-width: 1; }
+.mx-tastes .axis { stroke: rgba(155, 125, 173, 0.6); stroke-width: 1.2; }
+.mx-tastes .prow { fill: var(--purple); }
+.mx-tastes .pcol { fill: var(--orange); stroke: var(--night); stroke-width: 1; }
+.mx-tastes .arow { stroke: var(--purple); stroke-width: 2.6; }
+.mx-tastes .acol { stroke: var(--orange-lg); stroke-width: 2.6; }
+.mx-tastes .ahr { fill: var(--purple); }
+.mx-tastes .ahc { fill: var(--orange-lg); }
+.mx-tastes .lrow { font: 700 12.5px var(--mono); fill: var(--purple); paint-order: stroke; stroke: var(--paper); stroke-width: 3.5px; }
+.mx-tastes .lcol { font: 700 12.5px var(--mono); fill: #9a4d06; paint-order: stroke; stroke: var(--paper); stroke-width: 3.5px; }
+.mx-curve svg { max-width: 420px; }
+.mx-curve .yard { stroke: var(--orange-lg); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.mx-curve .yardt { font: 400 10px var(--mono); fill: #9a4d06; }
+.mx-curve .envdot { fill: var(--green-lg); stroke: #fff; stroke-width: 2; }
+
+/* ---------- the stage ---------- */
+.mx-stage { display: grid; gap: 10px; }
+.mx-top b { font-weight: 700; }
+.mx-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn.mx-go { padding: 8px 18px; font-size: 15.5px; min-width: 7.5em; }
+.btn.mx-btn { background: #fff; color: var(--purple); border: 1.5px solid var(--purple); padding: 6px 12px; font-size: 14.5px; }
+.btn.mx-btn:hover { background: var(--lilac-pale); }
+.btn.mx-btn:disabled { opacity: .5; }
+.mx-foot { display: grid; gap: 6px; margin: 0; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.mx-status { font-size: 15px; line-height: 1.45; color: var(--purple); font-weight: 650; min-height: 2.9em; }
+.bench[data-result="good"] .mx-status { color: var(--green-ink); }
+.bench[data-result="bad"] .mx-status { color: var(--orange-lg); }
+.mx-track { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mx-track .k { font-weight: 700; color: var(--purple); }
+.mx-chip { display: inline-flex; align-items: center; gap: 5px; font: 700 13px var(--mono); color: var(--purple); border: 1.5px solid var(--purple); background: #fff; padding: 3px 8px; }
+.mx-chip i { font: 900 13px var(--sans); font-style: normal; color: var(--ink-soft); }
+.mx-chip[data-done="true"] { border-color: var(--green-lg); }
+.mx-chip[data-done="true"] i { color: var(--green-ink); }
+.mx-track #goal-count { margin-left: auto; }
+
+/* ---------- the panel ---------- */
+.mx-read { font: 400 15px/1.5 var(--mono); color: var(--purple); background: #fff; border: 1px solid var(--hair); padding: 6px 10px; min-height: 3.2em; }
+.mx-tastes-fig { display: grid; gap: 4px; }
+.trow.mx-trow { grid-template-columns: 48px minmax(0, 1fr) 44px; }
+.trow.mx-trow[data-done="true"] .check { color: var(--green-lg); }
+.mx-num { font: 850 30px/1 var(--sans); color: var(--purple); text-align: center; }
+.mx-rule { font-size: 16.5px; line-height: 1.55; color: var(--ink); margin-top: 2px; max-width: 46rem; }
+
+/* ---------- the goal card ---------- */
+.mx-goal { max-width: 340px; }
+.mx-goal-t { border-collapse: separate; border-spacing: 3px; margin-top: 6px; font: 400 13px var(--mono); }
+.mx-goal-t th { color: var(--purple); font-weight: 700; padding: 0 4px; }
+.mx-goal-t td { width: 46px; height: 32px; text-align: center; background: var(--lilac-pale); font: 800 16px var(--sans); color: var(--purple); }
+.mx-goal-t td.q { background: #fff; border: 1.5px dashed var(--purple); font-family: var(--mono); }
+.mx-goal-t thead td { background: none; }
+.mx-goal-note { margin-top: 6px; font: 400 13px/1.45 var(--mono); color: var(--ink-soft); }
+
+/* ---------- phones and tablets: the grid stays pinned ---------- */
+@media (max-width: 960px) {
+  .stage.mx-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 10px; }
+  .mx-t td { height: 36px; }
+  .mx-v { font-size: 16px; }
+  .mx-g { font-size: 12px; }
+  .mx-actions { gap: 6px; }
+  .btn.mx-go { padding: 6px 12px; font-size: 14.5px; min-width: 6.5em; }
+  .btn.mx-btn { padding: 4px 9px; font-size: 13.5px; }
+  .mx-status { font-size: 13px; min-height: 2.8em; line-height: 1.35; }
+  .mx-foot { gap: 4px; padding-top: 5px; }
+  .mx-chip { font-size: 12px; padding: 2px 6px; }
+  .mx-goal { max-width: none; }
+  .wide-label { display: none; }
+}
+@media (max-width: 560px) {
+  .mx-t { border-spacing: 2px; font-size: 13px; }
+  .mx-t th { font-size: 10.5px; padding: 1px 0; }
+  .mx-t tbody th { width: 3.9em; padding-right: 3px; }
+  .mx-t .mx-corner { width: 3.9em; }
+  .mx-t td { height: 27px; }
+  .mx-t thead th { line-height: 1.2; padding: 0; }
+  /* a sealed square keeps to one line on a phone: "? 4.0", or "4 4.0" once opened */
+  .mx-t td[data-kind="sealed"] .mx-g { display: inline; margin-left: 3px; }
+  .mx-t td[data-kind="sealed"] .mx-word { display: none; }
+  .mx-stage { gap: 5px; }
+  .btn.mx-go, .btn.mx-btn { padding-top: 4px; padding-bottom: 4px; }
+  .mx-v { font-size: 15px; }
+  .mx-g { font-size: 11px; }
+  .mx-t td[data-kind="edit"] { height: 34px; }
+  .mx-t td[data-kind="edit"] select { font-size: 11.5px; padding: 0; }
+  .mx-t td[data-kind="edit"] .mx-g { font-size: 10.5px; }
+  .mx-top { font-size: 11.5px; }
+  .mx-status { font-size: 12.5px; }
+  .mx-chip { font-size: 11.5px; padding: 2px 5px; }
+}
+@media (max-width: 420px) {
+  .mx-t thead th { font-size: 9.5px; letter-spacing: -0.03em; }
+}
+html.instructor .mx-t td { height: 56px; }
+html.instructor .mx-status { font-size: 19px; }
