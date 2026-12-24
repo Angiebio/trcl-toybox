@@ -18,12 +18,13 @@ export function see(pad, fit = true) {
   // drawing, as it sits, when "size and center" is off.
   let sized = pad.grid;
   if (fit && !pad.base) {
-    // Redraw your strokes with one standard pen, stretch
-    // them to fill a 20-by-32 box in the middle, and thin
-    // or thicken the lines to match the forms.
+    // Redraw your strokes at one standard height with this
+    // same pen, stretch them to fill a 20-by-32 box in the
+    // middle, and thin or thicken the lines to match the forms.
     sized = standardize(pad.strokes, pad.grid, {
       padPen: PEN,
       padEraser: ERASER,
+      pen: PEN,
     }).grid;
   }
 

@@ -90,6 +90,38 @@ describe("the eye (eye.js) and the strangers' digits", () => {
       for (const [dx, dy] of [[-7, -7], [7, 6]]) expect(readPad(padOf(moved(fx.strokes[d], 0.5, dx, dy))).guess, `digit ${d}`).toBe(+d);
     }
   });
+  it("copes with wobbly hands: most shaky, squashed, shifted copies of each digit still read right", () => {
+    // A seeded wobble (a smooth random drift along each stroke), random sizes, widths and places:
+    // a rough stand-in for real hands. Siggy says "most will be easy, one or two stubborn".
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const wobble = (strokes, k, sx, dx, dy) => strokes.map((s) => {
+      const pts = [];
+      for (let i = 0; i < s.pts.length - 1; i++) {
+        const [a, b] = [s.pts[i], s.pts[i + 1]];
+        const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
+        for (let j = 0; j < n; j++) pts.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]);
+      }
+      pts.push(s.pts.at(-1));
+      let wx = 0, wy = 0;
+      return { ...s, pts: pts.map(([x, y]) => {
+        wx = 0.8 * wx + (rnd() - 0.5) * 1.2; wy = 0.8 * wy + (rnd() - 0.5) * 1.2;
+        return [16 + (x - 16) * k * sx + dx + wx, 16 + (y - 16) * k + dy + wy];
+      }) };
+    });
+    let total = 0;
+    for (const d of PLAIN) {
+      let ok = 0;
+      for (let t = 0; t < 30; t++) {
+        const k = 0.45 + rnd() * 0.55, sx = 0.75 + rnd() * 0.5;
+        const dx = (rnd() - 0.5) * 2 * (1 - k) * 14, dy = (rnd() - 0.5) * 2 * (1 - k) * 14;
+        if (readPad(padOf(wobble(fx.strokes[d], k, sx, dx, dy))).guess === +d) ok++;
+      }
+      expect(ok, `digit ${d}`).toBeGreaterThanOrEqual(22); // at least about three in four, every digit
+      total += ok;
+    }
+    expect(total).toBeGreaterThanOrEqual(270); // and nine in ten overall
+  });
   it("with sizing off, small digits in the top-left corner are nearly all read as 5 (the page says so)", () => {
     const guesses = PLAIN.map((d) => readPad(padOf(moved(fx.strokes[d], 0.5, -7, -7)), false).guess);
     expect(guesses.filter((g) => g === 5).length).toBeGreaterThanOrEqual(8);

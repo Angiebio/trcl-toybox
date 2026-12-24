@@ -244,7 +244,8 @@ need("#misread").addEventListener("click", () => {
 need("#pin").addEventListener("click", () => {
   if (pin(state.progress, pad, state.target, state.reading?.guess)) saveProgress();
   tour.draw();
-  need("#announce").textContent = `Pinned. ${state.progress.mistakes.length} mistakes caught.`;
+  const k = state.progress.mistakes.length;
+  need("#announce").textContent = `Pinned. ${k} ${k === 1 ? "mistake" : "mistakes"} caught.`;
 });
 need("#next-digit").addEventListener("click", () => {
   const p = state.progress;

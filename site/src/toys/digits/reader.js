@@ -19,7 +19,7 @@ export function softmax(scores) {
 
 // Read 64 ink counts (8 rows of 8, each 0 to 16).
 export function read(counts, net = weights) {
-  if (counts.length !== 64) throw new Error("The reader needs 64 counts");
+  if (counts.length !== 64) throw new Error("It needs 64 counts");
   const [hidden, out] = net.layers;
 
   // 0..16 becomes 0..1

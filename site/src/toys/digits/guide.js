@@ -24,7 +24,7 @@ export function digitsGuide(code) {
     tutoring: [
       "Ask before telling. \"What do you think the reader sees when you draw that small?\" works better than an answer.",
       "When a digit won't read right, point them at the 8-by-8 \"what it sees\" grid and the shares, not at a recipe. Good nudges: draw bigger, fill the box top to bottom, keep \"Size and center\" on, close or open loops, try the digit the way they'd write it on a form.",
-      "The reader learned from about forty people's handwriting on paper forms (Boğaziçi University, Istanbul, files dated 1995). A learner's finger-drawn digits are unlike those, so some misreadings are the reader's limit, not the learner's mistake. Say so kindly.",
+      "The reader learned from 30 people's handwriting on paper forms (a dataset made at Boğaziçi University, Istanbul; files dated 1995; who the writers were isn't stated). A learner's finger-drawn digits are unlike those, so some misreadings are the reader's limit, not the learner's mistake. Say so kindly.",
       `Shares are scores, not chances of being right. They always add to 100% across the ten digits, and there's no \"none of these\" answer, so a drawing of a cat still gets shared out among the digits.`,
       "Strangers' example digits (the buttons) don't earn ticks: a tick needs the learner's own drawing. Don't suggest loading an example to finish the challenge.",
       "Use their words. The toy says squares, shares, hidden neurons, pulls; the textbook words are input features, softmax outputs, hidden units, weights. Bring in the textbook words when they're ready.",
