@@ -136,6 +136,13 @@ describe("chain.js: a deep stack and its signal", () => {
     expect(ones).toEqual([1, 8, 28, 56, 70, 56, 28, 8, 1]);
     expect(ones.reduce((t, v) => t + v, 0)).toBe(256);
   });
+  it("only a cancellation leftover snaps to 0: a genuinely tiny total stays itself (GPT's ReLU pull 0.1 example)", () => {
+    const s = stack({ depth: 15, bend: "relu", pull: 0.1, mood: 0, clue: 0.5 });
+    expect(s.layers[14].total).toBeGreaterThan(0);
+    expect(s.signal[0]).toBeCloseTo(0.1 ** 15, 25);
+    const c = stack({ depth: 1, bend: "relu", pull: 1.5, mood: -0.3, clue: 0.2 }); // 1.5 × 0.2 − 0.3 in floating point
+    expect(c.layers[0].total).toBe(0);
+  });
   it("fails loudly on a bend it doesn't know", () => {
     expect(() => stack({ depth: 2, bend: "tanh", pull: 1, mood: 0, clue: 0 })).toThrow(/tanh/);
   });

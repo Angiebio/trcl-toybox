@@ -1,6 +1,10 @@
 ---
 // skip.astro · Toy 4.5, "Skip the Queue": a skip around every layer, and the learning signal survives depth.
-// v0.1 · 23DEC2026 · Flame Johnson (facts from research/toy-2.5-4.2-4.5-facts.md)
+// v0.2 · 23DEC2026 · Flame Johnson (facts from research/toy-2.5-4.2-4.5-facts.md)
+//   v0.2 (reviews/skip-v1/, GPT; Gemini and the naive readers hit Antigravity's quota): the signal defined as
+//   a size, not a chance; negative signals drawn hollow; the bend's slope kept apart from the layer's road;
+//   "short roads carry most" said for these settings, with the case where it flips; mission 3 by size;
+//   only leftover cancellation snapped to 0; ResNet's shortcuts described as the paper does.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the graph widget: chain.js runs the same stack
 // plain and with skips, ladder.js draws both signals and the road-length bars, and view.js draws one block as
@@ -53,7 +57,7 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
           <div data-view="stack">
             <div class="ld-box"><svg id="ladder" role="img" aria-label="The stack, plain and with skips, and the signal at each layer."></svg></div>
             <p class="sk-legend"><span class="p">plain stack</span><span class="g" data-group="skips">with a skip around every layer</span></p>
-            <p class="fd-key"><b>Fig. 1.</b> The stack on its side: the clue on the left, the top on the right. Each dot is the signal at that layer's answer, starting at 1 at the top; each gridline is a thousand times smaller than the one above. × is exactly 0; ▼ too small to show; ▲ off the top.</p>
+            <p class="fd-key"><b>Fig. 1.</b> The stack on its side: the clue on the left, the top on the right. Each dot is the signal at that layer's output: how much the top answer moves per tiny nudge there, 1 at the top. Sizes like “1 in a million” are shares of that 1, not chances. Each gridline is a thousand times smaller than the one above. A hollow dot is negative (a nudge there moves the top the other way); × is exactly 0; ▼ too small to show; ▲ off the top.</p>
           </div>
           <div data-view="block" hidden>
             <p class="gi-head" id="sk-block-head"></p>
@@ -123,8 +127,9 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
         <h3 style="margin-top:34px;font-size:21px;font-weight:850">More to try</h3>
         <ul class="more">
           <li>With the S and a pull of 1, the plain stack passes {sizeWords(w10.plainBottom)} through ten layers and the skip stack {SAID.skip10}. Where on the road bars would you find the plain stack's kind of road?</li>
-          <li>Set the pull to −4 and the mood to 2. Look at layer 1: its own road is exactly −1, and the block passes back exactly 0. What's special about that one layer?</li>
-          <li>With ReLU and a pull of 1, every block doubles the signal. Count the roads: through a stack of 10 layers, how many roads are there, and what does each one carry?</li>
+          <li>With the S, a clue of 0.5, a pull of −4 and a mood of 2, look at layer 1: its own road is exactly −1, and the block passes back exactly 0. What's special about that one layer?</li>
+          <li>With ReLU, a pull of 1, a mood of 0 and a clue of 0.5 (so every layer is on), every block doubles the signal. Count the roads: through 10 layers, how many are there, and what does each one carry?</li>
+          <li>Now try ReLU with a pull of 2. Which roads carry the most signal now, short or long? (Short roads carry most only when the layers' own roads are small.)</li>
           <li>Playing together? One of you sets a pull; the other has to guess, before looking, whether the skip stack will pass back more or less than 1.</li>
         </ul>
       </div>
@@ -135,7 +140,7 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You added skip connections.</h2>
         <p style="margin-top:14px">A plain layer passes the learning signal back times its pull × its slope, and through many layers those factors multiply away. A layer with a skip hands on its answer plus its own input, so its block has two roads back: through the layer, and straight around it with a slope of exactly 1. Roads add, so each block passes the signal back times 1 + (the layer's own road). Even a layer that passes back almost nothing can't stop the signal: it goes around.</p>
-        <p>With a skip around every layer, the signal has a road around or through each one, so a stack of n layers has 2ⁿ roads, and most of the signal travels the short ones. The road through every layer still fades like a plain stack. And the +1 is a road, not a promise: a layer whose own road is negative eats into it, and one whose road is big makes the signal grow.</p>
+        <p>With a skip around every layer, the signal has a road around or through each one, so a stack of n layers has 2ⁿ roads. With the starting settings, most of the signal travels the short ones, and the road through every layer still fades like a plain stack; when the layers' own roads are big (ReLU with a pull of 2, say), the long roads carry the most instead. And the +1 is a road, not a promise: a layer whose own road is negative eats into it, and one whose road is big makes the signal grow.</p>
         <table class="map gr-map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -160,16 +165,16 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
           <p>A block with input x computes F(x) = f(w·x + b) and hands on y = F(x) + x. By the chain rule (Toy 2.1), its local slope is</p>
           <p class="math">dy/dx = 1 + w · f′(w·x + b)</p>
           <p>and through a stack of blocks the signal at the clue is ∏ (1 + w · f′(z<sub>k</sub>)). Multiply that product out and you get one term for every way of choosing, at each block, the 1 or the layer's road: those are the 2ⁿ roads, and Fig. 2 adds them up by length.</p>
-          <p>He, Zhang, Ren and Sun wrote the same thing for real residual networks in 2016. Their equation splits the signal into “two additive terms: a term of ∂E/∂x<sub>L</sub> that propagates information directly without concerning any weight layers, and another term … that propagates through the weight layers.” They add that it is “unlikely for the gradient ∂E/∂x<sub>l</sub> to be canceled out for a mini-batch”: unlikely, and for a whole batch of examples at once, not for every single example. Mission 3 finds one example where it is cancelled.</p>
+          <p>He, Zhang, Ren and Sun wrote the same thing for real residual networks in 2016. Their equation splits the signal into “two additive terms: a term of ∂E/∂x<sub>L</sub> that propagates information directly without concerning any weight layers, and another term … that propagates through the weight layers.” They add that it is “unlikely for the gradient ∂E/∂x<sub>l</sub> to be canceled out for a mini-batch”: unlikely, and for a whole batch of examples at once, not for every single example. Mission 3 asks you to make it nearly vanish for one; you can even cancel it exactly.</p>
         </details>
         <details class="deep">
-          <summary>Only an exact skip works this way</summary>
-          <p>The road around the layer has slope exactly 1 only if the skip hands on the input unchanged. In the same paper, He and colleagues tried scaling the shortcut by a number λ: “if λ<sub>i</sub> &gt; 1 for all i, this factor can be exponentially large; if λ<sub>i</sub> &lt; 1 for all i, this factor can be exponentially small and vanish, which blocks the backpropagated signal from the shortcut and forces it to flow through the weight layers.” That's Toy 4.2's multiplication, back again on the shortcut.</p>
+          <summary>Only an unscaled skip works this way</summary>
+          <p>The road around the layer has slope exactly 1 only if the skip hands on the input without scaling it (and nothing after the sum bends it). In the same paper, He and colleagues tried scaling the shortcut by a number λ: “if λ<sub>i</sub> &gt; 1 for all i, this factor can be exponentially large; if λ<sub>i</sub> &lt; 1 for all i, this factor can be exponentially small and vanish, which blocks the backpropagated signal from the shortcut and forces it to flow through the weight layers.” That's Toy 4.2's multiplication, back again on the shortcut.</p>
         </details>
         <details class="deep">
           <summary>What skip connections don't do</summary>
           <p>The paper that introduced residual networks (He, Zhang, Ren and Sun, 2016) didn't present them as a cure for fading signals. It says vanishing and exploding gradients had “been largely addressed by normalized initialization … and intermediate normalization layers”, and that the problem it was attacking, deeper plain networks training worse, was “unlikely to be caused by vanishing gradients”. Its stated idea was that a residual is easier to learn: “We hypothesize that it is easier to optimize the residual mapping than to optimize the original, unreferenced mapping.” The gradient-flow argument above came in a follow-up paper.</p>
-          <p>Veit, Wilber and Belongie (2016) looked at which roads carry the learning signal in trained residual networks: “residual networks do not resolve the vanishing gradient problem by preserving gradient flow throughout the entire depth of the network. Rather, they enable very deep networks by shortening the effective paths.” In a 110-layer network, “most of the gradient … comes from paths that are only 10-34 layers deep.”</p>
+          <p>Veit, Wilber and Belongie (2016) looked at which roads carry the learning signal in trained residual networks (a measurement, not a rule; the toy shows settings where it flips): “residual networks do not resolve the vanishing gradient problem by preserving gradient flow throughout the entire depth of the network. Rather, they enable very deep networks by shortening the effective paths.” In a 110-layer network, “most of the gradient … comes from paths that are only 10-34 layers deep.”</p>
         </details>
         <details class="deep">
           <summary>How this toy simplifies</summary>
@@ -177,7 +182,7 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
         </details>
         <details class="deep">
           <summary>Before ResNet</summary>
-          <p>Shortcuts weren't new in 2015; the ResNet paper itself says “practices and theories that lead to shortcut connections … have been studied for a long time.” Highway networks (Srivastava, Greff and Schmidhuber, posted in May 2015) used shortcuts with learned gates. ResNet's shortcuts, posted that December, had no gates: always open, always exactly the input. And the LSTM's “constant error carousel” from 1997 (Toy 4.2's history drawer) is the same idea through time: a road whose slope is held at exactly 1.</p>
+          <p>Shortcuts weren't new in 2015; the ResNet paper itself says “practices and theories that lead to shortcut connections … have been studied for a long time.” Highway networks (Srivastava, Greff and Schmidhuber, posted in May 2015) used shortcuts with learned gates. ResNet's shortcuts, posted that December, had no gates, and in most blocks simply copied the input; where a block changed size, the paper tried padding the input with zeros or a learned projection. And the LSTM's “constant error carousel” from 1997 (Toy 4.2's history drawer) is the same idea through time: a road whose slope is held at exactly 1.</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>

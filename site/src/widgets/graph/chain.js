@@ -25,11 +25,14 @@ export function stack({ depth, bend, pull, mood, clue, skip }) {
   let input = clue;
   for (let k = 0; k < depth; k++) {
     // Sliders move in steps like 0.05, which the computer can't
-    // store exactly (0.1 + 0.2 isn't quite 0.3). A total that
-    // should be exactly 0 can come out as 0.00000000000000006, so
-    // anything that close counts as 0: ReLU's corner is a corner.
-    let total = pull * input + mood;
-    if (Math.abs(total) < 1e-12) total = 0;
+    // store exactly (0.1 + 0.2 isn't quite 0.3). When pull × input
+    // and mood should cancel, the total can come out as
+    // 0.00000000000000006 instead of 0. Only that kind of leftover
+    // (tiny next to the two parts) counts as 0; a genuinely tiny
+    // total stays itself. ReLU's corner is a corner.
+    const push = pull * input;
+    let total = push + mood;
+    if (Math.abs(total) <= 1e-12 * (Math.abs(push) + Math.abs(mood))) total = 0;
     const answer = B.f(total);
     const out = skip ? answer + input : answer;
     // A layer's road passes on pull × slope. A skip adds a

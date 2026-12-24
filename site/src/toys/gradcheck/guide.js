@@ -11,7 +11,7 @@ import { NUDGES } from "../../widgets/graph/check.js";
 export function gradcheckGuide(code) {
   // registry.js has no play time for this toy yet (a shared file; the batch report asks for it), and
   // agentsMd() prints one, so the guide brings its own.
-  const toy = { minutes: 12, ...TOYS.find((t) => t.slug === "gradcheck") };
+  const toy = { minutes: 15, ...TOYS.find((t) => t.slug === "gradcheck") };
   const w = work(START);
   const f = (v) => Number(v.toPrecision(4));
   const mood = valley(START, "b");

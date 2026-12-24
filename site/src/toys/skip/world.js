@@ -65,12 +65,12 @@ export const MISSIONS = [
     hint: "Each layer's road passes back pull × slope. What pull makes that 0 for every layer?",
     check: (s, w) => s.depth >= 3 && w.skipBottom === 1 && w.skip.layers.every((l) => l.road === 0) },
   { key: "cancel", title: "The +1 is no promise",
-    task: "With 5 or more layers, make the signal through the skip stack smaller than 1/1000 anyway.",
-    hint: "Each block passes back 1 + the layer's own slope. If the layer's slope is −1, what's left? (The S's slope is 0.25 at its middle; ReLU's is 1 when on.)",
+    task: "With 5 or more layers, make the size of the signal through the skip stack less than 1/1000 anyway (either sign). Can you make it exactly 0?",
+    hint: "Each block passes back 1 + the layer's own road, and the road is pull × the bend's slope. The bend's slope is never negative, but the pull can be. If a layer's road is −1, what's left? (The S's slope is 0.25 at its middle; ReLU's is 1 when on.)",
     check: (s, w) => s.depth >= 5 && Math.abs(w.skipBottom) < 1e-3 },
   { key: "boom", title: "Too much of a good thing",
     task: "Make the signal through the skip stack bigger than 1,000.",
-    hint: "If each layer's own slope is positive, each block passes back more than 1. ReLU, when on, passes back its pull.",
+    hint: "If each layer's own road is positive, each block passes back more than 1. ReLU's slope is 1 when it's on, so its road is just its pull.",
     check: (s, w) => w.skipBottom > 1000 },
 ];
 

@@ -108,7 +108,8 @@ export function createLadder(svg, opts = {}) {
           const y = S.y1;
           el("path", { d: `M${x - 4} ${y - 4} L${x} ${y + 3} L${x + 4} ${y - 4} z`, class: "ld-under" }, g);
         } else {
-          el("circle", { cx: x, cy: yOf(v), r: Math.max(2, Math.min(4, r * 0.55)), class: "ld-dot" }, g);
+          // a negative signal (a nudge there moves the top the other way) is a hollow dot at its size
+          el("circle", { cx: x, cy: yOf(v), r: Math.max(2, Math.min(4, r * 0.55)), class: v < 0 ? "ld-dot neg" : "ld-dot" }, g);
         }
       });
       // the size that reaches the clue, said in words beside the first point
@@ -119,7 +120,7 @@ export function createLadder(svg, opts = {}) {
       const t = el("text", { x: xOf(0) + 8, y: y0 + (climbs ? 17 : -9) + (si === 1 ? (climbs ? 14 : -14) : 0), class: `ld-note ${s.cls || ""}` }, gNotes);
       t.textContent = Math.abs(v0) > top ? "off the chart" : sizeWords(v0);
       // the picked bead's own value, beside its dot (the first series only, to keep it readable)
-      if (si === 0 && picked !== null && picked > 0 && picked <= n) {
+      if (si === 0 && picked !== null && picked > 1 && picked <= n) { // beside the clue, the inspector says it
         const vp = s.signal[picked], yp = vp === 0 ? S.y1 : yOf(vp);
         const right = picked < n * 0.6, low = picked <= Math.max(1, n * 0.2); // near the clue: below the dot, clear of its note
         const tp = el("text", { x: xOf(picked) + (right ? 7 : -7), y: yp + (low ? 18 : -8), "text-anchor": right ? "start" : "end", class: "ld-pv" }, gNotes);

@@ -772,6 +772,15 @@ Recognition", CVPR 2016, pp. 770–778, DOI [10.1109/CVPR.2016.90](https://doi.o
   (e.g., over 100 layers)."
 - Confidence: high. Per-toy note (4.5): don't write "ResNet invented skip connections".
 
+**F6.6b Where ResNet's shortcuts were not plain copies (added by the builder, 23 Dec 2026, after GPT's review).**
+Same paper, §3.3: "The identity shortcuts (Eqn.(1)) can be directly used when the input and output are of the same
+dimensions (solid line shortcuts in Fig. 3). When the dimensions increase (dotted line shortcuts in Fig. 3), we
+consider two options: (A) The shortcut still performs identity mapping, with extra zero entries padded for
+increasing dimensions" … and §4.1 compares "(A) zero-padding shortcuts are used for increasing dimensions" with
+projection shortcuts. Read in the arXiv v1 text layer. Confidence: high. Per-toy note (4.5): "always exactly the
+input" overstates; "in most blocks simply copied the input; where a block changed size, zero-padding or a
+projection" is safe.
+
 **F6.7 Why the identity path helps the backward signal (He et al., "Identity Mappings").** He, Zhang, Ren & Sun,
 "Identity Mappings in Deep Residual Networks", ECCV 2016, LNCS pp. 630–645, DOI
 [10.1007/978-3-319-46493-0_38](https://doi.org/10.1007/978-3-319-46493-0_38) (Crossref). Read in arXiv v3

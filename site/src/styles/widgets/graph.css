@@ -299,3 +299,6 @@ svg.rb { display: block; width: 100%; max-width: 520px; height: auto; background
 /* the goal cards on Toys 4.2 and 4.5: one of Siggy's existing poses beside the question (no new drawing) */
 .gr-goal-siggy img { float: right; width: 64px; height: auto; margin: 0 0 4px 10px; }
 .gr-goal-siggy::after { content: ""; display: block; clear: both; }
+.ld-series .ld-dot.neg { fill: var(--paper); stroke-width: 2; }
+.ld-series.main .ld-dot.neg, .ld-series.skip .ld-dot.neg { stroke: var(--green-lg); }
+.ld-series.plain .ld-dot.neg { stroke: var(--purple); }

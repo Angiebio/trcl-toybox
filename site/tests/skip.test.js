@@ -75,6 +75,28 @@ describe("the deep stack", () => {
   });
 });
 
+describe("v0.2: what GPT's review caught", () => {
+  it("step 6: with a pull of −2, layer 1's bend slope 0.1966 makes its road −0.3932 and the block passes back 0.6068", () => {
+    expect([SAID.negSlope, SAID.negRoad, SAID.negFactor]).toEqual(["0.1966", "\u22120.3932", "0.6068"]);
+    expect(STEPS[5].say).toContain("1 \u2212 0.3932 = 0.6068");
+  });
+  it("short roads carry most only for these settings: with ReLU and a pull of 2, roads through 7 layers carry the most", () => {
+    const share = at({ bend: "relu", pull: 2 }).share;
+    expect(share.indexOf(Math.max(...share))).toBe(7);
+    const s0 = at({}).share;
+    expect(s0.indexOf(Math.max(...s0))).toBe(0);
+  });
+  it("mission 3 is by size: a signal of −3 doesn't count as 'less than 1/1000'", () => {
+    const w = at({ bend: "relu", pull: -4, mood: 4, clue: 0.5 });
+    expect(w.skipBottom).toBe(-3);
+    expect(meets({ ...START, bend: "relu", pull: -4, mood: 4, clue: 0.5 }).cancel).toBe(false);
+  });
+  it("the step-5 claim: the all-layer road is fainter than the plain stack at the same settings", () => {
+    const w = at({});
+    expect(Math.abs(w.share[10])).toBeLessThan(Math.abs(w.plainBottom));
+  });
+});
+
 describe("the missions", () => {
   const reach = {
     thirty: { ...START, depth: 30 },
