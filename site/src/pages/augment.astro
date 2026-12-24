@@ -1,6 +1,10 @@
 ---
 // augment.astro · Toy 9.4, "Same Cat, New Angle": data augmentation, with the label kept true.
-// v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+//   v0.2 (GPT's review, reviews/augment-v1/): lessons and dice from separate streams, survey re-run;
+//   the goal names the wrong answers; "helped much more", not "only those"; mirrored 3s and 5s are
+//   backwards shapes; a turned digit nudged can lose ink; Chen et al. with their conditions; a
+//   share is a score; near misses said where the challenge is; the drawer claims no first.
 //
 // Practical: the nine-part page from BUILDING-A-TOY.md around the pixel widget: the goal pictured
 // (a lesson, the same digit nudged, a 6 turned upside down), Siggy's tour, two nudge grids (the
@@ -33,11 +37,14 @@ const A = AVG;
 const safe = [A.plain, A.side, A.both, A.bothTurns, A.turns];
 if (!(A.plain.raw.ring2 < 0.5 && A.plain.raw.center > 0.88)) fail("plain lessons read digits as written well and two-square nudges badly");
 // nudges both ways clear the challenge's line in most runs, and the misses are near misses
-const bothRuns = survey.recipes[KEY.both], bothMin = Math.min(...bothRuns.map((r: any) => r.ring2 / (16 * N)));
+// how far a run falls short of the nudge-proof lines (the ring's 80% or the middle's 90%), as a share
+const shortBy = (r: any) => Math.max(LINES.ring2 - r.ring2 / (16 * N), LINES.center - r.center / N, 0);
+const maxMiss = Math.max(0, ...survey.recipes[KEY.both].filter((r: any) => !r.parts.includes("proof")).map(shortBy));
 if (A.both.parts.proof < 15 || A.bothTurns.parts.proof < 15) fail(`nudges both ways are nudge-proof in most runs`);
-if (bothMin < LINES.ring2 - 0.015) fail("the runs that miss the nudge-proof line miss it by under a point and a half");
-if (!survey.recipes[KEY.both][0].parts.includes("proof") || !survey.recipes[KEY.side][0].parts.includes("only") || !survey.recipes["upside+sideways+updown"]?.[0].parts.includes("six")) fail("run 1 can earn every part with the recipe the tour suggests");
-if (A.side.parts.only !== RUNS) fail(`sideways nudges alone light up only the sideways squares, in all ${RUNS} runs`);
+if (maxMiss >= 0.01) fail("the runs that miss the nudge-proof line miss it by less than a point");
+if (!survey.recipes[KEY.both][0].parts.includes("proof") || !survey.recipes[KEY.ud][0].parts.includes("only") || !survey.recipes["upside+sideways+updown"]?.[0].parts.includes("six")) fail("run 1 can earn every part with the recipe the tour suggests");
+if (A.ud.parts.only < RUNS - 1 || A.side.parts.only !== 0) fail(`up-and-down nudges alone earn "Only what it's shown" in nearly every run, and sideways nudges never do`);
+if (A.side.raw.updown2 > A.plain.raw.updown2 + 0.02) fail("sideways practice does nothing for up-and-down nudges");
 if (A.upside.parts.six !== RUNS) fail(`upside-down lessons mix up sixes and nines at least ${LINES.swaps} times, in all ${RUNS} runs`);
 if (safe.some((x) => x.maxSwaps > 1)) fail("label-safe recipes mix up sixes and nines at most once in any run");
 if (A.mirror.maxSwaps >= LINES.swaps) fail("mirror alone never reaches the six-or-nine line");
@@ -61,7 +68,6 @@ if ([A.mirror, A.upside].some((x) => Number(A.plain.perDigit[0]) - Number(x.perD
 // "about the same" needs the difference to be under a point, both for small turns and for nudges both ways
 const near = (x: typeof A.plain) => Math.abs(x.raw.center - A.plain.raw.center) < 0.01;
 if (!near(A.turns) || !near(A.both) || !near(A.side)) fail("small turns, sideways nudges and nudges both ways leave digits as written about the same (within a point)");
-const missBy = (100 * (LINES.ring2 - bothMin)).toFixed(1);
 const codeLines = changesSrc.trimEnd().split("\n").length, cnnLines = cnnSrc.trimEnd().split("\n").length;
 
 // ---------- the goal card: a real lesson, the same digit nudged, and a 6 turned upside down ----------
@@ -84,7 +90,7 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
   together="Playing together? Before each Teach, one of you predicts which squares of the grid will light up and what happens to the 6s; the other picks the changes. Then swap."
   description="A free toy about data augmentation: teach a small filter network on nudged, turned and flipped copies of real handwritten digits, see which changes help it read off-center digits, and which teach it wrong answers.">
   <div slot="goal" class="goal-card label ag-goal" aria-label="The goal, pictured: a lesson 7, the same 7 nudged two squares right and one down, and a 6 turned upside down that is still labeled 6. Which copies teach the truth?">
-    <div class="goal-group"><b>THE GOAL: READ IT ANYWHERE, KEEP IT TRUE</b>
+    <div class="goal-group"><b>THE GOAL: READ IT OFF-CENTER, KEEP IT TRUE</b>
       <div class="ag-goal-pics">
         {goalPics.map((g) => (
           <figure>
@@ -94,7 +100,7 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
         ))}
       </div>
     </div>
-    <p class="ag-goal-note">Nudged copies teach the reader to find a 7 anywhere. But that last copy says “6” and looks like a 9. Which changes keep the label true?</p>
+    <p class="ag-goal-note">Nudged copies help the reader find a 7 a square or two off-center. But that last copy says “6” and looks like a 9. Which changes keep the label true?</p>
   </div>
 
   <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
@@ -103,7 +109,7 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
         <figure class="stage paper fig ag-stage">
           <div class="ag-grids">
             <div class="ag-gridbox">
-              <span class="k"><b>Plain lessons</b> · <span id="run-plain">run 1</span></span>
+              <span class="k"><b>Plain lessons</b> · % right · <span id="run-plain">run 1</span></span>
               <div class="ag-gridwrap">
                 <div class="ag-grid" id="grid-plain" tabindex="0" role="img" aria-label="Plain lessons"></div>
                 <p class="ag-stale" id="stale-plain" hidden>Teaching…</p>
@@ -111,7 +117,7 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
               <p class="ag-sum" id="sum-plain"></p>
             </div>
             <div class="ag-gridbox" id="box-yours">
-              <span class="k"><b>Your recipe</b> · <span id="run-yours">run 1</span><span class="ag-cap"><br /><span id="cap-yours">no changes</span></span></span>
+              <span class="k"><b>Your recipe</b> · % right · <span id="run-yours">run 1</span><span class="ag-cap"><br /><span id="cap-yours">no changes</span></span></span>
               <div class="ag-gridwrap">
                 <div class="ag-grid" id="grid-yours" tabindex="0" role="img" aria-label="Your recipe"></div>
                 <p class="ag-stale" id="stale-yours" hidden>Press Teach to train this recipe</p>
@@ -121,10 +127,10 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
           </div>
           <p class="ag-status"><span id="status">Run 1 · your recipe: no changes.</span><span class="ag-meter" id="meter" hidden aria-hidden="true"><i></i></span></p>
           <figcaption class="cv-foot">
-            <span class="k">Found:</span>
+            <a class="k" href="#try">Found<span class="sr"> (the challenge's rules are under Try this)</span>:</a>
             {PARTS.map((p) => <span class="cv-chip" data-part={p.key} data-name={p.name} role="img">{p.name}<i aria-hidden="true"></i></span>)}
             <b id="goal-count">0 of {PARTS.length}</b>
-            <p class="ag-legend">Each square: % of {N} strangers' digits read right, nudged that way (green box: as written; a step right in the grid is a nudge one square right).
+            <p class="ag-legend">Each square: % of {N} strangers' digits read right, nudged that way; darker is more right (green box: as written; orange outline: the square shown up close; a step right in the grid is a nudge one square right, a step down one square down).
               <span><i style="background:var(--purple)"></i>90+</span><span><i style="background:#7b4a9e"></i>80–89</span><span><i style="background:#d6c3e4"></i>60–79</span><span><i style="background:var(--lilac-pale)"></i>40–59</span><span><i style="background:var(--paper)"></i>under 40</span></p>
           </figcaption>
         </figure>
@@ -147,7 +153,7 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
               <span class="ag-run" id="run">Run 1</span>
               <button class="btn cv-btn" type="button" id="new-run">New run</button>
             </div>
-            <p class="ag-note">Teach trains a new reader from scratch, in your browser: {LESSON_STEPS.toLocaleString("en-US")} steps of {BATCH} lessons, about a second on a laptop. A run number fixes its luck (its starting numbers and its dice), so run 3 is the same for everyone.</p>
+            <p class="ag-note">Teach trains a new reader from scratch, in your browser: {LESSON_STEPS.toLocaleString("en-US")} steps of {BATCH} lessons, about a second on a laptop. A run number fixes its luck: in run 3, every recipe starts from the same numbers and meets the same lessons in the same order (only the changes' dice differ), and run 3 is the same for everyone.</p>
           </fieldset>
 
           <fieldset class="group" data-group="lesson">
@@ -172,6 +178,7 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
 
           <fieldset class="group" data-group="closer">
             <legend>One test digit, up close <span>· tap a square of either grid</span></legend>
+            <p class="ag-note" style="margin-top:0">A reader splits a vote among the ten digits; its answer is the digit with the biggest share. A big share is a score, not a promise: it can be wrong.</p>
             <div class="ag-close">
               <canvas id="close" width="120" height="120" role="img" aria-label="A test digit"></canvas>
               <div>
@@ -193,7 +200,7 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Three recipes, <em>three lessons.</em></h2>
-        <p class="lead">Use the changes and Teach. Each part is checked on your own recipe's reader, on the run on show. Only recipes you chose count.</p>
+        <p class="lead">Use the changes and Teach. Each part is checked on your own recipe's reader, on the run on show. Only recipes you chose count. Even a sensible recipe sometimes falls just short on an unlucky run: keep it and press New run.</p>
         <div class="cv-rows" role="list">
           {PARTS.map((p) => (
             <div class="cv-row" role="listitem" data-part-row={p.key}>
@@ -208,8 +215,7 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
         <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
-          <li>Allow only “Nudge up and down”. Which squares light up now? Predict before you press Teach.</li>
-          <li>Small turns on their own: do they help with nudged digits? Do they help with digits as written? Try three runs before you decide.</li>
+                    <li>Small turns on their own: do they help with nudged digits? Do they help with digits as written? Try three runs before you decide.</li>
           <li>Turn on Mirror and look at the versions of a 3, a 5 and an 8. Which ones still look like themselves?</li>
           <li>Turn on everything. Which digits suffer most, and what are they read as? Look at the versions of a 6 and a 9 to see why.</li>
           <li>Find a test digit that the plain reader gets wrong as written. Does any recipe fix that one?</li>
@@ -222,9 +228,10 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You told a network what doesn't matter.</h2>
-        <p style="margin-top:14px">Every lesson the plain reader saw was centered by a computer program, so it learned what digits look like in the middle of the card, and stumbled when they weren't. Its filters slide and its pooling forgives a little, but the reader at the end gives every pooled square its own weight.</p>
-        <p>Teaching on nudged copies told it something true: a nudge doesn't change a digit. It learned exactly the nudges it was shown. Sideways copies lit up only the sideways squares; nudges both ways lit up the whole grid, and left digits as written about where they were. Over {RUNS} runs, two-square nudges went from {A.plain.ring2}% to {A.both.ring2}% right.</p>
-        <p>Upside-down copies told it something false: that a 6 turned halfway round is still a 6, when it looks like a 9. It believed that too, and started mixing up sixes and nines. Mirror copies did the same to the 3s and 5s. A change is only fair if it keeps the right answer true, and which changes do depends on the data: a mirrored cat is still a cat, a mirrored 3 isn't a 3.</p>
+        <p style="margin-top:14px">Every lesson the plain reader saw was centered by a computer program, so it learned what digits look like in the middle of the card, and stumbled when they weren't. Its filters slide and its pooling forgives a little, but the scoring layer at the end has its own weights for every pooled square, one for each digit.</p>
+        <p>Teaching on nudged copies told it something true: a nudge doesn't change a digit. Sideways copies lifted the sideways squares and did nothing for up and down; nudges both ways lifted the whole ring, and left digits as written about where they were. Over {RUNS} runs, two-square nudges went from {A.plain.ring2}% to {A.both.ring2}% right.</p>
+        <p>Upside-down copies told it something false: that a 6 turned halfway round is still a 6, when it looks like a 9. It believed that too, and started mixing up sixes and nines. Mirror copies, backwards shapes nobody writes, made ordinary 3s and 5s harder for it. A change is only fair if it keeps the right answer true, and which changes do depends on the data: a mirrored cat is still a cat, a mirrored 3 isn't a 3.</p>
+        <p>One real-world catch: here you picked recipes by watching the strangers' scores. That's fine for exploring, but in a real study you'd choose your recipe on a separate practice set and check the held-out test only once, at the end (Toy 5.2 says why).</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -234,8 +241,8 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
             <tr><td>upside down</td><td>180°</td><td>a 180° rotation</td></tr>
             <tr><td>mirror</td><td></td><td>a horizontal flip (reflection)</td></tr>
             <tr><td>“doesn't care about nudges”</td><td></td><td>invariance to translation (learned, partly)</td></tr>
-            <tr><td>the reader at the end</td><td>W, b</td><td>a fully connected layer</td></tr>
-            <tr><td>the strangers' digits</td><td>{N}</td><td>a held-out test set (other writers)</td></tr>
+            <tr><td>the scoring layer at the end</td><td>W, b</td><td>a fully connected layer (weights W, biases b)</td></tr>
+            <tr><td>the strangers' digits</td><td></td><td>a held-out test set (other writers)</td></tr>
           </tbody>
         </table>
       </div>
@@ -254,7 +261,7 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
               <table class="ag-study">
                 <thead><tr><th>Recipe</th><th>As written</th><th>One square</th><th>Two squares</th><th>6s and 9s mixed up</th></tr></thead>
                 <tbody>
-                  {[["No changes", A.plain], ["Nudge sideways", A.side], ["Nudges both ways", A.both], ["Nudges + small turns", A.bothTurns], ["Small turns", A.turns], ["Mirror", A.mirror], ["Upside down", A.upside], ["Nudges + upside down", A.bothUpside], ["All five", A.all]].map(([name, x]: any) => (
+                  {[["No changes", A.plain], ["Nudge sideways", A.side], ["Nudge up and down", A.ud], ["Nudges both ways", A.both], ["Nudges + small turns", A.bothTurns], ["Small turns", A.turns], ["Mirror", A.mirror], ["Upside down", A.upside], ["Nudges + upside down", A.bothUpside], ["All five", A.all]].map(([name, x]: any) => (
                     <tr><td>{name}</td><td>{x.center}%</td><td>{x.ring1}%</td><td>{x.ring2}%</td><td>{x.swaps}</td></tr>
                   ))}
                 </tbody>
@@ -262,25 +269,25 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
             </div>
             <figcaption><b>Fig. 1.</b> Each recipe taught {RUNS} times (runs 1 to {RUNS}) and tested on the same {N} digits by {SOURCE.testWriters} writers the lessons never came from. Averages over the runs; percentages are cut, not rounded, to one decimal. “One square” and “two squares” average the 8 and 16 nudged squares of the grid; the last column averages, per run, the sixes read as 9s plus the nines read as 6s. Made by <code>tools/survey-augment.mjs</code>; <code>tests/augment.test.js</code> re-teaches sample runs and checks them against it.</figcaption>
           </figure>
-          <p>What the table says, plainly. With no changes, digits as written: {A.plain.center}%; nudged two squares: {A.plain.ring2}%. Nudges both ways lifted two-square nudges to {A.both.ring2}%, and cleared the challenge's nudge-proof line in {A.both.parts.proof} of {RUNS} runs ({A.bothTurns.parts.proof} with small turns added); the runs that missed it missed by {missBy} points or less. Sideways nudges alone did their job sideways (two squares left or right: {A.side.side2}% on average) and nothing for up and down ({A.side.updown2}%). As written, sideways nudges, nudges both ways and small turns all came out within a point of no changes at all ({A.side.center}%, {A.both.center}% and {A.turns.center}%, against {A.plain.center}%), and small turns did nothing for nudged digits. Mirror and upside down each cost about {pts(A.plain.center, A.mirror.center)} and {pts(A.plain.center, A.upside.center)} points as written, worse in every run. Upside down mixed up sixes and nines {A.upside.minSwaps} to {A.upside.maxSwaps} times a run; the label-safe recipes, at most once. Added to the nudges, upside down even undid some of their good: the outer ring fell from {A.both.ring2}% to {A.bothUpside.ring2}%. All five at once: {A.all.center}% as written, with the 6s at {A.all.perDigit[6]}% and the 9s at {A.all.perDigit[9]}%.</p>
+          <p>What the table says, plainly. With no changes, digits as written: {A.plain.center}%; nudged two squares: {A.plain.ring2}%. Nudges both ways lifted two-square nudges to {A.both.ring2}%, and cleared the challenge's nudge-proof line in {A.both.parts.proof} of {RUNS} runs ({A.bothTurns.parts.proof} with small turns added); the runs that missed it fell short by less than a point, out on the ring or in the middle. Sideways nudges alone did their job sideways (two squares left or right: {A.side.side2}% on average) and nothing for up and down ({A.side.updown2}%). As written, sideways nudges, nudges both ways and small turns all came out within a point of no changes at all ({A.side.center}%, {A.both.center}% and {A.turns.center}%, against {A.plain.center}%), and small turns did nothing for nudged digits. Mirror and upside down each cost about {pts(A.plain.center, A.mirror.center)} and {pts(A.plain.center, A.upside.center)} points as written, worse in every run. Upside down mixed up sixes and nines {A.upside.minSwaps} to {A.upside.maxSwaps} times a run; the label-safe recipes, at most once. Added to the nudges, upside down even undid some of their good: the outer ring fell from {A.both.ring2}% to {A.bothUpside.ring2}%. All five at once: {A.all.center}% as written, with the 6s at {A.all.perDigit[6]}% and the 9s at {A.all.perDigit[9]}%.</p>
           <p>A note on how this was made fair. Every setting of the toy (the {LESSON_STEPS.toLocaleString("en-US")} steps, the shrinking step size, the five changes and how far they go, the challenge's lines) was chosen on a separate design set: 500 more digits by the 30 people who wrote the lessons. The strangers' digits were scored once, after those choices were fixed, and the lines weren't moved afterward. That's why the strangers tell a slightly less tidy story than the design set did: there, nudges both ways cleared the nudge-proof line in all 20 runs; here, {A.both.parts.proof}. On the bench, of course, you choose recipes by looking at the strangers' scores, which is fine for a toy and is exactly what you shouldn't do in real work (Toy 5.2 says why).</p>
         </details>
         <details class="deep">
           <summary>What the bench does, exactly</summary>
           <p><b>The digits.</b> UCI's Optical Recognition of Handwritten Digits (Alpaydin and Kaynak, 1998): 32-by-32 black-and-white scans, each made into 16 by 16 gray squares (the share of ink in each 2-by-2 patch: 0, ¼, ½, ¾ or 1), with 2 squares of paper all round, so 20 by 20. The lessons: 20 of each digit, picked at random with a fixed seed from {SOURCE.lessonPool.toLocaleString("en-US")} digits by 30 writers. The test: 50 of each digit, picked the same way from {SOURCE.testPool.toLocaleString("en-US")} digits by {SOURCE.testWriters} other writers.</p>
-          <p><b>The network.</b> {FILTERS} filters of 3 by 3 squares (Toy 9.1), each making an 18-by-18 map; negatives set to 0 (ReLU); 2-by-2 max pooling down to 9 by 9 (Toy 9.3); then a reader that gives each digit a score from all {s.flat} pooled numbers, and softmax. {PARAMS.toLocaleString("en-US")} numbers to learn in all.</p>
-          <p><b>The teaching.</b> {LESSON_STEPS.toLocaleString("en-US")} steps; each step picks {BATCH} lessons at random, applies the allowed changes with fresh dice, works out the blame (backpropagation) and moves every number a little (Adam, with a step size that shrinks from 0.01 to 0.0005, and a gentle pull toward zero, L2 0.0001). The changes: a turn of up to 15° either way (each new square a blend of the four nearest old ones), a mirror or an upside-down turn half the time each, and nudges of −2 to 2 squares. Nudges never lose ink: the digits have 2 squares of paper all round.</p>
+          <p><b>The network.</b> {FILTERS} filters of 3 by 3 squares (Toy 9.1), each making an 18-by-18 map; negatives set to 0 (ReLU); 2-by-2 max pooling down to 9 by 9 (Toy 9.3); then a scoring layer that gives each digit a score from all {s.flat} pooled numbers, and softmax. {PARAMS.toLocaleString("en-US")} numbers to learn in all.</p>
+          <p><b>The teaching.</b> {LESSON_STEPS.toLocaleString("en-US")} steps; each step picks {BATCH} lessons at random, applies the allowed changes with fresh dice, works out the blame (backpropagation) and moves every number a little (Adam, with a step size that shrinks from 0.01 to 0.0005, and a gentle pull toward zero, L2 0.0001). The changes: a turn of up to 15° either way (each new square a blend of the four nearest old ones), a mirror or an upside-down turn half the time each, and nudges of −2 to 2 squares. Nudging a digit as written never loses ink (the digits have 2 squares of paper all round); a turned digit nudged two squares can lose a little at the edge. Two separate streams of chance, both seeded by the run number, pick the lessons and roll the changes' dice, so in a given run every recipe starts from the same numbers and meets the same lessons in the same order.</p>
           <p><b>The test.</b> Every test digit at all 25 nudges from −2 to 2 squares each way: {(25 * N).toLocaleString("en-US")} readings per reader. Each square of the grid counts how many of the {N} were read right at that nudge. The digit-by-digit table is the middle square, as written.</p>
         </details>
         <details class="deep">
           <summary>Cheap copies, not new data</summary>
           <p>The idea is old and well loved. Ian Goodfellow, Yoshua Bengio and Aaron Courville's textbook says “translating the training images a few pixels in each direction can often greatly improve generalization, even if the model has already been designed to be partially translation invariant by using the convolution and pooling techniques”. That's this toy in a sentence.</p>
           <p>But copies aren't new observations of the world. AlexNet's authors cut random crops, and their mirror images, out of every training photo, and said plainly that this “increases the size of our training set by a factor of 2048, though the resulting training examples are, of course, highly interdependent.” Patrice Simard and colleagues, who got their best handwriting results from gently warped digits, read it as knowledge: the warps “provide additional and relevant a-priori knowledge”. What the copies add is what you already believe about which changes don't matter. Connor Shorten and Taghi Khoshgoftaar's survey makes the limit vivid: if a dog-breed dataset has no golden retrievers, no augmentation “will create a golden retriever.”</p>
-          <p>And a belief can be wrong. Shuxiao Chen, Edgar Dobriban and Jane Lee proved that augmentation makes what's learned less jumpy (it reduces variance) when the change truly leaves the answer alone, and that when it only roughly does, “data augmentation may not always be beneficial”. The upside-down 6 is the toy's case of that.</p>
+          <p>And a belief can be wrong. Shuxiao Chen, Edgar Dobriban and Jane Lee proved that, under certain mathematical conditions (roughly, when the change leaves the whole spread of examples alone, not just each label), averaging over changes reduces the variation in what's learned; when the invariance only roughly holds, “data augmentation may not always be beneficial”. Keeping the label true is necessary, not a guarantee. The upside-down 6 is the toy's case of a change that breaks it outright.</p>
         </details>
         <details class="deep">
           <summary>Doesn't a filter network already ignore nudges?</summary>
-          <p>Partly, and less than people often say. A filter is the same nine numbers everywhere, so a nudged picture gives a nudged map. Yann LeCun and colleagues described that in 1998 and claimed “some degree of shift, scale, and distortion invariance” for convolutional networks, calling them “a partial answer”. Pooling forgives some small wiggles and not others (Toy 9.3 counts exactly which). The reader at the end, though, has a weight for every pooled square, so a digit that lands somewhere new meets new weights. This toy's plain reader got {A.plain.ring2}% of two-square nudges right on average.</p>
+          <p>Partly, and less than people often say. A filter is the same nine numbers everywhere, so a nudged picture gives a nudged map. Yann LeCun and colleagues described that in 1998 and claimed “some degree of shift, scale, and distortion invariance” for convolutional networks, calling them “a partial answer”. Pooling forgives some small wiggles and not others (Toy 9.3 counts exactly which). The scoring layer at the end, though, has its own weights for every pooled square (one per digit), so a digit that lands somewhere new meets different weights. This toy's plain reader got {A.plain.ring2}% of two-square nudges right on average.</p>
           <p>Teaching on nudged copies isn't a perfect fix either. Aharon Azulay and Yair Weiss, testing large modern networks, found that augmentation does not give full invariance, “because the CNNs learn to be invariant to transformations only for images that are very similar to typical images from the training set.” Here, the reader learned nudges of up to two squares, the ones it was shown, for digits like its lessons.</p>
         </details>
         <details class="deep">
@@ -343,7 +350,7 @@ const pctCut = (x: number) => (Math.floor(x * 1000 + 1e-9) / 10).toFixed(1);
           <p class="k"><b>From Rummage's history drawer</b> · 1996</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">Warped letters, checked by eye.</h2>
           <p style="margin-top:8px">In 1996 a team at Apple, Larry Yaeger, Richard Lyon and Brandyn Webb, described the handwriting reader they built for the Newton MessagePad. One trick they called stroke warping: “During training (but not during recognition), we produce random variations in stroke data, consisting of small changes in skew, rotation, and x and y linear and quadratic scalings.” Their figure shows one handwritten “m” warped several ways.</p>
-          <p>Two details make it a good story for this toy. They chose how much to warp by experiment, “just the amount needed to yield optimum generalization.” And then they looked: “We also examined a number of such samples by eye to verify that they represent a natural range of variation.” That's the label rule done by hand, before anyone had a name for it: make your copies, then check that every one still looks like what it says it is.</p>
+          <p>Two details make it a good story for this toy. They chose how much to warp by experiment, “just the amount needed to yield optimum generalization.” And then they looked: “We also examined a number of such samples by eye to verify that they represent a natural range of variation.” That's the label rule, done by hand: make your copies, then look at them to be sure they still look like real handwriting of the same letter.</p>
           <p>The idea is older than that, too. Their paper names relatives from earlier in the 1990s, and LeCun's team added 540,000 distorted digits to their 60,000 a couple of years later. Rummage says the warps were the easy part. The looking was the work.</p>
         </div>
       </div>

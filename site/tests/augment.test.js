@@ -80,6 +80,14 @@ describe("the changes (changes.js)", () => {
       expect(same(turn(img, 0), img, 1e-12)).toBe(true);
     }
   });
+  it("but a turned digit, nudged two squares, can lose a little ink at the edge (the page says so)", () => {
+    let lost = 0;
+    for (const { img } of ALL) for (const deg of [-15, 15]) for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) {
+      const t = turn(img, deg);
+      if (ink(nudge(t, dx, dy)) < ink(t) - 1e-9) lost++;
+    }
+    expect(lost).toBeGreaterThan(0);
+  });
   it("a small turn keeps a digit's ink on the card (within 2%)", () => {
     for (const { img } of ALL.slice(0, 100)) for (const deg of [-15, -7, 7, 15]) {
       expect(Math.abs(ink(turn(img, deg)) - ink(img)) / ink(img)).toBeLessThan(0.02);
@@ -198,23 +206,28 @@ describe("the survey's claims (what the page and the tour say)", () => {
     expect(A.plain.raw.ring2).toBeLessThan(0.4);
   });
   it("each part is earned by the recipe meant for it, and never by a recipe that isn't", () => {
-    expect(A.side.parts.only).toBe(20);
+    expect(A.ud.parts.only).toBeGreaterThanOrEqual(19);
+    expect(A.side.parts.only).toBe(0);  // the tour's sideways recipe doesn't earn the up-and-down part
     expect(A.upside.parts.six).toBe(20);
     expect(A.both.parts.proof).toBeGreaterThanOrEqual(15);
     expect(A.bothTurns.parts.proof).toBeGreaterThanOrEqual(15);
-    for (const x of [A.plain, A.side, A.both, A.bothTurns, A.turns]) expect(x.maxSwaps).toBeLessThanOrEqual(1);
+    for (const x of [A.plain, A.side, A.ud, A.both, A.bothTurns, A.turns]) expect(x.maxSwaps).toBeLessThanOrEqual(1);
     expect(A.mirror.maxSwaps).toBeLessThan(LINES.swaps);
     for (const x of [A.plain, A.turns, A.mirror, A.upside]) { expect(x.parts.proof).toBe(0); expect(x.parts.only).toBe(0); }
     expect(A.plain.parts.six + A.side.parts.six + A.both.parts.six + A.turns.parts.six).toBe(0);
   });
-  it("on run 1, the recipes the tour suggests earn their parts (sideways; both nudges; upside down added to them)", () => {
-    expect(survey.recipes[KEY.side][0].parts).toContain("only");
+  it("on run 1, the recipes the tour suggests earn their parts (both nudges; upside down added to them), and up-and-down nudges earn the part the tour leaves to the learner", () => {
+    expect(survey.recipes[KEY.side][0].parts).toEqual([]);
+    expect(survey.recipes[KEY.ud][0].parts).toContain("only");
     expect(survey.recipes[KEY.both][0].parts).toContain("proof");
     expect(survey.recipes["upside+sideways+updown"][0].parts).toContain("six");
   });
-  it("the runs that miss the nudge-proof line miss it narrowly", () => {
+  it("the runs that miss the nudge-proof line fall short by less than a point (ring or middle)", () => {
     const misses = survey.recipes[KEY.both].filter((r) => !r.parts.includes("proof"));
-    for (const r of misses) expect(r.ring2 / (16 * N)).toBeGreaterThan(LINES.ring2 - 0.015);
+    for (const r of misses) {
+      expect(r.ring2 / (16 * N)).toBeGreaterThan(LINES.ring2 - 0.01);
+      expect(r.center / N).toBeGreaterThan(LINES.center - 0.01);
+    }
   });
   it("mirror, upside down and all five make digits as written worse in every run; all five most", () => {
     for (const x of [A.mirror, A.upside, A.all]) expect(x.worse).toBe(20);
@@ -224,9 +237,10 @@ describe("the survey's claims (what the page and the tour say)", () => {
     for (const x of [A.side, A.both, A.turns]) expect(Math.abs(x.raw.center - A.plain.raw.center)).toBeLessThan(0.01);
     expect(Math.abs(A.turns.raw.ring2 - A.plain.raw.ring2)).toBeLessThan(0.03);
   });
-  it("sideways nudges light up sideways only; both ways light up the ring", () => {
+  it("sideways nudges help sideways and do nothing for up and down (Siggy, step 4); both ways lift the ring", () => {
     expect(A.side.raw.side2).toBeGreaterThan(0.85);
     expect(A.side.raw.updown2).toBeLessThan(0.45);
+    expect(A.side.raw.updown2).toBeLessThanOrEqual(A.plain.raw.updown2 + 0.02);
     expect(A.both.raw.ring2).toBeGreaterThan(0.8);
   });
 });
@@ -241,12 +255,13 @@ describe("the challenge's rules (score.js)", () => {
   it("credit needs the learner's own recipe", () => {
     const y = summarize({ right: survey.first.right, mixups: survey.first.mixups, n: N });
     const p = newProgress();
-    const fake = { ...y, ring2: y.ring2Of, side2: y.pairOf, updown2: 0, mixupsOf: () => 9 };
+    const fake = { ...y, ring2: y.ring2Of, updown2: y.pairOf, side2: 0, mixupsOf: () => 9 };
     expect(judge(p, { yours: fake, plain: y, own: false })).toEqual([]);
     expect(judge(p, { yours: fake, plain: y, own: true }).sort()).toEqual(["only", "proof", "six"]);
   });
   it("the lines are the ones the page states", () => {
-    expect(LINES).toEqual({ ring2: 0.8, center: 0.9, swaps: 4, side2: 0.8, updown2: 0.5 });
+    expect(LINES).toEqual({ ring2: 0.8, center: 0.9, swaps: 4, shown: 0.8, other: 0.5 });
+    expect(PARTS[1].needs).toMatch(/up and down at least 80%.*left and right stay under 50%/);
     expect(PARTS.map((p) => p.name)).toEqual(["Nudge-proof", "Only what it's shown", "Six or nine?"]);
     expect(PARTS[0].needs).toMatch(/80%.*90%/);
     expect(PARTS[2].needs).toMatch(/at least 4 times/);
@@ -275,7 +290,7 @@ describe("the tour and the guide", () => {
     expect(STEPS[0].set.cell).toEqual([FIRST.worst.dx, FIRST.worst.dy]);
   });
   it("step 6 says the survey's costs, and only digits that exist", () => {
-    expect(STEPS[5].say).toMatch(/Mirror cost \d+\.\d points/);
+    expect(STEPS[5].say).toMatch(/Mirror cost \d+\.\d percentage points/);
     expect(lessonsOf(6)).toHaveLength(20);
   });
   it("the helper's guide has the page's goal, the parts, the label rule, the code, and no controls the page lacks", () => {

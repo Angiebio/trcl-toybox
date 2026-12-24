@@ -22,7 +22,7 @@ const lessons = data.lessons.map(([digit, s], i) => ({ i, digit, img: frame(s) }
 const digits = data.test.map(([digit, s], i) => ({ i, digit, img: frame(s) }));
 
 // The recipes the page names (keys in changes.js order).
-export const SURVEYED = ["none", "sideways", "sideways+updown", "turns+sideways+updown", "turns", "mirror", "upside", "upside+sideways+updown", "turns+mirror+upside+sideways+updown"];
+export const SURVEYED = ["none", "sideways", "updown", "sideways+updown", "turns+sideways+updown", "turns", "mirror", "upside", "upside+sideways+updown", "turns+mirror+upside+sideways+updown"];
 const RUNS = 20;
 
 const recipes = {};

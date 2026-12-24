@@ -1,6 +1,8 @@
 // changes.js: the changes behind "Same Cat, New Angle", and the
 // lessons that use them. This is the real code the toy runs.
-// v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// (v0.2, GPT's review: lessons and dice from separate streams;
+// what a nudge after a turn can lose, said.)
 //
 // A picture is 20 x 20 numbers, row by row from the top left
 // (0 = paper, 1 = full ink). Every change makes a new picture
@@ -13,8 +15,10 @@ import { seeded } from "../../widgets/fit/rng.js";
 export const SIZE = 20;
 
 // Slide everything dx squares right and dy squares down.
-// Paper slides in; the digits have 2 squares of paper all
-// round, so a nudge of 2 or less never loses any ink.
+// Paper slides in. The digits have 2 squares of paper all
+// round, so nudging a digit as written by 2 or less never
+// loses ink (a turned digit can reach the edge, and lose a
+// little).
 export function nudge(img, dx, dy) {
   const out = new Float64Array(SIZE * SIZE);
   for (let r = 0; r < SIZE; r++) {
@@ -94,11 +98,15 @@ export function vary(img, allowed, rand) {
 // Teach a new network from the lessons: `steps` times, pick 20
 // lessons at random, vary each, and study them. The step size
 // shrinks from 0.01 to 0.0005 along the way (Toy 2.4), so the
-// last lessons fine-tune instead of shoving. The run number
-// seeds everything, so run 3 of a recipe is the same everywhere.
+// last lessons fine-tune instead of shoving.
+// The run number seeds two separate streams of chance: one for
+// the starting numbers and the order of the lessons, one for
+// the changes' dice. So run 3 of any recipe starts from the
+// same numbers and meets the same lessons in the same order;
+// only the changes differ, and run 3 is the same everywhere.
 export const STEPS = 1200, BATCH = 20, FILTERS = 4;
 export function* teach(lessons, allowed, run, steps = STEPS) {
-  const rand = seeded(9400 + run);
+  const rand = seeded(9400 + run), dice = seeded(94000 + run);
   const net = makeNet({ size: SIZE, filters: FILTERS, rand });
   const coach = makeCoach(net);
   for (let s = 1; s <= steps; s++) {
@@ -106,7 +114,7 @@ export function* teach(lessons, allowed, run, steps = STEPS) {
     const imgs = [], digits = [];
     for (let n = 0; n < BATCH; n++) {
       const lesson = lessons[Math.floor(rand() * lessons.length)];
-      imgs.push(vary(lesson.img, allowed, rand));
+      imgs.push(vary(lesson.img, allowed, dice));
       digits.push(lesson.digit);
     }
     study(net, coach, imgs, digits);

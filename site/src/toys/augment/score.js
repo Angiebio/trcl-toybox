@@ -1,5 +1,7 @@
 // score.js · Toy 9.4's bookkeeping: unpacking the digits, summing up a test, the challenge's rules.
-// v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+//   v0.2 (Gemini's review): "Only what it's shown" asks for up and down, the way the tour didn't,
+//   so it's a step beyond the tour instead of a copy of it.
 //
 // Practical: no JSON imports here, so tools/survey-augment.mjs can run it in Node with the same
 // code the page runs. Every rule is written in whole counts out of the test's digits (500, 50 of
@@ -72,7 +74,7 @@ export function floorPct(right, n, dp = 0) {
 
 // The challenge, in whole counts. `plain` is the reader taught with no changes on the same run
 // (the parts don't need it yet; hurtMost and the page's digit-by-digit table do).
-export const LINES = { ring2: 0.8, center: 0.9, swaps: 4, side2: 0.8, updown2: 0.5 };
+export const LINES = { ring2: 0.8, center: 0.9, swaps: 4, shown: 0.8, other: 0.5 };
 /** Sixes read as 9s plus nines read as 6s, as written. */
 export const swaps69 = (y) => y.mixupsOf(6, 9) + y.mixupsOf(9, 6);
 export const PARTS = [
@@ -80,8 +82,8 @@ export const PARTS = [
     needs: "a recipe whose reader gets two-square nudges (the outer ring of the grid) at least 80% right on average, and digits as written at least 90% right",
     test: (y) => y.ring2 >= LINES.ring2 * y.ring2Of && y.center >= LINES.center * y.n },
   { key: "only", name: "Only what it's shown",
-    needs: "a recipe whose reader gets the two-square nudges straight left and right at least 80% right, while the two-square nudges straight up and down stay under 50%",
-    test: (y) => y.side2 >= LINES.side2 * y.pairOf && y.updown2 < LINES.updown2 * y.pairOf },
+    needs: "a recipe whose reader gets the two-square nudges straight up and down at least 80% right, while the two-square nudges straight left and right stay under 50% (the tour does it sideways; this is the other way round)",
+    test: (y) => y.updown2 >= LINES.shown * y.pairOf && y.side2 < LINES.other * y.pairOf },
   { key: "six", name: "Six or nine?",
     needs: "a recipe whose reader mixes up sixes and nines, as written, at least 4 times (a 6 read as a 9, or a 9 as a 6)",
     test: (y) => swaps69(y) >= LINES.swaps },

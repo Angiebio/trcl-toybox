@@ -1,5 +1,6 @@
 // cnn.js: a tiny filter network for 20 x 20 pictures of digits.
-// v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// (v0.2: blame's comment says which way it points.)
 // This is the real code Toys 9.4 and 9.5 run. No libraries.
 //
 // The recipe, in four moves:
@@ -7,8 +8,8 @@
 //      (Toy 9.1); each makes an 18 x 18 map
 //   2. negative numbers become 0 (ReLU)
 //   3. 2 x 2 max pooling shrinks each map to 9 x 9 (Toy 9.3)
-//   4. a reader gives each digit a score: a weighted sum of
-//      every pooled square, plus a bias; softmax turns the
+//   4. a scoring layer gives each digit a score: a weighted sum
+//      of every pooled square, plus a bias; softmax turns the
 //      ten scores into ten shares that add up to 1
 // Toy 9.4 trains it in your browser; Toy 9.5 opens one up.
 
@@ -37,7 +38,7 @@ export function makeNet({ size = 20, filters = 4, rand }) {
     ...s,
     F: fill(filters * 9, Math.sqrt(2 / 9)), // the filters
     fb: new Float64Array(filters),          // a bias each
-    W: fill(10 * s.flat, Math.sqrt(1 / s.flat)), // the reader
+    W: fill(10 * s.flat, Math.sqrt(1 / s.flat)), // scoring layer
     b: new Float64Array(10),                // a bias per digit
   };
 }
@@ -104,8 +105,10 @@ export function look(net, img) {
   return { maps, pooled, from, scores, shares, guess };
 }
 
-// How each number should move to make the right digit's share
-// bigger (backpropagation, Chapter 2), added into `g`.
+// How far the ouch (cross-entropy) would move for a tiny nudge
+// of each number: its gradient, worked out backward through the
+// network (backpropagation, Chapter 2), added into `g`. study()
+// then moves every number a little the other way, downhill.
 export function blame(net, img, digit, g) {
   const { size, map, flat, W } = net;
   const seen = look(net, img);

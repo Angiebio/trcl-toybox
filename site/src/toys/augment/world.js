@@ -33,7 +33,7 @@ export const lessonsOf = (d) => LESSONS.filter((l) => l.digit === d);
 const R = survey.recipes;
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 export const KEY = {
-  plain: "none", side: "sideways", both: "sideways+updown", bothTurns: "turns+sideways+updown",
+  plain: "none", side: "sideways", ud: "updown", both: "sideways+updown", bothTurns: "turns+sideways+updown",
   turns: "turns", mirror: "mirror", upside: "upside", bothUpside: "upside+sideways+updown",
   all: "turns+mirror+upside+sideways+updown",
 };

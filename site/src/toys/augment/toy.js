@@ -1,5 +1,7 @@
 // toy.js · the bench for "Same Cat, New Angle": choose the changes, teach a reader, nudge the test.
-// v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+// v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
+//   v0.2 (GPT's review): a share is "its biggest share", a score, not a promise; the grids' sums show
+//   both of the challenge's numbers; "helped much more" rather than "exactly those".
 //
 // Practical: two 5 x 5 grids on the stage, the plain lessons' reader and the learner's recipe's,
 // each square the share of 500 strangers' digits read right after a nudge of (dx, dy). Teaching
@@ -170,8 +172,9 @@ function render() {
   need("#run-yours").textContent = `run ${state.run}`;
   gridEls.plain.setAttribute("aria-label", plain ? `Plain lessons, run ${state.run}. ${summaryOf(plain.y)} Worst square: ${way(plain.y.worst.dx, plain.y.worst.dy)}, ${pct(plain.y.worst.right)}%.` : "Plain lessons: still being taught.");
   gridEls.yours.setAttribute("aria-label", yours ? `Your recipe (${recipeName(state.allowed)}), run ${state.run}. ${summaryOf(yours.y)} Worst square: ${way(yours.y.worst.dx, yours.y.worst.dy)}, ${pct(yours.y.worst.right)}%.` : `Your recipe (${recipeName(state.allowed)}): not taught yet.`);
-  need("#sum-plain").innerHTML = plain ? `Two squares: <b>${pct(plain.y.ring2, plain.y.ring2Of)}%</b>` : "";
-  need("#sum-yours").innerHTML = yours ? `Two squares: <b>${pct(yours.y.ring2, yours.y.ring2Of)}%</b>` : "";
+  const sums = (y) => `Outer ring: <b>${pct(y.ring2, y.ring2Of)}%</b> · as written: <b>${pct(y.center)}%</b>`;
+  need("#sum-plain").innerHTML = plain ? sums(plain.y) : "";
+  need("#sum-yours").innerHTML = yours ? sums(yours.y) : "";
 
   // status and controls
   if (!state.busy) {
@@ -255,7 +258,7 @@ function renderClose(plain, yours) {
   const said = (r, who) => {
     if (!r?.net) return `<span>${who}: still being taught.</span>`;
     const { guess, shares } = look(r.net, img);
-    return `<span class="${guess === t.digit ? "ok" : "no"}">${who} read it as ${guess}</span> (share ${Math.round(shares[guess] * 100)}%)${guess === t.digit ? " ✓" : " ✗"}`;
+    return `<span class="${guess === t.digit ? "ok" : "no"}">${who} read it as ${guess}</span>${guess === t.digit ? " ✓" : " ✗"} (its biggest share: ${Math.round(shares[guess] * 100)}%)`;
   };
   need("#close-where").textContent = `A ${t.digit} written by a stranger, ${way(dx, dy)}. (Test digit no. ${state.probe + 1} of ${N}.)`;
   need("#close-plain").innerHTML = said(plain, "Plain lessons");
@@ -270,7 +273,7 @@ function card({ mode, step }) {
   if (state.fresh) {
     const words = {
       proof: `Nudge-proof! Two-square nudges: ${pct(yours.ring2, yours.ring2Of)}% on average, and ${pct(yours.center)}% as written. Same digits, any spot (well, any spot up to two squares away).`,
-      only: `Look: two squares left or right, ${pct(yours.side2, yours.pairOf)}%. Two squares straight up or down, ${pct(yours.updown2, yours.pairOf)}%. It learned exactly the nudges it was shown, and no others.`,
+      only: `The other way round: two squares up or down, ${pct(yours.updown2, yours.pairOf)}%; two squares left or right, ${pct(yours.side2, yours.pairOf)}%. It got much better at the nudges it was shown, and no better at the ones it wasn't.`,
       six: `There it is. ${swaps69(yours)} sixes and nines mixed up, against ${swaps69(plain)} with plain lessons. I taught it that an upside-down 6 is a 6, and it believed me.`,
     };
     return { face: "blep", say: words[state.fresh] };
