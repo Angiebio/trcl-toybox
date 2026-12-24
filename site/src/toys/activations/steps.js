@@ -71,7 +71,7 @@ export const STEPS = [
     id: "hunt",
     title: "Your turn: the flat-spot hunt",
     face: "happy",
-    say: "Find a flat spot on each of my seven shapes: park the marker where a nudge changes my answer by less than 0.01 of the nudge. One of them never goes flat, anywhere. When you think you've caught it, press \u201cThis one never goes flat\u201d.",
+    say: "Find a flat spot on each of my seven shapes: park the marker somewhere the slope is under 0.01, where a nudge barely moves my answer. One of them never goes flat, anywhere. When you think you've caught it, press \u201cThis one never goes flat\u201d.",
     task: "Pick a shape and drag. The tracker under the graph ticks each one you find. The shading is off; turn it on if you want a hint.",
     show: SHOW_ALL,
     set: { act: "sigmoid", z: 0, flat: false, compare: false },

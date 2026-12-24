@@ -105,6 +105,9 @@
 .sm-goal-moods li { display: flex; align-items: center; gap: 8px; font: 650 14.5px/1.2 var(--sans); color: var(--purple); }
 .sm-goal-moods .sm-mini { width: 44px; height: 14px; }
 
+/* the words table: a formula may break anywhere rather than push a phone sideways */
+.sm-map td:nth-child(2) { overflow-wrap: anywhere; }
+
 @media (prefers-reduced-motion: reduce) {
   .sm-glow, .sm-seg { transition: none; }
 }
@@ -134,6 +137,7 @@
   .sm-pick { font-size: 10px; }
   .sm-share { font-size: 16px; }
   .sm-goal-moods { grid-template-columns: minmax(0, 1fr); }
+  .sm-row .sm-mini { width: 46px; height: 16px; }  /* the challenge row's picture column is 48px on a phone */
 }
 html.instructor .sm-share { font-size: 28px; }
 html.instructor .sm-foot { font-size: 18px; }

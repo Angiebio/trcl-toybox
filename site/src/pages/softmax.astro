@@ -148,11 +148,11 @@ const pct = (v: number) => Math.round(v * 100);
         <h2 class="h2" id="happened-h" style="margin-top:6px">You shared out <em>one whole.</em></h2>
         <p style="margin-top:14px">Siggy had a score for each toy, any number at all. Softmax turned those scores into shares: it raised e (about 2.718) to the power of each score, so every share is positive, then divided each by the total, so the shares add up to exactly 1. The biggest score always gets the biggest share, but nobody gets zero.</p>
         <p>Only the gaps between scores matter, which is why +1 to every score changed nothing. The temperature divides every score before sharing: low makes the gaps bigger and Siggy decisive, high makes them smaller and Siggy dithery, and her favorite never changes. Doubling every score does exactly what halving the temperature does, which is why a share that looks sure isn't automatically a chance you can bet on.</p>
-        <table class="map">
+        <table class="map sm-map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>a toy's score</td><td>z<sub>i</sub></td><td>a raw score, or logit</td></tr>
-            <tr><td>its share</td><td>p<sub>i</sub> = e<sup>z<sub>i</sub>/T</sup> / Σ e<sup>z<sub>j</sub>/T</sup></td><td>the softmax output (often read as a probability)</td></tr>
+            <tr><td>its share</td><td>p = softmax(z / T)</td><td>the softmax output (often read as a probability)</td></tr>
             <tr><td>her pick</td><td>argmax</td><td>the predicted class</td></tr>
             <tr><td>temperature</td><td>T</td><td>temperature (T = 1 is plain softmax)</td></tr>
             <tr><td>only the gaps matter</td><td>softmax(z + c) = softmax(z)</td><td>shift invariance</td></tr>
