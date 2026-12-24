@@ -1,6 +1,8 @@
 // world.js · Toy 5.2's world: Siggy's notebook of 40 checks, the sealed envelope of 20 more, the
 // quiz, the turns, the peeks, and her four field notes.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (Gemini's review): each field note's `says` is a whole instruction the page prints as it
+//   stands (the old "Find …" frame broke the grammar), and the honest note says to reseal first.
 //
 // Practical: the notebook and the envelope come from the same made-up rhythm as Toy 5.1
 // (zoomies.js), at times spread around the clock (one random time in each equal slice of the day,
@@ -68,10 +70,10 @@ export const RULES = {
 };
 
 export const NOTES = [
-  { key: "quiz", name: "Quiz pick", short: "quiz", says: "the wiggle with the lowest quiz miss, set by you with One quiz on" },
-  { key: "luck", name: "Luck of the draw", short: "luck", says: "two different quiz picks, after reshuffling which checks are in the quiz" },
-  { key: "honest", name: "Honest score", short: "honest", says: "the envelope opened only after you set the wiggle the turns pick" },
-  { key: "flatter", name: "Caught flattering", short: "peek", says: `${RULES.flatter} or more peeks, and a favorite whose envelope score beats its real miss` },
+  { key: "quiz", name: "Quiz pick", short: "quiz", says: "With One quiz on, set the wiggle with the lowest quiz miss." },
+  { key: "luck", name: "Luck of the draw", short: "luck", says: "With One quiz on, press Reshuffle until the quiz picks a different wiggle." },
+  { key: "honest", name: "Honest score", short: "honest", says: "With a sealed envelope (seal a new one if it's open), choose with Take turns, set the wiggle the turns pick, and only then open it." },
+  { key: "flatter", name: "Caught flattering", short: "peek", says: `With the envelope open, peek ${RULES.flatter} or more times, until your favorite's envelope score beats its real miss.` },
 ];
 
 /**
