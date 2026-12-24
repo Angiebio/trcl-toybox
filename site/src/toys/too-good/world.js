@@ -13,7 +13,7 @@
 // Philosophical: the same hours, a different day. Holding the hours fixed is what lets a learner
 // see variance: every difference between Tuesday's curve and Wednesday's comes from wobble alone.
 
-import { checks, DAY, SCORE, RHYTHM, NOISE, clock, HOUR_TICKS } from "../zoomies.js";
+import { checks, DAY, SCORE, WINDOW, RHYTHM, NOISE, clock, HOUR_TICKS } from "../zoomies.js";
 
 export const PRACTICE_HOURS = [0.5, 2.0, 4.75, 7.25, 9.25, 10.75, 13.0, 15.25, 17.25, 19.75, 21.5, 23.5];
 export const HIDDEN_HOURS = [1.25, 3.25, 5.75, 8.0, 10.0, 11.75, 14.0, 16.25, 18.5, 20.5, 22.25, 23.75];
@@ -21,7 +21,7 @@ export const DEGREES = [...Array(12).keys()]; // wiggle 0 (a flat line) to 11
 export const FIRST_DAY = 1;
 export const HIDDEN_SEED = 100000; // a day's hidden checks use their own stream: seed + this
 export const WORLD = { rule: RHYTHM, noise: NOISE, domain: DAY };
-export { DAY, SCORE, clock, HOUR_TICKS };
+export { DAY, SCORE, WINDOW, clock, HOUR_TICKS };
 
 /** One day's checks at the given hours (practice and hidden), with that day's wobble. */
 export function dayOf(seed, hours = PRACTICE_HOURS, hidden = HIDDEN_HOURS) {
@@ -43,8 +43,8 @@ export const RULES = {
 export const NOTES = [
   { key: "perfect", name: "Perfect practice", short: "0.00", says: "a curve whose practice miss is 0.00: through every practice dot" },
   { key: "stiff", name: "Too stiff", short: "stiff", says: `a wiggle of ${RULES.stiff} or less, too stiff to make two humps` },
-  { key: "sweet", name: "Sweet spot", short: "sweet", says: "a wiggle whose hidden miss is within 10% of the best any wiggle gets on these dots" },
-  { key: "days", name: "Steady and wild days", short: "days", says: `${RULES.days} days on the paper at a wiggle of ${RULES.stiff} or less, and ${RULES.days} at ${RULES.wild} or more` },
+  { key: "sweet", name: "Sweet spot", short: "sweet", says: "a wiggle where \"Sweet spot\" shows under the paper: its hidden miss is within 10% of the best any wiggle gets on these dots" },
+  { key: "days", name: "Steady and wild days", short: "days", says: `${RULES.days} day-curves on the paper at a wiggle of ${RULES.stiff} or less (press New day), then the same days at a wiggle of ${RULES.wild} or more` },
 ];
 
 /**

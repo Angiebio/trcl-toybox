@@ -79,9 +79,9 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
               <span class="k">Field notes</span>
               {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
               <b class="count" id="notes-count">0 of {NOTES.length}</b>
-              <span class="notes-rule">They count for wiggles and days you choose yourself, after a tour step sets things up.</span>
+              <span class="notes-rule">Your own moves count, even during the tour. The tour's own settings don't.</span>
             </span>
-            <span class="fit-legend"><b>Fig. 1.</b> One day of checks, synthetic. <span class="sw dot"></span>practice · <span class="sw hollow"></span>hidden · <span class="sw line"></span>the curve · grey ticks: each miss · <span class="sw ghost"></span>earlier days · <span class="sw truth"></span>her real rhythm · <span class="sw mean"></span>average curve over every possible day.</span>
+            <span class="fit-legend"><b>Fig. 1.</b> One day of checks (made up: synthetic). <span class="sw dot"></span>practice · <span class="sw hollow"></span>hidden · <span class="sw line"></span>the curve · grey ticks: each miss · <span class="sw ghost"></span>earlier days · <span class="sw truth"></span>her real rhythm · <span class="sw mean"></span>average curve over every possible day.</span>
           </figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
@@ -99,7 +99,7 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
               <output id="wiggle-out" for="wiggle">0</output>
             </div>
             <p class="ends" aria-hidden="true"><span>stiff</span><span>wild</span></p>
-            <p class="fit-hint">0 is a flat line, 1 a straight line. A wiggle of d can turn around at most d − 1 times.</p>
+            <p class="fit-hint">0 is a flat line, 1 a straight line, 2 can bend once, 3 twice, and so on.</p>
           </fieldset>
           <fieldset class="group" data-group="dots">
             <legend>Dots <span>· the practice checks are yours to move</span></legend>
@@ -140,7 +140,7 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Four field notes, <em>one wiggle slider.</em></h2>
-        <p class="lead">Collect Siggy's four field notes with the controls beside the paper. They tick themselves, here and under the paper, but only for wiggles and days you choose yourself.</p>
+        <p class="lead">Collect Siggy's four field notes with the controls beside the paper. They tick themselves, here and under the paper. Your own moves count, even during the tour; the tour's own settings don't.</p>
         <div class="challenge" role="list">
           {NOTES.map((n) => (
             <div class="trow note-row" role="listitem" data-note-row={n.key} data-right="false">
@@ -175,7 +175,7 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
           <li>Clear the practice dots and tap in five of your own. What's the biggest wiggle the toy will draw? Why that one?</li>
           <li>Press Ten more days at a wiggle of 6. Do the faint curves agree more in the middle of the day or at its ends?</li>
           <li>Turn on her real rhythm at a wiggle of 1. Is the average curve (purple dots) close to it? Would more days help?</li>
-          <li>Find a day (New day) where a wiggle of 11 does better on the hidden dots than a wiggle of 6. How many days did it take?</li>
+          <li>Press New day ten times at a wiggle of 11, then at 6, keeping an eye on the hidden miss. How often does 11 win? (Compare with "What we found" once you've solved it.)</li>
         </ul>
       </div>
     </section>
@@ -184,13 +184,14 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You caught a model memorizing.</h2>
-        <p style="margin-top:14px">Siggy wanted a curve that predicts how lively she is at any hour. A curve that's too stiff can't make her two busy times, so it misses everywhere. A curve with enough wiggle to hit every practice dot isn't learning her rhythm: it's copying one day's wobble, and it swoops wildly between the checks it saw. Only the hidden dots could tell the two apart, because the practice score always rewards more wiggle.</p>
+        <p style="margin-top:14px">Siggy wanted a curve that predicts how lively she is at any hour. A curve that's too stiff can't make her two busy times, so it misses everywhere. A curve with enough wiggle to hit every practice dot copies one day's wobble along with her rhythm, and it swoops wildly between the checks it saw: on day 1, going from a wiggle of {F.best1} to {top} made practice perfect and the hidden miss {F.day1Ratio.toFixed(1)} times worse. That's the evidence of overfitting, and only the hidden dots could show it, because the practice score never stops rewarding more wiggle.</p>
+        <p>One catch. The moment you used the hidden dots to pick your sweet spot, they stopped being a fair final test: they became a quiz, and the winner's quiz score flatters it a little. A fair final grade needs checks nobody used to choose. That's Toy 5.2.</p>
         <p>Fresh days showed why. A stiff curve is wrong in the same way every day (bias). A very wiggly one is closer on average but different every day (variance). The best wiggle balances the two, and nothing removes the third part, the day-to-day wobble in Siggy herself. Neural networks face exactly this trade: a bigger network is like more wiggle, and the hidden dots are why people test on data the network never trained on.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>practice dots</td><td>(xᵢ, yᵢ)</td><td>the training data</td></tr>
-            <tr><td>hidden dots</td><td></td><td>the test data (held out)</td></tr>
+            <tr><td>hidden dots</td><td></td><td>the test data (held out); once used to choose, a validation set</td></tr>
             <tr><td>wiggle</td><td>d</td><td>the polynomial's degree (model complexity)</td></tr>
             <tr><td>the curve</td><td>ŷ = b + w₁u + w₂u² + … + w_d u^d</td><td>the fitted model</td></tr>
             <tr><td>typical miss</td><td>√(average of miss²)</td><td>root mean squared error (RMSE)</td></tr>
@@ -213,7 +214,7 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
           <summary>How the curve is chosen</summary>
           <p>The hour is first squeezed into u, running from −1 at midnight to 1 at the next midnight, so no term starts out huge. A curve with wiggle d is a starting level plus a weight times each term:</p>
           <p class="math">ŷ = b + w₁u + w₂u² + … + w_d u^d</p>
-          <p>Least squares picks the weights that make the average squared miss on the practice dots as small as possible. The typical miss on screen is the square root of that average, back in liveliness points. With 12 practice dots, a wiggle of 11 has 12 numbers to choose, exactly enough to pass through all 12 dots.</p>
+          <p>Least squares picks the weights that make the average squared miss on the practice dots as small as possible. The typical miss on screen is the square root of that average, back in liveliness points. With 12 practice dots at 12 different times, a wiggle of 11 has 12 numbers to choose, exactly enough to pass through all 12 dots. (In the code, each power of u is first recentered and rescaled, so the leash in Toy 5.4 can treat every term evenly; it's the same curve, written with different numbers.)</p>
           <p>Why can't the practice miss go up as you add wiggle? Every curve with wiggle 5 is also a curve with wiggle 6 (with the u⁶ weight at zero), so the best wiggle-6 curve can always do at least as well on the practice dots. That's why the practice score can never choose the wiggle for you.</p>
         </details>
         <details class="deep">
@@ -228,7 +229,7 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
           <summary>Polynomials and neural networks</summary>
           <p>A polynomial is the simplest model with a complexity dial, which is why the textbooks start here. Geman and colleagues said the same of networks in 1992: with enough hidden units “the network will interpolate the data,” and “there is then the danger of a significant variance contribution.”</p>
           <p>One modern twist. Very large networks are now often trained until they fit their training data exactly, and many still do well on new data. Mikhail Belkin and colleagues (2019) found that past the point where a model can just fit every training example, test error can fall again, a “double descent” curve. Our slider stops exactly at that point, a wiggle of {top} for {PRACTICE_HOURS.length} dots, where the classic U-shape is the right story.</p>
-          <p>A cousin worth knowing: Runge's phenomenon. Forcing a high-degree polynomial through evenly spaced points, even with no wobble at all, can make it swing wildly near the ends. Carl Runge made that famous in 1901 (Charles Méray had noticed it earlier). It's why the wild curves here misbehave most near midnight.</p>
+          <p>A cousin worth knowing: Runge's phenomenon. Forcing a high-degree polynomial through evenly spaced points, even with no wobble at all, can make it swing wildly near the ends. Carl Runge made that famous in 1901 (Charles Méray had noticed it earlier). Our checks are noisy and unevenly spaced, so it's a cousin of what happens here, not the same thing. Near the ends of the day small changes swing the curve enormously, and the hidden check at 11:45 pm even asks it to guess past the last practice check, at 11:30.</p>
         </details>
         <details class="deep">
           <summary>The data, and the numbers behind the warnings</summary>
@@ -271,7 +272,7 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
         <div class="label">
           <p class="k"><b>From Rummage's history drawer</b> · 1953</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">With four parameters, an elephant.</h2>
-          <p style="margin-top:8px">In the spring of 1953 a young physicist, Freeman Dyson, rode the bus from Ithaca to Chicago with a package of graphs. His team's calculations of mesons scattering off protons matched Enrico Fermi's measurements, and he hoped Fermi would be impressed. Fermi asked one question: how many arbitrary parameters had they used? Four, said Dyson.</p>
+          <p style="margin-top:8px">In the spring of 1953 a young physicist, Freeman Dyson, rode the bus from Ithaca to Chicago with a package of graphs. His team's calculations of mesons scattering off protons matched Enrico Fermi's measurements, and he hoped Fermi would be impressed. Fermi wasn't: the theory, he said, had neither a clear physical picture nor a precise mathematical formalism. When Dyson pointed to the agreement with the measurements, Fermi asked how many arbitrary parameters they had used. Four, said Dyson.</p>
           <p>“I remember my friend Johnny von Neumann used to say,” Fermi replied, “with four parameters I can fit an elephant, and with five I can make him wiggle his trunk.” With that, Dyson wrote fifty years later, the conversation was over. The saying travels secondhand (von Neumann's words, as Fermi remembered them, as Dyson told it), but the point stands: agreement with the data you tuned on proves little. In 2010 three scientists actually drew the elephant, from four complex numbers, eight numbers in all.</p>
         </div>
       </div>

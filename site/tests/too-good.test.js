@@ -11,6 +11,7 @@ import { search } from "../src/toys/too-good/search.js";
 import { tooGoodGuide, GOAL } from "../src/toys/too-good/guide.js";
 import { agentsMd } from "../src/lib/agents.js";
 import { fitter, byDegree } from "../src/widgets/fit/measure.js";
+import { checks, RHYTHM, NOISE } from "../src/toys/zoomies.js";
 
 const F = search();
 const d1 = F.day1;
@@ -39,9 +40,9 @@ describe("day 1 and the thousand days (the page's numbers)", () => {
   });
   it("over 1,000 days the perfect curve loses to a flat line on most of them, and 6–8 usually wins", () => {
     expect(F.days).toBe(1000);
-    expect(F.perfectWorseThanFlat).toBe(935);
-    expect(F.perfectWorstOfAll).toBe(871);
-    expect(F.bestCount[6] + F.bestCount[7] + F.bestCount[8]).toBe(779);
+    expect(F.perfectWorseThanFlat).toBe(933);
+    expect(F.perfectWorstOfAll).toBe(868);
+    expect(F.bestCount[6] + F.bestCount[7] + F.bestCount[8]).toBe(776);
     expect(F.bestCount.slice(0, 4).reduce((a, b) => a + b, 0)).toBe(5);
   });
   it("practice misses never rise with the wiggle, on 1,000 days (so practice can't choose the wiggle)", () => {
@@ -142,5 +143,28 @@ describe("the guide for AI helpers", () => {
     const md = agentsMd(tooGoodGuide(""));
     for (const word of ["New day", "Ten days", "wiggle"]) expect(md).toContain(word);
     expect(md).not.toMatch(/dropout|learning rate|penalty slider/i);
+  });
+});
+
+describe("v0.2: what GPT's review asked us to make true", () => {
+  it("checks aren't clipped to 0–10, so Fig. 3's exact arithmetic describes the toy's real days", () => {
+    let past = 0, n = 0;
+    for (let s = 1; s <= 400; s++) for (const d of checks(PRACTICE_HOURS, s)) { n++; if (d.y < 0 || d.y > 10) past++; }
+    expect(past).toBeGreaterThan(0);          // it happens...
+    expect(past / n).toBeLessThan(0.02);     // ...rarely
+    const d = checks([12], 7)[0];
+    expect(d.y).toBeCloseTo(RHYTHM(12) + (d.y - RHYTHM(12)), 12);
+  });
+  it("the 11:45 pm hidden check sits past the last practice check (the page says the curve guesses beyond it)", () => {
+    expect(Math.max(...HIDDEN_HOURS)).toBeGreaterThan(Math.max(...PRACTICE_HOURS));
+    expect(Math.max(...HIDDEN_HOURS)).toBe(23.75);
+    expect(Math.max(...PRACTICE_HOURS)).toBe(23.5);
+  });
+  it("the tour defines bias by the average curve, not by 'wrong the same way every day'", () => {
+    const say = STEPS.find((s) => s.id === "bias").say;
+    expect(say).toMatch(/average/);
+    expect(say).not.toMatch(/same way every day/);
+    expect(STEPS.find((s) => s.id === "chart").say).toMatch(/never goes up/);
+    expect(STEPS.find((s) => s.id === "chart").note).toMatch(/quiz/);
   });
 });

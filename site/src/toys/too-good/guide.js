@@ -9,7 +9,7 @@ import { PRACTICE_HOURS, HIDDEN_HOURS, RULES, NOTES, FIRST_DAY, clock } from "./
 import { search } from "./search.js";
 import { GROUNDING, NOISE } from "../zoomies.js";
 
-export const GOAL = "pick how wiggly Siggy's curve should be, so it guesses the hollow hidden dots well, not just the filled ones it practiced on.";
+export const GOAL = "pick how wiggly Siggy's curve should be, so it guesses the hollow hidden dots as well as it can, not just the filled ones it practiced on.";
 
 export function tooGoodGuide(code) {
   // the registry gives play time to live toys; until this one's entry has it, say twelve minutes
@@ -26,7 +26,7 @@ export function tooGoodGuide(code) {
       `Don't hand over the sweet spot. On day 1 it's a wiggle of ${sweet.join(", ")} (within 10% of the lowest hidden miss, ${r(f.day1[f.best1].hidden)} at ${f.best1}); on other days or with moved dots it shifts.`,
       `If they're stuck on "too stiff": a wiggle of d can turn around at most d − 1 times, and two humps with a dip between need three turns, so a wiggle of ${RULES.stiff} or less can't do it.`,
       "The four field notes count only for wiggles the learner sets (and days they ask for) after a tour step's preset; moving dots alone doesn't count: a perfect practice score (0.00), a wiggle of 3 or less, the sweet spot, and five day-curves at once at a wiggle of 3 or less and again at 9 or more (New day or Ten days, then the slider).",
-      "Watch for the common mix-ups: a perfect practice score is not a good model; the practice miss can never go up as the wiggle rises (each curve can copy the one before), so it can't choose the wiggle; variance here means how much the curve changes from day to day, not how noisy the dots are (the dots' own wobble is a third, separate part).",
+      "Watch for the common mix-ups: a perfect practice score doesn't tell you how well a curve predicts (here, going from wiggle 6 to 11 made practice perfect and the hidden miss several times worse); the practice miss can never go up as the wiggle rises (each curve can copy the one before), so it can't choose the wiggle; variance here means how much the curve changes from day to day, not how noisy the dots are (the dots' own wobble is a third, separate part).",
       "After they solve it, Siggy notices she chose the sweet spot by looking at the hidden dots, which makes them less hidden. That's the next toy (5.2); you can ask them why it matters.",
       "Use their words first: practice dots, hidden dots, wiggle, typical miss, too stiff, too wiggly. Bring in training data, test data, polynomial degree, RMSE, underfitting, overfitting, bias and variance when they're ready.",
       "The learners are often outside computer science (nursing, pharmacy, law, policy, business, teens). Keep the math optional and friendly.",
@@ -34,7 +34,7 @@ export function tooGoodGuide(code) {
     steps: STEPS,
     world: `${GROUNDING}
 
-Siggy's real rhythm (known to the toy, shown only when asked) is 2 + 5·bump(hour, 6.5, 1.9) + 5.8·bump(hour, 19, 2.3), where bump(h, at, w) = exp(−((h − at)/w)²/2): busy near dawn and dusk, quiet at midday and midnight, on a 0–10 liveliness scale. Each day's checks are that rhythm plus a bell-curve wobble with spread ${NOISE}, from a seeded generator (day ${FIRST_DAY} is the default; New day walks on to 2, 3, 4 ...), kept between 0 and 10.
+Siggy's real rhythm (known to the toy, shown only when asked) is 2 + 5·bump(hour, 6.5, 1.9) + 5.8·bump(hour, 19, 2.3), where bump(h, at, w) = exp(−((h − at)/w)²/2): busy near dawn and dusk, quiet at midday and midnight, on a 0–10 liveliness scale. Each day's checks are that rhythm plus a bell-curve wobble with spread ${NOISE}, from a seeded generator (day ${FIRST_DAY} is the default; New day walks on to 2, 3, 4 ...); a check can, rarely, wobble a little past 0 or 10.
 
 - Practice hours: ${PRACTICE_HOURS.map(clock).join(", ")}.
 - Hidden hours: ${HIDDEN_HOURS.map(clock).join(", ")}.

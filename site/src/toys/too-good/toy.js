@@ -13,7 +13,7 @@
 // Philosophical: the toy never tells the learner the perfect curve is bad. It shows them the dots
 // the curve never saw, and lets the numbers under the paper say it.
 
-import { DEGREES, FIRST_DAY, PRACTICE_HOURS, HIDDEN_HOURS, RULES, NOTES, WORLD, DAY, SCORE, dayOf, notesFor, clock, HOUR_TICKS } from "./world.js";
+import { DEGREES, FIRST_DAY, PRACTICE_HOURS, HIDDEN_HOURS, RULES, NOTES, WORLD, DAY, WINDOW, dayOf, notesFor, clock, HOUR_TICKS } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createFitPlot } from "../../widgets/fit/plot.js";
 import { fitter, byDegree, biasVariance } from "../../widgets/fit/measure.js";
@@ -46,7 +46,7 @@ const state = {
 
 const hoursOf = () => (state.practice.length ? state.practice.map((d) => d.x) : PRACTICE_HOURS);
 const plot = createFitPlot(need("#plot"), {
-  x: DAY, y: SCORE, xTicks: HOUR_TICKS, yTicks: [0, 5, 10], editable: true, maxDots: 24,
+  x: DAY, y: WINDOW, xTicks: HOUR_TICKS, yTicks: [0, 5, 10], editable: true, maxDots: 24,
   describe: (d) => `${clock(d.x)}, liveliness ${d.y.toFixed(1)}`,
   onEdit: (dots) => {
     // moving dots is exploring, not choosing: credit waits for a wiggle or a day the learner picks

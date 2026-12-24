@@ -18,7 +18,8 @@
 import { seeded, gauss } from "../widgets/fit/rng.js";
 
 export const DAY = [0, 24];        // hours
-export const SCORE = [0, 10];      // the liveliness scale
+export const SCORE = [0, 10];      // the liveliness scale (a check can wobble a little past it)
+export const WINDOW = [-1.5, 11.5]; // what the plots show: the scale, with room for a wobble past it
 export const NOISE = 1;            // spread of the day-to-day wobble, in score points
 
 const bump = (h, at, width) => Math.exp(-(((h - at) / width) ** 2) / 2);
@@ -29,12 +30,15 @@ export const RHYTHM = (h) => 2 + 5 * bump(h, 6.5, 1.9) + 5.8 * bump(h, 19, 2.3);
 export const GROUNDING =
   "Synthetic: we made up these checks for the toy. The shape is borrowed from studies that tracked colony cats around the clock: activity peaked near dawn and dusk and dipped at midday and midnight. Real cats vary, and house cats often follow their people's schedule.";
 
-const clip = (v) => Math.min(SCORE[1], Math.max(SCORE[0], v));
-
-/** One day's checks at the given hours: the rhythm plus that day's wobble. */
+/**
+ * One day's checks at the given hours: the rhythm plus that day's wobble. Not clipped to 0–10: a
+ * wobbly check can, rarely, read a little past either end, like any noisy measurement. Clipping
+ * would quietly change the wobble's size and break the exact bias–variance arithmetic (GPT's
+ * review of Toy 5.1 caught it), so the plots simply leave a little room past both ends.
+ */
 export function checks(hours, seed) {
   const rand = seeded(seed);
-  return hours.map((x) => ({ x, y: clip(RHYTHM(x) + NOISE * gauss(rand)) }));
+  return hours.map((x) => ({ x, y: RHYTHM(x) + NOISE * gauss(rand) }));
 }
 
 /** Hours spread evenly-ish across the day: n checks, the first at `first`, `gap` hours apart. */
