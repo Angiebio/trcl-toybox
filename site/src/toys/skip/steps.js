@@ -52,7 +52,7 @@ export const STEPS = [
     title: "One block, two roads",
     face: "happy",
     say: `Let's zoom in on layer 1 with its skip. From the block's input to its output, there are two roads. Through the layer: × pull, × 1, × the S's slope, × 1, which is ${SAID.layerRoad} here. Around it, on the skip: × 1. Roads add (Pass the Blame showed why), so the block passes back ${SAID.skipRoad} + ${SAID.layerRoad} = ${SAID.blockSum}.`,
-    task: "Tap the block's input to light both roads. Then drag the pull and watch only one road change.",
+    task: "Tap any step to dim or light both roads. Then drag the pull and watch only one road change.",
     show: ["skips", "switch"],
     set: { ...START, view: "block", layer: 1 },
   },

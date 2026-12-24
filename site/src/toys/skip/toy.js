@@ -39,7 +39,8 @@ const blockView = createGraph(need("#sk-block"), {
   graph: block(START, START.clue).graph, look: BLOCK_LOOK, end: "o", blameWord: "slope", localFmt: p4,
   wide: { w: 556, h: 316, col: 113, row: 118, x0: 54, y0: 88, r: 25 },
   narrow: { w: 344, h: 400, col: 92, row: 82, x0: 78, y0: 40, r: 23 },
-  onPick: (id) => { state.lit = id === "s" ? !state.lit : state.lit; tour.draw(); },
+  // any step, tapped or chosen with Enter, lights (or dims) the two roads from the block's input to its output
+  onPick: () => { state.lit = !state.lit; tour.draw(); },
 });
 
 // The block's two roads, written out: each slope labelled by its arrow, then the two added.

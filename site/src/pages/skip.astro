@@ -31,7 +31,7 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
   together="Playing together? One of you predicts what the skip stack will pass back; the other changes the pull to try to break it."
   description="A free toy about skip connections: give each layer of Siggy's tall stack a shortcut and watch the learning signal survive depth, then find out why, and how it can still fail.">
   <div slot="goal" class="goal-card label fd-goal" aria-label={`The goal: through ten plain layers, ${sizeWords(w10.plainBottom)} of the signal reaches the bottom. Add a skip around each layer: how much gets through now?`}>
-    <div class="goal-group"><b>THE SIGNAL THAT REACHES THE BOTTOM OF 10 LAYERS</b>
+    <div class="goal-group gr-goal-siggy"><img src="/art/siggy-wave.webp" width="480" height="629" alt="" /><b>THE SIGNAL THAT REACHES THE BOTTOM OF 10 LAYERS</b>
       <ul class="fd-goal__list">
         <li><span>plain</span> <b>{sizeWords(w10.plainBottom)}</b></li>
         <li><span>with skips</span> <b>?</b></li>
@@ -57,7 +57,7 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
           </div>
           <div data-view="block" hidden>
             <p class="gi-head" id="sk-block-head"></p>
-            <div class="gr-svg"><svg id="sk-block" role="group" aria-label="One block: its input times the pull, plus the mood, through the bend, plus the input again. Two roads run from its input to its output. The input is a button that lights them."></svg></div>
+            <div class="gr-svg"><svg id="sk-block" role="group" aria-label="One block: its input times the pull, plus the mood, through the bend, plus the input again. Two roads run from its input to its output. Each step is a button that lights them."></svg></div>
             <p class="gi-line sk-roads" id="sk-block-line"></p>
           </div>
           <div class="gr-inspect fd-panel">

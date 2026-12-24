@@ -41,7 +41,7 @@ const codeLines = chainSrc.trimEnd().split("\n").length;
   together="Playing together? One of you predicts how much signal reaches the bottom; the other drags the layers slider to check."
   description="A free toy about vanishing and exploding gradients: pass a learning signal down a tall stack of Siggy's neurons and watch it fade, or explode.">
   <div slot="goal" class="goal-card label fd-goal" aria-label={`The goal: the signal starts at 1 at the top of a stack of S layers. Through 3 layers, ${sizeWords(d3.bottom)} reaches the bottom. How much gets through 10 layers, or 30? Keep it alive.`}>
-    <div class="goal-group"><b>THE SIGNAL STARTS AT 1 AT THE TOP</b>
+    <div class="goal-group gr-goal-siggy"><img src="/art/siggy-think.webp" width="480" height="589" alt="" /><b>THE SIGNAL STARTS AT 1 AT THE TOP</b>
       <ul class="fd-goal__list">
         <li><span>3 layers</span> <b>{sizeWords(d3.bottom)}</b></li>
         <li><span>10 layers</span> <b>?</b></li>

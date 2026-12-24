@@ -42,6 +42,7 @@ const LABEL: Record<string, string> = { a: "score", b: "mood", x: "clue", w: "pu
   description="A free toy about gradient checking: Siggy the lab kitten worked out four slopes by hand. Check her homework with tiny nudges, and find out why a nudge can be too big or too small.">
   <div slot="goal" class="goal-card label gc-goal" aria-label={`The goal: Siggy's homework has four slopes, for her score, her mood, the clue and her pull. Decide which are right by checking each with a nudge.`}>
     <div class="goal-group"><b>SIGGY'S HOMEWORK</b>
+      <div class="goal-pics"><figure><img src="/art/thing-vacuum.webp" width="220" height="220" alt="" /><figcaption>the vacuum</figcaption></figure></div>
       <ul class="gc-goal__list">
         {CHECKABLE.map((id) => <li><span>{LABEL[id]}</span> <b>{p4(w0.hw[id])}</b></li>)}
       </ul>
