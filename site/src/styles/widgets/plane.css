@@ -99,6 +99,8 @@
 .trow.plane-row { grid-template-columns: 48px minmax(0, 1fr) 44px; }
 .trow .num { font: 900 30px var(--sans); color: var(--purple); text-align: center; }
 .trow .how { font-size: 15px; color: var(--ink); margin-top: 2px; }
+/* a challenge not done yet isn't a mistake: keep its mark neutral (Toy 1's orange means "wrong") */
+.trow.plane-row[data-right="false"] .check { color: var(--ink-soft); }
 
 @media (max-width: 960px) {
   /* the map stays in view while you work below it */
@@ -121,6 +123,7 @@
   /* the map shrinks to ~0.75 of its viewBox here: bigger type keeps the axis words readable */
   .pl-axes text { font-size: 18px; }
   .pl-axes text.title { font-size: 17px; }
+  .hint-label { font-size: 17px; }
   .tracker > .k { display: none; }
   .tracker { gap: 4px 8px; }
 }

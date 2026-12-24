@@ -15,7 +15,7 @@
 
 import { createPlane } from "../../widgets/plane/plane.js";
 import { perceptronModel } from "../../widgets/plane/models.js";
-import { bestPinned } from "../../widgets/plane/lines.js";
+import { bestPinned, clip } from "../../widgets/plane/lines.js";
 import { NAMES, POINTS, START, RATE, MIN_EACH } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
@@ -77,7 +77,8 @@ function render() {
   const st = need("#st-mistakes");
   st.textContent = !plane.showModel ? `${pts.length} things in the room` : wrong === 0 ? "No mistakes" : `${wrong} ${wrong === 1 ? "mistake" : "mistakes"} now`;
   st.dataset.good = String(plane.showModel && wrong === 0);
-  need("#st-more").textContent = !plane.showModel ? "" : model.bias ? "mood on: the line is free" : `pinned · best possible ${k}`;
+  const offMap = !clip(line.w, line.b);
+  need("#st-more").textContent = !plane.showModel ? "" : offMap ? "her line is off the map, so everything's on one side" : model.bias ? "mood on: the line is free" : `pinned · best possible ${k}`;
 
   // the challenge
   const d = state.done;

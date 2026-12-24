@@ -18,7 +18,7 @@
 
 import { createPlane } from "../../widgets/plane/plane.js";
 import { perceptronModel, mlpModel } from "../../widgets/plane/models.js";
-import { bestLine } from "../../widgets/plane/lines.js";
+import { bestLine, clip } from "../../widgets/plane/lines.js";
 import { NAMES, POINTS, LINE_START, LINE_RATE, NET, FLAT_STEPS, SOLVED_LOSS } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
@@ -103,7 +103,7 @@ function render() {
   st.dataset.good = String(plane.showModel && wrong === 0);
   const solved = isNet && m.done(pts);
   need("#st-more").textContent = !plane.showModel ? ""
-    : !isNet ? "one straight line"
+    : !isNet ? (clip(m.line().w, m.line().b) ? "one straight line" : "her line is off the map, so everything's on one side")
     : solved ? `solved in ${m.steps} steps`
     : `${state.mode === "bend" ? "with a bend" : "no bend"} · ${m.steps} steps`;
 

@@ -15,7 +15,7 @@
 
 import { createPlane } from "../../widgets/plane/plane.js";
 import { perceptronModel } from "../../widgets/plane/models.js";
-import { bestLine } from "../../widgets/plane/lines.js";
+import { bestLine, clip } from "../../widgets/plane/lines.js";
 import { AXES, NAMES, POINTS, START, RATE, BREAK_ROUNDS, settle } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
@@ -111,7 +111,9 @@ function render() {
   const st = need("#st-mistakes");
   st.textContent = !plane.showModel ? `${pts.length} things on the map` : wrong === 0 ? "No mistakes" : `${wrong} ${wrong === 1 ? "mistake" : "mistakes"} now`;
   st.dataset.good = String(plane.showModel && wrong === 0);
-  need("#st-more").textContent = !plane.showModel ? "" : settled ? `settled after ${model.nudges} nudges` : `${model.nudges} nudges · ${model.passes} rounds`;
+  // a nudge can push the whole line off the map; say so, or the learner wonders where it went
+  const offMap = !clip(line.w, line.b);
+  need("#st-more").textContent = !plane.showModel ? "" : settled ? `settled after ${model.nudges} nudges` : offMap ? "her line is off the map, so everything's on one side" : `${model.nudges} nudges · ${model.passes} rounds`;
 
   // the challenge (ticks are kept once earned)
   const d = state.done;
