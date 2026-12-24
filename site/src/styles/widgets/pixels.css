@@ -124,6 +124,8 @@
   .dg-rows { grid-template-columns: minmax(0, 1fr); }
   .dg-tiles { gap: 4px; }
   .dg-catch { padding-right: 36px; }
+  .dg-map th, .dg-map td { padding: 7px 6px; overflow-wrap: anywhere; }
+  .dg-map { font-size: 15px; }
 }
 
 /* ---------- instructor view: a bigger pad for the projector ---------- */

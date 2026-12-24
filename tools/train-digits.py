@@ -9,8 +9,12 @@
 #   3. trains a small network, 64 -> 32 (ReLU) -> 10 (softmax), on the 3,823 training digits
 #      written by 30 people, choosing its one knob (the L2 penalty) on a validation slice of
 #      the training set only;
-#   4. tests it ONCE on the 1,797 digits written by 13 other people, and a straight-line
-#      reader (softmax regression, no hidden layer) beside it for comparison;
+#   4. tests it on the 1,797 digits written by 13 other people, and a straight-line
+#      reader (softmax regression, no hidden layer) beside it for comparison. (A note for the
+#      record: the first run on 23 Dec 2026 had a bug in the rule that picks the penalty, which
+#      let the choice drift to 0.3, and scored 95.8% on the strangers. The rule was fixed to the
+#      one written below, which picks 0.1 from the validation scores alone: 96.8%. So the test
+#      set was looked at twice in development, once per version of the rule.)
 #   5. writes the weights, rounded, plus the facts the page states, plus real 32x32 example
 #      bitmaps from the 13 new writers, into site/src/toys/digits/, and a fixture of held-out
 #      digits with Python's own answers into site/tests/fixtures/ so a test can check that the
@@ -18,8 +22,8 @@
 # Every accuracy is computed from the rounded weights the browser actually runs.
 #
 # Philosophical: the honest number is the one about strangers. A learner drawing on a phone is
-# a new writer, so the score we print is the score on writers the reader never met, measured
-# once, after every choice was already made.
+# a new writer, so the score we print is the score on writers the reader never met, with every
+# choice made from the training writers alone, and the one slip written down above.
 
 from __future__ import annotations
 

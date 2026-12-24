@@ -56,17 +56,24 @@ const bars = createBars(need("#bars"), { labels: DIGITS.map(String), name: "shar
 const eyeMini = need("#eye-mini"), eyeBig = need("#eye-big"), sizedView = need("#sized");
 const tiles = $$("[data-tile]");
 const W1 = weights.layers[0].W;
-// each hidden neuron's 64 pulls, painted once: they never change after training
+// each hidden neuron's 64 pulls, painted once: they never change after training. One shared
+// scale for all 32, so a neuron with tiny pulls (the quiet one) looks as empty as it is.
+const W1max = Math.max(...W1.flat().map(Math.abs));
 tiles.forEach((t, j) => {
   const g = createGrid(8, 8);
   g.v.set(W1[j]);
-  paintGrid($("canvas", t), g, { signed: true, max: Math.max(...W1[j].map(Math.abs)) || 1, cell: 8, lines: false });
+  paintGrid($("canvas", t), g, { signed: true, max: 0.7 * W1max, gamma: 0.7, cell: 8, lines: false });
 });
 
 // ---------- render: the drawing, through the eye and the reader, onto the bench ----------
 function render() {
   const show = tour.mode === "free" ? SHOW_ALL : tour.step.show;
-  $$("[data-group]").forEach((g) => { g.hidden = !show.includes(g.dataset.group); });
+  // the step's new thing goes first, right under Siggy's card, so nobody has to hunt for it
+  const focus = tour.mode === "free" ? null : tour.step.focus;
+  $$("[data-group]").forEach((g) => {
+    g.hidden = !show.includes(g.dataset.group);
+    g.style.order = g.dataset.group === focus ? "-1" : "";
+  });
   $$("[data-show]").forEach((el) => { el.hidden = !show.includes(el.dataset.show); });
 
   const blank = isBlank(pad.grid);
@@ -85,7 +92,7 @@ function render() {
     : state.fit
       ? "On: your drawing is redrawn with a standard pen, stretched to fill a 20-by-32 box, and centered."
       : "Off: the reader gets your drawing exactly as it sits on the pad.";
-  $$("[data-mode]").forEach((el) => { el.checked = el.value === pad.mode; });
+  $$("[data-tool]").forEach((el) => { el.checked = el.value === pad.mode; });
 
   // the reading, in words (the text a screen reader hears) and as bars
   const own = ownDrawing(pad);
@@ -210,7 +217,7 @@ function apply(step) {
 }
 
 // ---------- wiring ----------
-$$("[data-mode]").forEach((el) => el.addEventListener("change", () => { pad.mode = el.value; tour.draw(); }));
+$$("[data-tool]").forEach((el) => el.addEventListener("change", () => { pad.mode = el.value; tour.draw(); }));
 need("#undo").addEventListener("click", () => pad.undo());
 need("#clear").addEventListener("click", () => pad.clear());
 need("#fit").addEventListener("change", (e) => { state.fit = e.target.checked; state.result = null; tour.draw(); });

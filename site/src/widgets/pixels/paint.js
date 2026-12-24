@@ -4,6 +4,7 @@
 // Practical: paintGrid(canvas, grid, opts) fills the canvas with one square per cell.
 //   opts.max      the value that means full ink (1 for a drawing, 16 for UCI counts)
 //   opts.signed   colour negatives cool and positives warm (weights, filters, differences)
+//   opts.gamma    below 1 lifts faint values so small patterns show (alpha = (|v| / max) ^ gamma)
 //   opts.numbers  write each cell's value in it (the "64 numbers" view), rounded
 //   opts.lines    thin lines between cells; opts.major: a heavier line every n cells
 //   opts.cell     pixels per cell inside the canvas (it's then scaled by CSS)
@@ -14,12 +15,12 @@
 // trick of this widget. A learner should be able to point at a square and say "that's a 9".
 
 const INK = [74, 8, 115];     // --purple
-const WARM = [255, 166, 61];  // --warm
-const COOL = [180, 140, 255]; // --cool
+const WARM = [245, 132, 31];  // --orange: Siggy's warm glow, a shade deeper to read on paper
+const COOL = [140, 96, 224];  // a deeper lilac, for the same reason
 const PAPER = "#fffdf8";
 
 export function paintGrid(canvas, grid, {
-  max = 1, signed = false, numbers = false, lines = true, major = 0, cell = 16, paper = PAPER,
+  max = 1, signed = false, numbers = false, lines = true, major = 0, cell = 16, paper = PAPER, gamma = 1,
 } = {}) {
   const { cols, rows, v } = grid;
   const W = cols * cell + 1, H = rows * cell + 1;
@@ -31,7 +32,7 @@ export function paintGrid(canvas, grid, {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const x = v[r * cols + c];
-      const a = Math.max(0, Math.min(1, Math.abs(x) / max));
+      const a = Math.max(0, Math.min(1, Math.abs(x) / max)) ** gamma;
       if (a < 0.004) continue;
       const rgb = signed ? (x >= 0 ? WARM : COOL) : INK;
       ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${signed ? a : 0.08 + 0.92 * a})`;

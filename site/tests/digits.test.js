@@ -94,6 +94,13 @@ describe("the eye (eye.js) and the strangers' digits", () => {
     const guesses = PLAIN.map((d) => readPad(padOf(moved(fx.strokes[d], 0.5, -7, -7)), false).guess);
     expect(guesses.filter((g) => g === 5).length).toBeGreaterThanOrEqual(8);
   });
+  it("closing a 3's left side turns it into an 8 (step 3's task), and rubbing out a 7's top bar makes a 1", () => {
+    const three = fx.strokes["3"];
+    expect(readPad(padOf(three)).guess).toBe(3);
+    expect(readPad(padOf([...three, { pts: [[9, 7], [9, 25]] }])).guess).toBe(8);
+    const seven = [...fx.strokes["7"], { erase: true, pts: [[6, 5], [20, 5]] }, { erase: true, pts: [[6, 7], [19, 7]] }];
+    expect(readPad(padOf(seven)).guess).toBe(1);
+  });
   it("a heart still gets more than three quarters of the share for one digit (no 'none of these')", () => {
     const r = readPad(padOf(fx.strokes.heart));
     expect(r.shares.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12);
@@ -151,6 +158,7 @@ describe("the tour and the page's words", () => {
     for (const st of STEPS) {
       expect(st.id && st.title && st.say && st.task, st.id).toBeTruthy();
       for (const g of st.show) expect(SHOW_ALL).toContain(g);
+      if (st.focus) expect(st.show, st.id).toContain(st.focus);
       for (const k of Object.keys(st.set || {})) expect(["clear", "example", "fit", "target"]).toContain(k);
       if (st.set?.example) expect(examplesOf(st.set.example[0])[st.set.example[1]]).toBeTruthy();
     }

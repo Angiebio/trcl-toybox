@@ -674,7 +674,11 @@ rounded weights the browser runs): trained on 3,823 digits (30 writers per UCI);
 (96.3%). Softmax regression with no hidden layer: 1,703 of 1,797 (94.8%). When the top share was 0.9 or
 more (1,573 digits), 1,565 were right (99.5%). One hidden neuron (index 7) can never activate: bias
 −0.149, largest |weight| 0.00012, best possible pre-activation −0.1489 < 0. Confidence: high (computed;
-`tests/digits.test.js` rechecks the JS side).
+`tests/digits.test.js` rechecks the JS side). Disclosure: the first training run had a bug in the rule
+that picks the L2 penalty (the "within 0.3 points" comparison drifted), chose 0.3 and scored 95.8% on
+the strangers; the fixed rule picks 0.1 from validation scores alone. The test set was therefore seen
+twice in development. The page says the settings were chosen from the training writers' digits, and
+doesn't say "tested once".
 
 **F9.5 "Actual quality measure."** `optdigits.names`, section 5: "The test set was used for
 writer-independent testing and is the actual quality measure." Confidence: high (read in the UCI zip).

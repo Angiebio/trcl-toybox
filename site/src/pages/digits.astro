@@ -101,8 +101,8 @@ const eyeLines = eyeSrc.trimEnd().split("\n").length;
           </div>
           <div class="dg-tools" role="group" aria-label="Drawing tools">
             <div class="acts dg-acts">
-              <label><input type="radio" name="tool" value="pen" data-mode checked /><span>Pen</span></label>
-              <label><input type="radio" name="tool" value="eraser" data-mode /><span>Eraser</span></label>
+              <label><input type="radio" name="tool" value="pen" data-tool checked /><span>Pen</span></label>
+              <label><input type="radio" name="tool" value="eraser" data-tool /><span>Eraser</span></label>
             </div>
             <button class="btn dg-btn" type="button" id="undo">Undo</button>
             <button class="btn dg-btn" type="button" id="clear">Clear</button>
@@ -221,7 +221,7 @@ const eyeLines = eyeSrc.trimEnd().split("\n").length;
         <h2 class="h2" id="happened-h" style="margin-top:6px">You wrote for a machine.</h2>
         <p style="margin-top:14px">Your drawing was tidied the way the reader's lessons were (stretched to one size, centered, strokes evened out), squinted down to 64 numbers, passed through 32 hidden neurons, and turned into ten shares. Each hidden neuron is a Toy 1.1 neuron with 64 clues: a weighted sum, a bias, and an activation (here ReLU, which passes positive totals and turns negative ones into zero). The biggest share is its guess.</p>
         <p>Nobody wrote rules for what a 7 looks like. The reader's {n(F.model.parameters)} numbers were tuned by training on {n(F.train.digits)} examples until it made few mistakes on them: the job you did by hand with Siggy's sliders in Toy 1.1, done by machine. And the honest test is strangers' handwriting, digits it never saw while it learned. Yours count.</p>
-        <table class="map">
+        <table class="map dg-map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>sizing and centering</td><td></td><td>preprocessing (normalization)</td></tr>
@@ -251,7 +251,7 @@ const eyeLines = eyeSrc.trimEnd().split("\n").length;
         </details>
         <details class="deep">
           <summary>How well does it read?</summary>
-          <p>It learned from {n(F.train.digits)} digits written by {F.train.writers} people. We tested it once, after every setting was chosen, on {n(F.test.digits)} digits written by other people it never saw. It read {n(F.test.right)} of them right: {acc}%.</p>
+          <p>It learned from {n(F.train.digits)} digits written by {F.train.writers} people. We chose its settings using only the training writers' digits, then tested it on {n(F.test.digits)} digits written by other people it never saw. It read {n(F.test.right)} of them right: {acc}%.</p>
           <p>Why strangers? We trained a second copy the same way on {n(F.writerCheck.trainedOn)} of the training writers' digits, then tested it on two piles: {n(same.digits)} more digits by those same writers, and the strangers' {n(fresh.digits)}. It read {pct(same.right, same.digits)}% of its own writers' digits and {pct(fresh.right, fresh.digits)}% of the strangers'. The dataset's makers called the strangers' score “the actual quality measure.”</p>
           <p>For comparison, a reader with no hidden layer at all, drawing straight lines between the digits (softmax regression), read {lin}% of the strangers' digits.</p>
           <p>Your drawings are stranger still: a finger on glass instead of a pen on a paper form, by people the reader never met. Expect it to do worse on yours than on the strangers' digits, which at least came from the same kind of form.</p>

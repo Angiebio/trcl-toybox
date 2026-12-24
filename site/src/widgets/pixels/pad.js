@@ -150,6 +150,7 @@ export function createPad(canvas, {
     onInput({ type: "end" });
   }
   function key(e) {
+    cursor.shown = true;
     const step = e.shiftKey ? 4 : 1;
     const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
     if (moves[e.key]) {
