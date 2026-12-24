@@ -1,4 +1,6 @@
 # tests/e2e/play_feature-maps.py · play Toy 9.5 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: eight steps, the last Your turn; each cover gets an answer: still a 3,
+#   paper and ink agree, then ✓ and the next part; the answer line says "reads it correctly")
 # v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
 # Run: pnpm build, serve dist/ (python -m http.server 4432 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_feature-maps.py 4432
@@ -31,6 +33,12 @@ def tap_cover(pg, r, c):
     box = pg.locator("#digit").bounding_box(); cell = box["width"] / 20
     pg.mouse.click(box["x"] + (c + 1.5) * cell, box["y"] + (r + 1.5) * cell); pg.wait_for_timeout(80)
 
+def says(pg, sel, *bits, timeout=5000):
+    # poll, don't sleep: the verdict is written on the next draw
+    try:
+        pg.wait_for_function("([s, b]) => { const e = document.querySelector(s); return e && b.every((x) => e.textContent.includes(x)); }", arg=[sel, list(bits)], timeout=timeout)
+        return True
+    except Exception: return False
 def spots(pg):
     return pg.evaluate("() => window.__featureMaps.spots()")
 
@@ -43,7 +51,7 @@ with sync_playwright() as p:
     pg.goto(U + "/feature-maps/"); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
 
     print("first look")
-    check(pg.inner_text("#answer") == "3" and "right" in pg.inner_text("#answer-note"), f"step 1: a stranger's 3, read right ({pg.inner_text('#answer-note')})")
+    check(pg.inner_text("#answer") == "3" and "reads it correctly" in pg.inner_text("#answer-note"), f"step 1: a stranger's 3, read right ({pg.inner_text('#answer-note')})")
     check(len(pg.query_selector_all("[data-map]")) == 6, "six maps")
     check("96." in pg.inner_text("#tour-say") and "1,797" in pg.inner_text("#tour-say"), "step 1 states the strangers' score")
     check(">99%" in pg.inner_text("#answer-note") or "%" in pg.inner_text("#answer-note"), "the share is shown, never as a bare 100%")
@@ -51,10 +59,10 @@ with sync_playwright() as p:
 
     print("tour")
     titles = []
-    for i in range(7):
+    for i in range(8):
         titles.append(pg.inner_text("#tour-title")); pg.click("#tour-next"); pg.wait_for_timeout(80)
     print("   ", " | ".join(titles))
-    check(len(titles) == 7 and pg.is_hidden("#tour-next"), "seven steps, then free play")
+    check(len(titles) == 8 and titles[-1] == "Your turn" and pg.is_hidden("#tour-next"), "eight steps, the last Your turn, then free play")
     check(pg.inner_text("#goal-count") == "0 of 3", "walking the tour earns nothing by itself")
 
     print("the challenge, with the learner's own covers")
@@ -69,11 +77,12 @@ with sync_playwright() as p:
     tap_cover(pg, flip["r"], flip["c"])
     check(pg.get_attribute('[data-part="mind"]', "data-found") == "true", f"a cover at {flip['r']},{flip['c']} changes its mind (reads {pg.inner_text('#answer')})")
     check("Changed its mind" in pg.inner_text("#tour-say") and "blep" in (pg.get_attribute("#tour-face", "src") or ""), "Siggy bleps")
+    check(says(pg, "#challenge-status", "\u2713 Change its mind", "of 3 found"), f"the line names the find: {pg.inner_text('#challenge-status')}")
     pg.click("#tour-next"); pg.wait_for_timeout(150)
     check(pg.is_visible("#sweep") and wait_text(pg, "#sweep-note", "of the 289 spots"), f"step 5: the sweep ({pg.inner_text('#sweep-note')[-50:]})")
     pg.click("#pick-misread"); pg.wait_for_timeout(100)
     m = pg.evaluate("() => { const s = window.__featureMaps.state; return window.__featureMaps.MISREADS[s.misread % 6].digit; }")
-    check("wrong" in pg.inner_text("#answer-note"), f"a misread: {pg.inner_text('#answer-note')}")
+    check("reads it wrong" in pg.inner_text("#answer-note"), f"a misread: {pg.inner_text('#answer-note')}")
     fix = next(t for t in spots(pg) if t["paper"] == m or t["ink"] == m)
     if fix["paper"] != m: pg.check('input[name="fill"][value="ink"]', force=True); pg.wait_for_timeout(60)
     tap_cover(pg, fix["r"], fix["c"])
@@ -108,8 +117,20 @@ with sync_playwright() as p:
 
     print("presets earn nothing")
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(300)
-    for _ in range(7): pg.click("#tour-next"); pg.wait_for_timeout(60)
+    for _ in range(8): pg.click("#tour-next"); pg.wait_for_timeout(60)
     check(pg.inner_text("#goal-count") == "0 of 3", "a fresh walk through the tour: 0 of 3")
+
+    print("verdicts, from a fresh start on Your turn")
+    pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(300)
+    pg.locator("[data-dot]").last.click(); pg.wait_for_timeout(150)
+    check(pg.is_checked('input[name="net"][value="trained"]') and says(pg, ".stage-say", "Tap the digit to put a cover on it", "0 of 3 found"), f"Your turn, trained, before a cover: {pg.inner_text('#challenge-status')}")
+    d = int(pg.inner_text("#answer"))
+    same = next(t for t in spots(pg) if t["paper"] == d and t["ink"] == d)
+    tap_cover(pg, same["r"], same["c"])
+    check(says(pg, ".stage-say", f"Still a {d}, with paper or ink: that spot didn't change its mind", "0 of 3 found"), f"wrong: {pg.inner_text('#challenge-status')}")
+    flip = next(t for t in spots(pg) if t["paper"] != d)
+    tap_cover(pg, flip["r"], flip["c"])
+    check(says(pg, ".stage-say", "\u2713 Change its mind", "of 3 found", "Next:"), f"partial: {pg.inner_text('#challenge-status')}")
 
     print("instructor view and the guide")
     pg.click("#instructor-toggle"); pg.wait_for_timeout(100)

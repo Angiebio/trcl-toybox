@@ -1,4 +1,8 @@
 // toy.js · the bench for "What the Filters Saw": a digit, six filters' maps, the answer, and a cover.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: every cover gets an answer. Angie's 14-year-old "can't tell
+//   when I've won"; here a cover that changed nothing left "right ✓" on the stage. #challenge-status,
+//   mirrored in the stage on the new Your turn step, says what each cover found or didn't change, and a
+//   cover that earns two parts names both; the answer line says "reads it correctly".)
 // v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4) (v0.2: GPT's review: the selected map
 //   is outlined in purple, the cover alone is orange; the sweep names the digit it tracks)
 //
@@ -23,7 +27,7 @@ import { look } from "../../widgets/pixels/cnn.js";
 import { createTour } from "../../lib/tour.js";
 import { SIZE, COVER, cover, sweep, mapOf } from "./inside.js";
 import { NET, BLANK, FILTERS, EXAMPLES, MISREADS, FAVORITES, examplesOf, SCORE, coverTests } from "./world.js";
-import { PARTS, newProgress, doneCount, judge } from "./rules.js";
+import { PARTS, newProgress, doneCount, judge, earns } from "./rules.js";
 import { STEPS, SHOW_ALL, STAR } from "./steps.js";
 
 const KEY = "trcl-toys:feature-maps";
@@ -53,6 +57,8 @@ const state = {
   own: false,         // did the learner place this cover?
   sweep: false,
   fresh: null,
+  freshAll: [],       // every part the last cover earned (one cover can earn two; name both)
+  last: null,         // what judge() saw for the cover on show, for the plain verdict
   progress: newProgress(),
 };
 
@@ -121,7 +127,9 @@ function render() {
   // the answer
   const right = digit === null ? null : seen.guess === digit;
   need("#answer").textContent = blank ? "–" : String(seen.guess);
-  need("#answer-note").textContent = blank ? "Draw a digit first." : `its biggest share: ${pct(seen.shares[seen.guess])}${right === null ? "" : right ? " · right ✓" : ` · wrong ✗ (it's a ${digit})`}`;
+  // "reads it correctly", not "right ✓": a tick here read as the player's win, when the cover steps ask
+  // for the opposite, a cover that changes its mind (the 24 Dec audit)
+  need("#answer-note").textContent = blank ? "Draw a digit first." : `its biggest share: ${pct(seen.shares[seen.guess])}${right === null ? "" : right ? " · reads it correctly" : ` · reads it wrong (it's a ${digit})`}`;
   need("#answer").dataset.right = right === null ? "" : String(right);
   bars.update(Array.from(seen.shares), { target: digit ?? undefined });
 
@@ -150,7 +158,7 @@ function render() {
   });
   need("#challenge-status").textContent = got === PARTS.length
     ? "All three found. A cover can hurt, help, or ask a different question: Siggy has written all three down."
-    : `${got} of ${PARTS.length} found so far.`;
+    : coverVerdict();
   bench.dataset.solved = String(got === PARTS.length);
 }
 
@@ -220,6 +228,31 @@ function renderCover(img, digit, plain, seen) {
   need("#sweep-note").textContent = `Tracking the share of ${digit === null ? `${target} (its answer for your drawing)` : target}. Each square is one position of the whole cover: how much that share fell with the cover centered there, as near as a 4-by-4 cover can be (warm: fell; cool: rose; plain: the cover can't center there). Biggest fall: the cover over rows ${wr + 1} to ${wr + 4} and columns ${wc + 1} to ${wc + 4}, from ${pct(base)} to ${pct(s.share[wr][wc])}. The answer changed at ${flips} of the ${s.spots * s.spots} spots.`;
 }
 
+// ---------- the plain verdict for a cover (24 Dec) ----------
+// Practical: from the same answers judge() saw (rules.js earns()), one sentence: what the cover found,
+// or what it didn't change. Philosophical: a cover that changes nothing is a result too ("that spot
+// didn't matter to it"); saying so turns a silent miss into the next thing to try.
+const NAME = Object.fromEntries(PARTS.map((x) => [x.key, x.name]));
+const NEXT = { mind: "Change its mind", fix: "Fix a misread", fill: "Paper or ink?" };
+function andNext() {
+  const got = doneCount(state.progress), k = PARTS.find((x) => !state.progress[x.key])?.key;
+  return `${got} of ${PARTS.length} found.${k ? ` Next: ${NEXT[k]}.` : ""}`;
+}
+function coverVerdict() {
+  const p = state.progress, t = state.last, got = `${doneCount(p)} of ${PARTS.length} found.`;
+  if (state.freshAll.length) return `\u2713 ${state.freshAll.map((k) => NAME[k]).join(", and ")}! ${andNext()}`;
+  if (!state.at || !t) return `Tap the digit to put a cover on it. ${got}`;
+  if (state.net !== "trained") return `Covers on the network before its lessons don't count: switch to Trained. ${got}`;
+  const again = earns(t);
+  if (again.length) return `${again.map((k) => NAME[k]).join(" and ")} again: you have ${again.length > 1 ? "those" : "that one"}. ${andNext()}`;
+  const now = t.fill === "ink" ? t.ink : t.paper;
+  const both = !p.fill && t.paper === t.ink; // say the paper-or-ink part too, while it's still to find
+  const what = t.digit === null ? `A drawing counts only for Paper or ink?: here both read ${t.paper}.`
+    : t.plain === t.digit ? `Still a ${now}${both ? ", with paper or ink" : ""}: that spot didn't change its mind.`
+    : `Still reads ${now}, not ${t.digit}${both ? ", with paper or ink" : ""}: no fix there.`;
+  return `${what} ${got}`;
+}
+
 function card({ mode, step }) {
   if (state.fresh) {
     const words = {
@@ -227,7 +260,9 @@ function card({ mode, step }) {
       fix: "A cover that fixed it! Hiding part of a misread digit brought back the right answer. Would you still call the covered picture that digit? Maybe the trouble was in that part, as far as this network is concerned.",
       fill: "Paper and ink disagree here! Same spot, different filling, different answer. What “cover it up” means is a choice, and it changes the result.",
     };
-    return { face: "blep", say: words[state.fresh] };
+    // one cover can earn two parts (the audit caught the card naming only one): name the rest too
+    const more = state.freshAll.slice(1).map((k) => NAME[k]);
+    return { face: "blep", say: words[state.fresh] + (more.length ? ` And that cover found ${more.join(" and ")} too!` : "") };
   }
   if (mode === "free") return { say: doneCount(state.progress) === PARTS.length ? "All three! Try the sweep on your own drawing, then on the network before its lessons." : "Everything's on the bench. Pick or draw a digit, look at the maps, and try the cover." };
   return {};
@@ -254,11 +289,13 @@ function placeCover(r, c) {
   };
   const fresh = judge(state.progress, t);
   state.fresh = fresh[0] ?? null;
+  state.freshAll = fresh;
+  state.last = t;
   if (fresh.length) saveProgress();
   tour.draw();
   announce(need("#cover-read").textContent);
 }
-function changed() { state.at = null; state.own = false; state.fresh = null; }
+function changed() { state.at = null; state.own = false; state.fresh = null; state.freshAll = []; state.last = null; }
 function onPad(e) {
   if (e.type === "end" || e.type === "undo" || e.type === "clear") {
     state.drawn = pad.strokes.length ? drawingToCard() : null;
@@ -292,7 +329,10 @@ $$('input[name="fill"]').forEach((el) => el.addEventListener("change", () => {
   state.fill = el.value;
   if (state.at && state.own) placeCover(...state.at); else { state.fresh = null; tour.draw(); }
 }));
-$$('input[name="net"]').forEach((el) => el.addEventListener("change", () => { state.net = el.value; state.fresh = null; tour.draw(); }));
+$$('input[name="net"]').forEach((el) => el.addEventListener("change", () => {
+  state.net = el.value; state.fresh = null; state.freshAll = [];
+  if (state.at && state.own) placeCover(...state.at); else tour.draw(); // the cover on show, judged on this network
+}));
 need("#uncover").addEventListener("click", () => { changed(); tour.draw(); announce("Cover removed."); });
 need("#sweep-on").addEventListener("change", (e) => { state.sweep = e.target.checked; state.fresh = null; tour.draw(); });
 digitCanvas.addEventListener("click", (e) => {
