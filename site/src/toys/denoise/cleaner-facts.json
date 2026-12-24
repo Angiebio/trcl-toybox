@@ -1,0 +1,87 @@
+{
+ "version": "0.1 \u00b7 24DEC2026",
+ "model": {
+  "inputs": 256,
+  "hidden": 64,
+  "outputs": 256,
+  "hiddenActivation": "relu",
+  "outputActivation": "sigmoid",
+  "tied": true,
+  "epochs": 120,
+  "batch": 64,
+  "learningRate": 0.002,
+  "parameters": 16704,
+  "decimals": 3,
+  "seed": 24122026,
+  "hiddenTried": [
+   {
+    "hidden": 32,
+    "validationLoss": 55.667
+   },
+   {
+    "hidden": 64,
+    "validationLoss": 52.902
+   },
+   {
+    "hidden": 128,
+    "validationLoss": 51.387
+   }
+  ]
+ },
+ "train": {
+  "digits": 3823,
+  "writers": 30
+ },
+ "test": {
+  "digits": 1797,
+  "writers": 13,
+  "cleanOff": 11.88
+ },
+ "smudges": {
+  "specks": {
+   "offSmudged": 19.19,
+   "offCleaned": 14.73,
+   "offPlain": 18.64,
+   "readClean": 1739,
+   "readSmudged": 1682,
+   "readCleaned": 1711,
+   "readPlain": 1701,
+   "digits": 1797
+  },
+  "rubout": {
+   "offSmudged": 15.55,
+   "offCleaned": 17.61,
+   "offPlain": 21.91,
+   "readClean": 1739,
+   "readSmudged": 1429,
+   "readCleaned": 1582,
+   "readPlain": 1406,
+   "digits": 1797
+  },
+  "strokes": {
+   "offSmudged": 9.77,
+   "offCleaned": 14.91,
+   "offPlain": 17.08,
+   "readClean": 1739,
+   "readSmudged": 1566,
+   "readCleaned": 1656,
+   "readPlain": 1570,
+   "digits": 1797
+  },
+  "mix": {
+   "offSmudged": 27.36,
+   "offCleaned": 20.23,
+   "offPlain": 28.06,
+   "readClean": 1739,
+   "readSmudged": 1392,
+   "readCleaned": 1553,
+   "readPlain": 1382,
+   "digits": 1797
+  }
+ },
+ "source": {
+  "dataset": "UCI Optical Recognition of Handwritten Digits",
+  "doi": "10.24432/C50P49",
+  "license": "CC BY 4.0"
+ }
+}

@@ -154,3 +154,32 @@ html.instructor .mm-status { font-size: 21px; }
   .rb-light { width: auto; aspect-ratio: 1; height: auto; }
   .rb-gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 }
+
+/* ---------- 5.8 Clean Up the Picture ---------- */
+.dn-goal-pics { align-items: center; }
+.dn-goal-pics svg { width: 64px; height: 64px; }
+.dn-goal-arrow { font: 700 20px var(--sans); color: var(--ink-soft); }
+.dn-status { min-height: 1.5em; }
+.dn-status2 { font-size: 14px; line-height: 1.4; color: var(--ink-soft); min-height: 2.8em; }
+.bench[data-rescue="true"] .dn-status { color: var(--green-ink); }
+.dn-ex { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.dn-exbtn { width: 38px; height: 38px; border: 1.5px solid var(--purple); background: var(--paper); color: var(--purple); font: 700 16px var(--mono); cursor: pointer; padding: 0; }
+.dn-exbtn:hover { background: var(--lilac-pale); }
+.dn-tiles { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; max-width: 420px; }
+.dn-tile { --a: 0; display: block; aspect-ratio: 1; border: 1.5px solid var(--hair); background: var(--paper); transition: box-shadow .2s, border-color .2s; }
+.dn-tile canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.dn-tile[data-on="true"] { border-color: var(--orange); box-shadow: 0 0 calc(3px + var(--a) * 8px) calc(var(--a) * 2px) rgba(255, 166, 61, calc(0.25 + var(--a) * 0.7)); }
+.dn-small { max-width: 170px; image-rendering: pixelated; }
+.dn-fig { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; align-items: start; }
+.dn-fig figcaption { margin-top: 0; }
+.dn-table td:nth-child(2), .dn-table td:nth-child(3) { font-family: var(--mono); font-weight: 400; font-size: 14.5px; }
+@media (max-width: 960px) {
+  .dn-status2 { font-size: 12.5px; min-height: 2.6em; }
+}
+@media (max-width: 560px) {
+  .dn-fig { grid-template-columns: 110px minmax(0, 1fr); gap: 10px; }
+  .dn-small { max-width: 110px; }
+  .dn-table th, .dn-table td { padding: 7px 5px; overflow-wrap: anywhere; font-size: 13.5px; }
+  .dn-status2 { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .dn-tile { transition: none !important; } }
