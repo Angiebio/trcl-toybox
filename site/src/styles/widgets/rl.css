@@ -201,3 +201,4 @@ html.instructor .rl-maze svg { max-width: 760px; }
 @media (max-width: 560px) { .rl-stage .rl-deal { display: none; } }
 .rl-score { font-weight: 700; color: var(--purple); }
 .rl-mz-hatch line { stroke: rgba(74, 8, 115, .22); stroke-width: 2; }
+.rl-dealtrips { flex-basis: 100%; font-size: 12px; color: var(--ink-soft); }

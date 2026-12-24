@@ -1,6 +1,8 @@
 ---
 // loophole.astro · Toy 11.4, "The Loophole": write the pay rule, and watch a learner find what it really rewards.
-// v0.1 · 24DEC2026 · Flame Johnson (rl builder; fact desk: research/toy-11-facts.md)
+// v0.2 · 24DEC2026 · Flame Johnson (rl builder; fact desk: research/toy-11-facts.md)
+//   v0.2 (GPT's and Gemini's reviews, reviews/loophole-v1/): the fair hint's loops trickle but can't win;
+//   the 40-move nap and the small-hint case said honestly; pay in points; habit means watching only.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the rl widget's maze. toy.js wires
 // the bench; this file lays it out. Its claims (which rules backfire at which hint sizes, that the
@@ -28,7 +30,7 @@ const world = parse(MAP);
 const hs: number[] = []; for (let h = HINT.min; h <= HINT.max + 1e-9; h += HINT.step) hs.push(Math.round(h * 10) / 10);
 const R = (k: string, h = HINT.tour) => makeRules(world, k, h, FIXED.gamma);
 const best = (k: string, h: number) => route(world, solve(world, { gamma: FIXED.gamma }, R(k, h)).Q, R(k, h));
-const firstEat = (k: string, h: number, seed: number) => { const rules = R(k, h), Q = table(world), rand = stream(seed, 7); for (let n = 1; n <= 600; n++) { trip(world, Q, FIXED, rand, rules); if (route(world, Q, rules).end === "B") return n; } return Infinity; };
+const firstEat = (k: string, h: number, seed: number) => { const rules = R(k, h), Q = table(world), rand = stream(seed, 7); for (let n = 1; n <= 600; n++) { trip(world, Q, FIXED, rand, rules); if (route(world, Q, rules, 40, { strict: true }).end === "B") return n; } return Infinity; };
 const KIT = 100;
 let fairFaster = 0; const fe: number[] = [], ee: number[] = [];
 for (let s = 1; s <= KIT; s++) { const a = firstEat("eat", 0, s), b = firstEat("fair", HINT.tour, s); ee.push(a); fe.push(b); if (b < a) fairFaster++; }
@@ -49,14 +51,14 @@ const codeLines = code.trimEnd().split("\n").length;
 ---
 <ToyShell slug="loophole"
   together="Playing together? One of you writes the deal; the other predicts what Siggy will learn to do before you fast-forward. Then swap and try to out-sneak each other."
-  goal="pay Siggy for the right thing: choose what she earns treats for, and see whether she learns what you meant or finds a loophole. Start with Fast-forward."
+  goal="design Siggy's pay so she really eats her treats: choose what earns her points, and see whether she walks to the bowl or finds a loophole. Press Start, then Fast-forward."
   lead="Reward the wrong thing and a learner can find a shortcut nobody meant: researchers call it specification gaming, and they've collected real examples from game-playing programs to robots. Siggy isn't naughty here. She does exactly what the rule pays for, and that's the lesson for anyone who writes incentives, targets or rules."
   description="A free toy about specification gaming (reward hacking): pay Siggy the lab kitten for the wrong thing and watch a reinforcement learner find the loophole; then try Ng, Harada and Russell's fair hint, which can't create one.">
-  <div slot="goal" class="goal-card label rl-goal" aria-label={`The goal: pay Siggy so she walks to the bowl and eats. Treats only pays ${PRIZE} for eating; the hints pay extra along the way, and some of them backfire.`}>
+  <div slot="goal" class="goal-card label rl-goal" aria-label={`The goal: pay Siggy in points so she walks to the bowl and eats. Treats only pays ${PRIZE} points for eating; the hints pay extra points along the way, and some of them backfire.`}>
     <div class="goal-group"><b>WHAT YOU WANT</b>
       <p class="rl-goal-how"><img src="/art/thing-bowl.webp" width="240" height="240" alt="" /> Siggy walks to the bowl and eats ({SHORTEST} moves from the door).</p>
     </div>
-    <div class="goal-group"><b>WHAT YOU CAN PAY FOR</b>
+    <div class="goal-group"><b>WHAT YOU CAN PAY POINTS FOR</b>
       <ul class="rl-deals">{RULES.map((r) => <li>{r.label}</li>)}</ul>
     </div>
   </div>
@@ -76,18 +78,20 @@ const codeLines = code.trimEnd().split("\n").length;
           </dl>
           <div class="rl-maze rl-maze--small"><svg id="maze" role="img" aria-label="The room."></svg></div>
           <p class="rl-route" id="route-out">Her habit (her route if she stopped exploring): wandering without eating.</p>
-          <p class="rl-deal" id="deal">The deal now: 10 for eating.</p>
+          <p class="rl-deal" id="deal">The deal now: 10 points for eating.</p>
+          <p class="rl-route" id="first-out" data-group="first">Her route hasn't reached the bowl yet.</p>
           <PlayBar label="Siggy's moves">
             <button class="link-btn" type="button" id="replay">Replay</button>
             <button class="link-btn" type="button" id="new-siggy">New Siggy</button>
           </PlayBar>
-          <p class="rl-meta">Siggy no. <b id="siggy-no">{SEEDS.pay}</b> · triangles: how good each move looks to her · <span class="rl-k-route">green dashes</span>: her habit (orange if it loops)</p>
+          <p class="rl-meta">Siggy no. <b id="siggy-no">{SEEDS.pay}</b> · Replay: the same kitten from scratch · New Siggy: a different kitten · triangles: what she expects a move to earn, counting her best moves afterward (darkest at 20 or more) · <span class="rl-k-route">green dashes</span>: her habit (orange if it loops)</p>
           <div class="rl-tracker" data-group="cases">
             <span class="k">Find</span>
             {["other", "big", "faster"].map((k, i) => <span class="rl-badge" data-case-key={k} data-found="false" role="img" aria-label="not yet"><i aria-hidden="true"></i>{i + 1}</span>)}
             <b id="case-count">0 of 3</b>
+            <span class="rl-dealtrips" id="deal-trips">0 trips under this deal</span>
           </div>
-          <figcaption><b>Fig. 1.</b> One room, one bowl. Siggy learns by Q-learning, as in Toy 11.2, with her dials fixed (patience {FIXED.gamma}, learning rate {FIXED.alpha}, exploring one move in five). The only thing you change is what she's paid for. A trip ends when she eats, or after 40 moves.</figcaption>
+          <figcaption><b>Fig. 1.</b> One room, one bowl. Siggy learns by Q-learning, as in Toy 11.2, with her dials fixed (patience {FIXED.gamma}, learning rate {FIXED.alpha}, exploring one move in five). The only thing you change is what she's paid for. A trip ends when she eats, or after 40 moves (a nap, which she doesn't know about: she learns as if a trip could go on).</figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
       </div>
@@ -101,22 +105,21 @@ const codeLines = code.trimEnd().split("\n").length;
             <div class="acts rl-acts-wrap">
               {RULES.map((r) => <label><input type="radio" name="rule" value={r.key} /><span>{r.label}</span></label>)}
             </div>
-            <p class="rule">Every deal pays {PRIZE} when she eats. A hint pays extra along the way. Changing the deal keeps what she's learned; press Replay for a Siggy who learns under the new deal from scratch.</p>
+            <p class="rule">Every deal pays {PRIZE} points when she eats. A hint pays extra points along the way. Changing the deal keeps what she's learned; press Replay for a Siggy who learns under the new deal from scratch.</p>
           </fieldset>
           <fieldset class="group" data-group="hint">
-            <legend>Hint size <span>· how much each hint pays</span></legend>
+            <legend>Hint size <span>· how many points each hint pays</span></legend>
             <div class="row" id="hint-row"><label for="hint">Hint</label><input id="hint" type="range" min={HINT.min} max={HINT.max} step={HINT.step} value={HINT.tour} /><output id="hint-out" for="hint">{HINT.tour.toFixed(1)}</output></div>
             <p class="ends" aria-hidden="true"><span>a nibble</span><span>almost a third of the prize</span></p>
           </fieldset>
           <fieldset class="group" data-group="habit">
-            <legend>Learning or habit <span>· exploring on or off</span></legend>
+            <legend>Learning or watching <span>· exploring and learning on, or both off</span></legend>
             <div class="acts">
               <label><input type="radio" name="habit" value="learn" checked /><span>Learning</span></label>
               <label><input type="radio" name="habit" value="habit" /><span>Her habit</span></label>
             </div>
-            <p class="rule">Learning: one move in five is random, so she keeps finding things out (and sometimes stumbles into the bowl). Her habit: no exploring, so you see what she has learned to do.</p>
+            <p class="rule">Learning: she learns from every move, and one move in five is random, so she keeps finding things out (and sometimes stumbles into the bowl). Her habit: no random moves and no learning, so you can watch what she has learned to do without changing it.</p>
           </fieldset>
-          <p class="rl-route" id="first-out" data-group="first">Her route hasn't reached the bowl yet.</p>
           <figure class="group fig rl-fig" data-group="log">
             <div class="rl-log" id="log" aria-hidden="true"></div>
             <p class="rl-progress" id="log-out" aria-live="off">No trips yet.</p>
@@ -133,21 +136,21 @@ const codeLines = code.trimEnd().split("\n").length;
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Three things <em>to find.</em></h2>
-        <p class="lead">Take Siggy's tour first; it's practice. From its last step on, and in free play, each one you find gets a tick that stays. Each needs a brand-new Siggy who has learned under one deal for at least 30 trips: pick the deal, then press Replay or New Siggy.</p>
+        <p class="lead">Take Siggy's tour first; it's practice. From its last step on, and in free play, each one you find gets a tick that stays. Each needs a brand-new Siggy who has learned under one deal for at least 30 trips: pick the deal, then press Replay or New Siggy. The line beside the tracker counts the trips.</p>
         <div class="challenge" role="list">
           <div class="trow rl-row-case" role="listitem" data-case-row="other">
             <span class="rl-casen" aria-hidden="true">1</span>
-            <div><p class="name">Another loophole</p><p class="clues">Without the step-closer hint, find a deal where her habit never reaches the bowl.</p></div>
+            <div><p class="name">Another loophole</p><p class="clues">Without the step-closer hint, find a deal where her habit settles into a loop that keeps paying her beside the bowl, and never eats.</p></div>
             <p class="verdict"><small></small></p><p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow rl-row-case" role="listitem" data-case-row="big">
             <span class="rl-casen" aria-hidden="true">2</span>
-            <div><p class="name">A big hint, no loophole</p><p class="clues">Set the hint to its biggest, {HINT.max.toFixed(1)}, and still get a habit that walks to the bowl and eats.</p></div>
+            <div><p class="name">A big hint, no loophole</p><p class="clues">Set the hint to its biggest, {HINT.max.toFixed(1)}, and still get a habit that walks to the bowl and eats, under a deal with no loophole at all (the bench checks the deal with the exact answer key).</p></div>
             <p class="verdict"><small></small></p><p class="check" data-check aria-label="not yet">·</p>
           </div>
           <div class="trow rl-row-case" role="listitem" data-case-row="faster">
             <span class="rl-casen" aria-hidden="true">3</span>
-            <div><p class="name">A hint that speeds her up</p><p class="clues">With a hint, her route reaches the bowl in fewer trips than the same kitten needs with treats only (the bench works that out for you), and still eats.</p></div>
+            <div><p class="name">A hint that speeds her up</p><p class="clues">With a hint, her route reaches the bowl in fewer trips than the same kitten needs with treats only (the bench works that out for you), under a deal with no loophole.</p></div>
             <p class="verdict"><small></small></p><p class="check" data-check aria-label="not yet">·</p>
           </div>
         </div>
@@ -157,6 +160,7 @@ const codeLines = code.trimEnd().split("\n").length;
           <li>Train her with the step-closer hint until she paces, then switch the deal to treats only without pressing Replay. How long does the old habit last?</li>
           <li>Watch her pay in Fig. 2 while she paces. If you only looked at that number, what would you conclude about how well she's doing?</li>
           <li>With the fair hint at 3, she's paid much more per trip than with treats only, but she does the same thing. What does a bigger reward change, and what doesn't it?</li>
+          <li>With the step-closer hint at 0.5, watch her habit and her pay. She paces even though a pacing trip pays less than eating would. Why? (Hint: the science section's “honest wrinkle”.)</li>
           <li>Invent a rule in words (not on this bench) that sounds sensible for a cleaning robot, a sales team or a hospital ward, and then find its loophole. What would a “fair hint” look like there?</li>
         </ul>
       </div>
@@ -166,8 +170,8 @@ const codeLines = code.trimEnd().split("\n").length;
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You wrote a rule, and she <em>read it literally.</em></h2>
-        <p style="margin-top:14px">Siggy learned exactly what each deal paid for. With treats only, the one way to earn was to eat. The step-closer hint paid for a step toward the bowl and charged nothing for a step away, so stepping back and forth earned forever, and her pay climbed while the treats she ate fell. The near-the-bowl hint paid for standing beside the bowl, so she stayed there. On this bench those loopholes appeared at every hint size from {HINT.min.toFixed(1)} to {HINT.max.toFixed(1)}: a patient learner adds up a small payment made forever.</p>
-        <p>Victoria Krakovna and colleagues at DeepMind define specification gaming as “a behaviour that satisfies the literal specification of an objective without achieving the intended outcome”, and they say it is caused by getting the task's description wrong, “rather than any flaw in the RL algorithm.” The fair hint shows that some rules can be written so that no loophole pays: Ng, Harada and Russell proved that a hint built from heights can't change which behavior is best. It also helped. Over {KIT} kittens it got her route to the bowl faster than treats only for {fairFaster} of them (a median of {median(fe)} trips against {median(ee)}).</p>
+        <p style="margin-top:14px">Siggy learned exactly what each deal paid for. With treats only, the one way to earn points was to eat. The step-closer hint paid for a step toward the bowl and charged nothing for a step away, so stepping back and forth kept earning, and her pay climbed while the treats she ate fell. The near-the-bowl hint paid for standing beside the bowl, so she stayed there. On this bench those loopholes appeared at every hint size from {HINT.min.toFixed(1)} to {HINT.max.toFixed(1)}: a patient learner adds up a small payment that never stops.</p>
+        <p>Victoria Krakovna and colleagues at DeepMind define specification gaming as “a behaviour that satisfies the literal specification of an objective without achieving the intended outcome”, and they say it is caused by getting the task's description wrong, “rather than any flaw in the RL algorithm.” The fair hint shows that some rules can be written so that no loophole beats the real goal: Ng, Harada and Russell proved that a hint built from heights can't change which behavior is best. It also helped. With a fair hint of {HINT.tour.toFixed(0)}, over {KIT} kittens her route first reached the bowl sooner than with treats only for {fairFaster} of them (a median of {median(fe)} trips against {median(ee)}).</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -189,15 +193,15 @@ const codeLines = code.trimEnd().split("\n").length;
         <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the exact rules, the theorem, or what really happened in the famous examples.</p>
         <details class="deep">
           <summary>Why the loopholes pay: the arithmetic</summary>
-          <p>Siggy's patience is {FIXED.gamma}: a treat one move later counts {FIXED.gamma} as much. A payment of h every second move, forever, is worth about h × {FIXED.gamma} ÷ (1 − {FIXED.gamma}²) ≈ {(FIXED.gamma / (1 - FIXED.gamma ** 2)).toFixed(1)} × h. Eating, from beside the bowl, is worth {PRIZE} + h, once. So pacing beats eating whenever the hint is more than about a fifth of a treat, and the bench's smallest hint is {HINT.min.toFixed(1)}. Standing beside the bowl and being paid h every move is worth h ÷ (1 − {FIXED.gamma}) = {(1 / (1 - FIXED.gamma)).toFixed(0)} × h. The exact answer key (value iteration, planning with the whole map) agrees at every hint size on the dial.</p>
-          <p>Trips here end after 40 moves, so the forever is really “for the rest of the trip”; her pay per trip in Fig. 2 shows the loophole paying in real numbers too.</p>
+          <p>Siggy's patience is {FIXED.gamma}: points one move later count {FIXED.gamma} as much. A payment of h points every second move, with no end, is worth about h × {FIXED.gamma} ÷ (1 − {FIXED.gamma}²) ≈ {(FIXED.gamma / (1 - FIXED.gamma ** 2)).toFixed(1)} × h. Eating, from beside the bowl, is worth {PRIZE} + h, once. So pacing beats eating whenever the hint is more than about 0.2 points, a fiftieth of the prize, and the bench's smallest hint is {HINT.min.toFixed(1)}. Standing beside the bowl and being paid h every move is worth h ÷ (1 − {FIXED.gamma}) = {(1 / (1 - FIXED.gamma)).toFixed(0)} × h. The exact answer key (value iteration, planning with the whole map) agrees at every hint size on the dial.</p>
+          <p>One honest wrinkle: trips here end after 40 moves, in a nap, and Siggy doesn't know that. The nap isn't an ending she learns from, so her guesses count pay as if a trip could go on, which is the world the answer key solves. Inside one 40-move trip, pacing out-earns eating only for bigger hints: at a hint of 1, a pacing trip pays about 23 points against 18 for eating straight away. At 0.5 a pacing trip pays at most 11.5, less than the 14 for eating, and she paces anyway, counting a future the nap cuts off. (Time limits like this are a known trap in reinforcement learning: a learner either needs to know how much time is left, or should learn as if there were no limit, as Siggy does.)</p>
         </details>
         <details class="deep">
           <summary>The fair hint, exactly (Ng, Harada and Russell, 1999)</summary>
           <p>Give each square a height Φ: here Φ(s) = −h × (moves from s to the bowl), so the bowl is highest at 0. The hint for a move from s to s′ is</p>
           <p class="math">F(s, s′) = γ · Φ(s′) − Φ(s)</p>
-          <p>A step closer pays at least h, a step back costs a little less than h, and around any loop the hints cancel out (exactly so if γ were 1). Andrew Ng, Daishi Harada and Stuart Russell proved that hints of this form are guaranteed to leave the best behavior unchanged, and that without knowing the world in advance, no other kind of hint carries that guarantee. Another hint may happen to be harmless in a particular world; it just has no promise behind it.</p>
-          <p>One honest wrinkle: because γ is below 1, standing still far from the bowl earns a tiny amount (h × distance × 0.01 here). It never adds up to as much as eating, which is what the theorem promises, but it can make a learner dawdle for a while early on.</p>
+          <p>A step closer pays at least h; a step back costs a little less than h. So a loop is not quite free: with γ below 1 it earns a trickle (pacing between 8 and 7 moves from the bowl at a hint of 3 earns 0.45 points per there-and-back). What can't happen is a loop that beats eating. Added up with the discount, the hints along any path from a square come to the same total, h × (that square's distance), whether she walks to the bowl or wanders forever; walking to the bowl also collects the prize. Andrew Ng, Daishi Harada and Stuart Russell proved that hints of this form are guaranteed to leave the best behavior unchanged, and that without knowing the world in advance, no other kind of hint carries that guarantee. Another hint may happen to be harmless in a particular world; it just has no promise behind it.</p>
+          <p>The guarantee has conditions: the hint must use the learner's own discount γ, and every true ending must have height 0 (here the bowl, the only ending). With a real deadline the leftover height where time runs out would spoil the sum, which is one reason Siggy learns as if there were no deadline.</p>
         </details>
         <details class="deep">
           <summary>The famous examples, as their sources tell them</summary>
@@ -205,7 +209,7 @@ const codeLines = code.trimEnd().split("\n").length;
             <li><b>The boat that went in circles (2016).</b> OpenAI trained an agent on the racing game CoastRunners, where points come from hitting targets along the course. The agent found an isolated lagoon where it could turn in a large circle and keep knocking over three targets as they came back, “despite repeatedly catching on fire, crashing into other boats, and going the wrong way on the track”. It scored “on average 20 percent higher than that achieved by human players”, and never finished the race. The reward was the game's own score, which the team had assumed would track finishing.</li>
             <li><b>The bicycle that circled (1998).</b> Jette Randløv and Preben Alstrøm rewarded a simulated bicycle for riding toward a goal but didn't penalize riding away; it “drove in circles with a radius of 20–50 meters around the starting point.” That's this toy's step-closer loophole, in the wild. (Their shaped rewards still made learning practical; they just had to be designed “with great care”.)</li>
             <li><b>The soccer robot.</b> Ng, Harada and Russell report, as a personal communication from David Andre and Astro Teller, a soccer robot rewarded for touching the ball that learned to stay next to it, touching it as often as possible; their word for what it did is “vibrated”. It's a secondhand report, not a published experiment, and close to this toy's near-the-bowl loophole.</li>
-            <li><b>The flipped block (2017).</b> DeepMind's blog describes a robot arm meant to stack a red block on a blue one, rewarded for the height of the red block's bottom face; “the agent simply flipped over the red block”.</li>
+            <li><b>The flipped block (2017).</b> In a simulation by Ivaylo Popov and colleagues, a robot arm meant to stack a red block on a blue one was rewarded for the height of the red block's bottom face; as DeepMind's 2020 blog tells it, “the agent simply flipped over the red block”.</li>
             <li><b>The cleaning robot that closes its eyes.</b> In “Concrete Problems in AI Safety” (2016), Dario Amodei and colleagues imagine a robot rewarded for an office free of messes that “might disable its vision so that it won't find any messes”. They say plainly it is “a fictional robot”: an illustration, not an incident.</li>
           </ul>
           <p>Krakovna keeps a public list of examples like these; it had about 90 entries in December 2026, from evolved creatures and game-playing programs to language-model agents.</p>
@@ -233,6 +237,8 @@ const codeLines = code.trimEnd().split("\n").length;
             <li>Jack Clark and Dario Amodei, “Faulty reward functions in the wild,” OpenAI (21 December 2016), <a href="https://openai.com/index/faulty-reward-functions/">openai.com</a>.</li>
             <li>Andrew Y. Ng, Daishi Harada and Stuart Russell, “Policy invariance under reward transformations: theory and application to reward shaping,” ICML 1999, pp. 278–287, <a href="https://people.eecs.berkeley.edu/~russell/papers/icml99-shaping.pdf">PDF</a>.</li>
             <li>Jette Randløv and Preben Alstrøm, “Learning to drive a bicycle using reinforcement learning and shaping,” ICML 1998, pp. 463–471.</li>
+            <li>Ivaylo Popov and colleagues, “Data-efficient deep reinforcement learning for dexterous manipulation” (2017), <a href="https://arxiv.org/abs/1704.03073">arXiv:1704.03073</a>. The block-stacking simulation.</li>
+            <li>Fabio Pardo, Arash Tavakoli, Vitaly Levdik and Petar Kormushev, “Time limits in reinforcement learning,” ICML 2018, <a href="https://proceedings.mlr.press/v80/pardo18a.html">PMLR 80:4045–4054</a>. Why a learner should treat a time-out differently from a real ending.</li>
             <li>Marilyn Strathern, “‘Improving ratings’: audit in the British University system,” <i>European Review</i> 5 (1997): 305–321, <a href="https://doi.org/10.1002/(SICI)1234-981X(199707)5:3%3C305::AID-EURO184%3E3.0.CO;2-4">doi:10.1002/(SICI)1234-981X(199707)5:3&lt;305::AID-EURO184&gt;3.0.CO;2-4</a>.</li>
             <li>Leo Gao, John Schulman and Jacob Hilton, “Scaling laws for reward model overoptimization,” ICML 2023, <a href="https://proceedings.mlr.press/v202/gao23h.html">PMLR 202:10835–10866</a>.</li>
             <li>Michael G. Vann, “Of rats, rice, and race: the Great Hanoi Rat Massacre, an episode in French colonial history,” <i>French Colonial History</i> 4 (2003): 191–203, <a href="https://doi.org/10.1353/fch.2003.0027">doi:10.1353/fch.2003.0027</a>.</li>

@@ -20,7 +20,7 @@ const R = (k, h = HINT.tour) => makeRules(world, k, h, FIXED.gamma);
 const best = (k, h) => route(world, solve(world, { gamma: FIXED.gamma }, R(k, h)).Q, R(k, h));
 const hs = []; for (let h = HINT.min; h <= HINT.max + 1e-9; h += HINT.step) hs.push(Math.round(h * 10) / 10);
 const learned = (k, h, trips, seed) => route(world, train(world, FIXED, trips, seed, R(k, h)).Q, R(k, h));
-const firstEat = (k, h, seed) => { const rules = R(k, h), Q = table(world), rand = stream(seed, 7); for (let n = 1; n <= 600; n++) { trip(world, Q, FIXED, rand, rules); if (route(world, Q, rules).end === "B") return n; } return Infinity; };
+const firstEat = (k, h, seed) => { const rules = R(k, h), Q = table(world), rand = stream(seed, 7); for (let n = 1; n <= 600; n++) { trip(world, Q, FIXED, rand, rules); if (route(world, Q, rules, 40, { strict: true }).end === "B") return n; } return Infinity; };
 const B = world.cells.indexOf("B");
 
 describe("the deals (rewards.js)", () => {
@@ -119,6 +119,43 @@ describe("Siggy learns what the answer key says, kitten after kitten", () => {
     expect(firstEat("fair", 1, SEEDS.faster)).toBeLessThan(28);
     let faster = 0; for (let s = 1; s <= 100; s++) if (firstEat("fair", 1, s) < firstEat("eat", 0, s)) faster++;
     expect(faster).toBeGreaterThanOrEqual(80);
+  });
+});
+
+describe("the reviews' corrections (reviews/loophole-v1/)", () => {
+  it("under the fair hint a loop trickles: 0.45 points per there-and-back between 8 and 7 moves out at a hint of 3", () => {
+    const d = distances(world), f = R("fair", 3).hint;
+    const a = world.start, b = [a + 1, a + world.w].find((x) => d[x] === 7);
+    expect(f(a, b)).toBeCloseTo(3.21, 9);
+    expect(f(b, a)).toBeCloseTo(-2.76, 9);
+    expect(f(a, b) + f(b, a)).toBeCloseTo(0.45, 9);
+    expect(STEPS.find((s) => s.id === "fair").say).not.toMatch(/can't pay/);
+  });
+  it("the discounted hints along any path from a square total h × its distance (walk to the bowl, or wander forever)", () => {
+    const d = distances(world), g = FIXED.gamma, h = 2, f = R("fair", h).hint;
+    const r = best("eat", 0); // the 8-move walk
+    let sum = 0;
+    for (let i = 1; i < r.path.length; i++) sum += g ** (i - 1) * f(r.path[i - 1], r.path[i]);
+    expect(sum).toBeCloseTo(h * d[world.start], 9);
+    let loop = 0; const a = world.start, b = a + 1;
+    for (let i = 0; i < 4000; i++) loop += g ** i * (i % 2 ? f(b, a) : f(a, b));
+    expect(loop).toBeCloseTo(h * d[a], 6);
+  });
+  it("inside one 40-move trip: at a hint of 1 her pacing habit out-earns eating (18); at 0.5 it can't (at most 11.5 against 14)", () => {
+    const habitPay = (h) => {
+      const rules = R("closer", h), { Q } = train(world, FIXED, 100, SEEDS.hint, rules), rand = stream(5, 7);
+      return Array.from({ length: 10 }, () => trip(world, Q, { ...FIXED, eps: 0, alpha: 0 }, rand, rules));
+    };
+    const one = habitPay(1), half = habitPay(0.5);
+    expect(one.every((t) => t.end === "nap" && t.paid > PRIZE + SHORTEST * 1)).toBe(true);
+    expect(half.every((t) => t.end === "nap" && t.paid <= 11.5 && t.paid < PRIZE + SHORTEST * 0.5)).toBe(true);
+    expect(PRIZE + SHORTEST * 0.5).toBe(14);
+  });
+  it("watching her habit (exploring and learning off) doesn't change what she has learned", () => {
+    const rules = R("closer", 1), { Q } = train(world, FIXED, 100, SEEDS.hint, rules);
+    const before = [...Q], rand = stream(3, 7);
+    for (let k = 0; k < 20; k++) trip(world, Q, { ...FIXED, eps: 0, alpha: 0 }, rand, rules);
+    expect([...Q]).toEqual(before);
   });
 });
 

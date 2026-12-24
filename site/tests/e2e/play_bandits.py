@@ -1,9 +1,10 @@
 # tests/e2e/play_bandits.py · play toy 11.1 end to end in Chromium, the way a learner would.
-# v0.1 · 24DEC2026 · Flame Johnson (rl builder)
+# v0.2 · 24DEC2026 · Flame Johnson (rl builder) (v0.2: the tour's new order, from the reviews)
 # Run: pnpm build, serve dist/ (python -m http.server 4424 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_bandits.py 4424
-# Lines to read: 20 dips by hand; the lids' true chances; greedy stuck on the heart jar (kitten 53)
-# and Siggy's note; curious finding the moon jar; 200 kittens' table and note; the striped bonus;
+# Lines to read: 20 dips by hand (missed treats hidden till the lids lift); the lids' true chances;
+# greedy stuck on the heart jar (kitten 53) and Siggy's note; curious finding the moon jar; UCB1's
+# printed scores; 200 kittens' table and note;
 # the long summer's last-stretch costs; the three finds ("3 of 3"); a phone with the jars and the
 # tour's task in view; "errors: []".
 import sys
@@ -45,7 +46,7 @@ with sync_playwright() as p:
     titles = [pg.inner_text("#tour-title")]
     for k in range(20):
         pg.click(f'[data-pick="{k % 4}"]'); pg.wait_for_timeout(20)
-    print("step 1, 20 dips by hand:", pg.inner_text("#t-dips"), "| treats", pg.inner_text("#t-treats"), "| guesses", [pg.inner_text(f'[data-jar="{j}"] [data-guess]') for j in range(4)])
+    print("step 1, 20 dips by hand:", pg.inner_text("#t-dips"), "| treats", pg.inner_text("#t-treats"), "| missed:", pg.inner_text("#t-missed"), "| guesses", [pg.inner_text(f'[data-jar="{j}"] [data-guess]') for j in range(4)])
     pg.click("#tour-next"); pg.wait_for_timeout(80); titles.append(pg.inner_text("#tour-title"))
     pg.check("#lids"); pg.wait_for_timeout(60)
     print("step 2, lids lifted:", [pg.inner_text(f'[data-jar="{j}"] [data-true-label]') for j in range(4)], "| dips kept:", pg.inner_text("#t-dips"))
@@ -58,12 +59,12 @@ with sync_playwright() as p:
     setv(pg, "#eps", "0.10"); pg.click("#replay"); finish_run(pg)
     print("  dial 0.10, replay:", pg.inner_text("#tour-note"))
     pg.click("#tour-next"); pg.wait_for_timeout(80); titles.append(pg.inner_text("#tour-title"))
-    print("step 5, 200 kittens, 1,000 dips:", run_kittens(pg, "short"))
-    print("  note:", pg.inner_text("#tour-note"))
-    pg.click("#tour-next"); pg.wait_for_timeout(80); titles.append(pg.inner_text("#tour-title"))
     for _ in range(12):
         pg.click("[data-rl-step]"); pg.wait_for_timeout(15)
-    print("step 6, UCB1 after 12 dips: stripes shown on", pg.evaluate("[...document.querySelectorAll('[data-doubt]')].filter(e => !e.hidden).length"), "jars | jar labels:", pg.get_attribute('[data-pick="2"]', "aria-label"))
+    print("step 5, UCB1 after 12 dips: stripes shown on", pg.evaluate("[...document.querySelectorAll('[data-doubt]')].filter(e => !e.hidden).length"), "jars | jar labels:", pg.get_attribute('[data-pick="2"]', "aria-label"), "| scores:", [pg.inner_text(f'[data-jar="{j}"] .rl-score') for j in range(4)])
+    pg.click("#tour-next"); pg.wait_for_timeout(80); titles.append(pg.inner_text("#tour-title"))
+    print("step 6, 200 kittens, 1,000 dips:", run_kittens(pg, "short"))
+    print("  note:", pg.inner_text("#tour-note"))
     pg.click("#tour-next"); pg.wait_for_timeout(80); titles.append(pg.inner_text("#tour-title"))
     print("step 7, 200 kittens, 10,000 dips:", run_kittens(pg, "long"))
     print("  note:", pg.inner_text("#tour-note")[:200])

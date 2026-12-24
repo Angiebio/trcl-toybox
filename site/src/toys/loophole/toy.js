@@ -1,5 +1,8 @@
 // toy.js · the bench for "The Loophole": you write the pay rule, Siggy learns whatever it rewards.
-// v0.1 · 24DEC2026 · Flame Johnson (rl builder)
+// v0.2 · 24DEC2026 · Flame Johnson (rl builder)
+//   v0.2 (GPT's and Gemini's reviews, reviews/loophole-v1/): habit mode freezes learning; no habit drawn
+//   where moves tie; the "another loophole" tick needs a settled loop beside the bowl; pay compared
+//   with eating straight away (the nap explains the odd case); the current kitten's baseline shown.
 //
 // Practical: one state object, one render(). Siggy is the maze toy's Q-learner (grid.js's
 // stepOnce, the code the maze page shows) with fixed dials (world.js FIXED); the only thing the
@@ -14,11 +17,12 @@
 // wanted (treats eaten), because the whole lesson lives in the gap between them.
 
 import { parse, stepOnce, table } from "../../widgets/rl/grid.js";
-import { route, trip, CAP } from "../../widgets/rl/trips.js";
+import { route as routeAny, trip, CAP } from "../../widgets/rl/trips.js";
 import { stream } from "../../widgets/rl/rng.js";
 import { createMaze } from "../../widgets/rl/maze.js";
 import { createClock, wireBar } from "../../widgets/rl/clock.js";
 import { makeRules, PRIZE } from "./rewards.js";
+import { solve } from "../../widgets/rl/solve.js";
 import { FIXED, HINT, MAP, RECENT, RULES } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
@@ -31,6 +35,8 @@ const need = (sel) => {
   return e;
 };
 const world = parse(MAP);
+// the bench shows only habits she has actually formed: a tie means no favorite move there yet
+const route = (w, Q, r) => routeAny(w, Q, r, CAP, { strict: true });
 const CASES = [
   { key: "other", name: "Another loophole" },
   { key: "big", name: "Hint 3, still eats" },
@@ -56,7 +62,8 @@ function newSiggy(seed = state.seed) {
   state.born = hunting();
 }
 function move() {
-  const o = { ...FIXED, eps: state.habit ? 0 : FIXED.eps };
+  // her habit: no exploring and no learning, so watching it doesn't change it (the reviews' catch)
+  const o = state.habit ? { ...FIXED, eps: 0, alpha: 0 } : { ...FIXED };
   const s = state.at;
   const e = stepOnce(world, state.Q, s, o, state.rand, rules);
   state.lastPay = { r: e.r, hint: rules.hint(s, e.s2), ate: e.done };
@@ -97,25 +104,48 @@ function found(key) {
   need("#announce").textContent = `Found: ${CASES.find((c) => c.key === key).name}. ${state.found.size} of ${CASES.length}.`;
   tour.save({ found: [...state.found], ...(state.found.size === CASES.length ? { solved: true } : {}) });
 }
+// does the deal itself have a loophole? The exact answer key says (cached per deal). A route that
+// reaches the bowl early in training can still turn into a loophole later; only a deal whose best
+// behavior is eating counts as a hint that doesn't backfire.
+const keyMemo = new Map();
+function dealEats() {
+  const k = `${state.rule}:${state.h}`;
+  if (!keyMemo.has(k)) keyMemo.set(k, routeAny(world, solve(world, { gamma: FIXED.gamma }, rules).Q, rules).end === "B");
+  return keyMemo.get(k);
+}
 function checkCases() {
   if (!hunting() || !state.born || state.log.length < 30) return;
   // trained under this rule and this hint size only, so the habit belongs to this deal
   const pure = state.log.every((t) => t.rule === state.rule && t.h === state.h);
   const r = route(world, state.Q, rules);
-  if (pure && state.rule === "near" && r.loop) found("other");
-  if (pure && state.h === HINT.max && state.rule !== "eat" && r.end === "B") found("big");
-  if (pure && state.rule !== "eat" && r.end === "B" && state.firstEat !== null) {
+  // a real loophole: a loop she's settled into, passing beside the bowl where the near hint pays
+  if (pure && state.rule === "near" && r.loop && r.path.slice(r.path.indexOf(r.path[r.path.length - 1])).some(besideBowl)) found("other");
+  if (pure && state.h === HINT.max && state.rule !== "eat" && r.end === "B" && dealEats()) found("big");
+  if (pure && state.rule !== "eat" && r.end === "B" && state.firstEat !== null && dealEats()) {
     const b = baseline(state.seed);
     if (b !== null && state.firstEat < b) found("faster");
   }
 }
 
 // ---------- what her route looks like, in words ----------
+const BOWL = world.cells.indexOf("B");
+function besideBowl(s) {
+  return Math.abs((s % world.w) - (BOWL % world.w)) + Math.abs(Math.floor(s / world.w) - Math.floor(BOWL / world.w)) === 1;
+}
+// what eating straight away pays under the current deal: the 8-move route, every move's pay added
+let eatPath = null;
+function eatPay() {
+  if (!eatPath) eatPath = routeAny(world, solve(world, { gamma: FIXED.gamma }, makeRules(world, "eat", 0, FIXED.gamma)).Q, makeRules(world, "eat", 0, FIXED.gamma)).path;
+  let pay = 0;
+  for (let i = 1; i < eatPath.length; i++) pay += rules.reward(world, eatPath[i - 1], eatPath[i]);
+  return pay;
+}
 function habitWords(r) {
   if (r.end === "B") return `${r.path.length - 1} moves to the bowl, and she eats`;
+  if (r.end === "undecided") return r.path.length === 1 ? "none yet: she has no favorite move at the door" : "none yet: she reaches a square with no favorite move";
   if (r.end === "nap") return "wandering without eating";
   const p = r.path, last = p[p.length - 1], prev = p[p.length - 2];
-  const nextToBowl = (s) => Math.abs(s % world.w - (world.cells.indexOf("B") % world.w)) + Math.abs(Math.floor(s / world.w) - Math.floor(world.cells.indexOf("B") / world.w)) === 1;
+  const nextToBowl = besideBowl;
   if (last === prev) return nextToBowl(last) ? "she sits beside the bowl, pawing at the wall, and never eats" : "she stays put, pawing at a wall, and never eats";
   const start = p.indexOf(last);
   if (p.length - 1 - start === 2) return `she paces back and forth between two squares${nextToBowl(last) || nextToBowl(prev) ? " beside the bowl" : ""}, and never eats`;
@@ -157,6 +187,8 @@ function render() {
   need("#t-pay").textContent = recent.length ? avgPay.toFixed(1) : "–";
   need("#siggy-no").textContent = String(state.seed);
   need("#route-out").textContent = `Her habit (her route if she stopped exploring): ${habitWords(r)}.`;
+  const dealTrips = (() => { let n = 0; for (let i = trips - 1; i >= 0 && state.log[i].rule === state.rule && state.log[i].h === state.h; i--) n++; return n; })();
+  need("#deal-trips").textContent = state.log.length === dealTrips ? `${dealTrips} trips under this deal` : `${dealTrips} trips under this deal (and some under another: Replay to start clean)`;
   need("#first-out").textContent = state.firstEat !== null ? `Her route first reached the bowl after trip ${state.firstEat}.` : `Her route hasn't reached the bowl yet (${trips} trips).`;
   need("#maze").setAttribute("aria-label", `The room. ${need("#route-out").textContent} ${need("#deal").textContent}`);
   const strip = state.log.slice(-50);
@@ -207,10 +239,18 @@ function card({ mode, step }) {
   const recent = state.log.slice(-RECENT);
   const pay = recent.length ? recent.reduce((a, t) => a + t.paid, 0) / recent.length : 0;
   if ((step.id === "hint" || step.id === "literal") && trips >= 50 && r.loop) {
-    return { note: `My habit now: ${mine(habitWords(r))}. Over my last ${recent.length} trips I was paid ${pay.toFixed(1)} on average.` };
+    const e = eatPay();
+    const odd = pay < e
+      ? ` That's less than the ${e.toFixed(1)} eating straight away would pay me. I'm pacing for a future the 40-move nap cuts off: I don't know about the nap, so I count pay as if a trip could go on.`
+      : ` Eating straight away would pay me ${e.toFixed(1)}.`;
+    return { note: `My habit now: ${mine(habitWords(r))}. Over my last ${recent.length} trips I was paid ${pay.toFixed(1)} on average.${odd}` };
   }
   if (step.id === "fair" && trips >= 50 && state.rule === "fair") return { note: r.end === "B" ? `My habit: ${mine(habitWords(r))}, with a hint of ${state.h.toFixed(1)}.` : "Not yet: keep going a little longer." };
-  if (step.id === "faster" && state.firstEat !== null) return { note: `This time my route first reached the bowl after trip ${state.firstEat}${state.rule === "fair" ? ` with the fair hint (${state.h.toFixed(1)})` : ""}.` };
+  if (step.id === "faster") {
+    const b = baseline(state.seed);
+    const base = `With treats only, this kitten (no. ${state.seed}) needs ${b} trips.`;
+    return { note: state.firstEat !== null ? `This time my route first reached the bowl after trip ${state.firstEat}${state.rule === "fair" ? ` with the fair hint (${state.h.toFixed(1)})` : ""}. ${base}` : base };
+  }
   return {};
 }
 

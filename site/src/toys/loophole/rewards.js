@@ -1,11 +1,11 @@
 // rewards.js: what you pay Siggy for. The real code the toy runs.
-// v0.1 · 24DEC2026 · Flame Johnson. No libraries.
+// v0.2 · 24DEC2026 · Flame Johnson. No libraries.
 //
 // What you want: Siggy walks to the bowl and eats (the trip ends).
 // What she learns from: only the numbers below. She's a Q-learner
 // (grid.js): she does whatever the numbers pay best, in the long run.
 
-export const PRIZE = 10; // for eating the treats
+export const PRIZE = 10; // points for eating the treats
 
 // How many moves each square is from the bowl, around the walls.
 export function distances(world) {
@@ -39,10 +39,11 @@ function neighbors(world, s) {
 //   closer: h for every move that takes her closer to the bowl
 //   near:   h for every move that ends right next to the bowl
 //   fair:   Ng, Harada and Russell's rule (1999): give each square
-//           a height, higher nearer the bowl, and pay the change in
-//           height. A step closer pays, a step back costs as much,
-//           so a loop can't pay. (With patience gamma below 1 the
-//           exact rule is gamma × new height − old height.)
+//           a height, higher nearer the bowl (the bowl itself is 0),
+//           and pay gamma × new height − old height. A step closer
+//           pays, a step back costs about as much. A loop can still
+//           earn a trickle, but every route to the bowl earns the
+//           same total hint, so a detour only delays the prize.
 export function makeRules(world, kind, h, gamma) {
   const d = distances(world);
   const height = (s) => -h * d[s];
