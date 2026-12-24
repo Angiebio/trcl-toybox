@@ -1,0 +1,28 @@
+---
+// HillThumb.astro · a small picture of a hill for a toy's goal card, drawn at build time from the
+// same maths the map uses: its real contour lines, the cushion ring, and the paw print.
+// v0.1 · 23DEC2026 · Flame Johnson
+// Philosophical: the goal's picture is the toy's own hill, not an illustration of one, so the long
+// thin valley on Toy 2.6's card is exactly as long and thin as the one you'll walk.
+import { ellipse, levels } from "./surface.js";
+interface Props { surface: any; ring: number; label: string; start?: number[]; size?: number }
+const { surface, ring, label, start = surface.first, size = 120 } = Astro.props;
+const { x: [x0, x1], y: [y0, y1] } = surface.window;
+const px = ([x, y]: number[]) => [((x - x0) / (x1 - x0)) * size, (1 - (y - y0) / (y1 - y0)) * size];
+const poly = (pts: number[][]) => pts.map((w, k) => { const [a, b] = px(w); return `${k ? "L" : "M"}${a.toFixed(1)} ${b.toFixed(1)}`; }).join(" ") + "Z";
+const lines = levels(surface.floor, ring - surface.floor, 11).slice(1).map((lv) => poly(ellipse(surface, lv, 120)));
+const cushion = poly(ellipse(surface, ring, 120));
+const [sx, sy] = px(start);
+const clip = `thumb-${surface.view ?? "hill"}-${Math.round(size)}`;
+---
+<svg class="hill-thumb" viewBox={`0 0 ${size} ${size}`} width={size} height={size} role="img" aria-label={label}>
+  <defs><clipPath id={clip}><rect width={size} height={size} /></clipPath></defs>
+  <rect class="ht-bg" width={size} height={size} />
+  <g clip-path={`url(#${clip})`}>
+    {lines.map((d) => <path class="ht-line" d={d} />)}
+    <path class="ht-cushion" d={cushion} />
+  </g>
+  <g class="ht-paw" transform={`translate(${(sx - 7).toFixed(1)} ${(sy - 7).toFixed(1)}) scale(0.58)`}>
+    <ellipse cx="12" cy="15.5" rx="5.6" ry="4.6" /><ellipse cx="5.2" cy="9.6" rx="2.1" ry="2.7" /><ellipse cx="9.4" cy="5.8" rx="2.1" ry="2.8" /><ellipse cx="14.6" cy="5.8" rx="2.1" ry="2.8" /><ellipse cx="18.8" cy="9.6" rx="2.1" ry="2.7" />
+  </g>
+</svg>
