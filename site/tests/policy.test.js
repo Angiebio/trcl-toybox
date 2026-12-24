@@ -47,6 +47,25 @@ describe("odds, a roll and a nudge (gradient.js)", () => {
     for (const a of [0, 2, 3]) expect(out[a]).toBeCloseTo(lean[a] - step * s * p[a], 14);
     expect(out.reduce((x, y) => x + y, 0)).toBeCloseTo(lean.reduce((x, y) => x + y, 0), 12);
   });
+  it("an unpicked jar's bar usually moves the other way, but not always (the tour says both)", () => {
+    // the leanings of unpicked jars always move against the surprise; their odds usually do, but softmax
+    // shares odds out from all four at once (GPT's review, reviews/policy-v1/)
+    let nudges = 0, allAgainst = 0, nine = null;
+    for (let s = 1; s <= KITTENS; s++) {
+      const kit = kitten(RATES, s);
+      for (let t = 1; t <= 100; t++) {
+        const e = dip(kit, { step: TOUR.step });
+        if (e.surprise === 0) continue;
+        const p = odds(kit.lean), others = [0, 1, 2, 3].filter((k) => k !== e.j);
+        const against = others.every((k) => (e.surprise > 0 ? p[k] < e.before[k] : p[k] > e.before[k]));
+        nudges += 1; allAgainst += against ? 1 : 0;
+        if (s === STORY && t === 11) nine = against;
+      }
+    }
+    expect(allAgainst / nudges).toBeGreaterThan(0.5);
+    expect(allAgainst).toBeLessThan(nudges);
+    expect(nine).toBe(false); // kitten 9, dip 11: an empty fish dip, and the star jar's odds fell too
+  });
   it("her first dip is its own usual (no nudge); after that her usual is the average pay so far", () => {
     const kit = kitten(RATES, STORY);
     const e1 = dip(kit, { step: 0.8 });

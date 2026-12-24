@@ -1,5 +1,8 @@
 // toy.js · the bench for "Learn the Habit": four jars, Siggy's odds, one kitten at a time and 200 at once.
-// v0.1 · 24DEC2026 · Flame Johnson (policy builder)
+// v0.2 · 24DEC2026 · Flame Johnson (policy builder)
+//   v0.2 (reviews/policy-v1/): Siggy's dip notes say what the bars really did (an unpicked bar can move
+//   with the picked one); the exact line is an average over every way the next dip could go; the 4
+//   points' note names the mechanism (pay and usual both rise by 4); "equal odds", not "even odds".
 //
 // Practical: one state object, one render(). A single kitten's run is gradient.js's kitten() and
 // dip(), the same code the page shows and litter.js runs, so a run on the bench and a run in the
@@ -159,7 +162,7 @@ function render() {
 
 function headline(p) {
   const kit = state.kit, e = state.last;
-  if (!e) return `Kitten no. ${state.seed}, ready: even odds, 25% each. Press Step or Play.`;
+  if (!e) return `Kitten no. ${state.seed}, ready: equal odds, 25% each. Press Step or Play.`;
   const what = `Dip ${n(e.n)}: ${jarName(e.j)}. ${e.treat ? "A treat!" : "Empty."}`;
   if (e.n === 1 && state.compare) return `${what} Her first dip is her usual (${two(e.pay)}): nothing to compare with yet, so no nudge.`;
   const pay = state.bonus ? `Pay ${e.pay} (${e.treat ? "a treat" : "no treat"} + 4 for dipping)` : `Pay ${e.pay}`;
@@ -185,9 +188,9 @@ function drawExact(p, o) {
   line.hidden = !state.lids;
   if (!state.lids) return;
   const kit = state.kit;
-  if (!kit.dips) { line.textContent = "Behind the lids: after her first dip sets her usual, this line works out her next nudge exactly."; return; }
+  if (!kit.dips) { line.textContent = "Behind the lids: once her first dip sets her usual, this line works out what her next nudge would be on average, over every way that dip could go."; return; }
   const a = nextNudge(p, RATES, o.step, o.bonus, kit.usual), b = nextNudge(p, RATES, o.step, o.bonus, 0);
-  line.textContent = `Behind the lids, her next nudge to the moon jar's lean: on average ${three(a.mean)} with her usual and ${three(b.mean)} against 0; a typical swing of ${two(a.sd)} with her usual and ${two(b.sd)} against 0.`;
+  line.textContent = `Behind the lids, over every way her next dip could go: the moon jar's lean would move ${three(a.mean)} on average with her usual and ${three(b.mean)} against 0, with a typical swing of ${two(a.sd)} with her usual and ${two(b.sd)} against 0.`;
 }
 
 function drawLitter() {
@@ -264,15 +267,25 @@ function card({ mode, step }) {
   if (id === "odds" && state.last && kit.dips <= 12) {
     const e = state.last;
     if (e.n === 1 && state.compare) return { note: "No nudge on the first dip: with nothing before it, it is its own usual." };
-    if (e.surprise > 0) return { note: `Better than usual, so ${jarName(e.j)}'s odds went up, and the other three went down a little to make room. One treat can't tell me whether that jar is any good, so it's only a nudge.` };
-    if (e.surprise < 0) return { note: `Worse than usual: ${jarName(e.j)}'s odds went down, and the other three went up a little.` };
+    if (e.surprise !== 0) {
+      // say what the bars really did: the other leanings all move the other way, but odds are shared out
+      // from all four at once, so an unpicked bar can move WITH the picked one (GPT's review caught this)
+      const up = e.surprise > 0, others = [0, 1, 2, 3].filter((k) => k !== e.j);
+      const against = others.filter((k) => (up ? p[k] < state.was[k] : p[k] > state.was[k]));
+      const along = others.filter((k) => !against.includes(k));
+      const list = (ks) => ks.map((k) => short(k)).join(" and ");
+      const rest = !along.length
+        ? ` The other three went ${up ? "down" : "up"} a little.`
+        : ` My lean toward the other three went ${up ? "down" : "up"}, but odds are shared out from all four leanings at once, so the ${list(along)} ${along.length > 1 ? "jars'" : "jar's"} odds ${up ? "rose" : "fell"} a little too.`;
+      return { note: `${up ? "Better" : "Worse"} than usual, so ${jarName(e.j)}'s odds went ${up ? "up" : "down"}.${rest}${up ? " One treat can't tell me whether that jar is any good, so it's only a nudge." : ""}` };
+    }
     return { note: "Pay the same as my usual: no surprise, no nudge." };
   }
   if (id === "usual" && state.first) {
     return { note: `A habit! ${JARS[state.first.j].short}, at dip ${n(state.first.t)}.${state.lids ? ` It ${state.first.j === BEST ? "is" : "isn't"} the best jar.` : " Lift the lids: did I pick the best jar?"}` };
   }
   if (id === "zero") {
-    if (state.compare && state.bonus && done) return { note: `The same dips as with no bonus at all: ${state.first ? `a habit for ${jarName(state.first.j)} at dip ${n(state.first.t)}` : "no habit"}. My usual took the 4 points right back off every surprise.` };
+    if (state.compare && state.bonus && done) return { note: `The same dips as with no bonus at all: ${state.first ? `a habit for ${jarName(state.first.j)} at dip ${n(state.first.t)}` : "no habit"}. My pay and my usual both went up by 4, so their difference, the surprise, stayed the same.` };
     if (!state.compare && state.bonus && state.last && !done) {
       const e = state.last;
       return { note: `Every dip pays at least 4 points, so against 0 every dip is good news. After ${e.treat ? "a treat" : "an empty dip"} from ${jarName(e.j)}, its odds jumped to ${pctText(percents(p, HABIT)[e.j], p[e.j])}.` };

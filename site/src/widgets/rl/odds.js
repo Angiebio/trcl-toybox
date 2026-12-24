@@ -1,6 +1,8 @@
 // widgets/rl/odds.js · draws Siggy's odds under the treat jars (Odds.astro's live parts), for toys
 // where she keeps a policy (odds of picking each jar) instead of a guess per jar.
-// v0.1 · 24DEC2026 · Flame Johnson (policy builder)
+// v0.2 · 24DEC2026 · Flame Johnson (policy builder)
+//   v0.2 (reviews/policy-v1/): a jar's real chance prints as "treats 75%" ("really" suggested the bar was
+//   an estimate of it); ">99%" as well as "<1%"; only the newest dip's pop stays up.
 //
 // Practical: const view = createOdds(root, { names });
 //   view.draw({ p, lean, was, rates, lids, last, line })
@@ -88,14 +90,16 @@ export function createOdds(root, { names }) {
       x.move.dataset.dir = m.text.startsWith("\u25B2") ? "up" : m.text ? "down" : "";
       x.lean.textContent = `lean ${signed(lean[j])}`;
       x.tru.hidden = !lids;
-      x.tru.textContent = `really ${Math.round(rates[j] * 100)}%`;
+      x.tru.textContent = `treats ${Math.round(rates[j] * 100)}%`;
       const habit = p[j] >= line;
       x.col.classList.toggle("is-habit", habit);
       x.col.dataset.last = String(Boolean(last && last.j === j));
-      x.col.setAttribute("aria-label", `${names[j]}: odds ${pctText(shown[j], p[j])}${m.said ? `, ${m.said}` : ""}, leaning ${signed(lean[j])}${habit ? ", a habit" : ""}${lids ? `, really ${Math.round(rates[j] * 100)}% chance of a treat` : ""}`);
+      x.col.setAttribute("aria-label", `${names[j]}: odds ${pctText(shown[j], p[j])}${m.said ? `, ${m.said}` : ""}, leaning ${signed(lean[j])}${habit ? ", a habit" : ""}${lids ? `, a ${Math.round(rates[j] * 100)}% chance of a treat` : ""}`);
     });
     if (last && last.n !== lastN) {
       lastN = last.n;
+      // only the newest dip's pop stays up (with reduced motion pops don't fade, so clear the rest)
+      J.forEach((y, k) => { if (k !== last.j) { y.pop.classList.remove("is-on"); y.pop.textContent = ""; } });
       const x = J[last.j];
       x.pop.textContent = "";
       x.pop.dataset.treat = String(Boolean(last.treat));

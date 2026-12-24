@@ -1,5 +1,8 @@
 // steps.js · the guided tour of toy 11.3, "Learn the Habit", as data.
-// v0.1 · 24DEC2026 · Flame Johnson (policy builder)
+// v0.2 · 24DEC2026 · Flame Johnson (policy builder)
+//   v0.2 (GPT's and Gemini's reviews, reviews/policy-v1/): dip 1 only sets her usual and a tie moves
+//   nothing; leanings named in step 2; unpicked bars usually, not always, move the other way; "in these
+//   200 runs" for UCB1; staying wrong for hundreds of dips, not forever; where Run 200 kittens is.
 //
 // Practical: `show` reveals parts of the bench (the jars, the play bar and the tallies are always
 // there; then lids, compare, nudge, kittens, cases); `set` puts the bench in a known place:
@@ -27,7 +30,7 @@ export const STEPS = [
     id: "odds",
     title: "Odds, not guesses",
     face: "amazed",
-    say: "The same four jars as Toy 11.1, with the same luck. But this time I don't keep a guess for each jar. I keep odds: how likely I am to pick each one. They start at 25% each, so my first dips are a roll of the dice. After every dip I nudge my odds. Better than usual? A little more of that jar. Worse? A little less.",
+    say: "The same four jars as Toy 11.1, with the same luck. But this time I don't keep a guess for each jar. I keep odds: how likely I am to pick each one. They start at 25% each, so my first dips are a roll of the dice. After each dip I compare its pay with my usual. Better? I nudge that jar's odds up. Worse? Down. The same? No change. My very first dip only sets my usual.",
     task: "Press Step ten times, slowly. After each dip, read the line beside my face: which jar's odds went up or down, and what happened to the other three?",
     show: [],
     set: { step: TOUR.step, compare: true, bonus: false, seed: STORY, lids: false },
@@ -36,7 +39,7 @@ export const STEPS = [
     id: "usual",
     title: "Better than usual?",
     face: "puzzled",
-    say: "A treat pays me 1 point and an empty dip 0. My usual is the average pay of all my dips so far. The surprise is pay minus usual: a treat when my usual is 0.6 is a surprise of +0.4, an empty dip is −0.6. The surprise decides which way my odds move and how far, and the jars I didn't pick shift the other way to make room. When one jar's odds reach 90%, I'll call it a habit.",
+    say: "Under each bar is my lean toward that jar, and my odds are shared out from the four leans. A treat pays 1 point, an empty dip 0, and my usual is my average pay so far. The surprise is pay minus usual: a treat when my usual is 0.6 is +0.4, an empty dip −0.6. The surprise moves my lean toward that jar, and my leans toward the others the opposite way. Then the odds are shared out again, so the other bars usually, though not always, move the other way. When one jar's odds reach 90%, I'll call it a habit.",
     task: "Press Play or Fast-forward and watch the bars. Which jar do I form a habit for, and by which dip? Then lift the lids.",
     show: ["lids"],
     set: { step: TOUR.step, compare: true, bonus: false, keep: true, lids: false },
@@ -55,8 +58,8 @@ export const STEPS = [
     title: "Same direction, less noise",
     face: "puzzled",
     say: `One kitten is luck, so here are ${n(KITTENS)} kittens with 1,000 dips each. Comparing with my usual doesn't change which way a nudge points on average: it takes the same amount off every surprise, and over all the ways a dip can turn out, that evens out. What it changes is the noise, how wildly a single nudge can swing.`,
-    task: `Press “Run ${n(KITTENS)} kittens”. Then untick “Compare with my usual” and run them again. Which row has more kittens with a habit for a worse jar? Read the nudge check under the table.`,
-    note: "With the lids lifted, the line under the jars works out my next nudge exactly, both ways: the averages match to every digit.",
+    task: `Press “Run ${n(KITTENS)} kittens”, under the controls. Then untick “Compare with my usual” and run them again. Which row has more kittens with a habit for a worse jar? Read the nudge check under the table.`,
+    note: "With the lids lifted, the line under the jars works out what my next nudge would be on average, over every way the next dip could go, both ways. The two averages match to every digit.",
     show: ["lids", "compare", "kittens"],
     set: { step: TOUR.step, compare: true, bonus: false, seed: STORY, lids: true },
   },
@@ -64,7 +67,7 @@ export const STEPS = [
     id: "big",
     title: "Too big a nudge",
     face: "amazed",
-    say: `Big nudges learn fast. Too fast: one lucky treat early on and that jar's odds shoot up, I stop trying the others, and I don't find out I was wrong. Here's kitten no. ${BIG_KITTEN} again, the one greedy Siggy got stuck with in Toy 11.1, with my nudge size turned up to ${TOUR.big}.`,
+    say: `Big nudges learn fast. Too fast: one lucky treat early on and that jar's odds shoot up, and I try the others so rarely that I can stay wrong for hundreds of dips. Here's kitten no. ${BIG_KITTEN} again, the one greedy Siggy got stuck with in Toy 11.1, with my nudge size turned up to ${TOUR.big}.`,
     task: `Press Play. Then press “Run ${n(KITTENS)} kittens” at this nudge size. How many end with a habit for a worse jar, and how early do habits form?`,
     show: ["lids", "compare", "nudge", "kittens"],
     set: { step: TOUR.big, compare: true, bonus: false, seed: BIG_KITTEN, lids: false },
@@ -73,7 +76,7 @@ export const STEPS = [
     id: "versus",
     title: "Odds or guesses?",
     face: "happy",
-    say: `So which works better here, keeping odds or keeping guesses like Toy 11.1? Same ${n(KITTENS)} kittens, same jars, same luck, 1,000 dips each. Keeping odds has a price, too: a few kittens lock onto a worse jar, which never happens to the benefit-of-the-doubt rule, and over a short summer the greedy rule is hard to beat.`,
+    say: `So which works better here, keeping odds or keeping guesses like Toy 11.1? Same ${n(KITTENS)} kittens, same jars, same luck, 1,000 dips each. Keeping odds has a price, too: a few of my kittens lock onto a worse jar, while in these 200 runs every benefit-of-the-doubt kitten ended favoring the moon jar; and over a short summer of just 100 dips, the greedy rule does better than I do.`,
     task: `Press “Run ${n(KITTENS)} kittens” at ${two(TOUR.step)}, then compare my missed treats with Toy 11.1's line under the table.`,
     show: ["lids", "compare", "nudge", "kittens"],
     set: { step: TOUR.step, compare: true, bonus: false, seed: STORY, lids: true },
