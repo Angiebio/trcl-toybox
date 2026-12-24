@@ -1,4 +1,6 @@
 # tests/e2e/play_recommend.py · play Toy 3.4 end to end in Chromium: train, nudge, open, turn, warm up.
+# v0.3 · 24DEC2026 · Flame Johnson (v0.3: on a phone at the challenge, the verdict after a short turn, a
+#   partial find and one Nova rating; the pinned stage still under half the phone with the challenge line)
 # v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
 #   v0.2: the rebalanced envelope (Siggy's bag is sealed now).
 # Run: pnpm build, serve dist/ (python -m http.server 4437 --directory dist), then
@@ -51,7 +53,7 @@ with sync_playwright() as p:
     train_done(pg)
     g = pg.inner_text(cell(0, 3)).split("\n")[0]
     check(g[0].isdigit(), f"after training, Siggy's box (never tried) has a guess: {g}")
-    check("Trained: 300 rounds" in pg.inner_text("#status"), f"the status says it trained: {pg.inner_text('#status')}")
+    check("300 rounds, practice miss" in pg.inner_text("#status"), f"the status says it trained: {pg.inner_text('#status')}")
     check(pg.inner_text("#goal-count") == "0 of 3", "nothing ticked yet")
 
     pg.click("#tour-next"); wait_text(pg, "#tour-step", "Step 2 of 7")
@@ -137,6 +139,20 @@ with sync_playwright() as p:
         for _ in range(nexts): ph.tap("#tour-next")
         h = ph.eval_on_selector(".stage-col", "e => e.getBoundingClientRect().height")
         check(h < 844 * 0.5, f"{name}: the pinned grid takes under half the phone's height ({h:.0f}px)")
+    # the challenge's verdict, in words, where a phone player is looking (the stage's challenge line)
+    def says(want):
+        ph.wait_for_function("w => document.querySelector('#challenge-status').textContent.includes(w)", arg=want, timeout=3000)
+        return ph.inner_text("#challenge-status")
+    check(ph.is_visible(".stage-say"), "the challenge line shows in the pinned stage")
+    print("  opening:", says("press Train to make it yours"))
+    ph.eval_on_selector("#turn", "el => { el.value = '45'; el.dispatchEvent(new Event('input', { bubbles: true })); }")
+    print("  wrong (turned 45):", says("Turn to 90\u00b0 or more"))
+    ph.eval_on_selector("#turn", "el => { el.value = '90'; el.dispatchEvent(new Event('input', { bubbles: true })); }")
+    print("  partial:", says("\u2713 Turned! 1 of 3 done. Next:"))
+    ph.select_option(cell(6, 0) + " select", "4")
+    print("  one Nova rating:", says("Nova has 1 rating: give her 1 more, then Train."))
+    h = ph.eval_on_selector(".stage-col", "e => e.getBoundingClientRect().height")
+    check(h < 844 * 0.5, f"with a verdict showing, the pinned grid still takes under half the phone ({h:.0f}px)")
     ph.tap(cell(2, 0))
     ph.wait_for_function("() => document.querySelector('#cell-read').textContent.startsWith('Pepper and the feather')")
     check(True, "a finger picks a square")
