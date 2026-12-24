@@ -1,0 +1,91 @@
+/* styles/widgets/rl-policy.css · toy 11.3's additions to the rl widget: odds bars under the jars,
+   the exact-nudge line, a litter drawn as squares, and the goal card's little bars.
+   v0.1 · 24DEC2026 · Flame Johnson (policy builder)
+
+   Practical: a new file beside rl.css (shared widgets: add, don't change); pages that use Odds.astro
+   or squares.js import both. Colors keep rl.css's meanings: purple is Siggy's own mind (here her
+   odds), green is the truth (a jar's real chance, once the lids are lifted). The squares use each
+   jar's own label color, so a square names the jar a kitten favors the way the jar's tag does, and
+   a slash marks a habit for a worse jar, so the picture reads without color too. On phones the
+   stage stays pinned and short, as in rl.css.
+
+   Philosophical: the bar is a promise of behavior, not a belief about the world. It gets the same
+   pencil as Toy 11.1's guesses because it is still Siggy's, and a dashed line at 90% because a
+   habit is a line she crosses, not a feeling she has. */
+
+/* ---------- the jars and her odds ---------- */
+.pg-jars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.pg-jar { position: relative; display: grid; justify-items: center; gap: 3px; min-width: 0; }
+.pg-jar__pic { position: relative; display: block; width: 100%; max-width: 96px; }
+.pg-jar__pic img { display: block; width: 100%; height: auto; }
+.pg-jar[data-last="true"] .pg-jar__pic img { animation: rl-wiggle .35s ease-out; }
+.pg-jar.is-calm .pg-jar__pic img { animation: none; }
+.pg-pop { top: -2px; }
+.pg-jar.is-calm .rl-pop.is-on { animation: none; opacity: 1; }
+.pg-bar { position: relative; width: 30px; height: 96px; background: var(--lilac-pale); border: 1px solid var(--lilac); }
+.pg-bar__fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--purple); transition: height .25s; }
+.pg-bar__line { position: absolute; left: -5px; right: -5px; bottom: 90%; border-top: 1.5px dashed var(--ink-soft); z-index: 1; }
+.pg-bar__was { position: absolute; left: -7px; right: -7px; height: 0; border-top: 2px dotted var(--orange-lg); z-index: 2; }
+.pg-jar.is-habit .pg-bar { box-shadow: 0 0 0 3px rgba(184, 134, 11, .45), 0 0 14px rgba(245, 132, 31, .45); }
+.pg-jar__num { text-align: center; line-height: 1.15; white-space: nowrap; }
+.pg-jar__num b { font: 800 16px var(--mono); color: var(--purple); }
+.pg-jar__num small { margin-left: 3px; font: 700 11.5px var(--mono); }
+.pg-jar__num small[data-dir="up"] { color: var(--green-ink); }
+.pg-jar__num small[data-dir="down"] { color: var(--orange-lg); }
+.pg-jar__lean { font: 400 11.5px var(--mono); color: var(--ink-soft); white-space: nowrap; }
+.pg-jar__true { font: 700 11.5px var(--mono); color: var(--green-ink); white-space: nowrap; }
+.pg-jar__name { font: 700 12px var(--mono); color: var(--tag); letter-spacing: .04em; text-transform: uppercase; }
+.pg-exact { margin-top: 6px; font: 400 12.5px/1.4 var(--mono); color: var(--green-ink); }
+@media (prefers-reduced-motion: reduce) {
+  .pg-bar__fill { transition: none; }
+  .pg-jar[data-last="true"] .pg-jar__pic img { animation: none !important; }
+}
+
+/* ---------- the litter as squares ---------- */
+.pg-litter { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 8px; }
+.pg-litter figure { margin: 0; flex: 1 1 200px; max-width: 260px; }
+.pg-litter svg { display: block; width: 100%; height: auto; }
+.pg-litter figcaption { margin-top: 3px; font: 700 11.5px/1.35 var(--mono); color: var(--purple); }
+.pg-sq rect { fill: var(--sq); stroke: var(--sq); stroke-width: 1; }
+.pg-sq.is-deciding rect { fill: #fff; fill-opacity: 1; stroke-width: 1.2; }
+.pg-sq.is-deciding rect { fill: color-mix(in srgb, var(--sq) 18%, #fff); }
+.pg-sq__slash { stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
+.pg-sq--0 { --sq: #cf690f; }
+.pg-sq--1 { --sq: #a87a08; }
+.pg-sq--2 { --sq: #4a0873; }
+.pg-sq--3 { --sq: #357526; }
+.pg-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font: 400 12px/1.4 var(--mono); color: var(--ink-soft); }
+.pg-key span { display: inline-flex; align-items: center; gap: 5px; }
+.pg-key svg { width: 12px; height: 12px; }
+.pg-story, .pg-check, .pg-ref { margin-top: 8px; font: 400 13.5px/1.5 var(--sans); color: var(--ink); max-width: 560px; }
+.pg-check { font-family: var(--mono); font-size: 12.5px; }
+.pg-ref { font-size: 13px; color: var(--ink-soft); }
+.pg-runwith { font: 400 12.5px var(--mono); color: var(--ink-soft); }
+.pg-runwith b { color: var(--purple); }
+
+/* ---------- the goal card's bars ---------- */
+.pg-goalbars { display: flex; align-items: flex-end; gap: 10px; margin-top: 6px; }
+.pg-goalbars .set { display: flex; align-items: flex-end; gap: 3px; height: 46px; padding: 0 4px; border-bottom: 1px solid var(--lilac); }
+.pg-goalbars i { display: block; width: 9px; background: var(--purple); }
+.pg-goalbars .arrow { font: 700 16px var(--mono); color: var(--ink-soft); padding-bottom: 12px; }
+.pg-goalbars small { display: block; font: 400 11px var(--mono); color: var(--ink-soft); text-align: center; margin-top: 2px; }
+
+/* ---------- phones: keep the pinned stage short ---------- */
+@media (max-width: 960px) {
+  .pg-jars { gap: 6px; margin-top: 4px; }
+  .pg-jar__pic { max-width: 64px; }
+  .pg-bar { height: 58px; width: 24px; }
+  .pg-jar__num b { font-size: 14px; }
+  .pg-jar__name { display: none; }
+  .pg-exact { font-size: 11.5px; }
+}
+@media (max-width: 560px) {
+  .pg-jar__pic { max-width: 46px; }
+  .pg-bar { height: 46px; width: 22px; }
+  .pg-jar__num b { font-size: 13px; }
+  .pg-jar__num small { display: block; margin: 0; font-size: 10.5px; }
+  .pg-jar__lean, .pg-jar__true { font-size: 10px; }
+  .pg-stage .pg-exact { display: none; }
+}
+html.instructor .pg-jar__pic { max-width: 140px; }
+html.instructor .pg-bar { height: 140px; width: 40px; }

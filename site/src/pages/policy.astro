@@ -1,0 +1,368 @@
+---
+// policy.astro · Toy 11.3, "Learn the Habit": Siggy keeps odds instead of guesses and nudges them after
+// every dip (a policy gradient, the gradient bandit), on Toy 11.1's four jars.
+// v0.1 · 24DEC2026 · Flame Johnson (policy builder; fact desk: research/toy-11-facts.md, section 7)
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the rl widget plus three new files
+// (widgets/rl/gradient.js, odds.js + Odds.astro, squares.js) and styles/widgets/rl-policy.css.
+// toy.js wires the bench; this file lays it out. Every number the copy states (the story kittens,
+// the 200-kitten litters at every nudge size, the nudge check, Toy 11.1's rules on the same kittens)
+// is computed here at build time from the same files the bench runs, and the page refuses to build
+// if one of its claims stops being true. All 16 nudge sizes are run three ways (with her usual,
+// against 0, against 0 with 4 points): 48 litters, 9.6 million dips, so "no setting does X" is a
+// count, not a hope.
+//
+// Philosophical: the whole of reinforcement learning's other half fits in one line of arithmetic:
+// do a little more of what went better than you expected. The page tries to show both the beauty
+// of that line and what it costs, with numbers the reader can replay kitten by kitten.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import Odds from "../widgets/rl/Odds.astro";
+import PlayBar from "../widgets/rl/PlayBar.astro";
+import "../styles/widgets/rl.css";
+import "../styles/widgets/rl-policy.css";
+import { STEPS } from "../toys/policy/steps.js";
+import { BEST, BIG_KITTEN, BONUS, CHALLENGE_KITTEN, DIPS, GOALS, JARS, KITTENS, NOISE, RATES, STOPS, STORY, TOUR, stopOf } from "../toys/policy/world.js";
+import { life, litter } from "../toys/policy/litter.js";
+import { kittens } from "../toys/bandits/kittens.js";
+import { EPS as EPS11 } from "../toys/bandits/world.js";
+import { EMBLEMS } from "../widgets/rl/emblems.js";
+import code from "../widgets/rl/gradient.js?raw";
+
+const n = (v: number) => v.toLocaleString("en-US");
+const one = (v: number) => v.toFixed(1);
+const two = (v: number) => v.toFixed(2);
+const three = (v: number) => (v < 0 ? "\u2212" : "+") + Math.abs(v).toFixed(3);
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+
+// ---- every nudge size, three ways ----
+type R = ReturnType<typeof litter>;
+const WAYS = { usual: { compare: true, bonus: 0 }, zero: { compare: false, bonus: 0 }, zero4: { compare: false, bonus: BONUS } } as const;
+const ALL = Object.fromEntries(Object.entries(WAYS).map(([k, w]) => [k, STOPS.map((step) => litter({ step, ...w }))])) as Record<keyof typeof WAYS, R[]>;
+const at = (way: keyof typeof WAYS, step: number) => ALL[way][stopOf(step)];
+const U = at("usual", TOUR.step), Z = at("zero", TOUR.step), Z4 = at("zero4", TOUR.step), BIG = at("usual", TOUR.big);
+const usual4 = litter({ step: TOUR.step, compare: true, bonus: BONUS });
+const usual4big = litter({ step: TOUR.big, compare: true, bonus: BONUS });
+const target = U.missed; // challenge 3: beat the tour's own nudge size
+const okGood = STOPS.filter((_, i) => ALL.usual[i].good >= GOALS.good);
+const okMissed = STOPS.filter((_, i) => ALL.usual[i].missed < target);
+const contiguous = (xs: number[]) => xs.every((x, i) => i === 0 || stopOf(x) === stopOf(xs[i - 1]) + 1);
+const tinyU = ALL.usual[0];
+const bestI = ALL.usual.reduce((b, r, i) => (r.missed < ALL.usual[b].missed ? i : b), 0);
+
+// ---- the story kittens ----
+const k9 = life(STORY, { step: TOUR.step, compare: true });
+const k9z = life(STORY, { step: TOUR.step, compare: false });
+let firstPeek = 0; // kitten 9, against 0 with 4 points: her odds for the jar of dip 1, just after it
+const k9z4 = life(STORY, { step: TOUR.step, compare: false, bonus: BONUS }, DIPS, { watch: (t, e, kit) => { if (t === 1) { const ex = kit.lean.map((h: number) => Math.exp(h)); firstPeek = ex[e.j] / ex.reduce((a: number, b: number) => a + b, 0); } } });
+const k9u4 = life(STORY, { step: TOUR.step, compare: true, bonus: BONUS });
+const k53 = life(BIG_KITTEN, { step: TOUR.big, compare: true });
+const kC = life(CHALLENGE_KITTEN, { step: TOUR.step, compare: true });
+
+// ---- Toy 11.1's rules on the same kittens and jars ----
+const stops11: number[] = [];
+for (let e = EPS11.min; e <= EPS11.max + 1e-9; e += EPS11.step) stops11.push(Math.round(e * 100) / 100);
+const means11 = stops11.map((e) => kittens("epsilon", DIPS, e, { points: 1 }).mean);
+const best11 = means11.reduce((b, m, i) => (m < means11[b] ? i : b), 0);
+const g11 = kittens("greedy", DIPS), u11 = kittens("ucb", DIPS), e11 = kittens("epsilon", DIPS, EPS11.tour);
+const g100 = kittens("greedy", 100, 0, { points: 1 }).mean, u100 = kittens("ucb", 100, 0, { points: 1 }).mean;
+const eBest100 = kittens("epsilon", 100, stops11[best11], { points: 1 }).mean;
+const ref = { greedy: g11.mean, ucb: u11.mean, ucbBest: u11.bestShare, epsTour: e11.mean, epsTourAt: EPS11.tour, epsBest: means11[best11], epsBestAt: stops11[best11], greedy100: g100 };
+
+// ---- the claims; the page refuses to build if one breaks ----
+const nondecreasing = (xs: number[]) => xs.every((x, i) => i === 0 || x >= xs[i - 1]);
+const claims = {
+  k9habit: k9.first?.j === BEST && k9.firstWrong === null,
+  k9zeroWrong: k9z.firstWrong !== null && k9z.firstWrong.j !== BEST,
+  k9zeroClimbs: k9z.end === BEST,
+  k9zero4Jump: firstPeek > 0.85 && firstPeek < 0.9,
+  k9usual4Same: JSON.stringify(k9u4.kit.tries) === JSON.stringify(k9.kit.tries) && k9u4.first?.t === k9.first?.t,
+  k53stuck: k53.firstWrong !== null && k53.firstWrong.j !== BEST && k53.end === k53.firstWrong.j && k53.kit.tries[BEST] <= 2,
+  challengeKitten: kC.firstWrong === null,
+  bonusHarmless: JSON.stringify(usual4.cells) === JSON.stringify(U.cells) && usual4.missed === U.missed && JSON.stringify(usual4big.cells) === JSON.stringify(BIG.cells),
+  baseline: U.wrong < Z.wrong && Z.wrong < Z4.wrong && U.check.mine.sd < U.check.other.sd && Z.check.mine.sd > Z.check.other.sd,
+  calmerEverywhere: ALL.usual.every((r) => r.check.mine.sd < r.check.other.sd),
+  bigCommits: BIG.firstMedian! < U.firstMedian! && BIG.wrong > U.wrong && BIG.ever > BIG.wrong && BIG.climbed > 0,
+  monotone: nondecreasing(ALL.usual.map((r) => r.wrong)) && nondecreasing(ALL.usual.map((r) => -(r.firstMedian ?? Infinity))),
+  bands: okGood.length > 1 && okMissed.length > 1 && contiguous(okGood) && contiguous(okMissed) && !okGood.some((x) => okMissed.includes(x)),
+  noPreset: STEPS.every((s) => !(s.set.compare && (okGood.includes(s.set.step) || okMissed.includes(s.set.step)))),
+  zeroNever: [...ALL.zero, ...ALL.zero4].every((r) => r.good < GOALS.good && r.missed >= target),
+  roundingHonest: [...ALL.usual, ...ALL.zero, ...ALL.zero4].every((r) => r.missed < target - 0.05 || r.missed >= target),
+  beats11: U.missed < ref.epsBest && U.missed < ref.greedy && U.missed < ref.ucb && U.missed < ref.epsTour,
+  short11: g100 < U.missed100 && eBest100 < U.missed100 && u100 > U.missed100,
+  ucbAllBest: u11.bestShare === 1 && U.wrong > 0,
+  tinySlow: tinyU.good < KITTENS / 2,
+};
+const broken = Object.entries(claims).filter(([, ok]) => !ok).map(([k]) => k);
+if (broken.length) throw new Error(`WIRING FAILURE: the page's claims no longer hold: ${broken.join(", ")}`);
+
+const DATA = { goals: GOALS, target, ref };
+const codeLines = code.trimEnd().split("\n").length;
+const moon = JARS[BEST];
+const jarName = (j: number) => JARS[j].name;
+const rangeText = (xs: number[]) => (xs.length === 1 ? two(xs[0]) : `${two(xs[0])} to ${two(xs[xs.length - 1])}`);
+---
+<ToyShell slug="policy"
+  together="Playing together? Before each Fast-forward, both of you guess which jar Siggy will form a habit for, and by which dip. The closer guess picks the next nudge size."
+  goal="help Siggy turn treats into a habit for the best jar. After every dip she nudges her odds of picking that jar: up if it went better than usual, down if it went worse. Press Start, then Step."
+  lead="In Toy 11.1 Siggy kept a guess for each jar and chose by a rule. Here she keeps odds of picking each jar and learns by nudging them, a little more of whatever went better than usual. Machine learners call that a policy gradient: it's the idea behind REINFORCE (1992), and policy-gradient methods later helped train AlphaGo's policy network and tune chat models like InstructGPT. You'll see why comparing with her usual matters, and why too big a nudge backfires."
+  description="A free toy about policy gradients (the gradient bandit, REINFORCE's simplest case): Siggy the lab kitten keeps odds instead of guesses and nudges them after every dip, up if it beat her usual, down if not. See what the baseline does, what too big a step does, and how it compares with greedy, ε-greedy and UCB1 on the same jars, over 200 kittens.">
+  <div slot="goal" class="goal-card label rl-goal" aria-label="The goal: four treat jars, the same as Toy 11.1. Siggy starts with even odds of picking each, 25% each, and nudges them after every dip until one jar's odds reach 90%, a habit.">
+    <div class="goal-group"><b>THE SAME FOUR JARS</b>
+      <div class="goal-pics">{JARS.map((j) => (
+        <figure style={`--tag:${j.color}`}><span class="rl-goaljar"><img src="/art/thing-jar.webp" width="240" height="240" alt="" /><svg class="rl-tag" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.2" /><path d={EMBLEMS[j.key]} /></svg></span><figcaption>{j.short.toLowerCase()}</figcaption></figure>
+      ))}</div>
+    </div>
+    <div class="goal-group"><b>ODDS THAT GROW A HABIT</b>
+      <div class="pg-goalbars" aria-hidden="true">
+        <div><div class="set"><i style="height:25%"></i><i style="height:25%"></i><i style="height:25%"></i><i style="height:25%"></i></div><small>25% each</small></div>
+        <span class="arrow">→</span>
+        <div><div class="set"><i style="height:3%"></i><i style="height:2%"></i><i style="height:92%"></i><i style="height:3%"></i></div><small>a habit</small></div>
+      </div>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig rl-stage pg-stage">
+          <div class="rl-status">
+            <img id="face" src="/art/siggy-face-happy.webp" width="240" height="240" alt="" />
+            <p id="status" aria-live="off">Kitten no. {STORY}, ready: even odds, 25% each. Press Step or Play.<small>Nudge size {two(TOUR.step)} · comparing with her usual</small></p>
+          </div>
+          <dl class="rl-tally">
+            <div><dt>Dips</dt><dd id="t-dips">0 of {n(DIPS)}</dd></div>
+            <div><dt>Treats</dt><dd id="t-treats">0</dd></div>
+            <div><dt>Her usual</dt><dd id="t-usual">none yet</dd></div>
+            <div><dt>Habit</dt><dd id="t-habit">none yet</dd></div>
+            <div><dt>Missed treats</dt><dd id="t-missed">lift the lids</dd></div>
+          </dl>
+          <Odds jars={JARS} />
+          <p class="pg-exact" id="exact" hidden></p>
+          <PlayBar label="Siggy's dips">
+            <button class="link-btn" type="button" id="replay">Replay</button>
+            <button class="link-btn" type="button" id="next-kitten">Next kitten</button>
+          </PlayBar>
+          <p class="rl-meta">Kitten no. <b id="kitten-no">{STORY}</b> · {n(DIPS)} dips each · bars: her odds of picking each jar · dashed line: 90%, a habit · dotted: where the bar was</p>
+          <div class="rl-tracker" data-group="cases">
+            <span class="k">Find</span>
+            {["wrong", "good", "missed"].map((k, i) => <span class="rl-badge" data-case-key={k} data-found="false" role="img" aria-label="not yet"><i aria-hidden="true"></i>{i + 1}</span>)}
+            <b id="case-count">0 of 3</b>
+          </div>
+          <figcaption><b>Fig. 1.</b> Four jars and one kitten. Under each jar, the purple bar is Siggy's odds of picking it (they always add up to 100%), and the small number is how much she leans toward it. She chooses by rolling those odds. With the lids lifted, each jar's real chance of a treat appears under it, never on the bar: odds are what she'll do, not what a jar is worth.</figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="compare">
+            <legend>What she compares with <span>· the baseline</span></legend>
+            <label class="rl-check"><input type="checkbox" id="compare" checked /> Compare each dip's pay with her usual</label>
+            <label class="rl-check"><input type="checkbox" id="bonus" /> {BONUS} points just for dipping</label>
+            <p class="rule">Her usual is the average pay of her dips so far (a treat pays 1 point, an empty dip 0). Unticked, she measures every dip against 0. The {BONUS} points are added to every dip, treat or not. Changing either replays this kitten from the start, with the same luck.</p>
+          </fieldset>
+          <fieldset class="group" data-group="nudge">
+            <legend>Nudge size <span>· how far one surprise moves her (step size, α)</span></legend>
+            <div class="row">
+              <label for="nudge">Nudge size</label>
+              <input id="nudge" type="range" min="0" max={STOPS.length - 1} step="1" value={stopOf(TOUR.step)} />
+              <output id="nudge-out" for="nudge">{two(TOUR.step)}</output>
+            </div>
+            <p class="ends" aria-hidden="true"><span>tiny ({two(STOPS[0])})</span><span>huge ({two(STOPS[STOPS.length - 1])})</span></p>
+            <p class="rule">Each stop roughly doubles or halves the last: {STOPS.map(two).join(", ")}. Moving it replays this kitten from the start.</p>
+          </fieldset>
+          <fieldset class="group" data-group="lids">
+            <legend>The lids <span>· the hidden chances</span></legend>
+            <label class="rl-check"><input type="checkbox" id="lids" /> Lift the lids (each jar's real chance, missed treats, the exact next nudge)</label>
+          </fieldset>
+          <figure class="group fig rl-fig" data-group="kittens">
+            <div class="rl-runbar">
+              <button class="btn orange" type="button" id="run-litter">Run {n(KITTENS)} kittens</button>
+              <span class="pg-runwith">with <b id="run-settings">{two(TOUR.step)}, her usual</b></span>
+            </div>
+            <p class="rl-progress" id="litter-progress" aria-live="polite">Not run yet.</p>
+            <div class="pg-litter">
+              <figure hidden><svg id="squares-a" role="img" aria-label="Not run yet."></svg><figcaption>This run</figcaption></figure>
+              <figure hidden><svg id="squares-b" role="img" aria-label="Not run yet."></svg><figcaption>The run before</figcaption></figure>
+            </div>
+            <p class="pg-key" aria-hidden="true">
+              <span><svg viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" fill="#4a0873" /></svg>a moon habit</span>
+              <span><svg viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" fill="#357526" /><path d="M2.5 9.5L9.5 2.5" stroke="#fff" stroke-width="1.8" /></svg>a habit for a worse jar (color: which)</span>
+              <span><svg viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" fill="#e9e0ef" stroke="#4a0873" /></svg>still deciding</span>
+            </p>
+            <p class="pg-story" id="litter-story" hidden></p>
+            <table class="rl-table" id="litter-table" hidden>
+              <thead><tr><th scope="col">Run (nudge, compared with)</th><th scope="col">Moon habit</th><th scope="col">Worse-jar habit</th><th scope="col">Half the habits by dip</th><th scope="col">Missed treats (average)</th></tr></thead>
+              <tbody id="litter-rows"></tbody>
+            </table>
+            <p class="pg-check" id="nudge-check" hidden></p>
+            <p class="pg-ref">Toy 11.1's rules on the same {n(KITTENS)} kittens and jars, {n(DIPS)} dips each, missed treats on average: greedy {one(ref.greedy)} · curious ({two(ref.epsTourAt)}) {one(ref.epsTour)} · curious at its best setting ({two(ref.epsBestAt)}) {one(ref.epsBest)} · benefit of the doubt (UCB1) {one(ref.ucb)}.</p>
+            <figcaption><b>Fig. 2.</b> {n(KITTENS)} kittens (kittens no. 1 to {KITTENS}), each with {n(DIPS)} dips at the same four jars and her own luck. Each square is one kitten at the end, colored by the jar she favors: solid if her odds for it reached 90% (a habit), pale if she's still deciding, slashed if the habit is for a worse jar. The nudge check takes dips {NOISE.from} to {NOISE.to} of every kitten and scores each one twice, the way she did and the other way, so the two numbers come from the very same dips.</figcaption>
+          </figure>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <script type="application/json" id="policy-data" set:html={JSON.stringify(DATA)}></script>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Three things <em>to find.</em></h2>
+        <p class="lead">Take Siggy's tour first; it's practice. From its last step on, and in free play, each one you find gets a tick that stays. Ticks count only for settings you made yourself.</p>
+        <div class="challenge" role="list">
+          <div class="trow rl-row-case" role="listitem" data-case-row="wrong">
+            <span class="rl-casen" aria-hidden="true">1</span>
+            <div><p class="name">A habit for a worse jar</p><p class="clues">Find a kitten whose odds for a worse jar reach 90% while she compares with her usual. (Kitten no. {CHALLENGE_KITTEN} at {two(TOUR.step)} never does; try Next kitten, or a bigger nudge.)</p></div>
+            <p class="verdict"><small></small></p><p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow rl-row-case" role="listitem" data-case-row="good">
+            <span class="rl-casen" aria-hidden="true">2</span>
+            <div><p class="name">Every habit right, nearly</p><p class="clues">Move the nudge size and press Run {n(KITTENS)} kittens: can you get at least {GOALS.good} of the {n(KITTENS)} kittens to end with a moon habit? (At {two(TOUR.step)}, {U.good} do.)</p></div>
+            <p class="verdict"><small></small></p><p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow rl-row-case" role="listitem" data-case-row="missed">
+            <span class="rl-casen" aria-hidden="true">3</span>
+            <div><p class="name">Thriftier than Siggy</p><p class="clues">Find a nudge size where the {n(KITTENS)} kittens miss fewer treats on average than Siggy's {two(TOUR.step)}, which misses {one(target)}.</p></div>
+            <p class="verdict"><small></small></p><p class="check" data-check aria-label="not yet">·</p>
+          </div>
+        </div>
+        <p class="status" id="case-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Tick “{BONUS} points just for dipping” while she compares with her usual. Does anything change at all? Why not? (Toy 1.5 has a clue: adding the same amount to every score.)</li>
+          <li>Kitten no. {STORY} against 0 formed a habit for {jarName(k9z.firstWrong!.j)} and later climbed out. At which nudge sizes does she stay stuck for all {n(DIPS)} dips?</li>
+          <li>Run {n(KITTENS)} kittens against 0 at a tiny nudge ({two(STOPS[1])}). Does a small nudge make up for not comparing? What does it cost?</li>
+          <li>Watch one kitten at {two(STOPS[0])} for all {n(DIPS)} dips. Has she formed a habit? Is “too small” a danger, or just slow?</li>
+          <li>Is there a single nudge size that clears both lines, 2 and 3? What does that tell you about choosing one?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You watched a habit grow out of <em>surprises.</em></h2>
+        <p style="margin-top:14px">Siggy never kept a guess for any jar. She kept odds, rolled them to choose, and after each dip nudged them by her surprise: the pay minus her usual. On average each nudge points toward more pay, and that is the whole idea of a policy gradient.</p>
+        <p>Comparing with her usual didn't change that average direction, but it calmed the nudges. At nudge size {two(TOUR.step)} the moon jar's lean swung by {two(U.check.mine.sd)} a dip with her usual and by {two(U.check.other.sd)} on the same dips scored against 0, and {U.wrong} of {n(KITTENS)} kittens ended with a habit for a worse jar instead of {Z.wrong}. Too big a nudge made her commit early: at {TOUR.big}, half the habits had formed by dip {n(BIG.firstMedian!)} and {BIG.wrong} kittens ended on a worse jar. Too small and she hardly decides: at {two(STOPS[0])}, only {tinyU.good} of {n(KITTENS)} formed a moon habit in {n(DIPS)} dips. In between, on these jars, she missed fewer treats over {n(DIPS)} dips than any of Toy 11.1's rules, though not over the first 100.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a dip into a jar</td><td>an action (pulling an arm)</td></tr>
+            <tr><td>her odds of picking each jar</td><td>her policy, π (strictly, probabilities; “odds” is the everyday word here, not the statistician's ratio)</td></tr>
+            <tr><td>how much she leans toward a jar</td><td>an action preference, H (a score or logit)</td></tr>
+            <tr><td>turning leanings into odds</td><td>softmax (Toy 1.5), also called a Gibbs or Boltzmann distribution</td></tr>
+            <tr><td>pay: 1 point for a treat</td><td>a reward, R</td></tr>
+            <tr><td>her usual</td><td>the baseline, R̄ (the average reward so far)</td></tr>
+            <tr><td>surprise (pay minus usual)</td><td>reward minus baseline</td></tr>
+            <tr><td>nudge size</td><td>the step size, α (the learning rate)</td></tr>
+            <tr><td>the nudge</td><td>a stochastic gradient-ascent step: the gradient bandit algorithm, the simplest REINFORCE</td></tr>
+            <tr><td>a habit (odds of 90% or more)</td><td>a nearly deterministic policy (the 90% line is this toy's own)</td></tr>
+            <tr><td>committing early</td><td>premature convergence; “committal” behavior</td></tr>
+            <tr><td>missed treats</td><td>regret (strictly, pseudo-regret)</td></tr>
+            <tr><td>a kitten · a litter of 200</td><td>one run (one random seed) · 200 runs</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the formulas and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the formulas, the history or the fine print.</p>
+        <details class="deep">
+          <summary>The formulas</summary>
+          <p>Siggy's odds of picking jar j come from how much she leans toward each jar, by softmax:</p>
+          <p class="math">odds<sub>j</sub> = e<sup>lean<sub>j</sub></sup> ÷ (e<sup>lean<sub>1</sub></sup> + e<sup>lean<sub>2</sub></sup> + e<sup>lean<sub>3</sub></sup> + e<sup>lean<sub>4</sub></sup>)</p>
+          <p>Richard Sutton and Andrew Barto's textbook calls this “a soft-max distribution (i.e., Gibbs or Boltzmann distribution)” (2nd ed., §2.8, p. 37). After a dip into jar J that pays R, with surprise = R − usual and nudge size α:</p>
+          <p class="math">lean<sub>J</sub> ← lean<sub>J</sub> + α × surprise × (1 − odds<sub>J</sub>)<br />lean<sub>k</sub> ← lean<sub>k</sub> − α × surprise × odds<sub>k</sub> &nbsp;for every other jar k</p>
+          <p>That's their gradient bandit algorithm (equations 2.11 and 2.12). Her usual is the average pay of her earlier dips, “up to but not including” this one, in the book's words. On her very first dip she has no earlier dips, so that dip counts as its own usual and teaches her nothing; the book starts the same way. (Strictly, a baseline shouldn't depend on the current dip at all, as Ronald Williams required in 1992; this bends that for one dip, and the only effect is that dip 1 moves nothing.)</p>
+          <p>Why does this climb toward more pay? Sutton and Barto show that the average nudge, over everything that could happen on a dip, equals the slope of her expected pay with respect to each lean: “the expected update of the gradient bandit algorithm is equal to the gradient of expected reward” (p. 40). Each real nudge is one noisy sample of that slope. The averaging only works because she picks by rolling her own odds, which is why this bench has no “you pick” button.</p>
+          <p>The 90% habit line is this toy's own. Nothing in the method stops there: when one jar is best, its preference keeps being “driven infinitely higher” (Sutton and Barto, p. 323), so the odds keep sharpening without ever reaching 100%.</p>
+        </details>
+        <details class="deep">
+          <summary>Same direction, less noise (and a little more)</summary>
+          <p>Why doesn't her usual change the average direction? Take any number b that doesn't depend on which jar she picks, and subtract it from every pay. For each jar, the part of the nudge that b contributes is α × b × (1 if she picked that jar, else 0, minus its odds), and over her odds that averages to exactly zero, because she picks each jar exactly as often as its odds say. Sutton and Barto: the baseline “can be any scalar that does not depend on” the action (p. 39), and it “does not affect the expected update” but “does affect the variance of the update and thus the rate of convergence” (p. 40). With the lids lifted, the line under the jars works out the average both ways, exactly, from wherever the kitten stands; the tests check it from a thousand random spots.</p>
+          <p>The noise on this bench, at nudge size {two(TOUR.step)}, dips {NOISE.from} to {NOISE.to} of all {n(KITTENS)} kittens: comparing with her usual, the moon jar's lean moved {three(U.check.mine.mean)} a dip on average with a typical swing (standard deviation) of {two(U.check.mine.sd)}. Scored against 0 on the very same dips: {three(U.check.other.mean)}, swinging {two(U.check.other.sd)}. With {BONUS} points for dipping, scored against 0: swinging {two(usual4.check.other.sd)}. The averages differ a little only by luck; the swings are the point. At the end of {n(DIPS)} dips, {U.wrong} kittens had a habit for a worse jar with her usual, {Z.wrong} against 0, and {Z4.wrong} against 0 with the {BONUS} points.</p>
+          <p>A baseline does more than calm things down. Wesley Chung and colleagues (2021) showed that where it sits also sets how quickly a learner commits: compare with something low, and most surprises come out positive, so whatever she picks becomes more likely “regardless of their quality”. They call that committal behavior, and it's exactly what the {BONUS} points do against 0. With her usual, the {BONUS} points change nothing at all: the same dips, the same odds, kitten for kitten (the page checks every one of the {n(KITTENS)} at {two(TOUR.step)} and at {TOUR.big}). Sutton and Barto ran the same experiment with rewards shifted to about +4 (their Figure 2.5): with the baseline the shift had “absolutely no effect”; without it, performance was “significantly degraded”.</p>
+        </details>
+        <details class="deep">
+          <summary>Does she ever climb out of a wrong habit?</summary>
+          <p>Sometimes, on this bench. At nudge size {TOUR.big}, {BIG.ever} of {n(KITTENS)} kittens had a habit for a worse jar at some point, and {BIG.climbed} of them had climbed out by dip {n(DIPS)}; at {two(TOUR.step)}, {U.ever} and {U.climbed}. Kitten no. {BIG_KITTEN} at {TOUR.big} never did: in {n(DIPS)} dips she tried the moon jar {k53.kit.tries[BEST]} time{k53.kit.tries[BEST] === 1 ? "" : "s"}.</p>
+          <p>The theory is recent. Jincheng Mei and colleagues (NeurIPS 2024) proved that the version without a baseline, comparing with 0, reaches the best choice eventually, with probability 1, at any fixed nudge size, as long as pay stays within bounds and no two choices are equally good on average. This bench meets those conditions with “Compare with her usual” unticked. But eventually can be a long time: at nudge size {TOUR.big} with the {BONUS} points against 0, {at("zero4", TOUR.big).wrong} of {n(KITTENS)} kittens still had a habit for a worse jar after {n(DIPS)} dips, and in the paper's own runs with big steps some were still near a wrong choice after a million. Dorian Baudry and colleagues (NeurIPS 2025) showed that past a step size about as big as the gap between the best two choices, the cost can grow much faster. For the version with her usual and a big nudge, this toy's default, our fact desk found no theorem either way.</p>
+          <p>Older learners that nudge the odds themselves, rather than leanings, can lock in for good. Williams (1992, p. 244) notes that the classic “linear reward-inaction” learning automaton always has “a nonzero probability of its converging to an inferior choice of action”.</p>
+        </details>
+        <details class="deep">
+          <summary>Odds or guesses: which is better? It depends</summary>
+          <p>On these jars, over {n(DIPS)} dips (kittens no. 1 to {KITTENS}), keeping odds at nudge size {two(TOUR.step)} missed {one(U.missed)} treats on average. Toy 11.1's rules on the same kittens: greedy {one(ref.greedy)}, curious at {two(ref.epsTourAt)} {one(ref.epsTour)}, the benefit of the doubt (UCB1) {one(ref.ucb)}, and curiosity at its best setting ({two(ref.epsBestAt)}) {one(ref.epsBest)}. The best nudge size on the slider, {two(STOPS[bestI])}, missed {one(ALL.usual[bestI].missed)}.</p>
+          <p>The other side of the ledger. Over only the first 100 dips, greedy missed {one(g100)}, curiosity at {two(ref.epsBestAt)} {one(eBest100)}, and odds at {two(TOUR.step)} {one(U.missed100)} (UCB1, {one(u100)}). At {two(TOUR.step)}, {U.wrong} of {n(KITTENS)} kittens locked onto a worse jar, while every one of UCB1's kittens ended favoring the moon jar. And the nudge size needed tuning, as the curiosity dial does; both were tuned on these same {n(KITTENS)} kittens, which flatters both.</p>
+          <p>Elsewhere the ranking changes. On Sutton and Barto's test problems (ten arms, 1,000 steps), well-tuned UCB came out ahead of the gradient bandit, and every method did best “at an intermediate value of their parameter, neither too large nor too small”; their verdict: “Overall, on this problem, UCB seems to perform best” (Figure 2.6, pp. 42–43). The real reasons to keep odds show up beyond bandits (their §13.1): odds can approach a sure choice, where ε-greedy always keeps a share of random picks; the best behavior can be random on purpose, as in bluffing at poker; and odds stretch naturally to actions that come in a continuum, such as how far to turn a steering wheel (their §13.7; Aggarwal's §11.6.4, “Continuous Action Spaces”).</p>
+        </details>
+        <details class="deep">
+          <summary>Where this goes in deep learning</summary>
+          <p>Replace Siggy's four leanings with the outputs of a neural network, and the same nudge, pushed back through the network's weights, is Williams's REINFORCE (1992). In a bandit like this one, as Mei and colleagues put it, REINFORCE “becomes equivalent to the stochastic gradient bandit algorithm”. In tasks with many steps, the pay may come long after the move, and her usual becomes a learned estimate for each situation: actor-critic methods, Aggarwal's §11.6.3. Richard Sutton, David McAllester, Satinder Singh and Yishay Mansour (2000) showed how to follow this slope when a learned function holds the odds; Sutton and Barto note that Peter Marbach and John Tsitsiklis reached the same theorem first.</p>
+          <p>DeepMind's AlphaGo (2016) improved its move-picking network “by policy gradient reinforcement learning”, updating it “using the REINFORCE algorithm” with a baseline. Telling detail: in its search the team used the earlier network trained on human moves, which “performed better”, presumably because the reinforcement-learned one “optimizes for the single best move”. A strong habit, in this toy's words. OpenAI's InstructGPT (2022) was fine-tuned with PPO, which its authors call “a new family of policy gradient methods”, in what the InstructGPT paper calls “a bandit environment”: each prompt and answer is one dip, a learned judge's score is the pay, and a penalty keeps the model from drifting too far from where it started.</p>
+          <p>In Aggarwal's chapter this is §11.6, “Policy Gradient Methods” (p. 407); the kind of nudge Siggy makes is his §11.6.2, “Likelihood Ratio Methods” (p. 409).</p>
+        </details>
+        <details class="deep">
+          <summary>How this toy's numbers are made</summary>
+          <p>The jars are Toy 11.1's: {JARS.map((j, i) => `${j.short.toLowerCase()} ${pct(RATES[i])}`).join(", ")}. Each kitten is a random seed, and every jar has its own stream of luck per kitten, shared with Toy 11.1, so kitten no. {BIG_KITTEN} meets the same jar luck in both toys. Siggy's dice, for rolling her odds, are a separate stream. A kitten gets {n(DIPS)} dips, on the bench or in a litter; a litter is always kittens no. 1 to {KITTENS}, so the numbers on this page don't change when you reload it.</p>
+          <p>Odds are printed as whole percents that add up to exactly 100, and a jar never prints at 90% until it has really reached 90%; odds that round to 0 or 100 print as “&lt;1%” and “&gt;99%”, because softmax odds never reach either end. The nudge check uses dips {NOISE.from} to {NOISE.to} of each kitten, {n(KITTENS * (NOISE.to - NOISE.from + 1))} nudges in all, and scores each the way she did and the other way, on the same jar and the same pay. At build time the page runs all {STOPS.length} nudge sizes three ways (with her usual, against 0, and against 0 with {BONUS} points): {STOPS.length * 3} litters, {n(STOPS.length * 3 * KITTENS * DIPS)} dips. Line 2 is cleared by nudge sizes {rangeText(okGood)} and line 3 by {rangeText(okMissed)}, all with her usual; nothing against 0 clears either, and no preset in the tour does. With other jars, other numbers.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. §11.6, p. 407; §11.6.2, p. 409. The other sources below are this toy's, not the book's.</li>
+            <li>Richard S. Sutton and Andrew G. Barto, <i>Reinforcement Learning: An Introduction</i>, 2nd ed. (MIT Press, 2018), <a href="http://incompleteideas.net/book/RLbook2020.pdf">free online</a>. §2.8 (pp. 37–40), Figure 2.6 (p. 42), Chapter 13.</li>
+            <li>Ronald J. Williams, “Simple statistical gradient-following algorithms for connectionist reinforcement learning,” <i>Machine Learning</i> 8 (1992): 229–256, <a href="https://doi.org/10.1007/BF00992696">doi:10.1007/BF00992696</a>.</li>
+            <li>Richard S. Sutton, <i>Temporal Credit Assignment in Reinforcement Learning</i>, PhD thesis, University of Massachusetts Amherst (1984), <a href="http://incompleteideas.net/papers/Sutton-PhD-thesis.pdf">scan</a>. Reinforcement comparison.</li>
+            <li>Wesley Chung, Valentin Thomas, Marlos C. Machado and Nicolas Le Roux, “Beyond variance reduction: understanding the true impact of baselines on policy optimization,” <i>ICML 2021</i>, PMLR 139: 1999–2009, <a href="https://proceedings.mlr.press/v139/chung21a.html">proceedings</a>.</li>
+            <li>Jincheng Mei and colleagues, “Small steps no more: global convergence of stochastic gradient bandits for arbitrary learning rates,” <i>NeurIPS 2024</i>, <a href="https://doi.org/10.52202/079017-2371">doi:10.52202/079017-2371</a>.</li>
+            <li>Dorian Baudry, Emmeran Johnson, Simon Vary, Ciara Pike-Burke and Patrick Rebeschini, “Does stochastic gradient really succeed for bandits?” <i>NeurIPS 2025</i>, <a href="https://proceedings.neurips.cc/paper_files/paper/2025/hash/a4e683f0ce6b91e7fbdae9d32642d88f-Abstract-Conference.html">proceedings</a>.</li>
+            <li>Richard S. Sutton, David McAllester, Satinder Singh and Yishay Mansour, “Policy gradient methods for reinforcement learning with function approximation,” <i>Advances in Neural Information Processing Systems 12</i> (2000): 1057–1063.</li>
+            <li>David Silver and colleagues, “Mastering the game of Go with deep neural networks and tree search,” <i>Nature</i> 529 (2016): 484–489, <a href="https://doi.org/10.1038/nature16961">doi:10.1038/nature16961</a>.</li>
+            <li>John Schulman and colleagues, “Proximal policy optimization algorithms” (2017), <a href="https://arxiv.org/abs/1707.06347">arXiv:1707.06347</a>; Long Ouyang and colleagues, “Training language models to follow instructions with human feedback” (2022), <a href="https://arxiv.org/abs/2203.02155">arXiv:2203.02155</a>.</li>
+            <li>The full fact packet, with quotes and confidence notes: <a href="https://github.com/Angiebio/trcl-toybox/blob/main/research/toy-11-facts.md">research/toy-11-facts.md</a> (section 7).</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Odds, a roll and a nudge, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs for every dip, with no machine-learning library: plain JavaScript you can read top to bottom. The jars and their luck come from Toy 11.1's <code>bandit.js</code>. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="gradient.js, the code the toy runs"><code>{code}</code></pre>
+            <figcaption><b>Fig. 3.</b> <code>gradient.js</code>, imported into this page from the same file the bench and the {n(KITTENS)}-kitten litters use.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1992</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A rule whose name spells out the rule.</h2>
+          <p style="margin-top:8px">In 1992 Ronald J. Williams, of Northeastern University's College of Computer Science in Boston, published a family of learning rules for networks that act by chance, like Siggy rolling her odds. He named them REINFORCE and spelled the acronym out in full: “REward Increment = Nonnegative Factor × Offset Reinforcement × Characteristic Eligibility.” Read it against the bench: the nudge equals the nudge size, times the surprise (pay offset by a baseline), times how much that jar's odds respond.</p>
+          <p>Williams built a baseline into the rule, and pointed to a strategy Richard Sutton had studied in his 1984 thesis, comparing each reward with the rewards you've been getting. Sutton called it reinforcement comparison. It is generally believed, Williams wrote, to give “superior performance in general”. Siggy's usual is that comparison, in a kitten's words.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/policy/toy.js";
+</script>
