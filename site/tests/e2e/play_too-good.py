@@ -1,5 +1,5 @@
 # tests/e2e/play_too-good.py · play Toy 5.1 end to end in Chromium, the way a learner would.
-# v0.1 · 23DEC2026 · Flame Johnson
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: the days note is polled for, not waited on)
 # Run: pnpm build, serve dist/ (python -m http.server 4415 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_too-good.py 4415
 # It prints what a learner would see at each beat: the tour titles, the 0.00 practice miss at wiggle
@@ -77,7 +77,13 @@ with sync_playwright() as p:
     wiggle(pg, 2); pg.click("#days-btn"); pg.wait_for_timeout(150)
     ghosts = pg.locator("#plot .fp-curve--ghost").count()
     check(ghosts >= 4, f"Ten more days: faint curves on the paper ({ghosts})")
-    wiggle(pg, 10); pg.wait_for_timeout(100)
+    wiggle(pg, 10)
+    # poll for the note rather than trusting a fixed pause: on a busy machine the redraw after the
+    # slider (one animation frame, eleven refits) can take longer than 100 ms (BUILDING-A-TOY v1.2)
+    for _ in range(40):
+        if note(pg, "days") == "true":
+            break
+        pg.wait_for_timeout(50)
     check(note(pg, "days") == "true", "five days stiff, then five days wild")
     print("status:", pg.inner_text("#challenge-status"), "|", pg.inner_text("#notes-count"))
     check(pg.inner_text("#notes-count") == "4 of 4", "all four field notes")

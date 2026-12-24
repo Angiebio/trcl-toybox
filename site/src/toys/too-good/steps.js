@@ -1,5 +1,8 @@
 // steps.js · the guided tour of Toy 5.1, "Too Good to Be True", as data.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (Gemini's review): step 1 says the curve only practices on the filled dots; sliding refits
+//   the faint days too, and step 6 says so; the average curve is "the dotted purple curve", not
+//   "the purple dots" (the practice dots are purple dots).
 //
 // Practical: each step says what Siggy says, what to try, which parts of the bench show (`show`:
 // wiggle, dots, days, chart, bv) and what to set on arrival (`set`: degree is the wiggle; truth
@@ -20,7 +23,7 @@ export const STEPS = [
     id: "log",
     title: "Siggy's busy day",
     face: "happy",
-    say: "I'm studying my own zoomies! Each filled dot is a check on how lively I was at that hour, from 0 (very quiet) to 10 (bouncing off the walls). The hollow dots are checks my lab partner kept hidden from me. I want a curve that guesses my liveliness at any hour, so the hidden dots are the real test.",
+    say: "I'm studying my own zoomies! Each filled dot is a check on how lively I was at that hour, from 0 (very quiet) to 10 (bouncing off the walls). The hollow dots are checks my lab partner kept hidden from me: the curve only ever practices on the filled ones. I want a curve that guesses my liveliness at any hour, so the hidden dots are the real test.",
     task: "Move the wiggle slider and watch both misses under the chart: practice (the filled dots) and hidden (the hollow ones).",
     note: "A miss is how far the curve is from a dot: if the curve guesses 7 and I scored 4, that's a miss of 3. The typical miss combines all of them, counting big misses extra (it's the square root of the average squared miss). Lower is better.",
     show: ["wiggle"],
@@ -70,7 +73,7 @@ export const STEPS = [
     title: "Another day, another curve",
     face: "amazed",
     say: "What if I checked myself again tomorrow, at the very same times? Same rhythm, different wobble. Each New day gives me fresh dots and a fresh curve, and the faint lines are the days before.",
-    task: "At wiggle 1, press New day five times. Then slide to 10. Which curves agree with each other, and which go their own way?",
+    task: "At wiggle 1, press New day five times. Then slide to 10, which refits those same days. Which curves agree with each other, and which go their own way?",
     show: ["wiggle", "days", "chart"],
     set: { degree: 1 },
   },
@@ -78,8 +81,8 @@ export const STEPS = [
     id: "bias",
     title: "Bias and variance",
     face: "happy",
-    say: "Now you can see my real rhythm (green dashes), which only the toy knows, and the purple dots: my average curve over every possible day. How far that average sits from my rhythm is bias: a stiff curve's average misses my humps. How far one day's curve strays from the average is variance. Fig. 3 adds them up, with my wobble, as squared misses.",
-    task: "Set wiggle 3, then 8. Watch the purple dots move toward my rhythm while the orange part of Fig. 3, the day-to-day spread, grows.",
+    say: "Now you can see my real rhythm (green dashes), which only the toy knows, and the dotted purple curve: my average curve over every possible day. How far that average sits from my rhythm is bias: a stiff curve's average misses my humps. How far one day's curve strays from the average is variance. Fig. 3 adds them up, with my wobble, as squared misses.",
+    task: "Set wiggle 3, then 8. Watch the dotted purple curve move toward my rhythm while the orange part of Fig. 3, the day-to-day spread, grows.",
     note: "Fig. 3 is worked out exactly from the toy's rule for making days, not estimated from a few days.",
     show: ["wiggle", "days", "bv"],
     set: { degree: 3, truth: true },

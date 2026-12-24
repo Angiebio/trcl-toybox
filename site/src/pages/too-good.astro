@@ -1,6 +1,11 @@
 ---
 // too-good.astro · Toy 5.1, "Too Good to Be True": overfitting, underfitting, bias and variance.
-// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-5.1-5.2-5.4-facts.md)
+// v0.2 · 24DEC2026 · Flame Johnson (facts: research/toy-5.1-5.2-5.4-facts.md)
+//   v0.2 (Gemini's review): the noise term is σ² in squared points, its spread σ; bias² and variance
+//   said as squared gaps; the goal card's green curve is a calmer fit, not "what you're after" (green
+//   dashes on the bench are her real rhythm); "a similar trade" for networks, with the leash and
+//   double descent; the bias near midnight explained by the open ends of the day, not by sparse
+//   checks; the New-day comparison uses Fig. 2 on the same days; u and b named; a level line.
 //
 // Practical: the anatomy of every toy (BUILDING-A-TOY.md): the goal first, Siggy's tour beside the
 // bench, try this (four field notes that tick themselves), what just happened, the science below,
@@ -26,7 +31,8 @@ const F = search();
 const top = F.top;
 const d1 = F.day1;
 // The page's sentences depend on these; if the world ever changes under them, fail the build loudly.
-if (F.best1 !== 6 || d1[top].practice > RULES.perfect || !(d1[top].hidden > d1[0].hidden) || F.perfectWorseThanFlat < 900 || F.bvBest !== 6) {
+if (F.best1 !== 6 || d1[top].practice > RULES.perfect || !(d1[top].hidden > d1[0].hidden) || F.perfectWorseThanFlat < 900 || F.bvBest !== 6
+  || F.topBeatsBest1 > F.days / 20 || F.bv.slice(9).some((r) => r.endsShare < 0.6) || !(F.bv[9].bias2 > F.bv[8].bias2)) {
   throw new Error(`WIRING FAILURE: too-good's claims no longer hold: ${JSON.stringify({ best1: F.best1, worse: F.perfectWorseThanFlat, bvBest: F.bvBest })}`);
 }
 const r2 = (n: number) => n.toFixed(2);
@@ -51,7 +57,7 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
   goal={GOAL}
   lead="Siggy is studying her own zoomies. A curve can memorize its practice dots instead of learning the pattern, and it can go wrong two ways: missing the shape on average, or swinging from day to day."
   bookWords="overfitting · bias and variance"
-  together="Playing together? One of you sets the wiggle; the other guesses the hidden miss before you look."
+  together="Playing together? Before each slide, bet whether the curve gets nearer the hollow dots."
   description="A free toy about overfitting: fit a curve to Siggy the lab kitten's busy day, watch a perfect practice score fail on hidden checks, and see bias and variance by refitting on fresh days.">
   <div slot="goal" class="goal-fit label" aria-label="The goal: a curve that guesses the hollow hidden dots well, not just the filled practice dots. A wild orange curve passes through every filled dot but swoops away from the hollow ones; a calmer green dashed curve follows both.">
     <svg viewBox={`0 0 ${GW} ${GH}`} aria-hidden="true">
@@ -63,7 +69,7 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
         {day.practice.map((p) => <circle class="gf-dot" cx={gx(p.x)} cy={gy(p.y)} r="3" />)}
       </g>
     </svg>
-    <p><b>THE GOAL</b>A curve that guesses the <span class="v">hollow</span> dots, not just the filled ones.<br />You choose one thing: how wiggly it is.<br />Orange: perfect practice, wild between. Green dashes: what you're after.</p>
+    <p><b>THE GOAL</b>A curve that guesses the <span class="v">hollow</span> dots, not just the filled ones.<br />You choose one thing: how wiggly it is.<br />Orange: perfect practice, wild between. Green dashes: a calmer curve, near the hollow dots too.</p>
   </div>
 
   <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
@@ -100,7 +106,7 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
               <output id="wiggle-out" for="wiggle">0</output>
             </div>
             <p class="ends" aria-hidden="true"><span>stiff</span><span>wild</span></p>
-            <p class="fit-hint">0 is a flat line, 1 a straight line, 2 can bend once, 3 twice, and so on.</p>
+            <p class="fit-hint">0 is a level line, 1 a straight line that can tilt, 2 can bend once, 3 twice, and so on.</p>
           </fieldset>
           <fieldset class="group" data-group="dots">
             <legend>Dots <span>· the practice checks are yours to move</span></legend>
@@ -123,7 +129,7 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
           <figure class="group fig mini-fig" data-group="chart">
             <svg id="chart" viewBox="0 0 320 200" role="img" aria-labelledby="chart-cap"></svg>
             <div class="chart-key" aria-hidden="true"><span><span class="sw"></span>practice miss</span><span><span class="sw hid"></span>hidden miss</span></div>
-            <figcaption id="chart-cap"><b>Fig. 2.</b> The typical miss at every wiggle, on the dots on the paper now. The shaded band is your wiggle; an arrow at the top means off the chart.</figcaption>
+            <figcaption id="chart-cap"><b>Fig. 2.</b> The typical miss at every wiggle, on the dots on the paper now. The shaded band is your wiggle; an arrow on the top border means off the chart, however high (your wiggle's own number is under the paper).</figcaption>
           </figure>
           <figure class="group fig mini-fig" data-group="bv">
             <svg id="bv" viewBox="0 0 320 200" role="img" aria-labelledby="bv-cap"></svg>
@@ -159,7 +165,7 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
           <div>
             <p class="k"><b>What we found</b></p>
             <h3>The perfect curve is usually the worst one.</h3>
-            <p>We made {n0(F.days)} days at these same hours and fitted every wiggle to each. The wiggle-{top} curve, perfect on practice every time, missed the hidden dots by more than a flat line on {n0(F.perfectWorseThanFlat)} of them, and was the worst of all {DEGREES.length} wiggles on {n0(F.perfectWorstOfAll)}. The hidden miss was lowest at a wiggle of 6, 7 or 8 on {n0(sixToEight)} days, and below 4 on only {underFour}.</p>
+            <p>We made {n0(F.days)} days at these same hours and fitted every wiggle to each. The wiggle-{top} curve, perfect on practice every time, missed the hidden dots by more than a flat line on {n0(F.perfectWorseThanFlat)} of them, and was the worst of all {DEGREES.length} wiggles on {n0(F.perfectWorstOfAll)}. The hidden miss was lowest at a wiggle of 6, 7 or 8 on {n0(sixToEight)} days, and below 4 on only {underFour}. Wiggle {top} had a lower hidden miss than wiggle {F.best1} on just {n0(F.topBeatsBest1)} of the {n0(F.days)} days.</p>
             <p>But notice what you just did: you picked the sweet spot by looking at the hidden dots. Doesn't that make them a little less hidden? Toy 5.2 is about exactly that.</p>
             <details class="deep">
               <summary>Which wiggle won, day by day</summary>
@@ -173,10 +179,10 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>At a wiggle of 11, drag the practice dot at 7:15 am up by one notch. How far does the curve move near midnight? Now try the same at a wiggle of 3.</li>
-          <li>Clear the practice dots and tap in five of your own. What's the biggest wiggle the toy will draw? Why that one?</li>
+          <li>Press “Clear the practice dots” and tap in five of your own. What's the biggest wiggle the toy will draw? Why that one?</li>
           <li>Press Ten more days at a wiggle of 6. Do the faint curves agree more in the middle of the day or at its ends?</li>
-          <li>Turn on her real rhythm at a wiggle of 1. Is the average curve (purple dots) close to it? Would more days help?</li>
-          <li>Press New day ten times at a wiggle of 11, then at 6, keeping an eye on the hidden miss. How often does 11 win? (Compare with "What we found" once you've solved it.)</li>
+          <li>Turn on her real rhythm at a wiggle of 1. Is the average curve (the dotted purple curve) close to it? Would more days help?</li>
+          <li>Press New day ten times, and each day compare wiggles 6 and 11 in Fig. 2. How often does 11 have the lower hidden miss? (Collect all four field notes to open “What we found”, which counts it over {n0(F.days)} days.)</li>
         </ul>
       </div>
     </section>
@@ -187,20 +193,20 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
         <h2 class="h2" id="happened-h" style="margin-top:6px">You caught a model memorizing.</h2>
         <p style="margin-top:14px">Siggy wanted a curve that predicts how lively she is at any hour. A curve that's too stiff can't make her two busy times, so it misses everywhere. A curve with enough wiggle to hit every practice dot copies one day's wobble along with her rhythm, and it swoops wildly between the checks it saw: on day 1, going from a wiggle of {F.best1} to {top} made practice perfect and the hidden miss {F.day1Ratio.toFixed(1)} times worse. That's the evidence of overfitting, and only the hidden dots could show it, because the practice score never stops rewarding more wiggle.</p>
         <p>One catch. The moment you used the hidden dots to pick your sweet spot, they stopped being a fair final test: they became a quiz, and the winner's quiz score flatters it a little. A fair final grade needs checks nobody used to choose. That's Toy 5.2.</p>
-        <p>Fresh days showed why. A stiff curve is wrong in the same way every day (bias). A very wiggly one is closer on average but different every day (variance). The best wiggle balances the two, and nothing removes the third part, the day-to-day wobble in Siggy herself. Neural networks face exactly this trade: a bigger network is like more wiggle, and the hidden dots are why people test on data the network never trained on.</p>
+        <p>Fresh days showed why. A stiff curve's average over every day still misses her two humps (bias). A very wiggly one is close on average but different every day (variance). The best wiggle balances the two, and nothing removes the third part, the day-to-day wobble in Siggy herself. Neural networks face a similar trade: more capacity is like more wiggle, though a leash (Toy 5.4) can tame it without shrinking the network, and very large networks can still do well (the science below says when). Either way, the hidden dots are why people test on data the network never trained on.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>practice dots</td><td>(xᵢ, yᵢ)</td><td>the training data</td></tr>
             <tr><td>hidden dots</td><td></td><td>the test data (held out); once used to choose, a validation set</td></tr>
             <tr><td>wiggle</td><td>d</td><td>the polynomial's degree (model complexity)</td></tr>
-            <tr><td>the curve</td><td>ŷ = b + w₁u + w₂u² + … + w_d u^d</td><td>the fitted model</td></tr>
+            <tr><td>the curve (u is the hour, rescaled to run from −1 to 1; b is the starting level)</td><td>ŷ = b + w₁u + w₂u² + … + w_d u^d</td><td>the fitted model</td></tr>
             <tr><td>typical miss</td><td>√(average of miss²)</td><td>root mean squared error (RMSE)</td></tr>
             <tr><td>practice miss / hidden miss</td><td></td><td>training error / test error</td></tr>
             <tr><td>too stiff</td><td></td><td>underfitting (high bias)</td></tr>
             <tr><td>too good to be true</td><td></td><td>overfitting (high variance)</td></tr>
             <tr><td>her real rhythm</td><td>f(x)</td><td>the true function</td></tr>
-            <tr><td>the day-to-day wobble</td><td>σ²</td><td>noise (irreducible error)</td></tr>
+            <tr><td>the day-to-day wobble: its spread, and its part of the squared miss</td><td>σ; σ²</td><td>the noise's standard deviation; the noise variance (irreducible error)</td></tr>
           </tbody>
         </table>
       </div>
@@ -222,8 +228,8 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
           <summary>Bias, variance and the wobble</summary>
           <p>For squared misses there's an exact split. Average over every day you might have been given, and the squared miss at a new check is:</p>
           <p class="math">bias² + variance + noise</p>
-          <p><b>Bias</b> is how far the average curve (over all those days) sits from the real rhythm. <b>Variance</b> is how much one day's curve strays from that average. <b>Noise</b> is the spread of the checks themselves around the real rhythm, here {NOISE} point; no curve can remove it, so even Siggy's real rhythm would have a typical miss of {NOISE} on new checks. Stuart Geman, Elie Bienenstock and René Doursat brought this to neural networks in 1992: “whereas incorrect models lead to high bias, truly model-free inference suffers from high variance.” They wrote that there is “often” a trade-off between the two, and that's the honest word: it's a pattern, not a law.</p>
-          <p>Fig. 3 is worked out exactly, not estimated. A least-squares curve is a weighted sum of the dots' heights, so the average curve over all days is the curve fitted to the real rhythm itself, and its day-to-day spread follows from the wobble's size. On these hours, bias² falls from a wiggle of 3 to 8 while variance rises at every step, and their total (plus the wobble) is lowest at a wiggle of {F.bvBest}. Past 8 the bias creeps up again near midnight, where the curve has the fewest checks to hold it.</p>
+          <p>All three are in squared points. <b>Bias²</b> is the squared gap between the average curve (over all those days) and the real rhythm. <b>Variance</b> is the average squared distance one day's curve strays from that average. <b>Noise</b> is the average squared wobble of the checks themselves around the real rhythm: their spread is σ = {NOISE} point, so the noise term is σ² = {NOISE * NOISE} squared point. No curve can remove it, so even Siggy's real rhythm would have a typical miss of √{NOISE * NOISE} = {NOISE} on new checks. Stuart Geman, Elie Bienenstock and René Doursat brought this to neural networks in 1992: “whereas incorrect models lead to high bias, truly model-free inference suffers from high variance.” They wrote that there is “often” a trade-off between the two, and that's the honest word: it's a pattern, not a law.</p>
+          <p>Fig. 3 is worked out exactly, not estimated. A least-squares curve is a weighted sum of the dots' heights, so the average curve over all days is the curve fitted to the real rhythm itself, and its day-to-day spread follows from the wobble's size. On these hours, bias² falls from a wiggle of 3 to 8 while variance rises at every step, and their total (plus the wobble) is lowest at a wiggle of {F.bvBest}. Past 8 the bias creeps up again, most of it near the two midnights: they're the open ends of the day's paper, where the curve has checks on only one side to hold it (a cousin of Runge's phenomenon, below).</p>
           <p>Aggarwal's own slides make the same point with five points and two models, a straight line and a fourth-degree polynomial: “Zero error on training data but wildly varying predictions.” And they tie it to networks: “Choosing a neural network with fewer units per layer enforces economy.”</p>
         </details>
         <details class="deep">
