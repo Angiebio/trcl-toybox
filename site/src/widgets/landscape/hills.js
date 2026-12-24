@@ -81,15 +81,23 @@ export const roundBowl = () => bowl({
   about: "A made-up hill for teaching: a perfectly round bowl, as curved one way as every other.",
 });
 
+const VALLEY = { turn: 0.6, start: [-2.6, 0.2] };
 export const longValley = () => bowl({
-  key: "valley", name: "Long valley", steep: 4, gentle: 0.04, turn: 0.6, start: [-2.6, 0.2],
+  key: "valley", name: "Long valley", steep: 4, gentle: 0.04, turn: VALLEY.turn, start: VALLEY.start,
   about: "A made-up hill for teaching: a long, narrow valley, 100 times more curved across than along, lying at a slant.",
 });
 
-export const linedUp = () => bowl({
-  key: "lined", name: "Lined-up valley", steep: 4, gentle: 0.04, turn: Math.PI / 2, start: [-2.5, 2.0],
-  about: "A made-up hill for teaching: the same long valley, turned to line up with setting 1, so it's steep in setting 2 and gentle in setting 1.",
-});
+// The same valley turned the rest of the way to line up with setting 1, and its paw print turned with
+// it, so the two races are the same race seen at two angles: any racer that doesn't care which way
+// the map's axes point (plain, momentum, Nesterov) takes exactly the same steps on both.
+export const linedUp = () => {
+  const d = Math.PI / 2 - VALLEY.turn, [x, y] = VALLEY.start;
+  return bowl({
+    key: "lined", name: "Lined-up valley", steep: 4, gentle: 0.04, turn: Math.PI / 2,
+    start: [x * Math.cos(d) - y * Math.sin(d), x * Math.sin(d) + y * Math.cos(d)],
+    about: "A made-up hill for teaching: the same long valley, turned to line up with setting 1, so it's steep in setting 2 and gentle in setting 1.",
+  });
+};
 
 /** A plateau: L = height × (1 − e^(−r²/width)). Nearly flat far out, a bowl in the middle. */
 export function plateau({ height = 2, width = 0.8 } = {}) {
@@ -115,7 +123,9 @@ export function bumpyHill({ k = 0.5, depth = 0.35, width = 0.08, at = [-1.3, 0.9
     loss: ([x, y]) => 0.5 * k * (x * x + y * y) - well(x, y) + lift,
     grad: ([x, y]) => { const e = (2 * well(x, y)) / width; return [k * x + e * (x - at[0]), k * y + e * (y - at[1])]; },
     dipNear: at,
-    window: W3, labels: ABSTRACT, goal: [0, 0], floor: 0, ring: 0.01, gap: 0.01, start: [-2.6, 1.9],
+    // gap 0.018 puts one contour line (0.288) between the dip's bottom (about 0.26) and the rim that
+    // holds it in (about 0.32), so the map draws the dip as its own small closed ring
+    window: W3, labels: ABSTRACT, goal: [0, 0], floor: 0, ring: 0.01, gap: 0.018, start: [-2.6, 1.9],
     about: "A made-up hill for teaching: a gentle bowl with one small, narrow dip on the way down.",
   };
 }
