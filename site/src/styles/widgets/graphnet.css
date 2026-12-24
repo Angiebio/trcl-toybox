@@ -134,3 +134,29 @@ html.instructor .mp-map { max-width: 760px; }
 
 /* the challenge rows: a numbered square where other toys put a picture */
 .mp-n { width: 44px; height: 44px; display: grid; place-items: center; font: 900 20px var(--mono); color: var(--purple); border: 1.5px solid var(--purple); background: #fff; }
+
+/* ---------- Toy 10.2: the karate club ---------- */
+.gn-key .k-hi { fill: var(--purple); opacity: 0.85; stroke: var(--purple); }
+.gn-key .k-off { fill: var(--orange); stroke: var(--orange-lg); }
+.gn-key .k-dash { fill: #fff; stroke: var(--purple); stroke-width: 1.4; stroke-dasharray: 3 2; }
+.gc-big { color: var(--ink-soft); }
+.gc-view { margin-top: 8px; }
+.gc-view span { padding: 6px 12px; font-size: 14.5px; }
+.gc-pick { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: center; margin-top: 8px; }
+.gc-pick label { font-weight: 650; color: var(--purple); font-size: 15.5px; }
+.gc-pick select { font: 600 15px var(--sans); color: var(--purple); border: 1.5px solid var(--purple); background: #fff; padding: 6px 8px; max-width: 220px; }
+#gc-self-row[data-inactive="true"] { opacity: 0.45; }
+.gc-map-table td { overflow-wrap: anywhere; }   /* the GCN's long symbol would push a 360px phone sideways */
+.gc-goal-svgs svg { width: 96px; height: auto; display: block; margin-top: 6px; }
+.gc-goal-svgs line { stroke: rgba(74, 8, 115, 0.45); stroke-width: 1.6; }
+.gc-goal-svgs circle { fill: #fff; stroke: var(--purple); stroke-width: 1.3; }
+.gc-goal-svgs circle.a { fill: var(--purple); }
+.gc-goal-svgs circle.b { fill: var(--orange); stroke: var(--orange-lg); }
+#gc-map .gn-num { font-size: 10px; }
+#gc-map .gn-name { font-size: 12px; }
+#gc-map .gn-badge circle { r: 7; }
+#gc-map .gn-badge text { font-size: 10px; }
+@media (max-width: 560px) {
+  .gc-pick { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .gc-view span { padding: 5px 9px; font-size: 13.5px; }
+}

@@ -1,5 +1,5 @@
 // tests/widget-graphnet.test.js · the graphnet widget's pure parts: the graph ruler and the number printer.
-// v0.1 · 24DEC2026 · Flame Johnson (graph builder)
+// v0.2 · 24DEC2026 · Flame Johnson (graph builder)
 // Philosophical: the toys lean on breadth-first search for every "within k friendships" and on
 // format.js for every number a learner reads. If either lies, every claim built on it does.
 
@@ -78,6 +78,7 @@ describe("format.js", () => {
     expect(big(-5.1e9)).toBe("\u22125.10 billion");
     expect(big(56700)).toBe("56.7 thousand");
     expect(big(12.5)).toBe("12.50");
+    expect(big(4189)).toBe("4,189");
     expect(big(3.2e118)).toBe("3.20 \u00d7 10\u00b9\u00b9\u2078");
     expect(big(Infinity)).toBe("too big to hold");
   });

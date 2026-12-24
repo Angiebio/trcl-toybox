@@ -58,7 +58,7 @@ export function decimals(weights, d = 2) {
 }
 
 const SUP = "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079";
-/** Big numbers in words: 1,234 · 56.7 thousand · 2.3 million · 4.1 billion · 3.20 × 10¹⁸. */
+/** Big numbers in words: 4,189 · 56.7 thousand · 2.3 million · 4.1 billion · 3.20 × 10¹⁸. */
 export function big(v) {
   const a = Math.abs(v), m = minus(v);
   if (!Number.isFinite(a)) return "too big to hold";
@@ -68,5 +68,6 @@ export function big(v) {
   }
   for (const [n, word] of [[1e12, "trillion"], [1e9, "billion"], [1e6, "million"]]) if (a >= n) return `${m}${(a / n).toPrecision(3)} ${word}`;
   if (a >= 1e4) return `${m}${(a / 1e3).toPrecision(3)} thousand`;
+  if (a >= 1000) return `${m}${Math.round(a).toLocaleString("en-US")}`;
   return num(v);
 }

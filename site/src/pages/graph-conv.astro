@@ -1,0 +1,267 @@
+---
+// graph-conv.astro · Toy 10.2, "Neighborhood Watch": graph convolution and GraphSAGE on Zachary's
+// karate club. Two revealed members, 32 guesses: how far can two clues travel, and how much should
+// each friend count?
+// v0.1 · 24DEC2026 · Flame Johnson (graph builder; fact desk: research/toy-10.1-10.2-facts.md)
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the graphnet widget. toy.js wires the
+// bench; this file lays it out. Every number the copy states about the presets and the challenge
+// (round 1's ties, round 2's one miss, the best adding-up and averaging can do with members 1 and 25
+// over 44,541 dial settings each, the GCN's 30, how many pairs reach everyone by round 2) is
+// computed here at build time by guide.js facts(), and the page refuses to build if one stops being
+// true. The big sweep over all 289 pairs is held by tests/graph-conv.test.js.
+//
+// Philosophical: one number per member and three ways to listen. Small enough that every weight on
+// every friendship can be read off the panel, which is the point: "how much should a friend count"
+// is a choice somebody makes, and here the learner makes it.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/graphnet.css";
+import { STEPS } from "../toys/graph-conv/steps.js";
+import { JOBS, HOW, CLUB, WEIGHTS, SWEEP, short } from "../toys/graph-conv/world.js";
+import { facts, GOAL } from "../toys/graph-conv/guide.js";
+import code from "../toys/graph-conv/conv.js?raw";
+
+const f = facts();
+const same = (a: number[], b: number[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+const ok = f.edges === 78 && f.members === 34 && f.his === 17
+  && f.round1.right === 25 && f.round1.tie === 4 && f.round1.unheard === 3 && same(f.ties1, [9, 14, 20, 32])
+  && f.round2.right === 31 && same(f.wrong2, [9])
+  && f.quiet.sum.best === 20 && f.quiet.mean.best === 21 && f.quiet.sum.ok === 0 && f.quiet.mean.ok === 0
+  && f.quiet.sum.total === 44541 && f.quiet.gcn.best === 30 && same(f.quiet.gcn.rounds, [4, 5, 6])
+  && Math.max(...f.loudSum) === 20 && Math.max(...f.loudMean) === 21 && f.biggest[5] === 4189
+  && Math.abs(f.w12.gcn - 1 / Math.sqrt(34)) < 1e-12 && f.w12.sum === 1 && f.w12.mean === 1 && f.own12.gcn === 0.5
+  && f.long[2] === 31 && f.firstSlip === 13 && f.allSame === 63 && f.allSameSide === "off" && f.long[100] === 16
+  && f.pairs === 289 && f.reach[2] === 40 && f.reach[3] === 249 && Object.keys(f.reach).length === 2
+  && f.quietPairs === 256 && f.earshot.length === 21;
+if (!ok) throw new Error(`WIRING FAILURE: Toy 10.2's club no longer behaves as the page says: ${JSON.stringify({ ...f, degrees: undefined, long: undefined }).slice(0, 700)}`);
+const codeLines = code.trimEnd().split("\n").length;
+const his = CLUB.map((c, i) => (c === "hi" ? i : -1)).filter((i) => i >= 0);
+const offs = CLUB.map((c, i) => (c === "off" ? i : -1)).filter((i) => i >= 0);
+const grid = (n: number) => Array.from({ length: n }, (_, k) => k);
+// the goal card: a little web, two clues, everyone guessing
+const mini = [[12, 12], [34, 8], [24, 28], [48, 26], [62, 10], [72, 30]];
+const miniE = [[0, 1], [0, 2], [1, 2], [2, 3], [1, 3], [3, 4], [3, 5], [4, 5]];
+const before = ["a", "", "", "", "", "b"], after = ["a", "a", "a", "b", "b", "b"];
+---
+<ToyShell slug="graph-conv"
+  together="Playing together? One of you picks the two clues; the other guesses how many will come out right before pressing."
+  goal={GOAL}
+  lead="Underneath is a graph convolution, the layer inside graph convolutional networks and GraphSAGE: each member's new score mixes its own with its friends', and the big question is how much each friend should count. You'll see how far two clues travel, and why a popular member can drown everyone out."
+  description="A free toy about graph convolution and GraphSAGE on Zachary's karate club: reveal two members' clubs, let friendships guess the rest, and see why adding up, averaging and Kipf and Welling's scaling give different answers.">
+  <div slot="goal" class="goal-card label" aria-label="The goal: two revealed members, one from each club, and the friendships guess everyone else's club.">
+    <div class="goal-group"><b>TWO CLUES</b>
+      <div class="gc-goal-svgs"><svg viewBox="0 0 84 40" aria-hidden="true">{miniE.map(([a, b]) => <line x1={mini[a][0]} y1={mini[a][1]} x2={mini[b][0]} y2={mini[b][1]} />)}{mini.map(([x, y], k) => <circle cx={x} cy={y} r="5.5" class={before[k]} />)}</svg></div>
+    </div>
+    <div class="goal-group"><b>EVERYONE GUESSED</b>
+      <div class="gc-goal-svgs"><svg viewBox="0 0 84 40" aria-hidden="true">{miniE.map(([a, b]) => <line x1={mini[a][0]} y1={mini[a][1]} x2={mini[b][0]} y2={mini[b][1]} />)}{mini.map(([x, y], k) => <circle cx={x} cy={y} r="5.5" class={after[k]} />)}</svg></div>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig mp-stage">
+          <div id="gc-map" class="mp-map"></div>
+          <p class="mp-read"><b>Round <span id="gc-round">0</span></b><span id="gc-read">0 of 32 right</span><span id="gc-big" class="gc-big"></span></p>
+          <div class="mp-transport" data-group="rounds">
+            <button class="btn orange" id="gc-one" type="button">One round</button>
+            <button class="btn" id="gc-ten" type="button">10 rounds</button>
+            <button class="btn" id="gc-back" type="button">Back one</button>
+            <button class="link-btn" id="gc-restart" type="button">Back to <span class="mp-wide">round </span>0</button>
+          </div>
+          <div class="acts gc-view" data-group="check" role="radiogroup" aria-label="What the map shows">
+            <label><input type="radio" name="gc-view" value="guess" checked /><span>Our guesses</span></label>
+            <label><input type="radio" name="gc-view" value="real" /><span>The real clubs</span></label>
+          </div>
+          <div class="mp-tracker" data-group="jobs">
+            <span class="k">Jobs</span>
+            {JOBS.map((j) => <span class="mp-badge" data-job-key={j.key} data-found="false" role="img" aria-label={`${j.name}: not yet`}>{j.name} <small>{j.short}</small><i aria-hidden="true"></i></span>)}
+            <b id="gc-job-count">0 of 3</b>
+          </div>
+          <p class="mp-legend">
+            <span class="gn-key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" class="k-hi" /></svg>purple: Mr. Hi's club</span>
+            <span class="gn-key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" class="k-off" /></svg>orange: the officers' club</span>
+            <span class="gn-key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6" class="k-src" /></svg>green outline: revealed</span>
+            <span class="gn-key"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" class="k-dash" /></svg>dashed: not reached</span>
+            <span class="gn-key">✗ wrong · = tie</span>
+          </p>
+          <figcaption><b>Fig. 1.</b> Zachary's karate club, 34 members and 78 friendships (a line: two members spent time together outside the club). Positions come from a spring layout and mean nothing; the lines are the data.</figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="reveal">
+            <legend>The two clues <span>· one member from each club</span></legend>
+            <div class="gc-pick"><label for="gc-hi">Mr. Hi's club</label>
+              <select id="gc-hi">{his.map((i) => <option value={i}>{short(i)}</option>)}</select></div>
+            <div class="gc-pick"><label for="gc-off">The officers' club</label>
+              <select id="gc-off">{offs.map((i) => <option value={i}>{short(i)}</option>)}</select></div>
+            <p class="mp-p">The revealed member of Mr. Hi's club starts at +1, the officer at −1, and everyone else at 0.</p>
+          </fieldset>
+
+          <fieldset class="group" data-group="how">
+            <legend>How much a friend counts</legend>
+            <div class="acts">
+              {Object.entries(HOW).map(([k, v]) => <label><input type="radio" name="gc-how" value={k} /><span>{v.name}</span></label>)}
+            </div>
+            <div class="row" id="gc-self-row"><label for="gc-self">Own weight</label><input id="gc-self" type="range" min={WEIGHTS.min} max={WEIGHTS.max} step={WEIGHTS.step} value="1" /><output data-out="gc-self" for="gc-self">1.0</output></div>
+            <div class="row"><label for="gc-friend" id="gc-friend-label">Friends' weight</label><input id="gc-friend" type="range" min={WEIGHTS.min} max={WEIGHTS.max} step={WEIGHTS.step} value="1" /><output data-out="gc-friend" for="gc-friend">1.0</output></div>
+            <p class="mp-p" id="gc-how-note"></p>
+          </fieldset>
+
+          <fieldset class="group" data-group="member">
+            <legend>One member up close <span>· tap a member to pick it</span></legend>
+            <p class="mp-p"><b id="gc-who">Mr. Hi</b>: <span id="gc-who-line"></span></p>
+            <p class="mp-p">Score: <b id="gc-score"></b> · guess: <span id="gc-guess"></span></p>
+            <table class="mp-table">
+              <caption class="sr">How much each score counts toward the picked member's new score, under the rule in use</caption>
+              <thead><tr><th scope="col">Score from</th><th scope="col">Counts ×</th><th scope="col">Its score last round</th></tr></thead>
+              <tbody id="gc-weights"></tbody>
+            </table>
+            <p class="mp-p" id="gc-weights-k"></p>
+            <div class="mp-btns"><button class="btn" id="gc-reveal-this" type="button">Reveal this member</button></div>
+          </fieldset>
+
+          <fieldset class="group" data-group="check">
+            <legend>The check <span>· against the club each member joined</span></legend>
+            <p class="mp-p" id="gc-wrong"></p>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Three jobs <em>for two clues.</em></h2>
+        <p class="lead">Each job checks itself as you play. The tour is practice; jobs count from its last step on, or in free play, and stay ticked.</p>
+        <div class="challenge" role="list">
+          {JOBS.map((j, i) => (
+            <div class="trow mp-row" role="listitem" data-job-row={j.key}>
+              <span class="mp-n" aria-hidden="true">{i + 1}</span>
+              <div>
+                <p class="name">{j.name}</p>
+                <p class="clues">{j.want[0].toUpperCase() + j.want.slice(1)}.</p>
+              </div>
+              <p class="verdict"><small data-now></small></p>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="gc-job-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Can any two clues, one from each club, keep somebody out of earshot after 3 rounds? We tried all {f.pairs} pairs: {f.reach[2]} reach everyone by round 2, the other {f.reach[3]} by round 3, and none take longer.</li>
+          <li>Reveal Mr. Hi and John A., switch to the GCN and press One round twice. Who's wrong now? Is it the same member as with adding up?</li>
+          <li>Set the friends' weight to 0. What happens, and why? Then set the own weight to 0 instead, with Average.</li>
+          <li>With the GCN, slide its one weight from 0.5 to 2. Do any guesses change? Why not? (With one number per member, one weight can only stretch every score.)</li>
+          <li>Find a pair where adding up beats the GCN. (They exist: normalizing isn't always better.)</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You ran a <em>graph convolution.</em></h2>
+        <p style="margin-top:14px">Two members' clubs were your only clues. Each round, every member's new score mixed its own with its friends' scores, and its guess was the score's sign. Because each round crosses one friendship, the clues reached the whole club in two or three rounds. That mixing step is a graph convolution, the layer inside graph convolutional networks and GraphSAGE.</p>
+        <p>Then you changed how much each friend counts. Adding up lets a member with many friends pile up a big total, so the popular instructor's side swallowed most of the club. Averaging keeps totals the same size whatever a member's friend count, but every one of Mr. Hi's 16 friends still heard him at full strength. Kipf and Welling's scaling divides every message by both members' friend counts (square-rooted, each plus one), so a popular member's voice is turned down, and with members 1 and 25 revealed it got {f.quiet.gcn.best} of 32 right where the others couldn't pass {f.quiet.mean.best}. It isn't always better: across all {f.pairs} pairs of clues it won for {SWEEP.gcnBetter}, tied for {SWEEP.gcnTied} and lost for {SWEEP.gcnWorse}. A real network gives each member many numbers and learns its weights from the labeled members; you set the weights by hand.</p>
+        <table class="map gc-map-table">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a member's score</td><td>h<sub>i</sub></td><td>a node's feature (one number here)</td></tr>
+            <tr><td>the two clues</td><td></td><td>labeled nodes (semi-supervised learning)</td></tr>
+            <tr><td>add them up</td><td>Σ<sub>j</sub> h<sub>j</sub></td><td>sum aggregation</td></tr>
+            <tr><td>average</td><td>(1/d<sub>i</sub>) Σ<sub>j</sub> h<sub>j</sub></td><td>mean aggregation (GraphSAGE-mean)</td></tr>
+            <tr><td>own weight, friends' weight</td><td>W<sub>self</sub>, W<sub>neigh</sub></td><td>GraphSAGE's weights (via concatenation)</td></tr>
+            <tr><td>turn down popular voices</td><td>D̃<sup>−1/2</sup>ÃD̃<sup>−1/2</sup></td><td>symmetric normalization (the GCN's renormalization trick)</td></tr>
+            <tr><td>one round</td><td>h ← …</td><td>one layer</td></tr>
+            <tr><td>the guess</td><td>sign(h<sub>i</sub>)</td><td>a predicted class</td></tr>
+            <tr><td>the real clubs</td><td>y<sub>i</sub></td><td>ground-truth labels</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the formulas or the history behind them.</p>
+        <details class="deep">
+          <summary>The three rules, as formulas</summary>
+          <p>With s the own weight, f the friends' weight, N(i) member i's friends and d<sub>i</sub> how many:</p>
+          <p class="math">add up:  h<sub>i</sub> ← s·h<sub>i</sub> + f·Σ<sub>j∈N(i)</sub> h<sub>j</sub></p>
+          <p class="math">average:  h<sub>i</sub> ← s·h<sub>i</sub> + f·(1/d<sub>i</sub>)·Σ<sub>j∈N(i)</sub> h<sub>j</sub></p>
+          <p class="math">GCN:  h<sub>i</sub> ← w·(h<sub>i</sub>/(d<sub>i</sub>+1) + Σ<sub>j∈N(i)</sub> h<sub>j</sub>/√((d<sub>i</sub>+1)(d<sub>j</sub>+1)))</p>
+          <p>Kipf and Welling (2017) write the GCN layer as H<sup>(l+1)</sup> = σ(D̃<sup>−1/2</sup>ÃD̃<sup>−1/2</sup>H<sup>(l)</sup>W<sup>(l)</sup>), with Ã = A + I the friendships plus a self-loop on everyone and D̃ its friend counts (each plus one): our third line with one number per member and no σ. GraphSAGE (William Hamilton, Rex Ying and Jure Leskovec, 2017) takes the mean of the neighbors, sticks it beside the node's own vector, and multiplies by a weight matrix; multiplying a stuck-together pair by W is the same as one weight for the node and one for its neighbors (Hamilton's 2020 textbook writes it that way). Real GraphSAGE also applies a ReLU, scales each result to length 1, offered LSTM and pooling aggregators as well as the mean (those did best in its tests), and samples a fixed number of neighbors to stay fast on huge graphs: 25, then 10. Aggarwal covers graph convolution in §10.3.2 and GraphSAGE in §10.3.3.</p>
+        </details>
+        <details class="deep">
+          <summary>Why turn popular voices down, and why not always</summary>
+          <p>Add up, and a member's total grows with its friend count: here the biggest score went from 1 to {f.biggest[5].toLocaleString("en-US")} in five rounds with members 1 and 25 revealed. Hamilton's textbook says summing “can be unstable and highly sensitive to node degrees.” Kipf and Welling's paper gives a related reason for their scaling: without it, repeating the step “can therefore lead to numerical instabilities and exploding/vanishing gradients”. Averaging fixes the size, but divides by the listener's friends only; the GCN's square roots divide by both ends, so a message from someone with many friends counts for less.</p>
+          <p>But adding up isn't simply wrong. Keyulu Xu and colleagues (2019) showed that “sum captures the full multiset, mean captures the proportion/distribution of elements of a given type, and the max aggregator ignores multiplicities”: two friends saying 5 and three friends saying 5 average to the same 5, but add to different totals. Hamilton adds that normalization “can also lead to a loss of information.” In this toy, over every way to reveal one member of each club (the best dial setting within {SWEEP.rounds} rounds), the GCN did better than both adding up and averaging for {SWEEP.gcnBetter} pairs, tied for {SWEEP.gcnTied} and did worse for {SWEEP.gcnWorse}. With members 1 and 25 revealed we tried every dial setting and every round up to 100: adding up never got past {f.quiet.sum.best} right and averaging never past {f.quiet.mean.best}; the GCN reached {f.quiet.gcn.best} at rounds {f.quiet.gcn.rounds.join(", ")}.</p>
+        </details>
+        <details class="deep">
+          <summary>How far clues travel, and how long is too long</summary>
+          <p>Each round crosses one friendship, so after k rounds only members within k friendships of a clue have heard (Toy 10.1). With members 1 and 34 revealed, round 1 left {f.round1.unheard} members unreached and {f.round1.tie} tied (friends of both leaders, where +1 and −1 cancel); round 2 reached everyone. Over all {f.pairs} pairs of clues, {f.reach[2]} reach every member by round 2 and the rest by round 3. Of the {f.quietPairs} pairs without Mr. Hi or John A., {f.earshot.length} reach everyone by round 2.</p>
+          <p>Keep going and over-smoothing sets in: with members 1 and 34 revealed and averaging, the count of right guesses first slips at round {f.firstSlip}, and from round {f.allSame} every member gets the same guess, the officers' club, so all 16 unrevealed members of Mr. Hi's club are wrong. Kipf and Welling found two or three layers best on the citation datasets they tested; GraphSAGE's authors used two.</p>
+        </details>
+        <details class="deep">
+          <summary>How this differs from a real graph network</summary>
+          <p>Each member here holds one number, the weights are dials you set, there's no bend (nonlinearity) between rounds, and nothing is trained. A real graph convolutional network gives each member many numbers (features: words in a paper, a molecule's atoms), learns its weight matrices from the labeled members, and predicts the rest. With one number and one weight, a GCN's weight can only stretch every score, so here it never changes a guess.</p>
+          <p>Kipf and Welling did try the karate club, differently. An untrained three-layer GCN with random weights placed the members in a pattern that resembled the club's communities; and trained with one labeled member in each of four communities, found by a clustering method rather than the real split, it learned to separate them. Our two-club challenge is this toy's own design, not their experiment.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. §10.3.2 Graph Convolution Function (p. 368), §10.3.3 GraphSAGE (p. 369).</li>
+            <li>Thomas N. Kipf and Max Welling, “Semi-supervised classification with graph convolutional networks,” ICLR 2017, <a href="https://arxiv.org/abs/1609.02907">arXiv:1609.02907</a>.</li>
+            <li>William L. Hamilton, Rex Ying and Jure Leskovec, “Inductive representation learning on large graphs,” NeurIPS 2017, <a href="https://arxiv.org/abs/1706.02216">arXiv:1706.02216</a>.</li>
+            <li>William L. Hamilton, <i>Graph Representation Learning</i> (Morgan &amp; Claypool, 2020; now Springer), <a href="https://doi.org/10.1007/978-3-031-01588-5">doi:10.1007/978-3-031-01588-5</a>, chapter 5.</li>
+            <li>Keyulu Xu, Weihua Hu, Jure Leskovec and Stefanie Jegelka, “How powerful are graph neural networks?,” ICLR 2019, <a href="https://arxiv.org/abs/1810.00826">arXiv:1810.00826</a>.</li>
+            <li>Wayne W. Zachary, “An information flow model for conflict and fission in small groups,” <i>Journal of Anthropological Research</i> 33(4):452–473 (1977), <a href="https://doi.org/10.1086/jar.33.4.3629752">doi:10.1086/jar.33.4.3629752</a>. The data as used here: the standard 78-friendship version, as in NetworkX's <code>karate_club_graph</code>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Three ways to listen, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="conv.js, the code the toy runs"><code>{code}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>conv.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1977</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The most famous karate club in science.</h2>
+          <p style="margin-top:8px">From 1970 to 1972 the anthropologist Wayne Zachary watched a university karate club. He recorded which members spent time together outside the club, and over those years a dispute between the part-time instructor and the club's president, over the price of lessons, split the club in two. In his 1977 paper he called them “Mr. Hi” and “John A.”; everyone else is a number.</p>
+          <p>Zachary modeled the split as information flowing along friendships, and by later accounts his model put every member but one on the side they joined. The odd one out was member 9, who had leaned toward John A.'s side but joined Mr. Hi's club. His 34 members and 78 friendships became network science's favorite test: since 2013, the first speaker at a network-science conference to use the karate club as an example can be inducted into the “Zachary Karate Club Club”, and handed its trophy by the last holder.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/graph-conv/toy.js";
+</script>
