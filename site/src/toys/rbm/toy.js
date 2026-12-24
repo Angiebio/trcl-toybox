@@ -1,4 +1,8 @@
 // toy.js · the bench for "Dream a Little Dream": a pile of real handwriting in, dreams out.
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3: caught or not, in words, after every dream. Angie's 14-year-old "can't tell when I've
+//   won"; here the status said copy or new but never caught, and "A new 4: ticked." went only to
+//   screen readers. #challenge-status (mirrored in the stage) now says caught, or the rule it missed.
 // v0.2 · 24DEC2026 · Flame Johnson
 //   v0.2 (the reviews): three different new dreams of one digit, caught into slots; the gallery shows
 //   each dream as judged, with its pile size; the tiles on one fixed scale; honest captions.
@@ -22,7 +26,7 @@ import { create, hiddenGiven, pictureGiven } from "./rbm.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import {
   SIDE, N, HIDDEN, TURNS, COUNTS, DIGITS, LOOKS, NEW_MIN, COPY_MAX, GOAL, pileOf, studier, dreamOf, judgeDream,
-  studySeed, newProgress, solvedCount, judgeChallenge, round01,
+  studySeed, newProgress, solvedCount, judgeChallenge, whyNot, round01,
 } from "./world.js";
 
 const blankDream = new Array(256).fill(0);
@@ -52,6 +56,7 @@ const state = {
   cmp: null,          // the last "show me one": { v0, v1 }
   cmpNo: 0,
   gallery: [],        // the last few dreams: { number, p, judged, digit, studied }
+  verdict: "",        // caught or not, for the last dream, in words (cleared by a new pile or Study)
   progress: newProgress(),
 };
 
@@ -67,6 +72,7 @@ function freshMachine() {
   state.studied = false;
   state.dream = null;
   state.cmp = null;
+  state.verdict = "";
 }
 function setPile(digit, count) {
   stopAll();
@@ -216,10 +222,27 @@ function render() {
   });
   const got = solvedCount(p);
   need("#goal-count").textContent = `${mine.length} of ${GOAL}`;
-  need("#challenge-status").textContent = got >= GOAL
+  need("#challenge-status").textContent = got >= GOAL // once solved, the win line stays: the banner quoted it
     ? "Three different new dreams of one digit. Siggy is delighted: you've watched a machine learn handwriting well enough to dream it, more than one way."
-    : `Best so far: ${got} of ${GOAL} different new dreams of one digit.`;
+    : state.verdict || `Best so far: ${got} of ${GOAL}. ${state.studied ? `Press Dream to catch a new ${state.digit}.` : "Press Study, then Dream."}`;
   bench.dataset.solved = String(got >= GOAL);
+}
+
+// Caught or not, in one sentence (24 Dec). Practical: from whyNot(), which walks judgeChallenge's
+// rules in order. Philosophical: "not caught" alone is a shrug; the rule it missed is a next move.
+function dreamVerdict(judged, picture, earned) {
+  const d = state.digit, mine = state.progress.caught[d].length;
+  if (earned) return `\u2713 Caught a new ${d}! ${mine} of ${GOAL}.${mine < GOAL ? ` Next: Dream again for a different ${d}.` : ""}`;
+  const w = whyNot(state.progress, { judged, digit: d, own: state.studied, picture });
+  const tail = ` ${mine} of ${GOAL} caught.`;
+  if (!w) return "";
+  if (w.why === "unstudied") return "Not caught: she hasn't studied, so this dream can't count. Press Study first.";
+  if (w.why === "copy") return `Not caught: a copy of lesson ${w.closest + 1}. More lessons may help.${tail}`;
+  if (w.why === "close") return `Not caught: nearly a copy, ${w.dist} squares from a lesson (new needs ${NEW_MIN}).${tail}`;
+  if (w.why === "reads") return `Not caught: it's new, but the reader sees a ${w.reads}, not a ${d}.${tail}`;
+  if (w.why === "near") return w.dist === 0 ? `Not caught: you already have this one. Press Dream for another.${tail}`
+    : `Not caught: only ${w.dist} squares from a ${d} you caught (needs ${NEW_MIN}).${tail}`;
+  return `You already have ${GOAL} different ${d}s.`;
 }
 
 function judgedWords(j, capital = true) {
@@ -260,6 +283,7 @@ function startStudy() {
   state.studied = false;
   state.dream = null;
   state.cmp = null;
+  state.verdict = "";
   state.studying = s;
   const perFrame = reducedMotion ? s.total : Math.max(1, Math.ceil(s.total / 36));
   const tick = () => {
@@ -293,6 +317,7 @@ function startDream(number, again = false) {
     const picture = round01(frames[frames.length - 1]);
     const earned = state.studied && judgeChallenge(state.progress, { judged, digit: state.digit, own: state.studied, picture });
     state.dream.earned = earned;
+    state.verdict = dreamVerdict(judged, picture, earned);
     if (!again) {
       state.gallery.unshift({ number, v: picture, judged, digit: state.digit, count: state.count, studied: state.studied, caught: earned });
       state.gallery = state.gallery.slice(0, 8);

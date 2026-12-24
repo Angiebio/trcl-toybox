@@ -164,8 +164,10 @@ describe("the challenge's rules (rules.js)", () => {
 
 describe("the tour and the guide", () => {
   const at = (d) => examplesOf(d[0])[d[1]];
-  it("seven steps; no step places a cover", () => {
-    expect(STEPS).toHaveLength(7);
+  it("eight steps, the last Your turn on the trained network; no step places a cover", () => {
+    expect(STEPS).toHaveLength(8);
+    expect(STEPS.at(-1)).toMatchObject({ id: "challenge", title: "Your turn" });
+    expect(STEPS.at(-1).set.net).toBe("trained");
     for (const s of STEPS) expect(Object.keys(s.set)).not.toContain("at");
   });
   it("each step's claim holds for the digit it sets", () => {

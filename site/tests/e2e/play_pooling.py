@@ -1,4 +1,6 @@
 # tests/e2e/play_pooling.py · play Toy 9.3 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson (v0.3: eight steps, the last Your turn; every slide gets an answer: average
+#   doesn't count, ✓ and the next part, a diagonal isn't one of the three, a clipped slide, a blank picture)
 # v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3) (v0.2: counted captions; the clipped whole-window slide)
 # Run: pnpm build, serve dist/ (python -m http.server 4421 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_pooling.py 4421
@@ -21,6 +23,12 @@ def check(ok, what):
 def tap_small(pg, r, c, n):
     box = pg.locator("#small").bounding_box()
     pg.mouse.click(box["x"] + (c + 0.5) / n * box["width"], box["y"] + (r + 0.5) / n * box["height"]); pg.wait_for_timeout(60)
+def says(pg, sel, *bits, timeout=5000):
+    # poll, don't sleep: the verdict is written on the next draw
+    try:
+        pg.wait_for_function("([s, b]) => { const e = document.querySelector(s); return e && b.every((x) => e.textContent.includes(x)); }", arg=[sel, list(bits)], timeout=timeout)
+        return True
+    except Exception: return False
 def slide(pg, d):
     pg.click(f'[data-slide="{d}"]'); pg.wait_for_timeout(80)
 
@@ -34,10 +42,10 @@ with sync_playwright() as p:
 
     print("tour")
     titles = []
-    for i in range(7):
+    for i in range(8):
         titles.append(pg.inner_text("#tour-title")); pg.click("#tour-next"); pg.wait_for_timeout(80)
     print("   ", " | ".join(titles))
-    check(len(titles) == 7 and pg.is_hidden("#tour-next"), "seven steps, then free play")
+    check(len(titles) == 8 and titles[-1] == "Your turn" and pg.is_hidden("#tour-next"), "eight steps, the last Your turn, then free play")
 
     pg.click("#reset"); pg.wait_for_timeout(150)
     check(pg.inner_text("#small-cap") == "8 × 8" and pg.inner_text("#small-count") == " = 64" and pg.is_hidden(".cv3-slide"), "step 1: 8 × 8 = 64, no slide buttons yet")
@@ -79,14 +87,30 @@ with sync_playwright() as p:
 
     print("presets and blank drawings earn nothing")
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(300)
-    for _ in range(7): pg.click("#tour-next"); pg.wait_for_timeout(50)
+    for _ in range(8): pg.click("#tour-next"); pg.wait_for_timeout(50)
     check(pg.inner_text("#goal-count") == "0 of 3", "walking the whole tour earns nothing by itself")
     pg.check('input[name="picture"][value="draw"]', force=True); pg.wait_for_timeout(60)
     slide(pg, "1,0")
     check(pg.inner_text("#goal-count") == "0 of 3", "sliding a blank picture earns nothing")
+    check(says(pg, ".stage-say", "There's no ink to slide"), f"and says why: {pg.inner_text('#challenge-status')}")
     pg.check('input[name="picture"][value="siggy"]', force=True); pg.wait_for_timeout(60)
     slide(pg, "1,0"); slide(pg, "1,0")
     check("fell off the edge" in pg.inner_text("#wiggle-verdict") and pg.get_attribute('[data-part="over"]', "data-found") == "false", f"Siggy two squares right: moved, clipped, not counted as a whole window ({pg.inner_text('#wiggle-verdict')[:60]})")
+    check(says(pg, ".stage-say", "ink fell off the edge"), f"the stage line says why: {pg.inner_text('#challenge-status')}")
+    pg.click("#home"); pg.wait_for_timeout(60)
+
+    print("verdicts, from a fresh start on Your turn")
+    pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(300)
+    pg.locator("[data-dot]").last.click(); pg.wait_for_timeout(150)
+    check(pg.inner_text("#tour-title") == "Your turn", "the last dot is Your turn")
+    pg.check('input[name="kind"][value="average"]', force=True); pg.wait_for_timeout(60)
+    slide(pg, "1,0")
+    check(says(pg, ".stage-say", "Average pooling doesn't count") and pg.inner_text("#goal-count") == "0 of 3", f"wrong: {pg.inner_text('#challenge-status')}")
+    pg.check('input[name="kind"][value="max"]', force=True); pg.click("#home"); pg.wait_for_timeout(60)
+    slide(pg, "1,0")
+    check(says(pg, ".stage-say", "\u2713 A slide it forgives!", "1 of 3 found", "Next: a one-square slide it notices"), f"partial: {pg.inner_text('#challenge-status')}")
+    slide(pg, "0,1")
+    check(says(pg, ".stage-say", "Not one of the three: back to start") and "Not one of the three" in pg.inner_text("#tour-say") and pg.inner_text("#slid") == "Slid: 1 right and 1 down", f"a diagonal gets words, in the line and the card: {pg.inner_text('#challenge-status')}")
     pg.click("#home"); pg.wait_for_timeout(60)
 
     print("drawing")

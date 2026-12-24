@@ -1,4 +1,6 @@
 # tests/e2e/play_next-letter.py · play Toy 8.2 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: checks the plain verdict after a wrong and a partial try, polling;
+#   exits non-zero on a failed check or a page error)
 # v0.2 · 24DEC2026 · Flame Johnson (v0.2: the learner's guesses in their own row; the caption by mode)
 # Run: pnpm build, serve dist/ (python -m http.server 4434 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_next-letter.py 4434
@@ -39,6 +41,16 @@ def story(pg, label):
     return pg.evaluate("(l) => [...document.querySelectorAll('.nl-stories article')].find((a) => a.querySelector('h3').textContent.includes(l)).querySelector('p').textContent", label)
 
 
+fails = []
+def check(ok, what):
+    print(("  ok  " if ok else "  FAIL") + " " + what)
+    if not ok: fails.append(what)
+def says(pg, sel, *bits, timeout=5000):
+    # poll, don't sleep: the verdict is written on the next draw
+    try:
+        pg.wait_for_function("([s, b]) => { const e = document.querySelector(s); return e && b.every((x) => e.textContent.includes(x)); }", arg=[sel, list(bits)], timeout=timeout)
+        return True
+    except Exception: return False
 def ticks(pg):
     return {t: pg.get_attribute(f'.tracker [data-tick="{t}"]', "data-done") for t in ["beat", "sure", "loop", "invent"]}
 
@@ -116,6 +128,7 @@ with sync_playwright() as p:
         pg.locator(f'.nl-key[data-key="{ch}"]').click()
         changed(pg, "#nl-score", before)
     print("challenge new story 2, 30 letters:", text(pg, "#nl-score"), "| beat:", ticks(pg)["beat"])
+    check(says(pg, ".stage-say", "\u2713 You beat it!", "of 4 found") or says(pg, ".stage-say", "All four found"), f"the beat lands with words: {pg.inner_text('#challenge-status')}")
     # 2. sure and torn, typed by hand
     pg.check('input[name="nl-mode"][value="read"]')
     pg.fill("#nl-text", "the dog next door barked at siggy ")
@@ -136,6 +149,26 @@ with sync_playwright() as p:
     pg.locator("#tour-next").click(); pg.wait_for_function("document.querySelector('#tour-title').innerText.startsWith('Everything')")
     print("free play:", pg.inner_text("#tour-title"), "|", text(pg, "#tour-say")[:80])
 
+    print("verdicts, from a fresh start on Your turn")
+    pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_selector("[data-bench][data-ready='true']")
+    pg.locator("[data-dot]").last.click()
+    check(says(pg, ".stage-say", "Beat it: you 0, it 0, after 0 of 30 letters"), f"before a guess: {pg.inner_text('#challenge-status')}")
+    s2 = story(pg, "sealed (new 2)")
+    pg.locator('.nl-key[data-key="q"]').click() if s2[0] != "q" else pg.locator('.nl-key[data-key="z"]').click()
+    check(says(pg, ".stage-say", "Beat it: you 0, it ", "after 1 of 30 letters"), f"wrong guess: {pg.inner_text('#challenge-status')}")
+    pg.click('[data-passage="old1"]')
+    check(says(pg, ".stage-say", "is one it studied, so it can't count"), f"a studied story doesn't count: {pg.inner_text('#challenge-status')}")
+    pg.check('input[name="nl-mode"][value="read"]')
+    check(says(pg, ".stage-say", "Type your own words"), f"the tour's words don't count: {pg.inner_text('#challenge-status')}")
+    pg.fill("#nl-text", "the cat ")
+    check(says(pg, ".stage-say", "Not yet: surest") or says(pg, ".stage-say", "\u2713 "), f"typed words get an answer: {pg.inner_text('#challenge-status')}")
+    pg.fill("#nl-text", "sigg")
+    check(says(pg, ".stage-say", "\u2713 ", "of 4 found"), f"partial (sure and torn, typed): {pg.inner_text('#challenge-status')}")
+    pg.check('input[name="nl-mode"][value="write"]')
+    check(says(pg, ".stage-say", "The tour's own writing doesn't count"), f"the tour's writing doesn't count: {pg.inner_text('#challenge-status')}")
+    pg.click("#nl-dice")
+    check(says(pg, ".stage-say", "Not yet: longest repeat") or says(pg, ".stage-say", "\u2713 "), f"a writing gets an answer: {pg.inner_text('#challenge-status')}")
+
     m = b.new_page(viewport={"width": 390, "height": 844})
     m.on("pageerror", lambda e: errs.append("phone: " + str(e)))
     m.goto(U + "/next-letter/"); m.evaluate("localStorage.clear()"); m.reload(); m.wait_for_selector("[data-bench][data-ready='true']")
@@ -145,4 +178,7 @@ with sync_playwright() as p:
           "| page overflow:", m.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"),
           "| stage height:", m.evaluate("Math.round(document.querySelector('.tp-stage-col').getBoundingClientRect().height)"))
     print("errors:", errs)
+    if errs: fails.append("page errors")
     b.close()
+print("\nFAILED:" if fails else "\nall checks passed", *fails, sep="\n  ")
+sys.exit(1 if fails else 0)

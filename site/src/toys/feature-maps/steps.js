@@ -1,4 +1,6 @@
 // steps.js · the guided tour of Toy 9.5, "What the Filters Saw", as data.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: a "Your turn" step at the end, naming the three cover finds
+//   as the challenge, on the trained network; an audit found the tour never said there was one)
 // v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
 //   v0.2 (GPT's review): the arithmetic before filter 5; "a a" fixed; training pictures, not lessons;
 //   a cover makes unfamiliar patterns (not just an unseen picture); the sweep is cover positions;
@@ -97,6 +99,16 @@ export const STEPS = [
     focus: "before",
     show: SHOW_ALL,
     set: { net: "blank", sweep: false },
+  },
+  {
+    id: "challenge",
+    title: "Your turn",
+    face: "happy",
+    say: "Three things to find with a cover, on the trained network. Change its mind: on a digit it reads right, a cover that changes its answer. Fix a misread: on a digit it reads wrong, a cover that makes it right. And Paper or ink?: a spot where a paper cover and an ink cover give different answers.",
+    task: "Tap the digit to put a cover on it, and tap again to move it. The line under the pictures says what each cover found. For a misread, press “One it gets wrong”.",
+    focus: "cover",
+    show: SHOW_ALL,
+    set: { net: "trained", sweep: false },
   },
 ];
 

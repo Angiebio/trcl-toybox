@@ -1,5 +1,8 @@
 // toy.js · the bench for Toy 8.2, "Guess the Next Letter": a guessing game, a look inside, and a writing desk.
-// v0.2 · 24DEC2026 · Flame Johnson
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3: the plain verdict. Every guess, typing and writing gets a sentence in #challenge-status (mirrored in the
+//   stage): the score against the 30-letter rule, the surest and most torn shares, the longest repeat; a find names
+//   the spot or word that counted. Angie's 14-year-old "can't tell when I've won"; the chips alone didn't say.
 //   v0.2 (GPT's and Gemini's reviews, reviews/next-letter-v1/): your guess sits under its guess, for the same letter;
 //   in Write every share on screen is at the writing temperature; the figure's caption follows the mode; a writing that
 //   came with the tour's settings says it doesn't count; shares near 1 print as ">0.99" or "more than 0.999".
@@ -23,6 +26,7 @@ import { guess as guessShares } from "../../widgets/tape/charrnn.js";
 import {
   NET, ALPHABET, PASSAGES, START, TEMPS, WRITE_LENGTH, glyph, said, clean, reading, favorite, writeFrom,
   longestCopied, newWords, longestRepeat, newProgress, done, solvedCount, judge, gameScore, LOOP, NEW_WORD_MIN, GAME_MIN,
+  SURE, TORN, CHALLENGES,
 } from "./world.js";
 import { makeSteps, SHOW_ALL, DEMO } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
@@ -46,6 +50,7 @@ const state = {
   look: 0, follow: null,
   start: START, temperature: 0.5, seed: 1, wby: "tour",
   progress: newProgress(), solved: false,
+  news: "",   // what the last guess, typing or writing just found, in words (cleared by the next one)
 };
 const bench = need("[data-bench]");
 const tape = createLetterTape(need("#nl-tape"), {
@@ -276,10 +281,59 @@ function render() {
   need("#tracker-count").textContent = `${count} of 4`;
   if (count === 4) state.solved = true;
   bench.dataset.solved = String(state.solved);
-  need("#challenge-status").textContent = state.solved ? "All four found. You've played Shannon's game, opened the model, and caught it repeating itself and inventing." : `${count} of 4 found. Only what you do counts: your own guesses, words you type, and writing at settings you changed.`;
+  need("#challenge-status").textContent = state.solved ? "All four found. You've played Shannon's game, opened the model, and caught it repeating itself and inventing." : state.news || verdict(V, count);
   const saved = tour.load();
   if (JSON.stringify(saved.progress || {}) !== JSON.stringify(state.progress) || (state.solved && !saved.solved)) tour.save({ progress: state.progress, solved: state.solved || saved.solved || false });
   cardNow = { solved: state.solved, count };
+}
+
+// ---------- the plain verdict (24 Dec) ----------
+// Practical: one sentence for the mode you're in, from the same numbers judge() uses (world.js): the score against
+// the 30-letter rule in Guess, the surest and most torn shares in Read, the longest repeat in Write. A find names
+// itself (state.news). Philosophical: Angie's 14-year-old "can't tell when I've won"; a tracker chip that quietly
+// fills is a record, not an answer. Each try should get an answer, and the answer should point at the next try.
+const NEXT = { beat: "beat it in Guess, on a numbered story", sure: "a sure and a torn spot, in Read", loop: `a ${LOOP}-letter repeat, in Write`, invent: `a new word of ${NEW_WORD_MIN}+ letters, in Write` };
+const nextUp = (count) => { const k = CHALLENGES.find((x) => !done(state.progress)[x]); return `${count} of 4 found.${k ? ` Next: ${NEXT[k]}.` : ""}`; };
+function verdict(V, count) {
+  const p = state.progress, D = done(p);
+  if (state.mode === "guess") {
+    if (D.beat) return nextUp(count);
+    if (V.P.seen) return `Story ${V.P.label} is one it studied, so it can't count: pick a numbered story to beat it.`;
+    const s = gameScore(V.P, state.games[V.P.key] || []);
+    if (V.end) return `The story ended with it ahead, ${s.model} to ${s.you}. Start it again, or pick another.`;
+    if (s.guessed < GAME_MIN) return `Beat it: you ${s.you}, it ${s.model}, after ${s.guessed} of ${GAME_MIN} letters. Stay level or ahead.`;
+    return `Not yet: it leads ${s.model} to ${s.you} after ${s.guessed} letters. Catch up to count.`;
+  }
+  if (state.mode === "read") {
+    if (D.sure) return nextUp(count);
+    if (state.by !== "hand") return "Type your own words in the box: the tour's and the stories' words don't count here.";
+    if (!state.text.length) return `Type a few words in the box. ${count} of 4 found.`;
+    const r = readingOf(state.text);
+    const tops = r.guesses.slice(1, state.text.length + 1).map((g) => favorite(g).p);
+    const parts = [!p.sure ? `surest ${barNum(Math.max(...tops))} (needs ${SURE.toFixed(2)}+)` : "", !p.torn ? `most torn ${barNum(Math.min(...tops))} (needs under ${TORN.toFixed(2)})` : ""].filter(Boolean);
+    return `Not yet: ${parts.join(", ")}.${p.sure !== p.torn ? ` ${p.sure ? "Sure" : "Torn"}: found.` : ""}`;
+  }
+  if (D.loop && D.invent) return nextUp(count);
+  if (state.wby !== "hand") return "The tour's own writing doesn't count: change the temperature, the start or the dice.";
+  const parts = [!D.loop ? `longest repeat ${longestRepeat(written()).length} letters (needs ${LOOP})` : "", !D.invent ? `no new ${NEW_WORD_MIN}+ letter word` : ""].filter(Boolean);
+  return `Not yet: ${parts.join("; ")}. ${count} of 4 found.`;
+}
+// A find, named: which spot was sure or torn, which word was new (the audit: "sigg" ticked two things, silently).
+function newsFor(got, ev) {
+  const bits = [];
+  const at = (want) => {
+    const r = readingOf(ev.text);
+    for (let i = 1; i <= ev.text.length; i++) { const f = favorite(r.guesses[i]); if (want(f.p)) return { f, ctx: ev.text.slice(Math.max(0, i - 8), i) }; }
+    return null;
+  };
+  if (got.includes("beat")) bits.push("You beat it");
+  if (got.includes("sure")) { const a = at((q) => q >= SURE); bits.push(a ? `a sure spot: ${said(a.f.c)} after "${a.ctx}" (${barNum(a.f.p)})` : "a sure spot"); }
+  if (got.includes("torn")) { const a = at((q) => q < TORN); bits.push(a ? `a torn one after "${a.ctx}" (${barNum(a.f.p)})` : "a torn spot"); }
+  if (got.includes("loop")) bits.push(`a repeat, ${longestRepeat(ev.text).length} letters`);
+  if (got.includes("invent")) bits.push(`a new word, "${newWords(ev.text, { min: NEW_WORD_MIN })[0]}"`);
+  const p = state.progress, half = p.sure !== p.torn ? ` Now a ${p.sure ? "torn" : "sure"} one.` : "";
+  const text = bits.join(", and ").replace(/^./, (c) => c.toUpperCase());
+  return `\u2713 ${text}!${half} ${half ? `${solvedCount(p)} of 4 found.` : nextUp(solvedCount(p))}`;
 }
 
 function lookSay(V, c) {
@@ -321,13 +375,16 @@ function apply(step) {
   state.wby = "tour";
   state.last = null;
   state.follow = 0;
+  state.news = "";
 }
 
 // ---------- input ----------
 function credit(ev) {
-  const before = JSON.stringify(state.progress);
+  const before = { ...state.progress };
   state.progress = judge(state.progress, ev);
-  return before !== JSON.stringify(state.progress);
+  const got = Object.keys(state.progress).filter((k) => state.progress[k] && !before[k]);
+  state.news = got.length ? newsFor(got, ev) : "";
+  return got.length > 0;
 }
 function guessLetter(ch) {
   if (state.mode !== "guess") return;
@@ -358,13 +415,13 @@ document.addEventListener("keydown", (e) => {
   if (t.matches("button") && !t.closest(".nl-keys")) need(".nl-keys").focus({ preventScroll: true });
 });
 $$("[data-passage]").forEach((b) => b.addEventListener("click", () => {
-  state.passage = b.dataset.passage; state.last = null;
+  state.passage = b.dataset.passage; state.last = null; state.news = "";
   state.look = (state.games[state.passage] || []).length; state.follow = state.look;
   tour.draw();
 }));
-need("#nl-again").addEventListener("click", () => { state.games[state.passage] = []; state.last = null; state.look = 0; state.follow = 0; tour.draw(); });
+need("#nl-again").addEventListener("click", () => { state.games[state.passage] = []; state.last = null; state.news = ""; state.look = 0; state.follow = 0; tour.draw(); });
 $$('input[name="nl-mode"]').forEach((r) => r.addEventListener("change", () => {
-  state.mode = r.value; state.last = null;
+  state.mode = r.value; state.last = null; state.news = "";
   state.look = state.mode === "guess" ? (state.games[state.passage] || []).length : state.mode === "write" ? clean(state.start).text.length : 0;
   state.follow = state.look;
   tour.draw();
@@ -379,7 +436,7 @@ need("#nl-text").addEventListener("input", (e) => {
 need("#nl-story").addEventListener("change", (e) => {
   const P = byKey.get(e.target.value);
   if (!P) return;
-  state.text = P.text; state.by = "story"; state.dropped = 0; state.look = 1; state.follow = 0;
+  state.text = P.text; state.by = "story"; state.dropped = 0; state.look = 1; state.follow = 0; state.news = "";
   tour.draw();
 });
 need("#nl-look").addEventListener("input", (e) => { state.look = +e.target.value; state.follow = state.look; tour.draw(); });

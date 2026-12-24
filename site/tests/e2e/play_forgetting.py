@@ -1,4 +1,6 @@
 # tests/e2e/play_forgetting.py · play Toy 8.3 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: checks the plain verdict after a wrong and a partial try, polling;
+#   exits non-zero on a failed check or a page error)
 # v0.1 · 24DEC2026 · Flame Johnson
 # Run: pnpm build, serve dist/ (python -m http.server 4423 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_forgetting.py 4423
@@ -15,6 +17,16 @@ def slide(pg, sel, v):
     pg.eval_on_selector(sel, f"(el)=>{{el.value='{v}';el.dispatchEvent(new Event('input',{{bubbles:true}}))}}")
     pg.wait_for_timeout(40)
 
+fails = []
+def check(ok, what):
+    print(("  ok  " if ok else "  FAIL") + " " + what)
+    if not ok: fails.append(what)
+def says(pg, sel, *bits, timeout=5000):
+    # poll, don't sleep: the verdict is written on the next draw
+    try:
+        pg.wait_for_function("([s, b]) => { const e = document.querySelector(s); return e && b.every((x) => e.textContent.includes(x)); }", arg=[sel, list(bits)], timeout=timeout)
+        return True
+    except Exception: return False
 def big(pg):
     return pg.inner_text("#fg-big").replace("\n", " ") + " | " + pg.inner_text("#fg-mem").replace("\n", " ")
 
@@ -47,8 +59,14 @@ with sync_playwright() as p:
     print("step5 first 0.05, 30 steps:", big(pg))
     nxt(pg)
     print("challenge start:", pg.inner_text("#challenge-status"), "|", pg.inner_text("#tracker-count"))
-    slide(pg, "#fg-w", 0.4); slide(pg, "#fg-first", 1); slide(pg, "#fg-length", 20)
+    check(pg.inner_text('[data-mission="washed"]').startswith("washed out"), "the mission chips have names, not numbers")
+    slide(pg, "#fg-w", 0.4); slide(pg, "#fg-first", 1)
+    check(says(pg, ".stage-say", "Not yet, Washed out: 10 steps (needs 20+)", "of 4 done"), f"wrong: {pg.inner_text('#challenge-status')}")
+    slide(pg, "#fg-length", 20)
     print("washed:", big(pg), "|", pg.inner_text("#tracker-count"))
+    check(says(pg, ".stage-say", "\u2713 Washed out!", "of 4 done", "Next:"), f"partial: {pg.inner_text('#challenge-status')}")
+    slide(pg, "#fg-w", 1)
+    check(says(pg, ".stage-say", "Not yet, Steady for 30:"), f"the next mission says what it lacks: {pg.inner_text('#challenge-status')}")
     slide(pg, "#fg-w", 1); slide(pg, "#fg-first", 0); slide(pg, "#fg-length", 30)
     print("steady:", big(pg), "|", pg.inner_text("#tracker-count"))
     slide(pg, "#fg-w", 2); slide(pg, "#fg-length", 12)
@@ -67,4 +85,7 @@ with sync_playwright() as p:
           "| page overflow:", m.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"),
           "| stage height:", m.evaluate("Math.round(document.querySelector('.tp-stage-col').getBoundingClientRect().height)"))
     print("errors:", errs)
+    if errs: fails.append("page errors")
     b.close()
+print("\nFAILED:" if fails else "\nall checks passed", *fails, sep="\n  ")
+sys.exit(1 if fails else 0)

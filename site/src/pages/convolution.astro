@@ -1,5 +1,8 @@
 ---
 // convolution.astro · Toy 9.1, "Sliding Filters": slide a 3-by-3 filter across Siggy's portrait.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: the filter's verdict sits right under the test-square
+//   strip, above the nine numbers, where the thumb is; an audit found it 700px below on a phone;
+//   on a narrow phone the "Finders:" word gives way so the count stays on the chips' line)
 // v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
 //   v0.2 (GPT's and Gemini's reviews, reviews/convolution-v1/): the goal card marks only what's
 //   promised (light up her head's sides; leave the whiskers past her head blank) in colors the
@@ -132,7 +135,7 @@ const codeLines = filterSrc.trimEnd().split("\n").length;
               <button class="btn cv-btn" type="button" id="siggy">Siggy</button>
             </span>
           </div>
-          <figcaption class="cv-foot">
+          <figcaption class="cv-foot cv1-foot">
             <span class="k">Finders:</span>
             {CHALLENGE.map((c) => <span class="cv-chip" data-find={c.key} data-name={c.name} role="img">{c.key === "updown" ? "up-and-down" : "side-to-side"}<i aria-hidden="true"></i></span>)}
             <b id="goal-count">0 of 2</b>
@@ -150,6 +153,7 @@ const codeLines = filterSrc.trimEnd().split("\n").length;
           <fieldset class="group" data-group="filter">
             <legend>The filter <span>· nine numbers, {RANGE.min} to {RANGE.max} (the kernel's weights)</span></legend>
             <p class="cv1-strip" data-show="tests" aria-live="off">Test squares: flat ink <b data-strip="flat">0</b> · up-and-down <b data-strip="updown">0</b> · side-to-side <b data-strip="side">0</b></p>
+            <p class="cv1-verdict" id="verdict" data-show="tests" aria-live="off"></p>
             <div class="cv1-filter">
               {PLACES.map((place, k) => {
                 const ij = `${Math.floor(k / 3)},${k % 3}`;
@@ -185,7 +189,6 @@ const codeLines = filterSrc.trimEnd().split("\n").length;
                 </figure>
               ))}
             </div>
-            <p class="cv1-verdict" id="verdict" aria-live="polite"></p>
           </fieldset>
           <fieldset class="group" data-group="spot">
             <legend>One spot, up close <span>· picture square × filter number, then add (a dot product)</span></legend>

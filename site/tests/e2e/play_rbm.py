@@ -1,4 +1,6 @@
 # tests/e2e/play_rbm.py · play Toy 7.2 end to end in Chromium: study, dream, copy, dream anew.
+# v0.3 · 24DEC2026 · Flame Johnson (v0.3: caught or not, in words: an unstudied dream doesn't count,
+#   a copy says so, a catch says ✓ and what's next, in #challenge-status and the stage's line)
 # v0.2 · 24DEC2026 · Flame Johnson (v0.2: three different new dreams of one digit fill the slots)
 # Run: pnpm build, serve dist/ (python -m http.server 4422 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_rbm.py 4422
@@ -76,15 +78,22 @@ with sync_playwright() as p:
 
     pg.click("#tour-next"); pg.wait_for_timeout(150)
     check(pg.inner_text("#tour-title") == "Your turn" and "3 real 4s" in pg.inner_text("#status"), "the challenge step sets 3 fours")
+    dream(pg)
+    check("Not caught: she hasn't studied" in pg.inner_text(".stage-say"), f"a dream before Study doesn't count, and says so: {pg.inner_text('#challenge-status')}")
     study(pg)
     for _ in range(4): dream(pg)
     check(pg.inner_text("#goal-count") == "0 of 3", f"3 lessons fill no slots: {pg.inner_text('#goal-count')}")
+    cs = pg.inner_text("#challenge-status")
+    check(cs.startswith("Not caught:") and "0 of 3 caught" in cs and pg.is_visible(".stage-say") and cs in pg.inner_text(".stage-say"), f"wrong: a copy says not caught, and why: {cs}")
     pg.check('input[name="count"][value="30"]', force=True); pg.wait_for_timeout(100)
     check("30 real 4s" in pg.inner_text("#status"), "choosing 30 lessons starts a fresh pile")
     study(pg)
+    partial = ""
     for _ in range(40):
         dream(pg)
+        if not partial and pg.inner_text("#goal-count") == "1 of 3": partial = pg.inner_text(".stage-say")
         if pg.inner_text("#goal-count") == "3 of 3": break
+    check("\u2713 Caught a new 4! 1 of 3. Next: Dream again" in partial, f"partial: {partial}")
     check(pg.inner_text("#goal-count") == "3 of 3" and "Siggy is delighted" in pg.inner_text("#challenge-status"), f"three different new 4s: {pg.inner_text('#goal-count')}")
     check("3 of 3 different new 4s caught" in pg.inner_text('[data-row="4"]'), "the row below says so")
     check("30 lessons" in pg.inner_text("#gallery"), "the gallery labels each dream with its pile")

@@ -1,4 +1,6 @@
 # tests/e2e/play_augment.py · play Toy 9.4 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson (v0.3: eight steps, the last Your turn; each Teach gets an answer: the line
+#   it missed and by how much, then ✓ and the next part; the tour's recipe says it doesn't count)
 # v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4) (v0.2: the up-and-down part, earned by hand)
 # Run: pnpm build, serve dist/ (python -m http.server 4432 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_augment.py 4432
@@ -34,6 +36,12 @@ def wait_for(pg, js, what, timeout=30):
 def taught(pg, key):
     return wait_for(pg, f"() => {{ const a = window.__augment; return a && !a.state.busy && a.results.get('{key}') && a.results.get('{key}').net; }}", f"{key} to be taught")
 
+def says(pg, sel, *bits, timeout=5000):
+    # poll, don't sleep: the verdict is written on the next draw
+    try:
+        pg.wait_for_function("([s, b]) => { const e = document.querySelector(s); return e && b.every((x) => e.textContent.includes(x)); }", arg=[sel, list(bits)], timeout=timeout)
+        return True
+    except Exception: return False
 def toggle(pg, key):
     pg.click(f'label.ag-toggle:has(input[value="{key}"])'); pg.wait_for_timeout(60)
 
@@ -62,10 +70,10 @@ with sync_playwright() as p:
 
     print("tour")
     titles = []
-    for i in range(7):
+    for i in range(8):
         titles.append(pg.inner_text("#tour-title")); pg.click("#tour-next"); pg.wait_for_timeout(80)
     print("   ", " | ".join(titles))
-    check(len(titles) == 7 and pg.is_hidden("#tour-next"), "seven steps, then free play")
+    check(len(titles) == 8 and titles[-1] == "Your turn" and pg.is_hidden("#tour-next"), "eight steps, the last Your turn, then free play")
     check(pg.inner_text("#goal-count") == "0 of 3", "walking the tour earns nothing by itself")
 
     print("the challenge, with the learner's own recipes")
@@ -76,11 +84,13 @@ with sync_playwright() as p:
     check(pg.is_visible("#stale-yours") and pg.inner_text("#stale-yours").startswith("Press Teach"), "a new recipe waits for Teach")
     teach(pg, "sideways|1")
     check(pg.inner_text("#goal-count") == "0 of 3", "the tour's sideways recipe earns no part (the challenge asks for up and down)")
+    check(says(pg, "#challenge-status", "Not yet: outer ring", "% (needs 80), as written", "% (needs 90)"), f"wrong: {pg.inner_text('#challenge-status')}")
     check("left or right" in pg.inner_text("#tour-say") and "up or down" in pg.inner_text("#tour-say"), f"Siggy reads the result: {pg.inner_text('#tour-say')[:90]}")
     pg.click("#tour-next"); pg.wait_for_timeout(120)
     toggle(pg, "updown")
     teach(pg, "sideways+updown|1")
     check(pg.get_attribute('[data-part="proof"]', "data-found") == "true", f"both nudges: Nudge-proof ({pg.inner_text('#sum-yours')})")
+    check(says(pg, "#challenge-status", "\u2713 Nudge-proof!", "1 of 3 found", "Next: Only what it's shown"), f"partial: {pg.inner_text('#challenge-status')}")
     toggle(pg, "sideways")
     teach(pg, "updown|1")
     check(pg.get_attribute('[data-part="only"]', "data-found") == "true", "up and down only: Only what it's shown")
@@ -119,9 +129,10 @@ with sync_playwright() as p:
 
     print("presets earn nothing")
     pg.evaluate("localStorage.clear()"); pg.reload(); taught(pg, "none|1")
-    for _ in range(7): pg.click("#tour-next"); pg.wait_for_timeout(60)
+    for _ in range(8): pg.click("#tour-next"); pg.wait_for_timeout(60)
     check(pg.inner_text("#goal-count") == "0 of 3", "a fresh walk through the tour: 0 of 3")
     check(pg.is_disabled("#teach"), "with no changes, there's nothing new to teach (the plain reader is the recipe)")
+    check(says(pg, ".stage-say", "The tour's recipe doesn't count"), f"the tour's recipe says it doesn't count: {pg.inner_text('#challenge-status')}")
 
     print("instructor view and the guide")
     pg.click("#instructor-toggle"); pg.wait_for_timeout(100)

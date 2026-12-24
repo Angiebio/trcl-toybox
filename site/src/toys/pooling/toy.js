@@ -1,4 +1,8 @@
 // toy.js · the bench for "Pool It Down": a map in, a smaller map out, and a wiggle test.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: every slide gets an answer. Angie's 14-year-old "can't
+//   tell when I've won"; here a slide that earned nothing (a diagonal, a repeat) got silence. Now
+//   #challenge-status, mirrored in the stage on the new Your turn step, and Siggy's card say what
+//   each slide earned, or why it isn't one of the three.)
 // v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
 //   v0.2 (outside reviews): the captions count numbers (256, 64); a whole-window slide that pushes
 //   ink off the edge says it moved the small map over, clipped, and why the challenge wants none
@@ -21,7 +25,7 @@ import { createGrid, toRows } from "../../widgets/pixels/grid.js";
 import { createTour } from "../../lib/tour.js";
 import { slideMap } from "./pool.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
-import { SIZE, REACH, PICTURES, wiggle, judge, newProgress, doneCount, CHALLENGE } from "./world.js";
+import { SIZE, REACH, PICTURES, wiggle, judge, newProgress, doneCount, CHALLENGE, ink } from "./world.js";
 
 const KEY = "trcl-toys:pooling";
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -155,12 +159,44 @@ function render() {
     $("[data-check]", row).setAttribute("aria-label", p[k] ? "found" : "not yet");
   });
   const all = got === CHALLENGE.length;
-  need("#challenge-status").textContent = all ? "All three found. Siggy has written it in her notebook: pooling forgives some wiggles, and you know which." : `${got} of ${CHALLENGE.length} found so far.`;
+  need("#challenge-status").textContent = all ? "All three found. Siggy has written it in her notebook: pooling forgives some wiggles, and you know which." : slideVerdict(w);
   bench.dataset.solved = String(all);
 }
 
+// ---------- the plain verdict for a slide (24 Dec) ----------
+// Practical: from the same wiggle() numbers judge() uses (world.js), one sentence: what the slide
+// earned, that it's one you already have, or which rule it missed. Philosophical: silence after a
+// try reads as "wrong, and I won't say why"; even "not one of the three" points at the next try.
+const NAME = { forgiven: "A slide it forgives", noticed: "A slide it notices", over: "A whole window" };
+const NEXT = { forgiven: "a one-square slide it forgives", noticed: "a one-square slide it notices", over: "a whole-window slide, straight" };
+function andNext() {
+  const got = doneCount(state.progress), k = CHALLENGE.find((c) => !state.progress[c.key])?.key;
+  return `${got} of ${CHALLENGE.length} found.${k ? ` Next: ${NEXT[k]}.` : ""}`;
+}
+function slideMiss(w) {
+  const { dx, dy, size, kind } = state;
+  const steps = Math.abs(dx) + Math.abs(dy);
+  if (steps === 1) {
+    if (kind !== "max") return "Average pooling doesn't count for these: switch to Max.";
+    if (w.changed > 0) return `Noticed again: you have that one. ${andNext()}`;
+    if (!w.lost) return `Forgiven again: you have that one. ${andNext()}`;
+    return "Some ink slid off the edge, so it can't count as forgiven. Back to start and try another way.";
+  }
+  if (w.moved) return `A whole window again: you have that one. ${andNext()}`;
+  if (w.shifted) return "The small map moved over, but ink fell off the edge. Back to start and try another direction.";
+  // (the slide itself is named right above, "Slid: 1 right and 1 down"; two lines at most on a phone)
+  return `Not one of the three: back to start, then 1 square or ${size} straight.`;
+}
+function slideVerdict(w) {
+  if (state.fresh) return `\u2713 ${NAME[state.fresh]}! ${andNext()}`;
+  if (!state.dx && !state.dy) return andNext();
+  if (!state.mine) return `The tour's own slide doesn't count: press Back to start and slide it yourself. ${andNext()}`;
+  if (ink(state.start) === 0) return "There's no ink to slide: pick a picture, or draw one.";
+  return slideMiss(w);
+}
+
 function card({ mode, step }) {
-  const playing = mode === "free" || ["wiggle", "whole", "forgive"].includes(step.id);
+  const playing = mode === "free" || ["wiggle", "whole", "forgive", "challenge"].includes(step.id);
   if (!playing) return {};
   const words = {
     forgiven: "Forgiven! The dot moved, and the small map didn't change at all: it stayed inside the same window, and the biggest number there is still 1.",
@@ -168,6 +204,10 @@ function card({ mode, step }) {
     over: "Whole window, straight: the small map is exactly the old one, moved over by one square. Pooling doesn't forgive that, it just follows along.",
   };
   if (state.fresh) return { face: "blep", say: words[state.fresh] };
+  // A slide that earned nothing still gets words (the audit: misses and repeats were silent).
+  if ((state.dx || state.dy) && state.mine && ink(state.start) > 0) {
+    return { face: "happy", say: slideMiss(wiggle(state.start, state.dx, state.dy, state.size, state.kind)) };
+  }
   if (mode === "free") return { say: doneCount(state.progress) === CHALLENGE.length ? "All three! Try 4-by-4 windows, or average pooling, or draw two dots and see what pooling makes of them." : "All of it's yours: pictures, max or average, 2 or 4, the slide buttons. Draw on the picture to make your own." };
   return {};
 }

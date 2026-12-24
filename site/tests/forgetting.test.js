@@ -4,7 +4,7 @@
 // reach": each is a claim about every setting a learner can reach, so each is checked across the sliders.
 
 import { describe, expect, it } from "vitest";
-import { RANGES, START, MISSIONS, SURE, work, meets } from "../src/toys/forgetting/world.js";
+import { RANGES, START, MISSIONS, SURE, work, meets, lacks } from "../src/toys/forgetting/world.js";
 import { STEPS, SAID } from "../src/toys/forgetting/steps.js";
 import { forgettingGuide, GOAL } from "../src/toys/forgetting/guide.js";
 import { sizeWords } from "../src/widgets/graph/words.js";
@@ -77,6 +77,14 @@ describe("the missions", () => {
       expect(meets(st)[m.key], m.key).toBe(true);
       for (const [k, r] of Object.entries(RANGES)) expect(onGrid(st[k], r), `${m.key}.${k}`).toBe(true);
     }
+  });
+  it("lacks() is empty exactly when a mission's check passes, over a grid of settings (the verdict line can't drift)", () => {
+    for (const length of [2, 10, 19, 20, 29, 30, 45, 60]) for (const w of [0, 0.4, 0.5, 0.9, 0.95, 1, 1.05, 1.3, 1.5, 2, 3]) for (const first of [-1, -0.5, 0, 0.1, 0.5, 1]) {
+      const s = { length, w, first }, m = meets(s);
+      for (const mm of MISSIONS) expect(lacks(mm.key, s).length === 0, `${mm.key} ${JSON.stringify(s)}`).toBe(m[mm.key]);
+    }
+    expect(lacks("washed", { length: 10, w: 0.9, first: 1 }).map((x) => x.k)).toEqual(["steps", "signal"]);
+    expect(MISSIONS.map((m) => m.chip)).toEqual(["washed out", "steady 30", "blow up", "out of reach"]);
   });
   it("the hints' 'one way' isn't the only way: a small first sound with w = 1 is steady too", () => {
     expect(meets({ length: 30, w: 1, first: 0.1 }).steady).toBe(true);

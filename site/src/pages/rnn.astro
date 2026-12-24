@@ -1,5 +1,7 @@
 ---
 // rnn.astro · Toy 8.1, "Remember the Last Squeak": one recurrent unit reads a tape of sounds, one at a time.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: a five-tape verdict line under the stage on the challenge step, which
+//   isn't the tour's last step here, so the shared stage line doesn't show there)
 // v0.2 · 24DEC2026 · Flame Johnson (facts from research/toy-8-facts.md)
 //   v0.2 (reviews/rnn-v1/, GPT and Gemini): her ±0.5 line drawn on every box and said as a game rule, not a
 //   probability; "recurrent" is the memory fed forward, weight sharing is a separate idea; each chip is one knob,
@@ -74,6 +76,7 @@ const goalTape = ["squeak", "quiet", "quiet", "woof", "quiet", "quiet", "quiet"]
             <p class="tp-key"><b>Fig. 1.</b> The tape runs left to right, one sound per step. Under each sound, her memory after hearing it: up and orange toward “squeak”, down and lilac toward “woof”; the dashed marks are her ±0.5 line (at it or beyond, she says which; inside it, she won't; our game rule, not a probability). Each chip is one knob, a multiplier: u, the ear pull, on every arrow down from a sound; w, the memory pull, on every arrow from one step to the next. The chips of a kind always match.</p>
           </figcaption>
         </figure>
+        <p class="stage-say" id="rn-verdict" aria-hidden="true" hidden><b class="stage-say__k">Your turn:</b> <span></span></p>
       </div>
 
       <div class="tp-card"><TourCard steps={STEPS} /></div>

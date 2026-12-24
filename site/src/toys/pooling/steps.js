@@ -1,4 +1,6 @@
 // steps.js · the guided tour of Toy 9.3, "Pool It Down", as data.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: a "Your turn" step at the end, naming the three slides as
+//   the challenge; an audit found the tour never said there was one)
 // v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
 //   v0.2 (outside reviews): blank is 0 and ink is 1, and the orange box, said in step 1; step 3
 //   counts windows instead of a formula; the edge map is a strength, not a yes or no; the window's
@@ -83,6 +85,16 @@ export const STEPS = [
     face: "happy",
     say: "Here's what I found. A dot can move around inside its own window and max pooling doesn't notice; one square out of its window, and it does. Put the dot on each spot of one window in turn and try all four slides: a 2-by-2 window forgives 8 of the 16, half; a 4-by-4 window forgives 48 of 64, three quarters. A whole-window slide just moves the small map over. Pooling forgives some small wiggles, not all.",
     task: "Switch to 4-by-4 windows and try the dot's four one-square slides. Why does it forgive more of them now? Then try my whole portrait.",
+    show: SHOW_ALL,
+    set: { picture: "dot", kind: "max", size: 2 },
+  },
+  {
+    id: "challenge",
+    title: "Your turn",
+    face: "happy",
+    say: "Three slides to find, with max pooling. One it forgives: a one-square slide that leaves the small map exactly as it was. One it notices: a one-square slide that changes it. And a whole window: a slide one window wide, straight, that moves the small map over without pushing any ink off the edge.",
+    task: "Use the slide buttons, and press Back to start between tries. The line under the pictures says what each slide earned.",
+    focus: "wiggle",
     show: SHOW_ALL,
     set: { picture: "dot", kind: "max", size: 2 },
   },

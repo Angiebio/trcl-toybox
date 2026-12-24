@@ -1,4 +1,5 @@
 // tests/rbm.test.js · the dreaming machine and every promise the "Dream a Little Dream" page makes.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: whyNot() names the rule an uncaught dream broke)
 // v0.2 · 24DEC2026 · Flame Johnson (v0.2: the reviews' catches: the same step per look for every
 //   pile, an unstudied machine's one average dream, and different new dreams as the challenge)
 // Practical: rbm.js's math (the CD-1 update, checked by hand on a tiny machine; dreams repeat by
@@ -12,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { create, hiddenGiven, pictureGiven, learn, dream } from "../src/toys/rbm/rbm.js";
 import {
   LESSONS, DIGITS, COUNTS, HIDDEN, TURNS, LOOKS, NEW_MIN, COPY_MAX, GOAL, N, pileOf, roundsFor, studier, study, dreamOf,
-  judgeDream, countsOf, round01, differ, different, studySeed, newProgress, judgeChallenge, solvedCount, RATE,
+  judgeDream, countsOf, round01, differ, different, studySeed, newProgress, judgeChallenge, whyNot, solvedCount, RATE,
 } from "../src/toys/rbm/world.js";
 import { dreamTally, allDigits, unstudied, parameters } from "../src/toys/rbm/claims.js";
 import { STEPS, SHOW_ALL } from "../src/toys/rbm/steps.js";
@@ -143,6 +144,23 @@ describe("the challenge (world.js)", () => {
     expect(judgeChallenge(p, { judged, digit: 4, own: true, picture: pic(100) })).toBe(true);
     expect(solvedCount(p)).toBe(3);
     expect(GOAL).toBe(3);
+  });
+  it("whyNot names the first rule an uncaught dream broke, and is null exactly when judgeChallenge catches", () => {
+    const p = newProgress();
+    const pic = (start) => { const v = new Array(256).fill(0); for (let i = start; i < start + 10; i++) v[i] = 1; return v; };
+    const judged = { kind: "new", reads: 4, dist: 12, closest: 0 };
+    expect(whyNot(p, { judged, digit: 4, own: false, picture: pic(0) })).toEqual({ why: "unstudied" });
+    expect(whyNot(p, { judged: { kind: "copy", reads: 4, dist: 2, closest: 5 }, digit: 4, own: true, picture: pic(0) })).toEqual({ why: "copy", dist: 2, closest: 5 });
+    expect(whyNot(p, { judged: { kind: "close", reads: 4, dist: 5, closest: 1 }, digit: 4, own: true, picture: pic(0) })).toEqual({ why: "close", dist: 5, closest: 1 });
+    expect(whyNot(p, { judged: { ...judged, reads: 9 }, digit: 4, own: true, picture: pic(0) })).toEqual({ why: "reads", reads: 9 });
+    expect(whyNot(p, { judged, digit: 4, own: true, picture: pic(0) })).toBe(null);
+    expect(judgeChallenge(p, { judged, digit: 4, own: true, picture: pic(0) })).toBe(true);
+    expect(whyNot(p, { judged, digit: 4, own: true, picture: pic(0) })).toEqual({ why: "near", dist: 0 });
+    expect(whyNot(p, { judged, digit: 4, own: true, picture: pic(2) })).toEqual({ why: "near", dist: 4 });
+    expect(judgeChallenge(p, { judged, digit: 4, own: true, picture: pic(2) })).toBe(false);
+    judgeChallenge(p, { judged, digit: 4, own: true, picture: pic(50) });
+    judgeChallenge(p, { judged, digit: 4, own: true, picture: pic(100) });
+    expect(whyNot(p, { judged, digit: 4, own: true, picture: pic(150) })).toEqual({ why: "full" });
   });
   it("an unstudied machine dreams at most 2 different new dreams in 20, for every digit and pile (the slots need 3)", () => {
     for (const d of DIGITS) for (const c of COUNTS) expect(unstudied(d, c).different, `digit ${d}, ${c} lessons`).toBeLessThanOrEqual(2);

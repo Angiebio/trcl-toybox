@@ -1,4 +1,6 @@
 // tape.js · the tape widget: a sequence laid out left to right, and one recurrent unit unrolled under it.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: stillWrong(), the tapes not yet right by number, for the plain
+//   verdict line 8.1 and 8.4 now write after every turn of a knob; the drawing is unchanged)
 // v0.2 · 24DEC2026 · Flame Johnson (batch 3; Toys 8.1, 8.3, 8.4)
 //   v0.2 (the outside reviews): answer lines (lines: [0.5]) in signed rows; only the chip group that changed
 //   pulses; chips sit above their arrows; log rows name the last step's size too; row keys can be two lines;
@@ -63,6 +65,16 @@ export function sureNum(v, line = 0.5) {
   const a = Math.abs(v);
   if (a >= line - 0.005 && a < line) return (v < 0 ? "\u2212" : "") + (Math.floor(a * 1e4) / 1e4).toFixed(4);
   return tapeNum(v);
+}
+
+/** The tapes still wrong, by number, for a plain verdict (24 Dec: a 14-year-old couldn't tell right from not
+ *  yet). [true, false, false, true, false] -> "tapes 2, 3 and 5"; one -> "tape 3"; all -> "all 5"; none -> "". */
+export function stillWrong(rights) {
+  const nums = rights.map((r, i) => (r ? 0 : i + 1)).filter(Boolean);
+  if (!nums.length) return "";
+  if (nums.length === rights.length) return `all ${nums.length}`;
+  const list = nums.length === 1 ? String(nums[0]) : `${nums.slice(0, -1).join(", ")} and ${nums[nums.length - 1]}`;
+  return `${nums.length === 1 ? "tape" : "tapes"} ${list}`;
 }
 
 // gridlines for "log" rows, every three powers of ten, named the way a person says them

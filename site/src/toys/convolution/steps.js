@@ -1,4 +1,7 @@
 // steps.js · the guided tour of Toy 9.1, "Sliding Filters", as data.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: a "Your turn" step at the end, naming both finders as the
+//   challenge; an audit found the tour never said there was one, and the stage's challenge line
+//   shows only on the last step)
 // v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
 //   v0.2 (outside reviews, reviews/convolution-v1/): paper is 0 and ink is 1, said before the
 //   multiplying starts; the all-edges filter's corners are 0, so it compares the middle with its
@@ -12,7 +15,7 @@
 //   slid: true/false  whether the map has been built yet (step 1 starts it empty)
 //   spot: [r, c]      which spot of the map is shown up close
 //   picture: "siggy"  put Siggy's portrait back on the picture
-// Steps 5 and 6 load no filter: the learner keeps what they made. No drawer filter passes a test
+// Steps 5, 6 and 8 load no filter: the learner keeps what they made. No drawer filter passes a test
 // square challenge, and tests/convolution.test.js walks every step to prove a preset never earns
 // credit.
 // Philosophical: Siggy is a scientist who'd rather test than trust, so the tour turns "it finds
@@ -88,6 +91,17 @@ export const STEPS = [
     face: "happy",
     say: "A filter asks the same small question at every spot, with the same nine numbers, so it finds a line wherever the line is. Networks that see are built on that trick. They learn their filter numbers from examples, instead of having a kitten guess them.",
     task: "Clear the picture and draw something: a digit, a box, a cat of your own. Which of your filters finds what?",
+    show: SHOW_ALL,
+    set: { slid: true },
+  },
+  {
+    id: "challenge",
+    title: "Your turn",
+    face: "happy",
+    say: "Two finders to make by hand. An up-and-down finder lights up on the up-and-down test square and says exactly 0 on flat ink and on side-to-side lines. A side-to-side finder, for my whiskers, is the other way round. The filters in my drawer don't count: change the numbers yourself.",
+    task: "Change the filter's numbers. The line under the pictures says what your filter does after every change, and the tracker ticks each finder.",
+    note: "Stuck? A side-to-side line only ever lies along one row of the filter at a time. What would each row have to add up to?",
+    focus: "filter",
     show: SHOW_ALL,
     set: { slid: true },
   },

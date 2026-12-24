@@ -1,4 +1,9 @@
 // toy.js · the bench for "Siggy Remembers": a cue you spoil, a memory that settles.
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3: right or not, in words, after every Remember and every shelf change. Angie's 14-year-old
+//   "can't tell when I've won"; here a too-easy cue got the same green "She remembered…" as a real
+//   rebuild, and the ticked words went only to screen readers. #challenge-status (mirrored in the
+//   stage) now says what each try earned or what it lacked, and a short cue says the rule it missed.
 // v0.2 · 24DEC2026 · Flame Johnson
 //   v0.2: the pad starts with the tool the page shows (the eraser); Remember disables itself at once;
 //   votes and links shown divided by 100 (the code keeps whole numbers, GPT's review).
@@ -57,6 +62,7 @@ const state = {
   at: -1,             // the square being visited right now
   picked: 44,         // the square the map describes when nothing is being visited
   result: null,       // { kind, key, off, cueOff, earned }
+  verdict: "",        // what the last Remember or shelf change earned or lacked, in words
   order: "one",       // "one" at a time, or "all" at once
   map: "votes",
   progress: newProgress(),
@@ -83,6 +89,7 @@ function resetMemory() {
   state.flips = 0;
   state.at = -1;
   state.result = null;
+  state.verdict = "";
 }
 
 // ---------- remembering ----------
@@ -129,6 +136,7 @@ function finish() {
   state.result = { ...named, cueOff, earned, flicker };
   state.at = -1;
   if (earned) saveProgress();
+  state.verdict = recallVerdict(state.result);
   need("#announce").textContent = resultWords(state.result) + (earned ? " " + earnedWords(earned) : "");
 }
 
@@ -167,11 +175,47 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 function resultWords(r) {
   if (!r) return "";
   if (r.flicker) return "Everyone at once: her memory flickers between two pictures and never settles.";
-  if (r.kind === "memory") return `She remembered ${nameOf(r.key)}.${r.cueOff ? ` Your cue had ${r.cueOff} squares wrong.` : ""}`;
+  if (r.kind === "memory") {
+    // On the challenge, a cue too tidy to count says so here too, not only in the line below.
+    const short = isShort(r);
+    return `She remembered ${nameOf(r.key)}.${r.cueOff ? ` Your cue had ${short ? "only " : ""}${r.cueOff} squares wrong${short ? `; the challenge needs ${REBUILD_MIN}` : ""}.` : ""}`;
+  }
   if (r.kind === "negative") return `${cap(nameOf(r.key))}, inside out: ink and paper swapped. Storing a picture stores its negative too.`;
   return `A ghost: a resting place that isn't one of her pictures. Closest: ${nameOf(r.key)}${r.negativeSide ? " inside out" : ""}, ${r.off} squares off.`;
 }
 const earnedWords = (k) => ({ rebuilt: "Rebuilt from a badly smudged cue: ticked.", ghost: "A ghost caught: ticked.", overfilled: "Overfilled: ticked." })[k];
+const onChallenge = () => tour.mode === "free" || tour.step.id === "challenge";
+// A rebuild of the very picture the cue began as, from a cue with fewer squares wrong than the rule asks.
+const isShort = (r) => onChallenge() && r.kind === "memory" && state.from && r.key === state.from && r.cueOff < REBUILD_MIN;
+
+// The plain verdict after each try (24 Dec). Practical: built from the same result finish() and
+// judgeStore() computed, so it never claims more than the tracker does. Philosophical: a try that
+// earns nothing still deserves an answer, and the answer should point at the next try.
+const PART = { rebuilt: "Rebuilt from a badly smudged cue", ghost: "A ghost caught", overfilled: "Overfilled" };
+const NEXT = {
+  rebuilt: `rebuild a picture from a cue ${REBUILD_MIN}+ squares wrong`,
+  ghost: "catch her settling on a ghost (try Static)",
+  overfilled: "store pictures till one won't hold still",
+};
+const found = () => solvedCount(state.progress);
+const andNext = () => {
+  const k = ["rebuilt", "ghost", "overfilled"].find((x) => !state.progress[x]);
+  return `${found()} of 3 found.${k ? ` Next: ${NEXT[k]}.` : ""}`;
+};
+function recallVerdict(r) {
+  if (r.earned) return `\u2713 ${PART[r.earned]}! ${andNext()}`;
+  if (!state.own) return "That was the tour's own cue, so it doesn't count: spoil it yourself, then press Remember.";
+  if (r.flicker) return `Not yet: her memory flickered and never settled, so it can't count. ${found()} of 3 found.`;
+  if (r.kind === "ghost") return `A ghost again: you have that one. ${andNext()}`;
+  if (r.kind === "negative") return `Not a ghost: that's ${nameOf(r.key)} inside out (a stored picture's negative). ${found()} of 3 found.`;
+  if (state.from && r.key === state.from) {
+    if (r.cueOff >= REBUILD_MIN) return `Rebuilt again: you have that one. ${andNext()}`;
+    return r.cueOff
+      ? `Not yet: your cue had ${r.cueOff} squares wrong; a rebuild needs ${REBUILD_MIN}. ${found()} of 3 found.`
+      : `Not yet: your cue was unspoiled; a rebuild needs ${REBUILD_MIN} wrong. ${found()} of 3 found.`;
+  }
+  return `She settled on ${nameOf(r.key)}, one of her own pictures: not a ghost. ${found()} of 3 found.`;
+}
 
 // ---------- render ----------
 function render() {
@@ -210,6 +254,7 @@ function render() {
     status.textContent = state.from ? (off ? `Your cue: ${nameOf(state.from)} with ${off} squares wrong${need30}. Press Remember.` : `Your cue: ${nameOf(state.from)}, unspoiled.`) : "Your cue is ready. Press Remember.";
   }
   bench.dataset.result = state.result ? state.result.kind : "";
+  bench.dataset.short = String(Boolean(state.result && isShort(state.result))); // not green: it didn't count
   need("#remember").disabled = state.running;
   need("#step").disabled = state.running;
   need("#remember").textContent = "Remember"; // the same word each time: it starts again from your cue, in a new order
@@ -257,9 +302,9 @@ function render() {
   }
   const n = solvedCount(p);
   need("#goal-count").textContent = `${n} of 3`;
-  need("#challenge-status").textContent = n === 3
+  need("#challenge-status").textContent = n === 3 // once solved, the win line stays: the banner quoted it, and there's nothing left to judge
     ? "All three found. Siggy is delighted: you've seen a memory work, wander and overflow."
-    : `${n} of 3 found so far.`;
+    : state.verdict || andNext();
   bench.dataset.solved = String(n === 3);
 }
 
@@ -386,8 +431,11 @@ $$("[data-store]").forEach((box) => box.addEventListener("change", () => {
   const earned = judgeStore(state.progress, { storedKeys: state.stored, own: state.ownStore });
   if (earned) saveProgress();
   resetMemory();
-  tour.draw();
   const bad = state.stored.filter((x) => !holdsStill(state.w, byKey(x).spins));
+  state.verdict = earned ? `\u2713 ${PART[earned]}! ${andNext()}`
+    : bad.length ? `Overfilled again: ${bad.map((x) => nameOf(x)).join(" and ")} won't hold still. ${andNext()}`
+    : `Not yet: all ${state.stored.length} stored pictures still hold still. Store more. ${found()} of 3 found.`;
+  tour.draw();
   need("#announce").textContent = `${state.stored.length} pictures stored. ${bad.length ? `${bad.map((x) => cap(nameOf(x))).join(" and ")} won't hold still.` : "Every one holds still."}${earned ? " " + earnedWords(earned) : ""}`;
 }));
 $$('input[name="map"]').forEach((el) => el.addEventListener("change", () => { state.map = el.value; tour.draw(); }));

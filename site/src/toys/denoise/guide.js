@@ -1,4 +1,5 @@
 // guide.js · Toy 5.8's briefing for a learner's AI helper, served as /denoise/agents.md.
+// v0.1.1 · 24DEC2026 · Flame Johnson (v0.1.1: American spelling, "honor")
 // v0.1 · 24DEC2026 · Flame Johnson
 // Practical: the goal and the tour come from the page's own files; every number comes from
 // cleaner-facts.json (written by tools/train-denoise.py from the weights the browser runs).
@@ -18,7 +19,7 @@ export function denoiseGuide(code) {
   return {
     toy,
     code,
-    goal: `Smudge a handwritten digit and see if the cleaner can get it back. The cleaner is a denoising autoencoder (256 squares, 16 by 16, squeezed into ${F.model.hidden} hidden units and rebuilt through the same links) trained on smudged digits to give back the clean ones. The cleaner only draws; a separate classifier, Toy 1.9's digit reader, guesses which digit each picture shows, and it can be wrong. The cleaner never saw digit labels. The challenge: rescue a digit (the reader misreads your smudged picture but reads the cleaned one right), tip it into another digit (the reader reads the cleaned picture as a different digit than the stranger wrote), and make a doodle more digit-like by the toy's ruler (on an empty pad, the cleaned picture is at least ${CLOSER} squares closer to one of 1,000 real training digits than the drawing; whether the drawing \"isn't a digit\" is on the learner's honour).`,
+    goal: `Smudge a handwritten digit and see if the cleaner can get it back. The cleaner is a denoising autoencoder (256 squares, 16 by 16, squeezed into ${F.model.hidden} hidden units and rebuilt through the same links) trained on smudged digits to give back the clean ones. The cleaner only draws; a separate classifier, Toy 1.9's digit reader, guesses which digit each picture shows, and it can be wrong. The cleaner never saw digit labels. The challenge: rescue a digit (the reader misreads your smudged picture but reads the cleaned one right), tip it into another digit (the reader reads the cleaned picture as a different digit than the stranger wrote), and make a doodle more digit-like by the toy's ruler (on an empty pad, the cleaned picture is at least ${CLOSER} squares closer to one of 1,000 real training digits than the drawing; whether the drawing \"isn't a digit\" is on the learner's honor).`,
     tutoring: [
       "Ask before telling. \"What do you think it will do with a stroke right across the middle?\" works better than an explanation.",
       "Hints if stuck: in the challenge step a stranger's 2 is on the pad: rubbing out its bottom stroke is a rescue (the reader loses the 2, the cleaner puts the base back). For tipping, press the 5 button once (the first 5) and draw a line down its right side.",
