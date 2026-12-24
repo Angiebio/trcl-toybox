@@ -216,7 +216,7 @@ function verdict() {
     const m = live.result.mean;
     if (m < GOALS[s]) return `\u2713 Under ${GOALS[s]} for ${dips} (already ticked). ${done}${next}`;
     const hi = BUILT.bands[s][1];
-    return `Not yet: curious at ${state.eps.toFixed(2)} missed ${one(m)} on average; goal under ${GOALS[s]}. Try a ${state.eps > hi ? "smaller" : "bigger"} dial.`;
+    return `Not yet: ${one(m)} missed on average at ${state.eps.toFixed(2)}; goal under ${GOALS[s]}. Try a ${state.eps > hi ? "smaller" : "bigger"} dial.`;
   }
   if (state.dips < SHORT_RUN) return todo[0] === "stuck" && state.rule === "greedy" && !state.dips
     ? `Greedy, kitten no. ${state.seed}: press Play to watch her ${SHORT_RUN} dips.`
