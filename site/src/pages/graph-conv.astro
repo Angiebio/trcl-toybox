@@ -55,7 +55,8 @@ const before = ["a", "", "", "", "", "b"], after = ["a", "a", "a", "b", "b", "b"
 <ToyShell slug="graph-conv"
   together="Playing together? One of you picks the two clues; the other guesses how many will come out right before you press One round."
   goal={GOAL}
-  lead="Underneath is a graph convolution, the layer inside graph convolutional networks and GraphSAGE. The big question: how much should each friend count? You'll see how far two clues travel, and why a popular member can drown everyone out."
+  lead="Each member's guess is built from their friends' guesses, round after round. The big question: how much should each friend count? You'll see how far two clues travel, and why a popular member can drown everyone out."
+  bookWords="graph convolution · graph convolutional networks (GCN) · GraphSAGE · degree normalization"
   description="A free toy about graph convolution and GraphSAGE on Zachary's karate club: reveal two members' clubs, let friendships guess the rest, and see why adding up, averaging and Kipf and Welling's scaling give different answers.">
   <div slot="goal" class="goal-card label" aria-label="The goal: two revealed members, one from each club, and the friendships guess everyone else's club.">
     <div class="goal-group"><b>TWO CLUES</b>

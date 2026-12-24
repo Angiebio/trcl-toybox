@@ -197,12 +197,12 @@ export const TOYS = [
     blurb: "Look inside a small trained network and see what each filter lights up for." },
 
   // ---- Chapter 10 ----
-  { n: "10.1", chapter: 10, slug: "message-passing", status: "planned", widget: "graphnet", book: "§10.3",
+  { n: "10.1", chapter: 10, slug: "message-passing", status: "live", widget: "graphnet", minutes: 15, book: "§10.3, 10.3.1",
     title: "Who Knows Whom", em: "Whom",
     blurb: "Each cat listens to its friends: message passing on a small graph, one round at a time." },
-  { n: "10.2", chapter: 10, slug: "graph-conv", status: "planned", widget: "graphnet", book: "§10.3.2–10.3.3",
+  { n: "10.2", chapter: 10, slug: "graph-conv", status: "live", widget: "graphnet", minutes: 15, book: "§10.3.2–10.3.3",
     title: "Neighborhood Watch", em: "Watch",
-    blurb: "Graph convolution and GraphSAGE: how far can news travel, and how much should it count?" },
+    blurb: "A real karate club split in two. From just two clues, guess which side each member took: how far can news travel, and how much should each friend count?" },
 
   // ---- Chapter 11 ----
   { n: "11.1", chapter: 11, slug: "bandits", status: "live", widget: "rl", minutes: 15, book: "§11.2",
