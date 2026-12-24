@@ -90,9 +90,9 @@ export const TOYS = [
   { n: "3.3", chapter: 3, slug: "autoencoder", status: "live", widget: "plane", minutes: 12, book: "§3.4",
     title: "Squeeze and Rebuild", em: "and Rebuild",
     blurb: "An autoencoder squeezes data through a narrow gap; what it can't rebuild is often the odd one out." },
-  { n: "3.4", chapter: 3, slug: "recommend", status: "planned", widget: "matrix", book: "§3.5",
+  { n: "3.4", chapter: 3, slug: "recommend", status: "live", widget: "matrix", minutes: 12, book: "§3.5",
     title: "Recommend Me a Toy", em: "a Toy",
-    blurb: "Which toy will this cat like? Fill in the blanks of a ratings grid from hidden tastes." },
+    blurb: "Which toy will this cat like? Fill in the blanks of a ratings grid from hidden tastes, check the guesses against sealed ratings, and meet a kitten it knows nothing about." },
   { n: "3.5", chapter: 3, slug: "word2vec", status: "live", widget: "words", minutes: 12, book: "§3.6",
     title: "Words Near Words", em: "Near Words",
     blurb: "Train word2vec on Siggy's tiny diary and watch words that keep the same company end up pointing the same way." },
@@ -234,9 +234,9 @@ export const TOYS = [
   { n: "12.5", chapter: 12, slug: "gan", status: "live", widget: "gan", minutes: 12, book: "§12.5",
     title: "Forger and Detective", em: "and Detective",
     blurb: "A generative adversarial network: a forger learns to fake Siggy's naps from a detective's scores alone. Sometimes it learns both kinds; often it fakes one kind and hops." },
-  { n: "12.6", chapter: 12, slug: "som", status: "planned", widget: "som", book: "§12.6",
+  { n: "12.6", chapter: 12, slug: "som", status: "live", widget: "som", minutes: 12, book: "§12.6, 12.6.2",
     title: "A Map That Sorts Itself", em: "Sorts Itself",
-    blurb: "A self-organizing map arranges colors so that similar ones end up neighbors." },
+    blurb: "A self-organizing map arranges colors so that similar ones end up neighbors. Rush it and it twists; sort it again and there's more than one right answer." },
 ];
 
 export const chapterOf = (toy) => CHAPTERS.find((c) => c.n === toy.chapter);

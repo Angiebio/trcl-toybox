@@ -136,7 +136,8 @@ describe("the numbers on the page (claims.js)", () => {
       expect(prev - now).toBeLessThan(0.5);
       prev = now;
     }
-  });
+  }, 60_000); // 11 storage sizes x 200 random sets: about 2 s alone, but it timed out at vitest's 5 s
+              // default three times on 24 Dec while seven builders shared the CPU
   it("pct never shows 100 or 0 for a number that isn't", () => {
     expect(pct(599, 600)).toBe("over 99");
     expect(pct(1, 600)).toBe("under 1");
