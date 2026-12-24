@@ -1,0 +1,16 @@
+{
+  "job": "thing-window",
+  "model": "google/gemini-nano-banana-2.1",
+  "prompt": "A single object drawn as a game item: a small square window with four panes and a wooden frame, bright warm sunlight pouring through it in soft golden rays onto a little round patch of light below, seen straight on, chunky and readable at small size. No writing, no scenery outside except a hint of blue sky. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image.",
+  "references": [
+    "child1-card.png",
+    "potato-card.png",
+    "governance-card.png"
+  ],
+  "style": "cast",
+  "aspect": "1:1",
+  "made": "2026-12-24T06:38:52+00:00",
+  "cost_usd": 0.0411405,
+  "seconds": 10.2,
+  "made_by": "Flame Johnson, via OpenRouter"
+}
