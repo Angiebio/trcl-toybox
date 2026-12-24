@@ -1,6 +1,6 @@
 // judge.js: judging a yes-or-no test on a crowd of cats.
 // This is the real code the toy runs, shown as it is. No libraries.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson (v0.2: wins and ties counted apart)
 
 // Every cat has a truth (it has the illness or it doesn't) and a
 // score from the test. Cats who share a score share a "level", so

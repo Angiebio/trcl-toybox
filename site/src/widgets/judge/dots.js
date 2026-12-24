@@ -1,6 +1,6 @@
 // widgets/judge/dots.js · the judge widget's crowd: one dot per cat, lined up by test score, the
 // healthy ones stacked above a line and the sick ones below it, and the cutoff between them.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson (v0.2: per-width packing; scores printed under the columns)
 //
 // Practical: createDots(svg, input, options) draws into an <svg> and wires a real
 // <input type="range"> (min 0, max = number of levels, step 1) as the cutoff, so keys, touch and

@@ -1,5 +1,5 @@
 // widgets/judge/display.js · how the judge widget prints its numbers.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson (v0.2: between(), for a cutoff's number)
 //
 // Practical: three printers, each tested (tests/judge.test.js).
 //   pct(n, d)   a share as a percent: whole when exact ("78%"), else one decimal ("25.5%"); never

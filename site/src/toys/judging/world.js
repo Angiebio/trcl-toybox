@@ -1,5 +1,5 @@
 // world.js: the 1,000 synthetic cats of "Judging a Model".
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson (v0.2: scores worked out exactly)
 // Synthetic data: a made-up illness, made-up cats, exact numbers.
 // No real patients and no medical advice.
 

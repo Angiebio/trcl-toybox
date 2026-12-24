@@ -1,6 +1,6 @@
 // cases.js · toy 5.3's bench settings: where the tour starts, the places' names, and the three
 // cases of the challenge, each a rule the page checks for itself.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson (v0.2: cutoffText; case 1 asks for a share; case 3 is the mirror)
 //
 // Practical: the bench, the page, the guide and the tests read this. A case is judged on the
 // learner's current settings (how common whisker wilt is, the cutoff, the update), from exact

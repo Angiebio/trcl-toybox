@@ -1,5 +1,5 @@
 // toy.js · the bench for "Judging a Model": 1,000 synthetic cats, one quick test, two places.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson (v0.2: scores under the columns, wins and ties, the mirror case)
 //
 // Practical: one state object (how common whisker wilt is, the cutoff, the update), one render().
 // The judge widget does the drawing: dots.js (the crowd and the cutoff slider), tables.js (the

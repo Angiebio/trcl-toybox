@@ -1,5 +1,5 @@
 // guide.js · toy 5.3's briefing for a learner's AI helper, served as /judging/agents.md.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson (v0.2: the outside reviews' corrections, reviews/judging-v1/ and -v2/)
 // Practical: the numbers here are computed from the toy's own files (world.js, cases.js and the
 // judge widget's judge.js), and tests/judging.test.js checks the guide against the page.
 // Philosophical: many of this toy's learners are clinicians, pharmacists and policy students, and

@@ -1,5 +1,7 @@
 // steps.js · the guided tour of toy 5.3, "Judging a Model", as data.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (outside reviews): positive before the lazy test, so the slider comes first; shares, not
+//   counts, stay put; a fixed number would flag 390, not 230; resets said out loud; average vs share.
 //
 // Practical: `show` reveals parts of the bench (matrix, rates, accuracy, predictive, common,
 // roc, cal, update, cases; the dots and the cutoff are always there); `set` puts every setting
