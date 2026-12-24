@@ -1,0 +1,9 @@
+[
+  {
+    "tool": "agy -p",
+    "seconds": 829,
+    "label": "technical-gemini",
+    "model": "gemini-4-carbon-high",
+    "date": "2026-12-23 20:09"
+  }
+]

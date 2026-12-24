@@ -1,0 +1,260 @@
+---
+// xor.astro · Toy 1.8, "The XOR Heartbreak": one line can't, a hidden layer with a bend can,
+// and the same hidden layer without the bend still can't.
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2 (outside reviews: GPT, Gemini, two naive readers): it takes helpers AND a bend (one bent
+//   helper is still one straight cut); green lines are where a helper's answer crosses zero, the
+//   purple ink is the border; her 0-to-1 score and its 0.5 cutoff defined; "not solved within N
+//   steps" instead of "stuck in a local minimum" (start no. 177 just needed 11,850 steps); the
+//   9-of-12 maximum proved, not only the impossibility; the neuroscience said without overclaiming.
+//
+// Practical: the toy page's nine parts (BUILDING-A-TOY.md). The plane widget draws the map, the
+// hidden units' lines (dashed green) and the curved border; toys/xor/toy.js switches brains.
+// Numbers the page states are computed at build time from the files the toy runs: the best any
+// line can do (lines.js) and how often small networks get stuck (world.js, stuckStats).
+//
+// Philosophical: the most famous puzzle in neural networks, told so that the learner, not the
+// narrator, flips the switch that settles it.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import Plane from "../widgets/plane/Plane.astro";
+import "../styles/widgets/plane.css";
+import { STEPS } from "../toys/xor/steps.js";
+import { AXES, NAMES, POINTS, NET, FLAT_STEPS, PATIENCE, stuckStats, trainNet } from "../toys/xor/world.js";
+import { bestLine } from "../widgets/plane/lines.js";
+import code from "../widgets/plane/mlp.js?raw";
+
+const best = bestLine(POINTS).mistakes;
+const stats = stuckStats();
+const tour = trainNet(POINTS, { hidden: NET.hidden, seed: NET.seed });
+// one of the starts that misses the 6,000-step deadline is only slow (GPT's review found it)
+const SLOW_SEED = 177;
+const slow = trainNet(POINTS, { hidden: 2, seed: SLOW_SEED, patience: 4 * PATIENCE });
+if (!slow.solved || slow.steps <= PATIENCE) throw new Error(`WIRING FAILURE: start no. ${SLOW_SEED} no longer behaves as the page says`);
+if (best !== 3 || !tour.solved || stats.stuck[2] === 0) {
+  throw new Error(`WIRING FAILURE: Toy 1.8's world no longer behaves as the page says: ${JSON.stringify({ best, solved: tour.solved, stats })}`);
+}
+const n = POINTS.length;
+const codeLines = code.trimEnd().split("\n").length;
+const fmtN = (v: number) => v.toLocaleString("en-US");
+---
+<ToyShell slug="xor"
+  goal="sort the fun things from the boring and scary ones. Try one straight line, give Siggy two helpers, then take their bend away. What makes the difference?"
+  lead="On the way you'll meet XOR, the puzzle no single straight line can solve, and find out what it takes: a hidden layer of helpers, with a bend inside each one."
+  description="A free toy about XOR and hidden layers: one straight line can't split it, a hidden layer with a nonlinearity can, and a hidden layer without one still can't.">
+  <div slot="goal" class="goal-card label" aria-label="The goal: the feather wand and the crinkly paper bag are fun; the sock is boring and the robot vacuum is too much">
+    <div class="goal-group"><b>FUN (ONE TRICK)</b>
+      <div class="goal-pics"><figure><img src="/art/thing-feather.webp" width="220" height="220" alt="" /><figcaption>feather</figcaption></figure><figure><img src="/art/thing-bag.webp" width="220" height="220" alt="" /><figcaption>bag</figcaption></figure></div>
+    </div>
+    <div class="goal-group"><b>NOT FUN (NONE, OR BOTH)</b>
+      <div class="goal-pics"><figure><img src="/art/thing-sock.webp" width="220" height="220" alt="" /><figcaption>sock</figcaption></figure><figure><img src="/art/thing-vacuum.webp" width="220" height="220" alt="" /><figcaption>vacuum</figcaption></figure></div>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <Plane x={AXES.x} y={AXES.y} points={POINTS} names={NAMES} fig={1} hand
+          caption="Fun lives on one diagonal, not-fun on the other. The purple ink is Siggy's border, where her score crosses 0.5: “fun” on the orange side, “not fun” on the lilac side, paler where she's less sure. Each dashed green line marks where one helper's answer crosses zero; those aren't borders.">
+          <div class="plane-status" aria-live="off">
+            <strong id="st-mistakes">…</strong>
+            <span class="k" id="st-more"></span>
+          </div>
+          <div class="tracker" aria-label="Try this: three things to do">
+            <a class="k" href="#try">Try this</a>
+            <span class="tick" data-tick="bestline"><i></i>one line</span>
+            <span class="tick" data-tick="bend"><i></i>bend it</span>
+            <span class="tick" data-tick="flat"><i></i>no bend</span>
+            <b id="tracker-count">0 of 3</b>
+          </div>
+        </Plane>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+        <div class="controls">
+          <fieldset class="group" data-group="mode">
+            <legend>Her brain <span>· what draws the border</span></legend>
+            <div class="acts tight" role="radiogroup" aria-label="Siggy's brain">
+              <label><input type="radio" name="brain" value="line" checked /><span>One line</span></label>
+              <label><input type="radio" name="brain" value="bend" /><span>Hidden layer, with a bend</span></label>
+              <label><input type="radio" name="brain" value="flat" /><span>Hidden layer, no bend</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="hidden">
+            <legend>Helpers <span>· hidden units, and where they start</span></legend>
+            <div class="acts tight" role="radiogroup" aria-label="How many hidden units">
+              {[2, 3, 4].map((h) => <label><input type="radio" name="hidden" value={h} checked={h === NET.hidden} /><span>{h} helpers</span></label>)}
+            </div>
+            <p class="points-acts"><button class="btn ghosty" type="button" id="new-start" style="background:#fff;color:var(--purple);border:1.5px solid var(--purple);padding:6px 12px;font-size:14.5px">New start</button>
+              <span class="k">Starts the helpers' pulls from new random values. Each start has a number, so it can be replayed.</span></p>
+          </fieldset>
+          <fieldset class="group" data-group="numbers">
+            <legend>Her numbers <span>· what training changes</span></legend>
+            <dl class="nums">
+              <dt data-for="line">pull of wiggle (w₁)</dt><dd data-for="line" id="n-w1">1.00</dd>
+              <dt data-for="line">pull of noise (w₂)</dt><dd data-for="line" id="n-w2">0.00</dd>
+              <dt data-for="line">mood (bias, b)</dt><dd data-for="line" id="n-b">−0.50</dd>
+              <dt data-for="net" hidden>steps downhill</dt><dd data-for="net" id="n-steps" hidden>0</dd>
+              <dt data-for="net" hidden>ouch: how wrong, how confidently (log loss)</dt><dd data-for="net" id="n-loss" hidden>–</dd>
+              <dt data-for="net" hidden>start number, and helpers</dt><dd data-for="net" id="n-start" hidden>no. 7</dd>
+            </dl>
+            <p class="rule" id="best-line"></p>
+          </fieldset>
+          <fieldset class="group" data-group="points">
+            <legend>Points <span>· the things (the data)</span></legend>
+            <div class="acts tight" role="radiogroup" aria-label="What a tap on the map does">
+              <label><input type="radio" name="brush" value="1" checked /><span>Add fun</span></label>
+              <label><input type="radio" name="brush" value="0" /><span>Add not fun</span></label>
+              <label><input type="radio" name="brush" value="erase" /><span>Eraser</span></label>
+            </div>
+            <p class="points-acts"><span class="k">Drag any point to move it.</span>
+              <button class="link-btn" type="button" id="restore-points">Put the starting points back</button></p>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Can't, can, <em>can't.</em></h2>
+        <p class="lead">Three things to do on the map above. Each row ticks itself when you've done it, and so does the tracker under the map.</p>
+        <div class="challenge" role="list">
+          <div class="trow plane-row" role="listitem" data-row="bestline">
+            <p class="num" aria-hidden="true">1</p>
+            <div><p class="name">One line, at its best</p>
+              <p class="how">With “One line”, drag the knobs (or train) until the line gets {n - best} of {n} right, the most any straight line can on the starting points.</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow plane-row" role="listitem" data-row="bend">
+            <p class="num" aria-hidden="true">2</p>
+            <div><p class="name">Bend it</p>
+              <p class="how">Switch to “Hidden layer, with a bend” and train until she's solved it: all 12 on the right side, and sure of it (her average ouch, the log loss, under 0.15). If it takes too long, try New start or another helper.</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow plane-row" role="listitem" data-row="flat">
+            <p class="num" aria-hidden="true">3</p>
+            <div><p class="name">Take the bend out</p>
+              <p class="how">Switch to “Hidden layer, no bend” and train for {FLAT_STEPS} steps. Watch the border: does it ever curve?</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>With two helpers and a bend, press New start a few times. Some starts take far longer than others. We tried {stats.starts} starts: with two helpers, {stats.stuck[2]} hadn't solved it after {fmtN(PATIENCE)} steps; with three, {stats.stuck[3]}; with four, {stats.stuck[4]}. Some are only slow: start no. {SLOW_SEED} gets there after {fmtN(slow.steps)}.</li>
+          <li>Move one fun point into the sock's corner. Can the bent network still get everything right?</li>
+          <li>Make a ring: fun things in the middle, not-fun things all around. How many helpers does she need?</li>
+          <li>With “No bend”, give her four helpers. Is the border any less straight?</li>
+          <li>Erase the vacuum's corner. Now can one straight line do it?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You found out what it takes: helpers, and a bend.</h2>
+        <p style="margin-top:14px">“Just enough is fun” is exclusive-or, XOR: think of each feature as low or high, and it's fun when exactly one is high. Our twelve things sit near those four combinations. The fun corners sit on one diagonal and the others on the other, and no straight line can split two diagonals, so the best one line could do was {n - best} of {n}.</p>
+        <p>Two hidden helpers, each with an S-shaped bend, solved it. Each scored the map along its own straight line (from the tour's start, one across the sock's corner and one across the vacuum's), its S leveled its answer off, and Siggy weighed the two answers into a border that bends. Then you kept the helpers and took out the bend, and the border went straight again: adding up straight-line totals only ever gives another straight-line total. It takes both. Without helpers there's only one line to bend, and one bent helper still makes one straight cut. Without the bend, any number of helpers collapse into one line. Deep networks depend on both.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>just enough is fun</td><td>y = x₁ XOR x₂ (for low/high features)</td><td>exclusive-or, the two-input case of parity</td></tr>
+            <tr><td>can't be split by one line</td><td></td><td>not linearly separable</td></tr>
+            <tr><td>a helper</td><td>hᵢ = f(wᵢ · x + bᵢ)</td><td>a hidden unit</td></tr>
+            <tr><td>the helpers together</td><td></td><td>a hidden layer</td></tr>
+            <tr><td>the bend</td><td>f = tanh</td><td>a nonlinear activation function</td></tr>
+            <tr><td>no bend</td><td>f(z) = z</td><td>the identity (linear) activation</td></tr>
+            <tr><td>her score, 0 to 1</td><td>a = σ(Σ vᵢhᵢ + c)</td><td>the output unit's activation (a sigmoid)</td></tr>
+            <tr><td>fun or not</td><td>a &gt; 0.5</td><td>the decision threshold</td></tr>
+            <tr><td>ouch</td><td>−log a, or −log(1 − a)</td><td>log loss (cross-entropy)</td></tr>
+            <tr><td>a step downhill</td><td>w ← w − η ∂L/∂w</td><td>gradient descent</td></tr>
+            <tr><td>not solved in time</td><td></td><td>slow progress on a flat stretch, or a local minimum</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>two proofs and a dip.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play.</p>
+        <details class="deep">
+          <summary>Why no straight line can do it</summary>
+          <p>Take the four corners: (0, 0) and (1, 1) are not fun, (0, 1) and (1, 0) are fun. Suppose a line's score w₁x₁ + w₂x₂ + b is above zero for fun and at most zero for not fun (if a line works the other way round, flip the signs of all three numbers). Then it needs b ≤ 0 (the sock's corner), w₁ + b &gt; 0 and w₂ + b &gt; 0 (the fun corners), and w₁ + w₂ + b ≤ 0 (the vacuum's corner). Add the middle two: w₁ + w₂ + 2b &gt; 0, so w₁ + w₂ + b &gt; −b ≥ 0. That contradicts the last one. No line exists.</p>
+          <p>Why exactly {n - best} of {n}? Sort the twelve things into three groups of four, one from each corner. Each group is a little XOR of its own, so every line gets at least one of each group wrong: at least three wrong in all. A line that cuts off just the vacuum's corner gets the other nine right. (The toy also checks every line that could matter and finds the same {n - best}.)</p>
+        </details>
+        <details class="deep">
+          <summary>Why the helpers need a bend</summary>
+          <p>With no bend, each helper's answer is its straight score, hᵢ = wᵢ · x + bᵢ. Before Siggy's final 0-to-1 squash σ, her total is Σ vᵢ(wᵢ · x + bᵢ) + c = (Σ vᵢwᵢ) · x + (Σ vᵢbᵢ + c). That's one weight per feature and one bias: a single straight line, however many helpers there are. And since σ is exactly 0.5 where that total is zero, her border is that one straight line. Rumelhart, Hinton and Williams put it in a sentence in 1986: “hidden units with linear activation functions provide no advantage.”</p>
+          <p>The toy shows it too. With no bend, training settles on a log loss of about 0.693, which is ln 2, the ouch of answering one half for everything: scores near halfway for almost every thing. Training lowers the ouch, which isn't the same as getting more things right: a line that confidently got nine right would be heavily punished for the three it got confidently wrong.</p>
+          <p>The bend matters in a particular way. The S (tanh) doesn't curve a helper's own line: each green line stays straight. What it does is level the helper's answer off near −1 and 1, so far from its line a helper stops shouting louder. Two leveled-off answers can then be weighed into a border that curves. (One bent helper alone still makes a straight border: its answer only grows in one direction.)</p>
+          <p>With a bend, the helpers' answers can't be folded together like that, and the border can curve. Aggarwal's section on this is §1.5, “The Importance of Nonlinearity”.</p>
+        </details>
+        <details class="deep">
+          <summary>What the two helpers learned</summary>
+          <p>From the tour's starting weights (start no. {NET.seed}), training finds the classic answer. One helper's line cuts across the sock's corner and the other's across the vacuum's; each answers, in effect, “how far into my corner are you?”, leveled off by its S. Siggy's weighing of the two answers comes out above 0.5 in a stripe between them. The stripe's edge (the purple ink) isn't exactly the green lines: the helpers' answers are smooth, not yes-or-no. Other starts find other arrangements, and some take far longer.</p>
+        </details>
+        <details class="deep">
+          <summary>When training takes too long</summary>
+          <p>Gradient descent walks downhill on the loss, a small step at a time. Some starts reach the bottom quickly; others crawl across flat stretches (often where a helper's S has leveled off and barely moves) or settle into dips that aren't the bottom. We tried {stats.starts} starts on these {n} points (weights drawn evenly between −1 and 1, step size {NET.rate}, solved meaning all {n} right with log loss under 0.15). Within {fmtN(PATIENCE)} steps, with two helpers {stats.stuck[2]} hadn't solved it, with three {stats.stuck[3]}, with four {stats.stuck[4]}. A deadline can't tell slow from stuck: start no. {SLOW_SEED} finishes after {fmtN(slow.steps)} steps.</p>
+          <p>Rumelhart, Hinton and Williams met failures too: having taught XOR “hundreds of times”, they reported that “in only two cases has the system encountered a local minimum”, both with two hidden units. Their setup differed from ours, so the numbers aren't comparable. In our runs, more helpers missed the deadline less often.</p>
+        </details>
+        <details class="deep">
+          <summary>Real neurons are more than one unit</summary>
+          <p>A single artificial unit like Siggy's line can't solve XOR. Real neurons are more complicated: their input branches, the dendrites, do processing of their own, and neuroscientists model them as small networks inside one cell (one 2021 study needed a network five to eight layers deep to mimic a detailed model of a single neuron). In 2020, researchers recording from human cortical neurons, in tissue removed during surgery, found an unusual electrical response in dendrites, and a computer model using it could solve a problem that defeats a single straight line.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Multilayer networks are §1.4; “The Importance of Nonlinearity” is §1.5, with §1.5.1 “Nonlinear Activations in Action”.</li>
+            <li>David E. Rumelhart, Geoffrey E. Hinton and Ronald J. Williams, “Learning internal representations by error propagation,” in <i>Parallel Distributed Processing</i>, vol. 1, ed. Rumelhart and McClelland (MIT Press, 1986), 318–362, <a href="https://doi.org/10.7551/mitpress/5236.001.0001">doi:10.7551/mitpress/5236.001.0001</a>.</li>
+            <li>Marvin Minsky and Seymour Papert, <i>Perceptrons: An Introduction to Computational Geometry</i> (MIT Press, 1969; expanded edition 1988; reissued 2017 with a foreword by Léon Bottou, <a href="http://leon.bottou.org/publications/pdf/perceptrons-2017.pdf">foreword free online</a>).</li>
+            <li>Mikel Olazaran, “A sociological study of the official history of the perceptrons controversy,” <i>Social Studies of Science</i> 26 (1996): 611–659, <a href="https://doi.org/10.1177/030631296026003005">doi:10.1177/030631296026003005</a>.</li>
+            <li>Albert Gidon and colleagues, “Dendritic action potentials and computation in human layer 2/3 cortical neurons,” <i>Science</i> 367 (2020): 83–87, <a href="https://doi.org/10.1126/science.aax6239">doi:10.1126/science.aax6239</a>.</li>
+            <li>David Beniaguev, Idan Segev and Michael London, “Single cortical neurons as deep artificial neural networks,” <i>Neuron</i> 109 (2021): 2727–2739, <a href="https://doi.org/10.1016/j.neuron.2021.07.002">doi:10.1016/j.neuron.2021.07.002</a>; and Michael London and Michael Häusser, “Dendritic computation,” <i>Annual Review of Neuroscience</i> 28 (2005): 503–532, <a href="https://doi.org/10.1146/annurev.neuro.28.061604.135703">doi:10.1146/annurev.neuro.28.061604.135703</a>.</li>
+            <li>The fact packet behind this page: <a href="https://github.com/Angiebio/trcl-toybox/blob/main/research/toy-1.2-1.3-1.8-facts.md">research/toy-1.2-1.3-1.8-facts.md</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The whole network, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: the helpers, the bend (or none), the output, and one step downhill. The toy starts from start no. {NET.seed} (<code>makeNet({`{ hidden: ${NET.hidden}, bend: "tanh", seed: ${NET.seed} }`})</code>) and calls <code>step(net, points, {NET.rate})</code> over and over. The one straight line is Toy 1.2's perceptron. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="mlp.js, the code the toy runs"><code>{code}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>mlp.js</code>, imported into this page from the same file the map uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1969 to 1986</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The book that got the blame.</h2>
+          <p style="margin-top:8px">In 1969 Marvin Minsky and Seymour Papert published <i>Perceptrons</i>, a careful mathematical study of what perceptrons can and can't compute, on tasks like parity (XOR is parity with two inputs) and telling whether a shape is all in one piece. Their results did not make the perceptron look good.</p>
+          <p>They knew that a layer of hidden units could recode a problem like XOR; the 1986 paper that later trained such layers says they pointed it out. What they doubted was the many-layered machine, calling their doubt an “intuitive judgment that the extension is sterile.”</p>
+          <p>Interest in perceptron-style learning, and funding for it, fell away in mainstream AI until the mid-1980s, though some of its researchers carried the ideas into other fields. Then Rumelhart, Hinton and Williams trained hidden layers by passing the blame backward and solved XOR “hundreds of times”. How much the book itself caused the slump is still argued. Minsky and Papert later said progress “had already come to a virtual halt”. The sociologist Mikel Olazaran argues that the usual story, that their proofs showed neural networks were a dead end, took hold as a rival approach to AI rose, and was rewritten when neural networks came back.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/xor/toy.js";
+</script>

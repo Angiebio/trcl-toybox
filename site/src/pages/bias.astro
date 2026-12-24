@@ -1,0 +1,230 @@
+---
+// bias.astro · Toy 1.3, "Why Bias?": a line pinned to the corner, and the one number that frees it.
+// v0.2 · 23DEC2026 · Flame Johnson (plane builder)
+//   v0.2 (outside reviews): a jargon-free goal; the room's rule matches its data; why no stuck line
+//   can do it, shown (Fig. 3: the things in order of direction, three toy–not-toy–toy runs) and
+//   computed; the bias described as what lets the line slide, with training finding the pulls;
+//   score, pulls and washes defined here; tracker labels that don't sound alike.
+//
+// Practical: the toy page's parts (BUILDING-A-TOY.md): goal, tour, free play, try this, what just
+// happened, the science below, the code and the instructor view. No history drawer: the threshold
+// story is short and lives in the science below. The plane widget draws the map, the pin and the
+// knobs; toys/bias/toy.js wires them. The pinned line's best is computed here at build time.
+//
+// Philosophical: the smallest number on the bench, given a whole page, because without it a
+// perfectly good learner can be stuck through no fault of its own.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import Plane from "../widgets/plane/Plane.astro";
+import "../styles/widgets/plane.css";
+import { STEPS } from "../toys/bias/steps.js";
+import { AXES, NAMES, POINTS, START, MIN_EACH } from "../toys/bias/world.js";
+import { bestLine, bestPinned, lineMistakes } from "../widgets/plane/lines.js";
+import code from "../widgets/plane/perceptron.js?raw";
+
+const pinned = bestPinned(POINTS).mistakes;
+const startWrong = lineMistakes(START.w, START.b, POINTS);
+if (bestLine(POINTS).mistakes !== 0 || pinned === 0 || startWrong <= pinned) {
+  throw new Error(`WIRING FAILURE: Toy 1.3's playroom no longer behaves as the page says: ${JSON.stringify({ pinned, startWrong })}`);
+}
+const codeLines = code.trimEnd().split("\n").length;
+
+// Fig. 3: the things in order of their direction from the corner, flattest first. A line through the
+// corner can only cut this row in one place, so each toy–not-toy–toy run costs at least one mistake.
+const order = [...POINTS].sort((a, b) => Math.atan2(a.x[1], a.x[0]) - Math.atan2(b.x[1], b.x[0]));
+const runs: number[] = []; // start index of each toy, not-toy, toy run (non-overlapping)
+for (let i = 0; i + 2 < order.length; ) {
+  if (order[i].c === 1 && order[i + 1].c === 0 && order[i + 2].c === 1) { runs.push(i); i += 3; } else i++;
+}
+if (runs.length !== pinned) {
+  throw new Error(`WIRING FAILURE: Fig. 3's runs (${runs.length}) no longer match the best stuck line (${pinned} wrong)`);
+}
+---
+<ToyShell slug="bias"
+  goal="sort the toys from the not-toys with a line that's stuck at the bottom-left corner, see how close it can get, then set it free and get them all."
+  lead="On the way you'll find out what a neuron's bias is for: one number, added to every score, that lets its line slide as well as turn."
+  description="A free toy about the bias in a neuron: a line forced through the origin can't split an off-center room of toys; give it a bias and it can.">
+  <div slot="goal" class="goal-card label" aria-label="The goal: toys wiggle more than halfway and sit on the right; not-toys wiggle less and sit on the left">
+    <div class="goal-group"><b>TOYS (WIGGLE MORE)</b>
+      <div class="goal-pics"><figure><img src="/art/thing-mouse.webp" width="220" height="220" alt="" /><figcaption>mouse</figcaption></figure><figure><img src="/art/thing-feather.webp" width="220" height="220" alt="" /><figcaption>feather</figcaption></figure></div>
+    </div>
+    <div class="goal-group"><b>NOT-TOYS (WIGGLE LESS)</b>
+      <div class="goal-pics"><figure><img src="/art/thing-sock.webp" width="220" height="220" alt="" /><figcaption>sock</figcaption></figure></div>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <Plane x={AXES.x} y={AXES.y} points={POINTS} names={NAMES} fig={1} hand
+          caption="The playroom. Her line is where her score is zero: on the orange side she'd say “toy”, on the lilac side “not a toy”. The orange dot at the corner is the pin: with her mood off, her line has to pass through it.">
+          <div class="plane-status" aria-live="off">
+            <strong id="st-mistakes">…</strong>
+            <span class="k" id="st-more"></span>
+          </div>
+          <div class="tracker" aria-label="Try this: three things to do">
+            <a class="k" href="#try">Try this</a>
+            <span class="tick" data-tick="best"><i></i>stuck best</span>
+            <span class="tick" data-tick="unpinned"><i></i>free</span>
+            <span class="tick" data-tick="harmless"><i></i>new room</span>
+            <b id="tracker-count">0 of 3</b>
+          </div>
+        </Plane>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+        <div class="controls">
+          <fieldset class="group" data-group="bias">
+            <legend>Mood <span>· her starting lean, one number added to every score (the bias, b)</span></legend>
+            <div class="acts" role="radiogroup" aria-label="Siggy's mood (the bias)">
+              <label><input type="radio" name="mood" value="off" checked /><span>Off: line stuck at the corner</span></label>
+              <label><input type="radio" name="mood" value="on" /><span>On: line can slide</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="numbers">
+            <legend>Her line <span>· the numbers (weights w₁, w₂ and bias b)</span></legend>
+            <dl class="nums">
+              <dt>pull of wiggle (w₁)</dt><dd id="n-w1">0.30</dd>
+              <dt>pull of size (w₂)</dt><dd id="n-w2">−1.00</dd>
+              <dt id="n-b-label">mood (bias, b)</dt><dd id="n-b">0.00</dd>
+              <dt>nudges so far</dt><dd id="n-nudges">0</dd>
+            </dl>
+            <p class="rule" id="pinned-best"></p>
+          </fieldset>
+          <fieldset class="group" data-group="points">
+            <legend>Points <span>· what's in the room (the data)</span></legend>
+            <div class="acts tight" role="radiogroup" aria-label="What a tap on the map does">
+              <label><input type="radio" name="brush" value="1" checked /><span>Add a toy</span></label>
+              <label><input type="radio" name="brush" value="0" /><span>Add a not-toy</span></label>
+              <label><input type="radio" name="brush" value="erase" /><span>Eraser</span></label>
+            </div>
+            <p class="points-acts"><span class="k">Drag any point to move it.</span>
+              <button class="link-btn" type="button" id="restore-points">Put the starting points back</button></p>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Feel the pin, <em>then lose it.</em></h2>
+        <p class="lead">Three things to do on the map above. Each row ticks itself when you've done it, and so does the tracker under the map.</p>
+        <div class="challenge" role="list">
+          <div class="trow plane-row" role="listitem" data-row="best">
+            <p class="num" aria-hidden="true">1</p>
+            <div><p class="name">The pinned line's best</p>
+              <p class="how">With her mood off, turn the knob until the stuck line makes only {pinned} mistakes, the fewest any line through the corner can make in this room. (Training won't settle here, because each nudge fixes one thing and can upset another; if you train, pause when you see {pinned}.)</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow plane-row" role="listitem" data-row="unpinned">
+            <p class="num" aria-hidden="true">2</p>
+            <div><p class="name">Pull the pin</p>
+              <p class="how">Switch her mood on, then drag the knobs (or press Play) until every thing is on its own side.</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow plane-row" role="listitem" data-row="harmless">
+            <p class="num" aria-hidden="true">3</p>
+            <div><p class="name">A room where the pin doesn't matter</p>
+              <p class="how">With her mood off, drag or erase things (keep at least {MIN_EACH} of each kind) until a line through the corner can get every one right, then get her stuck line there. Hint: a stuck line only sees each thing's direction from the corner, so try toys below an imaginary diagonal and not-toys above it.</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>With her mood on, train her until she settles. Then switch the mood off. Where does the line jump to, and why there? (Hint: only the mood changed, so the line keeps its tilt.)</li>
+          <li>With her mood off, drag a point straight toward the corner, or straight away from it. Does the stuck line ever change its mind about it? A stuck line only sees which direction each thing lies in, seen from the pin.</li>
+          <li>Flip the sides of her line. What happens to the mistakes, and why does flipping a pinned line never move it off the pin?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You found out what a bias is for.</h2>
+        <p style="margin-top:14px">Without a mood, Siggy's score is pull × wiggle plus pull × size. At the zero-zero corner that's zero, whatever the pulls are, so her line always runs through the corner. In this room the natural split, “wiggles more than halfway”, runs nowhere near the corner. The toy tried every line through the corner that could matter, and the best of them still gets {pinned} wrong. Figure 3 shows why it can't do better.</p>
+        <p>The mood changed what was possible. It's added to every score, the same for every thing, so it lets the line slide as well as turn. With both, training found pulls and a mood that put every thing on its own side. That number is the bias. It's also why Toy 1.1 called the bias her mood: a starting lean, before any clue arrives. A bias can't fix everything, though: some rooms can't be split by any straight line at all (Toy 1.2's last challenge).</p>
+        <figure class="fig order-fig">
+          <svg viewBox={`0 0 ${order.length * 34 + 12} 78`} role="img" aria-labelledby="order-cap">
+            {runs.map((r) => (
+              <g>
+                <path d={`M${r * 34 + 10} 50 v8 h${3 * 34 - 8} v-8`} class="bracket" />
+                <text x={r * 34 + 6 + 1.5 * 34} y="74" text-anchor="middle">1+ wrong</text>
+              </g>
+            ))}
+            {order.map((p, i) => p.c === 1
+              ? <circle cx={i * 34 + 23} cy="26" r="11" class="pt pos" />
+              : <rect x={i * 34 + 13} y="16" width="20" height="20" class="pt neg" />)}
+          </svg>
+          <figcaption id="order-cap"><b>Fig. 3.</b> The twelve things in the playroom, in order of their direction from the corner: flattest on the left, steepest on the right (circles are toys, squares not-toys). A line through the corner can only cut this row in one place: everything flatter on one side, everything steeper on the other. Each bracket is a toy, a not-toy and a toy in a row, and one cut can't get all three right, whichever side is “toy”. Three brackets: at least three wrong. The best stuck line makes exactly {pinned}.</figcaption>
+        </figure>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>her score, no mood</td><td>w₁x₁ + w₂x₂</td><td>a weighted sum with no bias</td></tr>
+            <tr><td>the pin at the corner</td><td>(0, 0)</td><td>the origin (here in the corner, because wiggle and size start at 0)</td></tr>
+            <tr><td>her mood</td><td>b</td><td>the bias</td></tr>
+            <tr><td>her score, with mood</td><td>w₁x₁ + w₂x₂ + b</td><td>the weighted sum (pre-activation)</td></tr>
+            <tr><td>her line</td><td>w₁x₁ + w₂x₂ + b = 0</td><td>the decision boundary</td></tr>
+            <tr><td>the mood as a pull</td><td>b = w₀ · 1</td><td>a weight on a constant input of 1</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>a threshold by another name.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play.</p>
+        <details class="deep">
+          <summary>Why the line must pass through the origin</summary>
+          <p>With no bias the boundary is w₁x₁ + w₂x₂ = 0. Put in x₁ = 0 and x₂ = 0 and the left side is 0 for every choice of w₁ and w₂, so the point (0, 0) is always on the boundary. Changing the weights can only turn the line about the origin. In more dimensions it's the same: without a bias, the boundary is a plane (or hyperplane) through the origin.</p>
+          <p>A stuck line can still split a room, but only when, seen from the corner, the toys all lie in one wedge of directions and the not-toys in the other. The toy checks this exactly: it tries every line through the corner that could matter and reports the fewest mistakes ({pinned} for the starting room). Here the origin is the bottom-left corner because both features start at 0; with data centered on zero, the origin would sit in the middle of the map.</p>
+        </details>
+        <details class="deep">
+          <summary>The bias is a weight on an input that's always 1</summary>
+          <p>Add a third input that's always 1 to every point, and give it a weight w₀. Then w₀ · 1 + w₁x₁ + w₂x₂ is exactly the score with a bias b = w₀. That's how most proofs and many programs handle it: the bias is learned by the same rule as every other weight, which is what Siggy's learning rule does when her mood is on (the mood moves by the nudge size times the right answer).</p>
+        </details>
+        <details class="deep">
+          <summary>A threshold by another name</summary>
+          <p>Older papers talk about a threshold instead: a unit fires when its weighted sum is bigger than some θ. Moving θ to the other side gives w · x − θ &gt; 0, so a bias is a threshold with its sign flipped, b = −θ. The first artificial neurons, McCulloch and Pitts's in 1943, fired when “a certain fixed number of synapses” were excited at once and no inhibiting input blocked them: a threshold, with no learning rule. Writing it as a bias, a weight on an input that's always 1, lets one learning rule adjust it along with all the other weights.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. The bias is §1.2.1, “Use of Bias”.</li>
+            <li>Kilian Weinberger, “The Perceptron,” Cornell CS4780 lecture notes, <a href="https://www.cs.cornell.edu/courses/cs4780/2018fa/lectures/lecturenote03.html">free online</a>: “without the bias term, the hyperplane that w defines would always have to go through the origin.”</li>
+            <li>Warren S. McCulloch and Walter Pitts, “A logical calculus of the ideas immanent in nervous activity,” <i>Bulletin of Mathematical Biophysics</i> 5 (1943): 115–133, <a href="https://doi.org/10.1007/BF02478259">doi:10.1007/BF02478259</a>.</li>
+            <li>The fact packet behind this page: <a href="https://github.com/Angiebio/trcl-toybox/blob/main/research/toy-1.2-1.3-1.8-facts.md">research/toy-1.2-1.3-1.8-facts.md</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The bias is <em>one line of it.</em></h2>
+        <p style="margin-top:14px">This is the same {codeLines}-line perceptron as Toy 1.2, the exact file the toy runs. Look for <code>line.b</code>: it's added to every score, and it learns only when <code>line.bias</code> is on. The mood switch on the bench sets <code>line.b</code> to 0 when you turn it off (that's in the toy's bench code, <code>widgets/plane/models.js</code>), and the <code>if (line.bias)</code> check in <code>learn</code> keeps it there during training.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="perceptron.js, the code the toy runs"><code>{code}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>perceptron.js</code>, imported into this page from the same file the map uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/bias/toy.js";
+</script>

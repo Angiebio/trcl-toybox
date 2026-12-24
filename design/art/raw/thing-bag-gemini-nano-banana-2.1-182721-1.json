@@ -1,0 +1,16 @@
+{
+  "job": "thing-bag",
+  "model": "google/gemini-nano-banana-2.1",
+  "prompt": "A single object drawing: a crumpled brown paper grocery bag standing open and a little tipped, the kind cats love to hide in, with a few small crinkle and rustle lines around it to show it is noisy. Friendly, simple, readable at small size. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image.",
+  "references": [
+    "child1-card.png",
+    "potato-card.png",
+    "governance-card.png"
+  ],
+  "style": "cast",
+  "aspect": "1:1",
+  "made": "2026-12-23T23:27:22+00:00",
+  "cost_usd": 0.044784,
+  "seconds": 12.8,
+  "made_by": "Flame Johnson, via OpenRouter"
+}
