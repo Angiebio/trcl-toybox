@@ -193,7 +193,7 @@ function render() {
 // The stage's challenge line shows this sentence too. The clues say which job is being tried: Mr. Hi
 // with member 25 is Quiet the crowd, two clues that aren't leaders can be Within earshot (judged at
 // round 2 or before), and any pair can be Perfect score. Every number is the toy's own tally.
-const NEXT = { earshot: "two quiet clues, everyone by round 2", quiet: `Mr. Hi and member 25, ${QUIET} right`, perfect: "all 32 right" };
+const NEXT = { earshot: "Within earshot", quiet: "Quiet the crowd", perfect: "Perfect score" }; // the tracker's names, short for a phone
 const members = (ks) => (ks.length > 4 ? `${ks.length} members` : `member${ks.length > 1 ? "s" : ""} ${list(ks.map((k) => String(k + 1)))}`);
 function verdict(rows, t, now) {
   const n = state.found.size, done = `${n} of ${JOBS.length} done.`, r = state.round;
@@ -216,7 +216,7 @@ function verdict(rows, t, now) {
   if (quiet && todo.includes("earshot") && r <= EARSHOT) {
     const left = unheardAt(rows);
     if (r < EARSHOT) return `${members(left)} not reached at round ${r}. Within earshot needs everyone by round ${EARSHOT}: press One round.`;
-    return `Not yet: at round ${EARSHOT}, ${members(left)} haven't heard. Within earshot needs everyone: try a clue nearer them.`;
+    return `Not yet: ${members(left)} haven't heard by round ${EARSHOT}. Try a nearer clue.`;
   }
   if (todo.includes("perfect") && !(isPair && todo.includes("quiet"))) {
     if (r === 0) return `Perfect score needs all ${t.of} right. Press One round.`;

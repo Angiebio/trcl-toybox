@@ -92,7 +92,7 @@ with sync_playwright() as p:
             # a wrong earshot try: members 2 and 10 leave some out at round 2, and it names them
             pick(pg, "#gc-hi", 2); pick(pg, "#gc-off", 10)
             press(pg, "#gc-one", 2)
-            print("  wrong (2 and 10, round 2):", status_has(pg, "Not yet: at round 2,"), "| stage line:", pg.inner_text(".stage-say"))
+            print("  wrong (2 and 10, round 2):", status_has(pg, "haven't heard by round 2. Try a nearer clue."), "| stage line:", pg.inner_text(".stage-say"))
             pg.click("#gc-restart")
             pick(pg, "#gc-hi", 5); pick(pg, "#gc-off", 24)
             press(pg, "#gc-one", 2)
@@ -106,6 +106,7 @@ with sync_playwright() as p:
             pick(pg, "#gc-hi", 4); pick(pg, "#gc-off", 24); pg.check('input[name="gc-how"][value="sum"]')
             pg.click("#gc-restart"); press(pg, "#gc-one", 4)
             print("  perfect (4 and 24, add up, round 4):", wait_text(pg, "#gc-job-count", "3 of 3"), "|", pg.inner_text("#gc-read"))
+            pg.wait_for_selector("#win-banner", state="visible", timeout=3000)  # it shows a beat after the last find
             print("status:", pg.inner_text("#challenge-status"), "| banner:", pg.is_visible("#win-banner"))
             assert pg.is_visible("#win-banner")
         pg.click("#tour-next")
