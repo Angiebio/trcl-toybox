@@ -45,3 +45,16 @@ export function randomHours(n, seed) {
   const rand = seeded(seed);
   return Array.from({ length: n }, () => +(DAY[0] + rand() * (DAY[1] - DAY[0])).toFixed(2)).sort((a, b) => a - b);
 }
+
+/** Clock time for an hour: 6.25 → "6:15 am". */
+export function clock(h) {
+  const t = Math.round(h * 60) % (24 * 60), hh = Math.floor(t / 60), mm = t % 60;
+  const h12 = hh % 12 === 0 ? 12 : hh % 12;
+  return `${h12}:${String(mm).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}`;
+}
+
+/** The plot's hour marks (a short form for narrow screens). */
+export const HOUR_TICKS = [
+  { v: 0, label: "midnight", short: "12a" }, { v: 6, label: "6 am", short: "6a" }, { v: 12, label: "noon", short: "12p" },
+  { v: 18, label: "6 pm", short: "6p" }, { v: 24, label: "midnight", short: "12a" },
+];

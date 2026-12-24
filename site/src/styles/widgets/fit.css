@@ -1,0 +1,203 @@
+/* toybox.therealcat.ai · src/styles/widgets/fit.css
+   v0.1 · 23DEC2026 · Flame Johnson
+
+   Practical: the fit widget (Toys 5.1, 5.2, 5.4, and later 5.7 and 6.2): the plot of dots and
+   curves on graph paper, its readouts and field-note tracker, the controls, and the small charts
+   (misses against wiggle or leash, bias and variance, weights, the two-weight leash picture).
+   Builds on global.css (.bench, .stage-col, .stage, .group, .row, .acts, .fig) and on the chip
+   styles landscape.css set for field notes (repeated here, so a page needs only this file).
+   On phones the plot is pinned at the top (.stage-col), short enough that the sliders stay in reach.
+
+   Philosophical: practice dots are ink you can touch, hidden dots are drawn hollow because the curve
+   never saw them, and the curve is the orange pencil line Siggy is trying out. Nothing here should
+   look like a dashboard; it should look like a page someone is working on. */
+
+/* ---------- the plot ---------- */
+.fp { display: grid; gap: 2px; justify-items: stretch; border-radius: 2px; }
+.fp:focus-visible { outline: 3px solid var(--orange); outline-offset: 6px; }
+.fp__y, .fp__x { font: 400 12.5px/1.3 var(--mono); color: var(--ink-soft); }
+.fp__x { justify-self: end; }
+.fp__arrow { color: var(--purple); font-weight: 700; }
+.fp__paper { position: relative; width: 100%; aspect-ratio: 16 / 9; border: 1.5px solid var(--purple); }
+.fp__svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.fp[data-editable="true"] .fp__svg { cursor: crosshair; }
+.fp-axes text { font: 400 11px var(--mono); fill: var(--ink-soft); }
+.fp-frame { fill: none; stroke: none; }
+.fp-gridline { stroke: rgba(74, 8, 115, 0.12); stroke-width: 1; }
+.fp-shade { fill: rgba(245, 132, 31, 0.1); }
+.fp-curve { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.fp-curve--main { stroke: var(--orange); stroke-width: 3; }
+.fp-curve--ghost { stroke: rgba(155, 125, 173, 0.55); stroke-width: 1.5; }
+.fp-curve--truth { stroke: var(--green-lg); stroke-width: 2.5; stroke-dasharray: 7 5; }
+.fp-curve--mean { stroke: var(--purple); stroke-width: 2; stroke-dasharray: 2 4; }
+.fp-misses line { stroke: rgba(74, 8, 115, 0.38); stroke-width: 1.2; }
+.fp-misses line.dash { stroke-dasharray: 3 3; }
+.fp-dot { stroke-width: 2; }
+.fp-dot--practice { fill: var(--purple); stroke: #fff; }
+.fp-dot--hidden { fill: #fff; stroke: var(--purple); }
+.fp-dot--test { fill: #fff; stroke: var(--gold); stroke-width: 2.4; }
+.fp-dot--off { fill: rgba(155, 125, 173, 0.5); stroke: none; }
+.fp-dot.x { fill: none; stroke: var(--purple); stroke-width: 2.4; }
+.fp-dot--hidden.x { stroke-dasharray: none; }
+.fp-dot.is-sel { stroke: var(--orange-lg); stroke-width: 3; }
+.fp-dot.is-leaving { opacity: .35; }
+.fp-hit { fill: transparent; cursor: grab; touch-action: none; }
+.fp-hit:active { cursor: grabbing; }
+.fp-off path { fill: var(--orange-lg); }
+
+/* ---------- the stage: plot + readouts + tracker ---------- */
+.fit-stage { padding: 14px 16px 12px; background: #fff; }
+.fit-stage .fp { width: 100%; max-width: 640px; margin: 0 auto; }
+.fit-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-top: 10px; border-top: 1px dashed var(--hair); padding-top: 10px; }
+.fit-foot .read { display: grid; gap: 0; }
+.fit-foot .read .k { font-size: 12px; }
+.fit-foot .read b { font: 700 18px/1.2 var(--mono); color: var(--purple); }
+.fit-foot .read.hid b { color: var(--orange-lg); }
+.fit-foot .read .ks { display: none; }
+.fit-word { margin-left: auto; font-weight: 900; font-size: 20px; letter-spacing: -0.02em; color: var(--ink-soft); text-align: right; }
+.fit-word[data-tone="good"] { color: var(--green-ink); }
+.fit-word[data-tone="bad"] { color: var(--orange-lg); }
+.fit-warn { flex-basis: 100%; font: 600 13.5px/1.4 var(--sans); color: #a65208; }
+.fit-warn:empty { display: none; }
+.fit-legend { flex-basis: 100%; font: 400 12px/1.45 var(--mono); color: var(--ink-soft); }
+.fit-legend .sw { display: inline-block; vertical-align: middle; margin: 0 4px 0 2px; }
+.fit-legend .sw.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--purple); }
+.fit-legend .sw.hollow { width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid var(--purple); }
+.fit-legend .sw.sq { width: 10px; height: 10px; background: #fff; border: 2px solid var(--gold); }
+.fit-legend .sw.line { width: 18px; height: 0; border-top: 3px solid var(--orange); }
+.fit-legend .sw.ghost { width: 18px; height: 0; border-top: 2px solid rgba(155, 125, 173, 0.8); }
+.fit-legend .sw.truth { width: 18px; height: 0; border-top: 2.5px dashed var(--green-lg); }
+.fit-legend .sw.mean { width: 18px; height: 0; border-top: 2px dotted var(--purple); }
+
+/* field notes under the plot (the same chips as the landscape toys) */
+.notes { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.notes > .k { font-weight: 700; color: var(--purple); }
+.note { display: inline-flex; align-items: center; gap: 5px; font: 400 12.5px var(--mono); color: var(--ink-soft); border: 1.5px solid var(--hair); padding: 3px 8px 3px 6px; background: var(--paper); }
+.note i { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--ink-soft); font: 900 10.5px/12px var(--sans); text-align: center; font-style: normal; flex: none; }
+.note[data-done="true"] { border-color: var(--green-lg); color: var(--green-ink); }
+.note[data-done="true"] i { border-color: var(--green-lg); color: var(--green-ink); }
+.note[data-done="true"] i::after { content: "\2713"; }
+.note .ns { display: none; }
+.notes .count { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
+.notes-rule { flex-basis: 100%; font: 400 12px/1.4 var(--mono); color: var(--ink-soft); }
+.challenge .note-row { grid-template-columns: minmax(0, 1fr) 44px; }
+
+/* ---------- controls ---------- */
+.fit-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+.fit-btns .btn { padding: 8px 14px; font-size: 15px; }
+.fit-btns .btn.ghost { background: #fff; color: var(--purple); border: 1.5px solid var(--purple); padding: 6.5px 12px; }
+.fit-btns .btn.ghost:hover { background: var(--lilac-pale); }
+.fit-btns .btn[aria-pressed="true"] { background: var(--purple); color: #fff; }
+.fit-hint { font-size: 14.5px; color: var(--ink-soft); margin-top: 6px; }
+.fit-hint b { color: var(--purple); }
+.toggle { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; font-size: 15.5px; color: var(--purple); cursor: pointer; }
+.toggle input { width: 20px; height: 20px; accent-color: var(--purple); margin: 0; }
+.row.wide-label { grid-template-columns: 132px minmax(0, 1fr) 64px; }
+
+/* ---------- small charts ---------- */
+.mini-fig svg { width: 100%; max-width: 440px; height: auto; background: var(--paper); border: 1px solid var(--hair); display: block; }
+.mini-fig svg text { font: 400 10px var(--mono); fill: var(--ink-soft); }
+.mini-fig figcaption .v { font: 700 13.5px var(--mono); color: var(--green-ink); }
+.fc-axes line { stroke: var(--lilac); stroke-width: 1; }
+.fc-axes line.fc-grid { stroke: rgba(155, 125, 173, 0.25); }
+.fc-at { fill: rgba(245, 132, 31, 0.14); }
+.fc-at-frame { fill: none; stroke: var(--orange-lg); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.fc-floor { stroke: var(--green-lg); stroke-width: 1.6; stroke-dasharray: 6 4; }
+.fc-line { fill: none; stroke-width: 2.2; stroke-linejoin: round; }
+.fc-line.prac { stroke: var(--purple); }
+.fc-line.hid { stroke: var(--orange-lg); }
+.fc-line.cv { stroke: var(--orange-lg); }
+.fc-line.fold { stroke: rgba(207, 105, 15, 0.35); stroke-width: 1.2; }
+.fc-line.env { stroke: var(--gold); }
+.fc-line.real { stroke: var(--green-lg); }
+.fc-dot.prac { fill: var(--purple); }
+.fc-dot.hid, .fc-dot.cv { fill: #fff; stroke: var(--orange-lg); stroke-width: 1.8; }
+.fc-dot.fold { display: none; }
+.fc-dot.env { fill: #fff; stroke: var(--gold); stroke-width: 1.8; }
+.fc-dot.real { fill: var(--green-lg); }
+.fc-dot.is-at { stroke-width: 2.4; }
+.fc-over.prac { fill: var(--purple); }
+.fc-over.hid, .fc-over.cv, .fc-over.var { fill: var(--orange-lg); }
+.fc-over.fold { display: none; }
+.fc-over.env { fill: var(--gold); }
+.fc-best { fill: none; stroke: var(--green-lg); stroke-width: 2.2; }
+.fc-noise { fill: rgba(155, 125, 173, 0.35); }
+.fc-bias { fill: var(--purple); }
+.fc-var { fill: var(--orange); }
+.fc-wpos { fill: var(--purple); }
+.fc-wneg { fill: var(--lilac); }
+.fc-wghost { fill: none; stroke: rgba(155, 125, 173, 0.7); stroke-width: 1; stroke-dasharray: 2 2; }
+.fc-zero { font: 700 10px var(--mono) !important; fill: var(--green-ink) !important; }
+.chart-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 12px var(--mono); color: var(--ink-soft); margin-top: 6px; }
+.chart-key .sw { display: inline-block; width: 16px; height: 0; vertical-align: middle; margin-right: 4px; border-top: 2.5px solid var(--purple); }
+.chart-key .sw.hid { border-top-color: var(--orange-lg); }
+.chart-key .sw.env { border-top-color: var(--gold); }
+.chart-key .sw.real { border-top-color: var(--green-lg); }
+.chart-key .sw.floor { border-top: 2px dashed var(--green-lg); }
+.chart-key .sw.fold { border-top: 1.5px solid rgba(207, 105, 15, 0.5); }
+.chart-key .sw.box { width: 11px; height: 11px; border: 0; }
+.chart-key .sw.box.noise { background: rgba(155, 125, 173, 0.35); }
+.chart-key .sw.box.bias { background: var(--purple); }
+.chart-key .sw.box.var { background: var(--orange); }
+
+/* the two-weight leash picture */
+.leash-fig svg { max-width: 300px; aspect-ratio: 1; }
+.lc-bg { fill: var(--paper); }
+.lc-frame { fill: none; stroke: var(--hair); }
+.lc-axis { stroke: var(--lilac); stroke-width: 1; }
+.lc-ring { fill: none; stroke: rgba(74, 8, 115, 0.32); stroke-width: 1; }
+.lc-touch { stroke: var(--purple); stroke-width: 1.8; }
+.lc-region { fill: rgba(91, 181, 69, 0.18); stroke: var(--green-lg); stroke-width: 2; }
+.lc-ols { stroke: var(--purple); stroke-width: 2.2; }
+.lc-dot { fill: var(--orange); stroke: #fff; stroke-width: 2; }
+
+/* ---------- goal card ---------- */
+.goal-fit { display: grid; grid-template-columns: auto minmax(180px, 1fr); gap: 14px; align-items: center; padding: 14px 40px 14px 14px; max-width: 480px; }
+.goal-fit p { font: 400 13px/1.5 var(--mono); color: var(--purple); }
+.goal-fit p b { display: block; letter-spacing: .06em; }
+.goal-fit .v { font-weight: 700; color: var(--orange-lg); }
+.goal-fit svg { display: block; width: 170px; height: auto; border: 1px solid var(--purple); background: var(--paper); }
+.goal-fit img { width: 120px; height: auto; }
+.toy-head .label.goal-fit { max-width: 490px; }
+.gf-dot { fill: var(--purple); stroke: #fff; stroke-width: 1.5; }
+.gf-hid { fill: #fff; stroke: var(--purple); stroke-width: 1.8; }
+.gf-curve { fill: none; stroke: var(--orange); stroke-width: 2.4; }
+.gf-good { fill: none; stroke: var(--green-lg); stroke-width: 2; stroke-dasharray: 5 4; }
+
+/* ---------- below the bench ---------- */
+.kv { font: 400 14px var(--mono); color: var(--ink-soft); }
+
+/* ---------- phones and tablets: the plot pinned, short ---------- */
+@media (max-width: 960px) {
+  /* global.css lays a phone stage out as picture-beside-readouts; a wide plot wants the full width */
+  .fit-stage { display: block; padding: 8px 8px 6px; }
+  .fit-foot { flex-direction: row; align-items: baseline; }
+  .fit-stage .fp { max-width: none; }
+  .fp__paper { aspect-ratio: auto; height: min(28vh, 230px); }
+  .fp__y, .fp__x { font-size: 10.5px; }
+  .fit-foot { gap: 4px 12px; margin-top: 4px; padding-top: 6px; }
+  .fit-foot .read b { font-size: 15px; }
+  .fit-word { font-size: 16px; }
+  .fit-legend, .notes-rule, .notes > .k { display: none; }
+  .notes { gap: 4px; padding-top: 4px; }
+  .note { font-size: 11px; padding: 2px 5px 2px 4px; }
+  .notes .count { font-size: 13px; }
+  .goal-fit { max-width: none; }
+  .toy-head .label.goal-fit { max-width: none; }
+}
+@media (max-width: 560px) {
+  .fp__paper { height: min(25vh, 190px); }
+  .fp__y { display: none; }
+  .fit-foot .read .kl { display: none; }
+  .fit-foot .read .ks { display: inline; }
+  .fit-foot .read .k { font-size: 11px; }
+  .note .nl { display: none; }
+  .note .ns { display: inline; }
+  .fit-warn { font-size: 12.5px; }
+  .goal-fit { grid-template-columns: minmax(0, 1fr); }
+  .goal-fit svg { width: 100%; max-width: 260px; }
+}
+
+html.instructor .fit-stage .fp { max-width: 900px; }
+html.instructor .fit-foot .read b { font-size: 24px; }
+html.instructor .fit-word { font-size: 30px; }
