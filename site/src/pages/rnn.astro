@@ -1,0 +1,233 @@
+---
+// rnn.astro · Toy 8.1, "Remember the Last Squeak": one recurrent unit reads a tape of sounds, one at a time.
+// v0.1 · 24DEC2026 · Flame Johnson (facts from research/toy-8-facts.md)
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the new tape widget: rnn.js does the math (one tanh
+// unit, the same memory pull and ear pull at every step, and the blame for learning) and tape.js draws it
+// unrolled. The learner hears a tape one sound at a time, sets the two knobs, and tries to get five tapes right
+// with one setting. Numbers in the prose are computed here at build time from the same code the bench runs; the
+// build fails loudly if a claim stops holding.
+//
+// Philosophical: a recurrent network is usually drawn as a box with a loop on it, which hides the one thing a
+// newcomer needs to see: the same box, again and again, handing a number to itself. So we draw it unrolled, and
+// put the same chips on every arrow.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/tape.css";
+import { STEPS, SAID } from "../toys/rnn/steps.js";
+import { SOUNDS, TAPES, RANGES, LEARN, SURE, hear, score, lesson } from "../toys/rnn/world.js";
+import { GOAL, countSolutions } from "../toys/rnn/guide.js";
+import { tapeNum } from "../widgets/tape/tape.js";
+import rnnSrc from "../widgets/tape/rnn.js?raw";
+
+const found = countSolutions();
+// the claims below, checked against the code the bench runs
+const atU1 = Math.max(...Array.from({ length: 61 }, (_, i) => score({ w: i * 0.05, u: 1 })));
+let k = { ...LEARN.start }, lessons = 0;
+while (score(k) < TAPES.length && lessons < 200) { k = lesson(k); lessons++; }
+const latch = hear(TAPES[0], { w: 1.5, u: 2 }).steps.at(-1).h;
+if (atU1 !== 2 || lessons > 30 || score(k) !== 5 || score({ w: 1.05, u: 4 }) === 5 || score({ w: 1.1, u: 4 }) !== 5 || found.solutions < 100) {
+  throw new Error(`WIRING FAILURE: Toy 8.1's claims no longer hold: ${JSON.stringify({ atU1, lessons, found })}`);
+}
+const codeLines = rnnSrc.trimEnd().split("\n").length;
+const goalTape = ["squeak", "quiet", "quiet", "woof", "quiet", "quiet", "quiet"];
+---
+<ToyShell slug="rnn"
+  goal={GOAL}
+  lead="She hears one sound at a time and keeps a single number as her memory. On the way you'll meet a recurrent neural network: one small unit, used again at every step, carrying its memory forward. A seven-step tour with Siggy, then five tapes to get right."
+  together="Playing together? One of you reads the tape aloud, one sound at a time; the other guesses Siggy's memory before pressing the button."
+  description="A free toy about recurrent neural networks: help Siggy the lab kitten remember the last squeak or woof, one sound at a time, with one unit reused at every step.">
+  <div slot="goal" class="goal-card label" aria-label="The goal: Siggy hears a squeak, some quiet, a woof, more quiet. At the end, which was the last noise, the squeak or the woof?">
+    <div class="goal-group"><b>SHE HEARS, ONE AT A TIME</b>
+      <div class="tp-goal">{goalTape.map((s) => SOUNDS[s].img ? <img src={SOUNDS[s].img} width="220" height="220" alt="" /> : <span class="q"></span>)}<span class="ask">?</span></div>
+    </div>
+    <div class="goal-group"><b>THE LAST NOISE: SQUEAK OR WOOF?</b></div>
+  </div>
+
+  <section class="bench wrap tp-bench" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="tp-bench__in">
+      <div class="stage-col tp-stage-col">
+        <figure class="stage paper fig tp-stage">
+          <div id="rn-tape"></div>
+          <figcaption>
+            <div class="tp-read">
+              <div class="tp-answer" aria-live="polite">
+                <img id="rn-face" src="/art/siggy-face-happy.webp" width="240" height="240" alt="" />
+                <p id="rn-say">Listening…</p>
+              </div>
+              <span class="tp-btns">
+                <button class="btn orange" id="rn-next" type="button"><span class="tp-wide">Hear the next sound</span><span class="tp-narrow">Next sound</span></button>
+                <button class="link-btn" id="rn-all" type="button"><span class="tp-wide">Hear them all</span><span class="tp-narrow">All</span></button>
+                <button class="link-btn" id="rn-restart" type="button"><span class="tp-wide">Start again</span><span class="tp-narrow">Again</span></button>
+              </span>
+            </div>
+            <div class="tp-tapes" role="group" aria-label="The five tapes">
+              <span class="k">Tapes</span>
+              {TAPES.map((t, i) => <button type="button" class="tp-tape" data-tape={i} aria-pressed="false">{i + 1}<i aria-hidden="true"></i></button>)}
+              <b id="tracker-count">0 of 5</b>
+            </div>
+            <p class="tp-key"><b>Fig. 1.</b> The tape runs left to right, one sound per step. Under each sound, her memory after hearing it: up and orange toward “squeak”, down and lilac toward “woof”. Every arrow carries the same two knobs: u, the ear pull, down from each sound; w, the memory pull, from each step to the next.</p>
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="tp-card"><TourCard steps={STEPS} /></div>
+
+      <div class="controls tp-controls">
+        <fieldset class="group" data-group="w">
+          <legend>Knobs <span>· the same at every step</span></legend>
+          <div class="row"><label for="rn-w">Memory pull (w)</label><input id="rn-w" type="range" /><output id="rn-w-out" for="rn-w"></output></div>
+          <div class="row" data-group="u"><label for="rn-u">Ear pull (u)</label><input id="rn-u" type="range" /><output id="rn-u-out" for="rn-u"></output></div>
+          <p class="hint">Each step: total = w × old memory + u × the sound (+1 squeak, −1 woof, 0 quiet). Her new memory is tanh(total), squashed to between −1 and 1.</p>
+        </fieldset>
+        <div class="tp-inspect" data-group="look">
+          <p class="k"><b>One step, up close</b></p>
+          <div class="row"><label for="rn-look">Look at step</label><input id="rn-look" type="range" min="1" step="1" /><output id="rn-look-out" for="rn-look"></output></div>
+          <p class="tp-say" id="rn-look-say"></p>
+        </div>
+        <fieldset class="group" data-group="learn">
+          <legend>Learning the knobs <span>· backpropagation through time</span></legend>
+          <p class="tp-say" id="rn-learn-out"></p>
+          <p style="display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center;margin-top:8px">
+            <button class="btn" id="rn-learn1" type="button">One lesson</button>
+            <button class="btn" id="rn-learn10" type="button">Ten lessons</button>
+            <button class="link-btn" id="rn-learn-reset" type="button">Start learning again</button>
+          </p>
+          <p class="tp-say" id="rn-share-out" style="margin-top:8px"></p>
+        </fieldset>
+        <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Five tapes, <em>one memory.</em></h2>
+        <p class="lead">Find one memory pull and one ear pull that get all five tapes right, by hand. Each row checks itself as you move the knobs, and so does the tracker under the tape. (Settings found by learning don't count: this one's for your hands.)</p>
+        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Take me to the challenge</button></p>
+        <div class="challenge" role="list">
+          {TAPES.map((t, i) => (
+            <div class="trow rn-trow" role="listitem" data-tape-row={i}>
+              <span class="rn-n">{i + 1}</span>
+              <div>
+                <p class="name">{t.title}</p>
+                <p class="clues rn-strip">{t.sounds.map((s) => SOUNDS[s].img ? <img src={SOUNDS[s].img} width="220" height="220" alt={s} /> : <span class="q" role="img" aria-label="quiet"></span>)}</p>
+                <button class="link-btn" type="button" data-load-tape={i}>Put it in the player</button>
+              </div>
+              <p class="verdict">Siggy says <b data-says>…</b><small>memory <span data-mem>…</span> · should say {t.want}</small></p>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:850">More to try</h3>
+        <ul class="more">
+          <li>What's the smallest memory pull that can get all five? (Hint: try it with the ear pull all the way up.)</li>
+          <li>Set the ear pull to 1. Can any memory pull get more than {atU1} tapes right? Why not?</li>
+          <li>Put tape 4 in the player (three squeaks, then a woof) and hear it one sound at a time with a big memory pull. Does each squeak make her more sure?</li>
+          <li>In the last tour step, learning starts from a memory pull of {LEARN.start.w} and an ear pull of {LEARN.start.u}, and found all five in {lessons} lessons. Watch the first few lessons: why do the knobs barely move at first?</li>
+          <li>Playing together? One of you sets the knobs; the other has to invent a sixth tape that fools them.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You set the knobs of a recurrent neural network.</h2>
+        <p style="margin-top:14px">Siggy's memory was one number, carried from each step to the next. At every step she did the same thing: took her old memory times the memory pull, added the new sound times the ear pull, and squashed the total. With a memory pull under 1, each quiet step shrank the memory until she wasn't sure of anything. Past about 1.1, it held. But a memory that holds too hard can't let go, so the ear pull had to be strong enough for a new noise to win.</p>
+        <p>The tape drew one unit once per step, but there was only ever one unit, with one memory pull and one ear pull. That's what makes it recurrent: the same weights, reused at every step, which is also why it can read a tape of any length. And when it learned, each step's copy of the unit added its own share of the blame to the same knob. That's backpropagation through time.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a sound (+1, −1 or 0)</td><td>x<sub>t</sub></td><td>the input at time t</td></tr>
+            <tr><td>her memory</td><td>h<sub>t</sub></td><td>the hidden state</td></tr>
+            <tr><td>memory pull</td><td>w</td><td>the hidden-to-hidden (recurrent) weight, W<sub>hh</sub></td></tr>
+            <tr><td>ear pull</td><td>u</td><td>the input-to-hidden weight, W<sub>xh</sub></td></tr>
+            <tr><td>each step's sum, squashed</td><td>h<sub>t</sub> = tanh(w·h<sub>t−1</sub> + u·x<sub>t</sub>)</td><td>the recurrence</td></tr>
+            <tr><td>the same knobs every step</td><td></td><td>parameter (weight) sharing</td></tr>
+            <tr><td>the tape drawn step by step</td><td></td><td>the network unrolled (unfolded) in time</td></tr>
+            <tr><td>each copy's share of blame, added up</td><td>∂L/∂w = Σ<sub>t</sub> ∂L/∂w<sup>(t)</sup></td><td>backpropagation through time (BPTT)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.</p>
+        <details class="deep">
+          <summary>The recurrence</summary>
+          <p>With sounds x<sub>1</sub>, x<sub>2</sub>, … and a starting memory h<sub>0</sub> = 0, each step computes</p>
+          <p class="math">h<sub>t</sub> = tanh(w·h<sub>t−1</sub> + u·x<sub>t</sub>)</p>
+          <p>so h<sub>t</sub> depends on every sound so far, through h<sub>t−1</sub>. Aggarwal's teaching slides write the same thing with lists of numbers and matrices, h<sub>t</sub> = tanh(W<sub>xh</sub>x<sub>t</sub> + W<sub>hh</sub>h<sub>t−1</sub>), and note that “the weight matrices W<sub>xh</sub>, W<sub>hh</sub>, and W<sub>hy</sub> are shared across layers”. A real network usually adds a bias, and reads its answer out through another weight (y<sub>t</sub> = W<sub>hy</sub>h<sub>t</sub>); here Siggy reads her memory directly, and she's sure past ±{SURE}.</p>
+          <p>tanh squashes any total to between −1 and 1. On a quiet step the sum is just w·h<sub>t−1</sub>, and tanh of a number is always a little closer to 0 than the number itself. So with w ≤ 1 her memory shrinks every quiet step; with w = 0.8 it shrinks by at least a fifth. Past w = 1 there's a settled memory it can hold, and past about 1.1 that memory is above 0.5. With w = 1.5 it settles at {tapeNum(latch)}.</p>
+        </details>
+        <details class="deep">
+          <summary>Why the same weights every step?</summary>
+          <p>Sequences come in different lengths. A network with a separate weight for every position couldn't read a tape longer than the ones it was built for. Goodfellow, Bengio and Courville's <i>Deep Learning</i> puts it this way: recurrent networks rely on “sharing parameters across different parts of a model. Parameter sharing makes it possible to extend and apply the model to examples of different forms (different lengths, here) and generalize across them.”</p>
+          <p>The same book calls the hidden state “a kind of lossy summary of the task-relevant aspects of the past sequence of inputs”: a fixed-size number (or list of numbers) standing in for a past of any length. Siggy's memory can't replay the tape. It only knows which way it leans, and how hard.</p>
+        </details>
+        <details class="deep">
+          <summary>Unrolling, and learning through time</summary>
+          <p>In 1986 Rumelhart, Hinton and Williams pointed out that a recurrent network run for a while behaves exactly like a layered network with one layer per step, “as long as we constrain the weights at each level of the feedforward network to be the same”. To learn, they wrote, “keep track of the changes dictated for each weight at each level and then change each of the weights according to the <i>sum</i> of these individually prescribed changes.” That's the green bars in the last tour step: one share per copy, added up.</p>
+          <p>The method is called backpropagation through time; Paul Werbos's 1990 paper “Backpropagation through time: what it does and how to do it” is the classic tutorial, and lists others who had used it. Aggarwal's slides give the recipe in three lines: pretend the weights aren't shared, work out the blame on each copy, then “add up the gradients over the various copies of each weight.”</p>
+          <p>Each lesson here hears all five tapes, scores the ouch as (last memory − target)² / 2 with a target of +1 for a squeak and −1 for a woof, and moves each knob {LEARN.rate} times its blame, downhill. From a memory pull of {LEARN.start.w} it starts slowly: a small memory pull passes only a little of the learning signal back through the quiet steps. Toy 8.3 is about exactly that.</p>
+        </details>
+        <details class="deep">
+          <summary>How this toy simplifies</summary>
+          <p>One unit and one number of memory; a real recurrent network carries a list of numbers at each step and has a weight for every pair of them. No mood (bias): squeak and woof are mirror images, so it isn't needed. Siggy reads her answer straight off her memory instead of through an output weight. And the “sure past ±0.5” rule is ours, a stand-in for how a real network's answer would be judged.</p>
+          <p>Holding a memory with a big memory pull works because the unit then has two settled states, one leaning squeak and one leaning woof, and quiet steps pull it toward whichever it's nearer. Bengio, Simard and Frasconi (1994) call storing information like this “information latching”, and showed that a memory this robust is hard to learn by gradient descent across long gaps. That's Toy 8.3, The Forgetting Problem.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>: §8.2 “The Architecture of Recurrent Neural Networks” and §8.2.2 “Backpropagation Through Time”. His first-edition teaching slides: <a href="http://www.charuaggarwal.net/Chap7slides.pdf">charuaggarwal.net</a>.</li>
+            <li>Jeffrey L. Elman, “Finding structure in time,” <i>Cognitive Science</i> 14 (1990): 179–211, <a href="https://doi.org/10.1207/s15516709cog1402_1">doi:10.1207/s15516709cog1402_1</a>.</li>
+            <li>Michael I. Jordan, <i>Serial Order: A Parallel Distributed Processing Approach</i>, ICS Report 8604 (Institute for Cognitive Science, UC San Diego, 1986).</li>
+            <li>David E. Rumelhart, Geoffrey E. Hinton and Ronald J. Williams, “Learning internal representations by error propagation,” in <i>Parallel Distributed Processing</i>, vol. 1 (MIT Press, 1986), ch. 8, pp. 354–355.</li>
+            <li>Paul J. Werbos, “Backpropagation through time: what it does and how to do it,” <i>Proceedings of the IEEE</i> 78, no. 10 (1990): 1550–1560, <a href="https://doi.org/10.1109/5.58337">doi:10.1109/5.58337</a>.</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), ch. 10, <a href="https://www.deeplearningbook.org/contents/rnn.html">deeplearningbook.org</a>.</li>
+            <li>Yoshua Bengio, Patrice Simard and Paolo Frasconi, “Learning long-term dependencies with gradient descent is difficult,” <i>IEEE Transactions on Neural Networks</i> 5, no. 2 (1994): 157–166, <a href="https://doi.org/10.1109/72.279181">doi:10.1109/72.279181</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The whole unit, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library. <code>run</code> reads the tape forward, <code>blame</code> works backward through it for learning, and <code>back</code> is for Toy 8.3. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="rnn.js, the code the toy runs"><code>{rnnSrc}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>rnn.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1986 to 1990</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The bit that could be guessed.</h2>
+          <p style="margin-top:8px">In 1990 Jeffrey Elman, a cognitive scientist at UC San Diego, gave a small network a way to remember. At each step it copied its hidden units into what he called “context units”, and read them back in with the next input. “These context units thus provide the network with memory.” He built on a 1986 design by Michael Jordan, whose network fed back its own outputs instead.</p>
+          <p>One of his tests was a stream of 3,000 bits, fed in one at a time, in which every third bit was the XOR of the two before it (1 if they differed, 0 if they matched). The network's job was to guess the next bit, with just two hidden units. There was no way to guess the first two bits of each triple: they were random. But its error dropped at exactly the steps where a guess was possible. “The error drops at those points in the sequence where a correct prediction is possible; at other points, the error is high.”</p>
+          <p>Elman trained his network with ordinary backpropagation at each step; the copy into the context units was fixed. Learning through the whole unrolled tape, the way Siggy did in the last tour step, is backpropagation through time.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/rnn/toy.js";
+</script>
