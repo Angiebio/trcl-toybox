@@ -1,4 +1,7 @@
 # tests/e2e/play_optimizers.py · play Toy 4.6 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson
+#   v0.3 (24DEC2026): the verdict line. After a wrong attempt and a partly right one, the plain answer in
+#   #challenge-status (and the line in the stage) is checked, polled rather than slept on.
 # v0.2 · 24DEC2026 · Flame Johnson
 #   v0.2 (reviews/optimizers-gemini/): before a race the six tokens wait on a grid beside the paw print (all
 #   six and the paw print visible); an upset can be earned against a tour race she watched.
@@ -18,6 +21,15 @@ def check(ok, what):
     print(("  ok  " if ok else "  FAIL ") + what)
     if not ok:
         fails.append(what)
+
+
+def said(pg, text, sel="#challenge-status", timeout=8000):
+    """Poll until `sel` contains `text` (the verdict line, 24DEC2026). Returns True or False."""
+    try:
+        pg.wait_for_function("([s, t]) => (document.querySelector(s)?.textContent || '').includes(t)", arg=[sel, text], timeout=timeout)
+        return True
+    except Exception:
+        return False
 
 
 def race(pg, skip=True):
@@ -100,6 +112,11 @@ with sync_playwright() as p:
     # the challenge: the learner picks hills and taps starts
     pg.click("[data-dot]:nth-child(7)"); pg.wait_for_timeout(150)
     check(pg.is_visible('[data-group="hill"]'), "the challenge shows the hill picker")
+    # the verdict line: the tour's own race doesn't count, and the page says so where you're looking
+    check(said(pg, "The tour's race doesn't count"), "the challenge opens saying the tour's race doesn't count")
+    race(pg)
+    check(said(pg, "but this race doesn't count") and said(pg, "doesn't count", ".stage-say"), "a race on the tour's setup: who won, and that it doesn't count, in the stage too")
+    check(pg.get_attribute("#race-status", "data-verdict") == "short", "an uncounted win isn't painted green")
     plays = [("round", None, "plain"), ("valley", None, "momentum"), ("plateau", None, "own")]
     for hill, at, key in plays:
         pick(pg, hill)
@@ -107,6 +124,7 @@ with sync_playwright() as p:
         done = pg.eval_on_selector(f'.note[data-note="{key}"]', "e => e.dataset.done")
         print(f"  {hill}: {st}; trophy {key}: {done}")
         check(done == "true", f"the {key} trophy ticks")
+    check(said(pg, "\u2713 Trophy: Own step sizes win!") and said(pg, "Still to win: Upset"), "a new trophy is named, and what's still to win")
     # an upset on the plateau: from near the hole, plain wins
     tap(pg, -1.29, 0.0)
     st = race(pg)

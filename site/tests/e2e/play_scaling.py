@@ -1,4 +1,7 @@
 # tests/e2e/play_scaling.py · play Toy 2.6 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson
+#   v0.2 (24DEC2026): the verdict line. After a wrong attempt and a partly right one, the plain answer in
+#   #challenge-status (and the line in the stage) is checked, polled rather than slept on.
 # v0.1 · 23DEC2026 · Flame Johnson
 # Run: pnpm build, serve dist/ (python -m http.server 4405 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_scaling.py [port]
@@ -17,6 +20,15 @@ def check(ok, what):
     print(("  ok  " if ok else "  FAIL ") + what)
     if not ok:
         fails.append(what)
+
+
+def said(pg, text, sel="#challenge-status", timeout=8000):
+    """Poll until `sel` contains `text` (the verdict line, 24DEC2026). Returns True or False."""
+    try:
+        pg.wait_for_function("([s, t]) => (document.querySelector(s)?.textContent || '').includes(t)", arg=[sel, text], timeout=timeout)
+        return True
+    except Exception:
+        return False
 
 
 def size(pg, s):
@@ -76,11 +88,20 @@ with sync_playwright() as p:
     check(pg.inner_text("#fit-line") == mid, f"mid-walk ruler switch keeps her line ({mid})")
     check(pg.is_visible(".ls__paw"), "the paw print stays on the map after a switch")
 
+    # the verdict line: a walk on a half-squashed hill, then the right hill at too small a rate
+    pg.set_checked("#center", True); pg.set_checked("#scale", False); pg.wait_for_timeout(80)
+    pg.click("#paw-btn"); size(pg, 0.1); walk(pg, cap=600)
+    check(said(pg, "Not yet: 10 steps") and said(pg, "no learning rate can do it in 3"), "a slow walk on a half-squashed hill: 'Not yet', and why")
+    check(said(pg, "Not yet", ".stage-say"), "the verdict shows in the pinned stage")
+    check(pg.get_attribute("#walk-status", "data-verdict") == "short", "a 10-step arrival isn't painted green")
+    pg.set_checked("#scale", True); pg.wait_for_timeout(80); pg.click("#paw-btn"); size(pg, 0.1); walk(pg, cap=600)
+    check(said(pg, "This hill can do it: try a bigger learning rate"), "the squashed hill at too small a rate: try a bigger one")
+
     # standardized: one step at 0.5 (a new walk starts at the paw print)
     size(pg, 0.5)
     pg.click("#step-btn"); pg.wait_for_timeout(200)
     print("standardized at 0.5, one step:", pg.inner_text("#walk-status"), pg.inner_text("#r-step"))
-    check(pg.inner_text("#walk-status").startswith("On her cushion") and pg.inner_text("#r-step") == "1", "standardized, 0.5: the cushion in one step")
+    check(pg.inner_text("#walk-status").startswith(("On her cushion", "Home in 1 step")) and pg.inner_text("#r-step") == "1", "standardized, 0.5: the cushion in one step")
     check(pg.inner_text('.ls-foot [data-hill-best="both"]') == "1", "the tracker keeps her best on the round bowl")
     check(pg.inner_text("#challenge-status").startswith("Squashed"), "challenge solved")
     check("blep" in (pg.get_attribute("#tour-face", "src") or ""), "Siggy bleps")

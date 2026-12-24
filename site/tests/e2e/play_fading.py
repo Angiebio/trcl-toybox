@@ -1,4 +1,7 @@
 # tests/e2e/play_fading.py · play Toy 4.2 end to end in Chromium, the way a learner would.
+# v0.2 · 24DEC2026 · Flame Johnson
+#   v0.2 (24DEC2026): the verdict line. After a wrong attempt and a partly right one, the plain answer in
+#   #challenge-status (and the line in the stage) is checked, polled rather than slept on.
 # v0.1 · 23DEC2026 · Flame Johnson
 # Run: pnpm build, serve dist/ (python -m http.server 4413 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_fading.py 4413
@@ -9,6 +12,23 @@ import sys
 from playwright.sync_api import sync_playwright
 PORT = sys.argv[1] if len(sys.argv) > 1 else "4413"
 U = f"http://127.0.0.1:{PORT}"
+
+fails = []
+
+
+def check(ok, what):
+    print(("  ok  " if ok else "  FAIL ") + what)
+    if not ok:
+        fails.append(what)
+
+
+def said(pg, text, sel="#challenge-status", timeout=8000):
+    """Poll until `sel` contains `text` (the verdict line, 24DEC2026). Returns True or False."""
+    try:
+        pg.wait_for_function("([s, t]) => (document.querySelector(s)?.textContent || '').includes(t)", arg=[sel, text], timeout=timeout)
+        return True
+    except Exception:
+        return False
 
 def slide(pg, sel, v):
     pg.eval_on_selector(sel, f"(el)=>{{el.value='{v}';el.dispatchEvent(new Event('input',{{bubbles:true}}))}}")
@@ -43,8 +63,13 @@ with sync_playwright() as p:
 
     pg.locator("#tour-next").click(); pg.wait_for_timeout(150)
     print("challenge start:", pg.inner_text("#challenge-status"))
+    # the verdict line: a mission line under the tracker answers every change
+    check(said(pg, "Next, \u201cSteady, with an S\u201d", "#mission-say"), "the mission line names the first mission")
+    slide(pg, "#fd-depth", 20); slide(pg, "#fd-pull", 2)
+    check(said(pg, "Not yet for \u201cSteady, with an S\u201d: the signal at the clue is 1 in 211 billion"), "a stack that fades: 'Not yet', the number and the target")
     # 1. steady with an S: the knife edge at pull 4
     slide(pg, "#fd-pull", 4); slide(pg, "#fd-mood", -2); slide(pg, "#fd-clue", 0.5); slide(pg, "#fd-depth", 20)
+    check(said(pg, "\u2713 Steady, with an S! 1 of 4 missions done.", "#mission-say"), "a mission done: named, counted, and the next one")
     print("pull 4, mood -2, 20 layers:", bottom(pg), "|", pg.inner_text("#tracker-count"))
     # 4. explode it with an S
     slide(pg, "#fd-pull", 8); slide(pg, "#fd-mood", -4); slide(pg, "#fd-depth", 10)
@@ -68,3 +93,6 @@ with sync_playwright() as p:
           "| overflow:", m.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"))
     print("errors:", errs)
     b.close()
+
+print("FAILED:" if fails else "all good", fails if fails else "")
+sys.exit(1 if fails else 0)
