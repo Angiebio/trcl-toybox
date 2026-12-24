@@ -1,10 +1,14 @@
 // widgets/landscape/surface.js · the engine room under every hill: what a surface is, its shape
 // (curvature, the bottom, how stretched the valley is), and the contour lines a map draws.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (Toys 4.3, 4.6, 4.7): curveAt() reads the curvature of any hill (a bowl's fixed matrix, a
+//   hill's own hess(w), or a numerical one); the made-up hills themselves live in hills.js.
+// v0.1: the bowl, its shape, contours.
 //
 // Practical: a SURFACE is any hill over two weights, as a plain object:
 //   { loss(w), grad(w), labels: { x, y }, window: { x: [lo, hi], y: [lo, hi] },
-//     quadratic?: true, hess?: [[a, b], [b, c]], best?: [x, y], floor?: number }
+//     quadratic?: true, hess?: [[a, b], [b, c]] or (w) => [[a, b], [b, c]], best?: [x, y],
+//     floor?: number, goal?: [x, y] }
 // `loss` and `grad` are all a walker needs. A quadratic surface (a bowl, like a straight-line fit
 // scored by squared error) also carries its exact curvature (hess), its bottom (best) and the ouch
 // there (floor), so maps can draw exact ellipses and pages can state exact settling limits.
@@ -50,6 +54,16 @@ export function numHess(grad, [x, y], h = 1e-4) {
   const a = (gx1[0] - gx0[0]) / (2 * h), b1 = (gx1[1] - gx0[1]) / (2 * h);
   const b2 = (gy1[0] - gy0[0]) / (2 * h), c = (gy1[1] - gy0[1]) / (2 * h);
   return [[a, (b1 + b2) / 2], [(b1 + b2) / 2, c]];
+}
+
+/**
+ * The curvature (the Hessian) of any surface at w: a bowl's one fixed matrix, a hill's own hess(w),
+ * or, for a hill that offers neither, a central difference of its slope. Newton's method reads this.
+ */
+export function curveAt(surface, w) {
+  if (typeof surface.hess === "function") return surface.hess(w);
+  if (Array.isArray(surface.hess)) return surface.hess;
+  return numHess(surface.grad, w);
 }
 
 // ---------- the straight-line hill ----------

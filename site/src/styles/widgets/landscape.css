@@ -177,3 +177,33 @@ html.instructor .walk-status { font-size: 30px; }
 @media (prefers-reduced-motion: reduce) {
   .ls__walker { transition: none !important; }
 }
+
+/* ---------- v0.2 · Chapter 4 (Toys 4.3, 4.6, 4.7) ----------
+   Racers as lettered tokens (six share one map: a letter, a colour and a dash pattern each, so the
+   race reads without colour too); the steepness and race charts; Newton's guessed bowl. */
+.ls__token { position: absolute; top: 0; left: 0; width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid var(--tok); background: #fff;
+  color: var(--tok); font: 800 11px/23px var(--sans); text-align: center; letter-spacing: -0.02em; pointer-events: none;
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 2px rgba(29, 11, 38, .3); transition: transform .24s ease-in-out, opacity .3s; will-change: transform; }
+.ls__token.is-instant { transition: none; }
+.ls__token.is-off { opacity: .5; }
+.ls__token.is-home { background: var(--tok); color: #fff; }
+.grid10 { stroke: rgba(155, 125, 173, .3); stroke-width: 1; }
+.st-dot { fill: var(--purple); }
+.st-cut { fill: var(--orange); stroke: #a65208; stroke-width: 1.5; }
+.race-path { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.guess-curve { fill: none; stroke: var(--green-lg); stroke-width: 2.4; stroke-dasharray: 7 4; }
+@media (prefers-reduced-motion: reduce) {
+  .ls__token { transition: none !important; }
+}
+.ht-ring { fill: none; }
+.ht-mark circle { fill: var(--orange); stroke: #fff; stroke-width: 1.5; }
+.ht-mark text { font: 700 9px var(--mono); fill: var(--purple); paint-order: stroke; stroke: #fff; stroke-width: 2.5px; }
+.ht-axes text { font: 400 8px var(--mono); fill: var(--ink-soft); }
+.table-scroll { max-width: 100%; overflow-x: auto; }
+.table-scroll:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+.grid-map { min-width: 520px; font-size: 14px; }
+.grid-map th, .grid-map td { padding: 6px 7px; text-align: center; }
+.grid-map td:first-child, .grid-map th:first-child { text-align: left; }
+.grid-map td.win { font-weight: 800; color: var(--green-ink); }
+.real-cliff { margin: 16px 0; }
+.real-cliff svg { width: min(100%, 320px); height: auto; }
