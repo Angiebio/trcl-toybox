@@ -1,5 +1,7 @@
 // widgets/pixels/pad.js · a grid you can draw on with a finger, a mouse, a pen or the keyboard.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2, conv builder: pad.box(b, style) can be any colour, solid
+//   or dashed, for a filter's window; opts.cursor sets the keyboard cursor's reach for a thin pen.
+//   Called as in v0.1, it draws exactly as before.)
 //
 // Practical:
 //   const pad = createPad(canvas, { cols: 32, rows: 32, pen, eraser, major: 4, onInput });
@@ -7,7 +9,9 @@
 //   pad.strokes       every stroke since the last clear or load: { erase, pts: [[x, y], ...] }
 //   pad.base          the picture loaded underneath the strokes (pad.load), or null
 //   pad.mode          "pen" or "eraser"
-//   pad.clear() · pad.undo() · pad.load(grid) · pad.drawStrokes(strokes) · pad.box(b | null)
+//   pad.clear() · pad.undo() · pad.load(grid) · pad.drawStrokes(strokes) · pad.box(b | null, style)
+//   style       { color, dash, width } for the box (default: the green dashed annotation)
+//   opts.cursor how many cells the keyboard cursor reaches from its centre (default: the pen's radius, rounded)
 //   pad.major         heavier grid lines every n cells (0 for none)
 //   onInput({ type })  "start", "move" (at most once a frame), "end", "clear", "undo", "load", "draw"
 // Pointer events cover fingers, mice and pens alike; the canvas needs `touch-action: none` (in
@@ -30,12 +34,12 @@ const PAPER = "#fffdf8";
 
 export function createPad(canvas, {
   cols = 32, rows = 32, pen = { radius: 2.5, soft: 1 }, eraser = { radius: 3, soft: 1 }, major = 0,
-  onInput = () => {},
+  onInput = () => {}, cursor: cursorReach = Math.round(pen.radius),
 } = {}) {
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error("pad.js: createPad needs a <canvas>");
   const grid = createGrid(cols, rows);
   const strokes = [];
-  let base = null, mode = "pen", active = null, inkBox = null, majorEvery = major;
+  let base = null, mode = "pen", active = null, inkBox = null, boxStyle = null, majorEvery = major;
   const cursor = { c: Math.floor(cols / 2), r: Math.floor(rows / 2), down: false, shown: false };
   if (!canvas.hasAttribute("tabindex")) canvas.tabIndex = 0;
 
@@ -98,17 +102,20 @@ export function createPad(canvas, {
     if (inkBox) {
       // the box the sizing step will stretch, drawn as a dashed green annotation
       ctx.save();
-      ctx.strokeStyle = "#47993a";
-      ctx.lineWidth = 2 * dpr;
-      ctx.setLineDash([6 * dpr, 4 * dpr]);
-      ctx.strokeRect(X(inkBox.c0) + dpr, Y(inkBox.r0) + dpr, X(inkBox.c1 + 1) - X(inkBox.c0) - 2 * dpr, Y(inkBox.r1 + 1) - Y(inkBox.r0) - 2 * dpr);
+      const st = boxStyle || {};
+      const w = (st.width || 2) * dpr;
+      ctx.strokeStyle = st.color || "#47993a";
+      ctx.lineWidth = w;
+      const dash = st.dash === undefined ? [6, 4] : st.dash;
+      if (dash) ctx.setLineDash(dash.map((d) => d * dpr));
+      ctx.strokeRect(X(inkBox.c0) + w / 2, Y(inkBox.r0) + w / 2, X(inkBox.c1 + 1) - X(inkBox.c0) - w, Y(inkBox.r1 + 1) - Y(inkBox.r0) - w);
       ctx.restore();
     }
     if (cursor.shown) {
       ctx.save();
       ctx.strokeStyle = cursor.down ? "#cf690f" : "#4a0873";
       ctx.lineWidth = 2 * dpr;
-      const r0 = Math.round(pen.radius);
+      const r0 = cursorReach;
       ctx.strokeRect(X(cursor.c - r0) + dpr, Y(cursor.r - r0) + dpr, X(cursor.c + r0 + 1) - X(cursor.c - r0) - 2 * dpr, Y(cursor.r + r0 + 1) - Y(cursor.r - r0) - 2 * dpr);
       ctx.restore();
     }
@@ -209,8 +216,8 @@ export function createPad(canvas, {
       for (const s of list) strokes.push({ erase: Boolean(s.erase), pts: s.pts.map(([x, y]) => [x, y]) });
       rebuild(); schedule(); onInput({ type: "draw" });
     },
-    /** Outline a box of cells ({ c0, r0, c1, r1 }) on the pad, or null for none. */
-    box(b) { inkBox = b; schedule(); },
+    /** Outline a box of cells ({ c0, r0, c1, r1 }) on the pad, or null for none; style as above. */
+    box(b, style = null) { inkBox = b; boxStyle = style; schedule(); },
     paint,
     destroy() {
       ro?.disconnect();

@@ -1,0 +1,281 @@
+---
+// pooling.astro · Toy 9.3, "Pool It Down": shrink a map with max or average pooling, then test how
+// much sliding it forgives.
+// v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+//   v0.2 (GPT's and Gemini's reviews, reviews/pooling-v1/): the goal and the together line point at
+//   the dot and all three outcomes; one window's counts (8 of 16, 48 of 64); a whole picture's
+//   rule said truly (a window gaining its first ink or losing its last); three kinds of "not
+//   minding" told apart; depth doesn't promise tolerance; Siggy's two-square slide right moves
+//   the small map over, clipped; max is the strongest response, not a yes or no.
+//
+// Practical: the nine-part page from BUILDING-A-TOY.md around the pixel widget: the goal pictured
+// (her portrait and its pooled map), Siggy's tour, the picture and the small map, max or average,
+// 2 or 4, four pictures (one a real feature map), one window up close, the wiggle test, the
+// three-part challenge, what just happened, the science below, pool.js, and Rummage's 1962 story.
+// The tolerance numbers are worked out here at build time by world.js and checked by
+// tests/pooling.test.js; the page refuses to build if they change.
+//
+// Philosophical: the honest answer to "does pooling make a network shift-proof?" is a number with
+// a condition attached. This page gives the number, and the condition, and lets a learner find
+// both with one dot.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import { STEPS } from "../toys/pooling/steps.js";
+import { SIZE, SIZES, KINDS, PICTURES, CHALLENGE, forgiveness, wiggle } from "../toys/pooling/world.js";
+import { GOAL } from "../toys/pooling/guide.js";
+import { pool } from "../toys/pooling/pool.js";
+import poolSrc from "../toys/pooling/pool.js?raw";
+import "../styles/widgets/pixels.css";
+import "../styles/widgets/conv.css";
+
+// How forgiving, exactly (the tour's step 7 and the science section say these).
+const f2 = forgiveness(2), f4 = forgiveness(4);
+if (f2.forgiven !== 8 || f2.tried !== 16 || f4.forgiven !== 48 || f4.tried !== 64) throw new Error(`WIRING FAILURE: the page says 8 of 16 and 48 of 64, got ${JSON.stringify([f2, f4])}`);
+// Siggy's whole portrait under max pooling: how many of the four one-square slides are forgiven.
+const portrait = PICTURES.siggy.make();
+const ONE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const forgivenOn = (size: number) => ONE.filter(([dx, dy]) => wiggle(portrait, dx, dy, size, "max").changed === 0).length;
+const sig2 = forgivenOn(2), sig4 = forgivenOn(4);
+if (sig2 !== 0 || sig4 !== 1) throw new Error(`WIRING FAILURE: the page says none and one of Siggy's slides are forgiven, got ${sig2} and ${sig4}`);
+const word = ["none", "one", "two", "three", "all four"];
+const codeLines = poolSrc.trimEnd().split("\n").length;
+
+// The goal card: her portrait and its 2-by-2 max-pooled map, drawn as SVG squares.
+const squares = (m: number[][]) => m.flatMap((row, r) => row.map((x, c) => (x > 0 ? `M${c} ${r}h1v1h-1z` : ""))).join("");
+const pooled = pool(portrait, 2, "max");
+---
+<ToyShell slug="pooling"
+  goal={GOAL}
+  lead="Pooling shrinks a map by boiling each little window down to one number: its biggest (max pooling) or its average. Networks that see do it after their filters. Press Start, shrink Siggy, then slide a dot one square at a time and watch whether the small map notices, and what a two-square slide does."
+  together="Playing together? Pick One dot. One of you slides it one square; the other says, before looking, whether the small map will change. Then swap."
+  description="A free toy about pooling: shrink Siggy the kitten's portrait with max or average pooling, then slide it one square at a time and find out exactly how much shifting the smaller map forgives.">
+  <div slot="goal" class="goal-card label cv3-goal" aria-label="The goal, pictured: Siggy's 16-by-16 portrait shrunk to an 8-by-8 map by pooling; then find which small slides the smaller map doesn't notice.">
+    <div class="goal-group"><b>THE GOAL: SHRINK, THEN WIGGLE</b>
+      <div class="cv3-goal-pics">
+        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true" shape-rendering="crispEdges"><path d={squares(portrait)} /></svg>
+        <span class="cv2-goal-arrow" aria-hidden="true">→</span>
+        <svg viewBox={`0 0 ${SIZE / 2} ${SIZE / 2}`} aria-hidden="true" shape-rendering="crispEdges"><path d={squares(pooled)} /></svg>
+      </div>
+    </div>
+    <p class="cv3-goal-note">Her portrait, 256 numbers, pooled to 64. Then a dot, slid one square at a time: which slides does the small map ignore, which does it notice, and which just move it over?</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig cv-stage">
+          <div class="cv-pair cv3-pair">
+            <div class="cv-cell">
+              <span class="k"><b>Picture</b> · {SIZE} × {SIZE}<span class="cv-hide-phone"> = {SIZE * SIZE}</span></span>
+              <div class="cv-padwrap">
+                <canvas id="pad" class="px-pad" width="256" height="256" role="application" aria-roledescription="drawing pad"
+                  aria-label={`The picture, ${SIZE} by ${SIZE} squares. Heavier lines mark the pooling windows; the orange box is the window shown up close. You can draw here.`} aria-describedby="pad-help"></canvas>
+              </div>
+            </div>
+            <span class="cv-arrow" aria-hidden="true">→</span>
+            <div class="cv-cell">
+              <span class="k"><b>Small map</b> · <span id="small-cap">8 × 8</span><span class="cv-hide-phone" id="small-count"> = 64</span></span>
+              <div class="cv-padwrap">
+                <canvas id="small" class="px-view cv-view cv3-small" width="241" height="241" tabindex="0" role="img" aria-label="The small map" aria-describedby="win-result"></canvas>
+              </div>
+            </div>
+          </div>
+          <div class="cv3-slide" data-show="slide" role="group" aria-label="Slide the picture">
+            <span class="k">Slide the picture:</span>
+            <button class="btn cv-btn cv3-arrow" type="button" data-slide="-1,0" aria-label="Slide left one square">←</button>
+            <button class="btn cv-btn cv3-arrow" type="button" data-slide="0,-1" aria-label="Slide up one square">↑</button>
+            <button class="btn cv-btn cv3-arrow" type="button" data-slide="0,1" aria-label="Slide down one square">↓</button>
+            <button class="btn cv-btn cv3-arrow" type="button" data-slide="1,0" aria-label="Slide right one square">→</button>
+            <button class="btn cv-btn" type="button" id="home">Back to start</button>
+            <span class="cv3-slid" id="slid">Slid: not slid</span>
+          </div>
+          <figcaption class="cv-foot">
+            <span class="k">Found:</span>
+            {CHALLENGE.map((c) => <span class="cv-chip" data-part={c.key} data-name={c.name} role="img">{c.key === "over" ? "a whole window" : c.key}<i aria-hidden="true"></i></span>)}
+            <b id="goal-count">0 of {CHALLENGE.length}</b>
+            <p class="cv-legend">Blank is 0, full purple 1. The small map is drawn as big as the picture, so each square sits over its window. Dashed orange: different from the starting map.</p>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+        <p class="sr" id="pad-help">To draw with the keyboard: arrow keys move the pen, Shift with an arrow moves four squares, Space or Enter puts the pen down or lifts it, Escape lifts it. Drawing makes your drawing the new starting picture.</p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="wiggle">
+            <legend>The wiggle test <span>· what the slide did to the small map</span></legend>
+            <p id="wiggle-read"></p>
+            <p class="cv3-verdict" id="wiggle-verdict" aria-live="polite"></p>
+          </fieldset>
+
+          <fieldset class="group" data-group="pool">
+            <legend>Pooling <span>· what each window keeps, and how big it is</span></legend>
+            <div class="cv2-row"><span class="cv2-lab" id="kind-lab">Keep</span>
+              <div class="acts" role="radiogroup" aria-labelledby="kind-lab">
+                {KINDS.map((k) => <label><input type="radio" name="kind" value={k} /><span>{k === "max" ? "Max" : "Average"}</span></label>)}
+              </div>
+            </div>
+            <div class="cv2-row"><span class="cv2-lab" id="size-lab">Window</span>
+              <div class="acts" role="radiogroup" aria-labelledby="size-lab">
+                {SIZES.map((s) => <label><input type="radio" name="size" value={s} /><span>{s} × {s}</span></label>)}
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="group" data-group="picture">
+            <legend>Picture <span>· what gets pooled (a map of numbers, scaled 0 to 1 here)</span></legend>
+            <div class="acts cv3-pics" role="radiogroup" aria-label="Picture">
+              {Object.entries(PICTURES).map(([key, p]) => <label><input type="radio" name="picture" value={key} /><span>{p.name}</span></label>)}
+            </div>
+            <div class="cv-tools" style="margin-top:10px" role="group" aria-label="Drawing tools">
+              <span class="acts">
+                <label><input type="radio" name="tool" value="pen" data-tool checked /><span>Pen</span></label>
+                <label><input type="radio" name="tool" value="eraser" data-tool /><span>Eraser</span></label>
+              </span>
+              <button class="btn cv-btn" type="button" id="clear">Clear</button>
+            </div>
+            <p class="cv-note">Drawing on the picture makes your drawing the new starting point: slides count from there.</p>
+          </fieldset>
+
+          <fieldset class="group" data-group="window">
+            <legend>One window, up close <span>· tap a square of the small map</span></legend>
+            <p class="cv-note" id="win-where" style="margin-top:2px"></p>
+            <div class="cv3-win" id="win" aria-label="The window's numbers"></div>
+            <p class="cv3-result" id="win-result"></p>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Three slides, <em>three answers.</em></h2>
+        <p class="lead">Use the slide buttons under the picture. Each row compares the small map now with the starting one, and so does the tracker, so press “Back to start” before trying another direction (and the same arrow twice for a whole window). Only your own slides count.</p>
+        <div class="cv-rows" role="list">
+          {CHALLENGE.map((c) => (
+            <div class="cv-row" role="listitem" data-part-row={c.key}>
+              <div>
+                <p class="name">{c.name}</p>
+                <p class="needs">{c.needs[0].toUpperCase() + c.needs.slice(1)}.</p>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Does average pooling forgive the same one-square slides of the dot as max pooling? Why?</li>
+          <li>Draw a short line, three squares long, that crosses from one 2-by-2 window into the next. Find a one-square slide that max pooling forgives but average pooling notices. (With a line two squares long, kept on the paper, it can't be done. Why not?)</li>
+          <li>On Siggy's whole portrait, with 2-by-2 max pooling, none of the four one-square slides is forgiven. Switch to 4-by-4 windows: which one is?</li>
+          <li>Pool Siggy's edges with 4-by-4 windows. Which windows still say “there's an edge in here”?</li>
+          <li>With 2-by-2 windows, slide Siggy two squares right. The small map moves over, but the challenge doesn't count it. Why? Then try two squares down.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You squashed a map, and tested its memory.</h2>
+        <p style="margin-top:14px">Pooling replaced each little window with one number: the biggest in it, or the average. The map came out with a quarter as many numbers, or a sixteenth with 4-by-4 windows. Max pooling keeps the strongest value in each window, and which window it was in, but forgets exactly where inside.</p>
+        <p>That forgetting is the point. A dot that moves around inside its own window doesn't change the small map at all, so the layers after it see exactly the same thing. One step across a window's edge and the small map changes (for the dot, just two of its squares), and a whole-window slide just moves it over. Those are three different kinds of “not minding”: nothing changed, most things stayed the same, and everything moved together. After one 2-by-2 pooling, a two-square slide is a one-square slide of the small map, which a second pooling layer may or may not forgive. Later layers see bigger parts of the picture, but even a one-pixel slide can sometimes change a big network's answer (the science below has the numbers).</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>the small map</td><td>{SIZE / 2} × {SIZE / 2}</td><td>the pooled feature map</td></tr>
+            <tr><td>a window</td><td>w × w</td><td>a pooling region (with stride w, non-overlapping)</td></tr>
+            <tr><td>keep the biggest</td><td>max</td><td>max pooling</td></tr>
+            <tr><td>keep the average</td><td>mean</td><td>average pooling</td></tr>
+            <tr><td>a slide</td><td>(dx, dy)</td><td>a translation (shift) of the input</td></tr>
+            <tr><td>a slide it forgives (nothing changed)</td><td></td><td>invariance to that translation</td></tr>
+            <tr><td>most squares stayed the same</td><td></td><td>approximate local translation invariance</td></tr>
+            <tr><td>a whole window: the map moves along</td><td></td><td>translation equivariance</td></tr>
+            <tr><td>Siggy's edges</td><td>ReLU(x ⋆ W) / 4</td><td>a feature map after the ReLU layer (scaled)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the numbers and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the details behind it.</p>
+        <details class="deep">
+          <summary>Max and average, written down</summary>
+          <p>For a window W of the map, max pooling keeps max(W) and average pooling keeps the sum of W divided by the number of squares in it. The windows here are w by w and jump w squares at a time, so they tile the map without overlapping, and a 16-wide map becomes 16 ÷ w wide. That's Toy 9.2's size rule with no padding and steps as wide as the window: (16 − w) ÷ w + 1. Pooling has no numbers to learn; it's the same fixed rule everywhere.</p>
+          <p>In a network, pooling usually comes after a filter's map has been through ReLU, the step that sets negative numbers to 0. That's how “Siggy's edges” was made: Toy 9.1's all-edges filter, one ring of padding so the map stays 16 wide, ReLU, then divided by 4 so every number lands between 0 and 1.</p>
+        </details>
+        <details class="deep">
+          <summary>How much does it forgive, exactly?</summary>
+          <p>For a single dot and max pooling, there's an exact answer. A one-square slide is forgiven when the dot stays inside its window. Put the dot on each spot of one window in turn and try all four slides from each: a 2-by-2 window forgives {f2.forgiven} of the {f2.tried} (exactly half), a 4-by-4 window {f4.forgiven} of {f4.tried} (exactly three quarters). In general, a w-wide window forgives (w − 1) ÷ w of them. A slide of exactly w squares, straight, is never forgiven: the small map moves over by one square instead.</p>
+          <p>For a whole picture of 0s and 1s, the rule is: max pooling notices a slide exactly when some window gains its first ink or loses its last. Ink can cross from one window into another unnoticed, as long as every window keeps some. With a whole portrait, some window nearly always gains or loses: with Siggy and 2-by-2 max pooling, {word[sig2]} of the four one-square slides is forgiven; with 4-by-4 windows, {word[sig4]} is.</p>
+          <p>Goodfellow, Bengio and Courville put it carefully: pooling “helps to make the representation approximately invariant to small translations of the input. Invariance to translation means that if we translate the input by a small amount, the values of most of the pooled outputs do not change.” Approximately, small, most: each word is doing work.</p>
+        </details>
+        <details class="deep">
+          <summary>In big networks: less forgiving than you'd think</summary>
+          <p>It's often said that convolutional networks don't mind where things are in a picture. Aharon Azulay and Yair Weiss tested that on large modern networks and found that “the chance that a CNN output on a randomly chosen image will change after translating downward by a single pixel can be as high as 30%.” The output there is the network's top answer, and how often it changed depended on the network. Their explanation is the one this toy shows in miniature: big steps (strides, and the subsampling inside pooling) skip positions, so a one-pixel slide can land things in different windows.</p>
+          <p>Richard Zhang described max pooling as two steps, “(1) evaluating the max operator densely and (2) naive subsampling,” and showed that blurring the map between the two makes networks more stable under small shifts.</p>
+        </details>
+        <details class="deep">
+          <summary>Max or average? Overlap or not?</summary>
+          <p>Early convolutional networks shrank their maps by averaging or by taking bigger steps; the 1989 zip-code network in Toy 9.2's drawer used steps of 2. Dominik Scherer, Andreas Müller and Sven Behnke compared the options in 2010 and found that “a maximum pooling operation significantly outperforms subsampling operations.” Who first used max pooling is disputed between sources, so we won't name one.</p>
+          <p>Windows can overlap, too. AlexNet (2012) pooled 3-wide windows 2 squares apart, and its authors reported that this “reduces the top-1 and top-5 error rates by 0.4% and 0.3%” compared with 2-wide windows 2 apart. Scherer and colleagues, on a different dataset, found overlapping windows “no significant improvement.” Small effects, honestly reported both ways.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. The ReLU layer is §9.2.3, pooling §9.2.4, and AlexNet §9.4.1. (The 1st edition numbers these differently.)</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), §9.3 and §9.10, <a href="https://www.deeplearningbook.org/contents/convnets.html">free online</a>.</li>
+            <li>Aharon Azulay and Yair Weiss, “Why do deep convolutional networks generalize so poorly to small image transformations?” <i>Journal of Machine Learning Research</i> 20, no. 184 (2019): 1–25, <a href="https://jmlr.org/papers/v20/19-519.html">jmlr.org</a>.</li>
+            <li>Richard Zhang, “Making convolutional networks shift-invariant again,” ICML 2019, <a href="https://arxiv.org/abs/1904.11486">arXiv:1904.11486</a>.</li>
+            <li>Dominik Scherer, Andreas Müller and Sven Behnke, “Evaluation of pooling operations in convolutional architectures for object recognition,” ICANN 2010, <a href="https://doi.org/10.1007/978-3-642-15825-4_10">doi:10.1007/978-3-642-15825-4_10</a>.</li>
+            <li>Alex Krizhevsky, Ilya Sutskever and Geoffrey E. Hinton, “ImageNet classification with deep convolutional neural networks,” NeurIPS 2012, <a href="https://proceedings.neurips.cc/paper_files/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf">proceedings.neurips.cc</a>.</li>
+            <li>David H. Hubel and Torsten N. Wiesel, “Receptive fields, binocular interaction and functional architecture in the cat's visual cortex,” <i>Journal of Physiology</i> 160 (1962): 106–154, <a href="https://doi.org/10.1113/jphysiol.1962.sp006837">doi:10.1113/jphysiol.1962.sp006837</a>.</li>
+            <li>Kunihiko Fukushima, “Neocognitron,” <i>Biological Cybernetics</i> 36 (1980): 193–202, <a href="https://doi.org/10.1007/BF00344251">doi:10.1007/BF00344251</a>.</li>
+            <li>The fact packet behind this page: <a href="https://github.com/Angiebio/trcl-toybox/blob/main/research/toy-9.1-9.2-9.3-facts.md">research/toy-9.1-9.2-9.3-facts.md</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Pooling and sliding, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs to make the small map and to slide the picture. Plain JavaScript, no library. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="pool.js, the code the toy runs"><code>{poolSrc}</code></pre>
+            <figcaption><b>Fig. 1.</b> <code>pool.js</code>, imported into this page from the same file the bench uses. The pictures and the challenge's rules are in <code>world.js</code> beside it.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1962</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The cells that didn't mind exactly where.</h2>
+          <p style="margin-top:8px">In their 1962 paper, David Hubel and Torsten Wiesel described two kinds of cells in the cat's visual cortex. “Simple” cells cared exactly where a line was. “Complex” cells cared about its angle just as much, but in their words, “a stimulus was effective wherever it was placed in the field, provided that the orientation was appropriate.”</p>
+          <p>They guessed why: perhaps a complex cell listens to many simple cells that prefer the same angle, each watching a slightly different spot. They called the idea “obviously tentative” and said it “should not be interpreted literally”, and Hubel later noted problems with it in monkeys. It inspired engineers anyway. In Kunihiko Fukushima's 1980 neocognitron, each layer of “C-cells” was wired to S-cells so that “even if a stimulus pattern … is shifted a little in position, the C-cell will keep responding as before.” His C-cells added their inputs up through fixed connections; they didn't take a max.</p>
+          <p>Today's pooling layers come from that line of thinking. Goodfellow, Bengio and Courville say it plainly: complex cells “are invariant to small shifts in the position of the feature. This inspires the pooling units of convolutional networks.” Siggy, a cat who also doesn't mind exactly where the toy is as long as it's nearby, approves.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/pooling/toy.js";
+</script>

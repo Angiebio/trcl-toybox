@@ -1,0 +1,17 @@
+[
+  {
+    "tool": "codex exec",
+    "seconds": 215,
+    "tokens": "57,642",
+    "label": "technical-gpt",
+    "model": "codex default",
+    "date": "2026-12-24 01:12"
+  },
+  {
+    "tool": "agy -p",
+    "seconds": 456,
+    "label": "technical-gemini",
+    "model": "gemini-4-carbon-high",
+    "date": "2026-12-24 01:12"
+  }
+]
