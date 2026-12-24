@@ -1,15 +1,18 @@
 // toy.js · the bench for "Know When to Stop": train a small network step by step, watch practice
 // and quiz part ways, stop by hand or by patience, keep the best curve, keep training to see what
 // came after, and open the sealed envelope once.
+// v0.2 · 24DEC2026 · Flame Johnson (bumps builder)
+//   v0.2 (GPT's and Gemini's reviews): fixed styles on the paper (orange: the network now; green
+//   dashes: the curve a stop kept), so nothing swaps colour after Keep training; the readouts always
+//   show the network now, with the kept curve's numbers beside them; Fig. 2's lines name themselves.
 // v0.1 · 24DEC2026 · Flame Johnson (bumps builder)
 //
 // Practical: one state object, one render(). Play trains in growing bursts (each frame trains a
 // share of the steps so far, so the first steps come one at a time and 50,000 arrive in seconds),
 // checking the quiz every EVERY steps exactly as world.js run() does. With "stop by patience" on, a
 // watcher (net.js) stops training after `patience` checks with no new best and keeps the best
-// network; "Stop here" does the same by hand. After a stop the paper shows the kept curve, with the
-// curve at the moment of stopping as a faint line; Keep training carries on (the kept curve stays as
-// the faint line). Field notes count only for the learner's own moves since the last tour preset.
+// network; "Stop here" does the same by hand. After a stop the paper shows the kept curve as green
+// dashes beside the network now (orange); Keep training carries on, and the kept curve stays put. Field notes count only for the learner's own moves since the last tour preset.
 //
 // Philosophical: the toy lets learners do the one thing nobody can in real life: keep training
 // after the stop, just to see. Hindsight is the only way to learn what foresight should look like.
@@ -126,32 +129,32 @@ function render() {
   const { w, net } = state;
   const s = state.stop;
   const keptShown = s && !state.continuing;
-  const curveNet = keptShown ? s.kept : net;
-  const ghostNet = s ? (state.continuing ? s.kept : net) : null;
 
   // the paper
   const dots = [...w.practice.map((d) => ({ ...d, role: "practice" })), ...w.quiz.map((d) => ({ ...d, role: "hidden" }))];
   if (state.opened) dots.push(...w.envelope.map((d) => ({ ...d, role: "test" })));
   const curves = [];
-  if (ghostNet && ghostNet !== curveNet) curves.push({ f: (x) => guess(ghostNet, x), kind: "ghost" });
-  curves.push({ f: (x) => guess(curveNet, x), kind: "main" });
+  if (s) curves.push({ f: (x) => guess(s.kept, x), kind: "kept" });
+  curves.push({ f: (x) => guess(net, x), kind: "main" });
   plot.set({ dots, curves, misses: null });
 
   // readouts
   const now = last();
   need("#r-step").textContent = n0(net.steps);
-  need("#r-prac").textContent = fmt(keptShown ? miss(s.kept, w.practice) : now.practice);
-  need("#r-quiz").textContent = fmt(keptShown ? s.best : now.quiz);
+  need("#r-prac").textContent = fmt(now.practice);
+  need("#r-quiz").textContent = fmt(now.quiz);
   const word = need("#fit-word");
   const over = net.steps >= state.overall.at * 3 && now.quiz - state.overall.best >= RULES.overBy;
   word.textContent = keptShown ? "Kept the best" : net.steps === 0 ? "" : net.steps >= MAX_STEPS ? "Finished" : over ? "Overtraining" : "Learning";
   word.dataset.tone = keptShown ? "good" : over ? "bad" : "";
-  need("#r-which").textContent = keptShown ? `the kept curve, from step ${n0(s.at)}` : s && state.continuing ? `training on; the faint line is the curve kept at step ${n0(s.at)}` : "";
+  need("#r-which").textContent = s
+    ? `Kept (green dashes): step ${n0(s.at)}, quiz miss ${fmt(s.best)}.${state.continuing ? " Training on (orange)." : ""}`
+    : "";
 
   // Fig. 2
   const h = thin(state.history);
   drawTraining(need("#chart"), {
-    series: [{ t: h.map((x) => x.t), v: h.map((x) => x.practice), cls: "prac" }, { t: h.map((x) => x.t), v: h.map((x) => x.quiz), cls: "hid" }],
+    series: [{ t: h.map((x) => x.t), v: h.map((x) => x.practice), cls: "prac", label: "practice", labelDy: 12 }, { t: h.map((x) => x.t), v: h.map((x) => x.quiz), cls: "hid", label: "quiz" }],
     tMax: MAX_STEPS, yMax: 3.5, yStep: 0.5, at: net.steps,
     best: state.overall.kept ? { t: state.overall.at, v: state.overall.best } : null,
     stop: s ? s.stop : null,
@@ -173,11 +176,11 @@ function render() {
   need("#patience-out").textContent = `${p} ${p === 1 ? "check" : "checks"}`;
   ps.setAttribute("aria-valuetext", `${p} ${p === 1 ? "check" : "checks"}, ${p * EVERY} steps`);
   ps.disabled = !state.auto;
-  need("#patience-hint").textContent = `I check the quiz every ${EVERY} steps, so patience ${p} means ${n0(p * EVERY)} steps without a new best.`;
+  need("#patience-hint").textContent = `I check the quiz every ${EVERY} steps, so patience ${p} means ${n0(p * EVERY)} steps without a new best (a new lowest quiz miss). If the quiz goes 1.0, 1.2, 1.1, that's two checks without a new best, even though the last one improved.`;
   need("#keep-best").disabled = Boolean(s) || !state.overall.kept;
   need("#stop-read").textContent = !s
     ? (state.auto ? "Stopping by patience is on: I'll stop myself and keep the best curve." : "No auto-stop: I'll train until you stop me, or to the end.")
-    : `${s.patience ? `Stopped at step ${n0(s.stop)}: ${s.patience} ${s.patience === 1 ? "check" : "checks"} in a row with no new best.` : `You stopped me at step ${n0(s.stop)}.`} I kept the curve from step ${n0(s.at)} (quiz miss ${fmt(s.best)}).${s.beatenAfter ? ` Training on, the quiz beat that at step ${n0(s.beatenAt)}.` : state.continuing ? " Training on: watch whether the quiz ever beats it." : " Press Keep training to see what came after."}`;
+    : `${s.patience ? `Stopped at step ${n0(s.stop)}: ${s.patience} ${s.patience === 1 ? "check" : "checks"} in a row with no new best.` : `You stopped me at step ${n0(s.stop)}.`} I kept the curve from step ${n0(s.at)} (quiz miss ${fmt(s.best)}), the green dashes.${s.beatenAfter ? ` Training on, the quiz beat that at step ${n0(s.beatenAt)}.` : state.continuing ? " Training on: watch whether the quiz ever beats it." : " Press Keep training to see what came after."}`;
   need("#open-env").disabled = !s || state.opened;
   need("#env-read").textContent = !s
     ? "Sealed. It opens once you've stopped, to score the curve you kept."
@@ -232,11 +235,11 @@ function card({ mode, step }) {
     return { face: "puzzled", say: `I stopped at step ${n0(s.stop)}! The quiz didn't beat its best for ${s.patience} ${s.patience === 1 ? "check" : "checks"}, so I gave up and kept the curve from step ${n0(s.at)}${s.at <= 50 ? ", still almost a flat line" : ""}. Press Keep training: does the quiz ever beat it?` };
   }
   if (step.id === "patience" && s && s.patience >= RULES.patient) {
-    return { face: "blep", say: `Stopped at step ${n0(s.stop)}: ${s.patience} checks in a row with no new best. I kept the curve from step ${n0(s.at)}, my best quiz score (${fmt(s.best)}), and threw away the ${n0(s.stop - s.at)} steps after it.` };
+    return { face: "blep", say: `Stopped at step ${n0(s.stop)}: ${s.patience} checks in a row with no new best. I kept the curve from step ${n0(s.at)}, my lowest quiz miss (${fmt(s.best)}), and threw away the ${n0(s.stop - s.at)} steps after it.` };
   }
   if (step.id === "honest" && state.opened && s) {
     const env = miss(s.kept, state.w.envelope), real = realMiss(s.kept);
-    return { face: "amazed", say: `The quiz said ${fmt(s.best)}, the envelope says ${fmt(env)}, and the real miss is ${fmt(real)}. ${s.best < real ? "My quiz score flattered me: it was the best of many looks." : "Here my quiz score wasn't flattering, but on average over many worlds it is."} The envelope is a fair judge because it played no part in choosing.` };
+    return { face: "amazed", say: `The quiz said ${fmt(s.best)}, the envelope says ${fmt(env)}, and the real miss is ${fmt(real)}. ${s.best < real ? "My quiz miss flattered me: it was the best of many looks." : "Here my quiz miss didn't flatter me, though on average over many worlds it does."} The envelope is a fairer judge because it played no part in choosing, though it has some luck of its own.` };
   }
   if (step.id === "challenge" && solved) return { face: "blep" };
   return {};

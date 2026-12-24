@@ -3,7 +3,7 @@
 // real code "Know When to Stop" runs, shown as it is, with no
 // libraries. One number in (the hour), 24 helpers that each
 // bend it with tanh, one number out.
-// v0.1 · 24DEC2026 · Flame Johnson (bumps builder)
+// v0.2 · 24DEC2026 · Flame Johnson (bumps builder)
 
 import { seeded, gauss } from "../../widgets/fit/rng.js";
 
@@ -11,10 +11,10 @@ import { seeded, gauss } from "../../widgets/fit/rng.js";
 const squeeze = (hour) => hour / 12 - 1;
 
 // A fresh network. Helper j has a pull a[j] and a mood b[j],
-// spread out at random so the helpers bend in different places,
-// and a say v[j] in the answer, tiny at first. c is where the
-// answer starts: the practice average, so her first guess is a
-// flat line.
+// spread out widely at random so the helpers bend in different
+// places across the day, and a say v[j] in the answer, small at
+// first. c is where the answer starts: the practice average, so
+// her first guess is nearly a flat line near that average.
 export function makeNet({ helpers = 24, seed = 1, level = 0 }) {
   const r = seeded(seed);
   const net = { a: [], b: [], v: [], c: level, steps: 0 };
@@ -45,9 +45,10 @@ export function miss(net, dots) {
 }
 
 // One step downhill on the practice dots only: work out how a
-// nudge to each number would change the average squared miss
-// (backpropagation, Toy 2.2), then move every number a little
-// the other way.
+// nudge to each number would change HALF the average squared
+// miss (backpropagation, Toy 2.2; the half just tidies the
+// slope), then move every number `rate` times that, the other
+// way.
 export function step(net, dots, rate = 0.1) {
   const H = net.a.length, n = dots.length;
   const ga = new Array(H).fill(0), gb = new Array(H).fill(0);

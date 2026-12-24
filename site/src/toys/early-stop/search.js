@@ -10,7 +10,7 @@
 // Philosophical: the page says "usually" in several places. Each one is a count, and the counts
 // live here.
 
-import { run, realMiss, PAGE_WORLD, PATIENCES, MAX_STEPS, RULES } from "./world.js";
+import { run, realMiss, PAGE_WORLD, PATIENCES, MAX_STEPS, RULES, RHYTHM } from "./world.js";
 import { miss } from "./net.js";
 import survey from "./survey.json";
 
@@ -57,8 +57,10 @@ export function search() {
   // practice keeps falling: the biggest rise from one check to the next, anywhere in the run
   let practiceRise = 0;
   for (let i = 1; i < h.length; i++) practiceRise = Math.max(practiceRise, h[i].practice - h[i - 1].practice);
+  // the miss her real rhythm itself makes on the practice dots: a curve that beats it is fitting the wobble
+  const floor = Math.sqrt(r.w.practice.reduce((a, d) => a + (RHYTHM(d.x) - d.y) ** 2, 0) / r.w.practice.length);
   cache = {
-    world: PAGE_WORLD,
+    world: PAGE_WORLD, floor,
     start: { practice: h[0].practice, quiz: h[0].quiz },
     best: { at: r.best.at, quiz: r.best.quiz, real: realMiss(r.best.net), env: miss(r.best.net, r.w.envelope) },
     end: { practice: at(MAX_STEPS).practice, quiz: at(MAX_STEPS).quiz, real: realMiss(r.end) },

@@ -92,7 +92,7 @@ with sync_playwright() as p:
             check(wait_for(pg, lambda: stopped(pg)), "patience 30 stops by itself")
             check(pg.inner_text("#r-step") == "4,080" and "3,780" in pg.inner_text("#stop-read"), f"at 4,080, keeping step 3,780 ({pg.inner_text('#r-step')})")
             check(note(pg, "patient") == "true", "'patient'")
-            check(pg.locator("#plot .fp-curve--ghost").count() == 1, "the curve at the moment of stopping shows faintly")
+            check(pg.locator("#plot .fp-curve--kept").count() == 1, "the kept curve shows as green dashes")
         if i == 4:
             check(stopped(pg) and pg.inner_text("#r-step") == "4,080", "step 5 arrives already stopped (the tour trained it)")
             pg.click("#open-env")

@@ -250,6 +250,7 @@ export function drawGauge(svg, { value, marks = [], max = 1e16, height = 90 }) {
  * first quick plunge and the long slow drift both get room. Each series is { t: [steps], v:
  * [misses], cls }, drawn only as far as it goes (the future isn't drawn until training gets there).
  * at: the step now (a thin band); best: { t, v } ringed; stop: a step marked with a flag line.
+ * A series with a `label` gets it written beside its newest point (so the lines name themselves).
  */
 export function drawTraining(svg, { series, tMax, yMax, yStep = 0.5, at = null, best = null, stop = null, xTitle = "practice steps \u2192", yTitle = "typical miss" }) {
   const pad = { l: 30, r: 12, t: 16, b: 30 };
@@ -275,6 +276,11 @@ export function drawTraining(svg, { series, tMax, yMax, yStep = 0.5, at = null, 
       d += `${pen ? "L" : "M"}${X(t).toFixed(1)} ${Y(Math.min(v, yMax)).toFixed(1)}`; pen = true;
     });
     if (d) el("path", { class: `fc-line ${s.cls}`, d }, svg);
+    const k = s.t.length - 1;
+    if (s.label && k >= 0 && Number.isFinite(s.v[k])) {
+      const x = Math.min(X(s.t[k]) + 4, W - pad.r - 34), y = Math.max(pad.t + 8, Y(Math.min(s.v[k], yMax)) + (s.labelDy ?? -5));
+      el("text", { class: `tc-label ${s.cls}`, x, y }, svg, s.label);
+    }
   }
   if (best && Number.isFinite(best.v)) el("circle", { class: "fc-best", cx: X(best.t), cy: Y(Math.min(best.v, yMax)), r: 6 }, svg);
 }

@@ -310,6 +310,8 @@ if (!good.ok || !fence.ok) throw new Error("WIRING FAILURE: interpolate's goal p
   /* the goal card's extra marks (Toy 6.2 only) */
   .gf-part { fill: none; stroke: rgba(74, 8, 115, 0.45); stroke-width: 1; }
   .gf-fence { fill: none; stroke: var(--lilac); stroke-width: 1.4; opacity: .9; }
+  /* the pressed Nudge button stays readable under the mouse (fit.css's ghost hover is pale lilac) */
+  .fit-btns .btn.ghost[aria-pressed="true"], .fit-btns .btn.ghost[aria-pressed="true"]:hover { background: var(--purple); color: #fff; }
 </style>
 
 <script>

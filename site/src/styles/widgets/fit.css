@@ -228,3 +228,9 @@ html.instructor .fit-word { font-size: 30px; }
 .tc-stop { stroke: var(--green-ink); stroke-width: 2; }
 .tc-flag { fill: var(--green-lg); }
 .gg-now { stroke: var(--orange-lg); stroke-width: 3.5; }
+/* Toy 5.7: the curve an early stop kept, and the training chart's line labels */
+.fp-curve--kept { stroke: var(--green-ink); stroke-width: 2.6; stroke-dasharray: 7 5; }
+.fit-legend .sw.kept { width: 18px; height: 0; border-top: 2.6px dashed var(--green-ink); }
+.tc-label { font: 700 10px var(--mono) !important; }
+.tc-label.prac { fill: var(--purple) !important; }
+.tc-label.hid { fill: #a65208 !important; }

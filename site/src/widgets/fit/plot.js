@@ -1,8 +1,9 @@
 // widgets/fit/plot.js · the fit widget's picture: dots on graph paper, the curve through them, its
 // misses, faint curves from other days, and the world's true rule when we choose to show it.
 // v0.2 · 24DEC2026 · Flame Johnson (bumps builder)
-//   v0.2 (Toy 6.2): curves of kind "part" (one bump times its weight, thin, under everything) and
-//   `centres` (small marks on the floor where bumps sit). Both opt-in; Chapter 5's toys draw as before.
+//   v0.2 (Toys 6.2, 5.7): curves of kind "part" (one bump times its weight, thin, under everything)
+//   and "kept" (green dashed: the curve an early stop kept), and `centres` (small marks on the floor
+//   where bumps sit). All opt-in; Chapter 5's first toys draw as before.
 // v0.1 · 23DEC2026 · Flame Johnson
 //
 // Practical: createFitPlot(root, opts) draws into the markup FitPlot.astro writes (an <svg
@@ -21,7 +22,8 @@
 //                               // square), "off" (faint, not in play); optional fold: 0–4 (a mark)
 //     curves: [{ f, kind }],    // kind: "main" (orange), "ghost" (faint lilac), "truth" (green
 //                               // dashed), "mean" (purple dashed), "part" (thin, one piece of a sum:
-//                               // Toy 6.2's weighted bumps); f(x) → y. NaN breaks the line.
+//                               // Toy 6.2's weighted bumps), "kept" (green dashed: Toy 5.7's kept
+//                               // curve); f(x) → y. NaN breaks the line.
 //     centres: [x, ...],        // small green marks on the floor (where Toy 6.2's bumps sit)
 //     misses: "practice" | "hidden" | "all" | null,   // grey ticks from dots to the main curve
 //     shade: [x0, x1] | null,   // a band to point at (a stretch of the day)
@@ -113,7 +115,7 @@ export function createFitPlot(root, opts = {}) {
     if (s.shade) el("rect", { class: "fp-shade", x: X(s.shade[0]), y: pad.t, width: X(s.shade[1]) - X(s.shade[0]), height: h - pad.t - pad.b }, body);
 
     // curves: ghosts first, then the rule, the average, and the main curve on top
-    const order = { part: -1, ghost: 0, truth: 1, mean: 2, main: 3 };
+    const order = { part: -1, ghost: 0, truth: 1, mean: 2, kept: 2.5, main: 3 };
     const main = s.curves.find((c) => c.kind === "main");
     // misses: from each dot to the main curve
     if (main && s.misses) {

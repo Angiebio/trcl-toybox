@@ -89,10 +89,10 @@ export const RULES = {
 };
 
 export const NOTES = [
-  { key: "over", name: "Overtrained", short: "over", says: `training past ${RULES.overSteps.toLocaleString("en-US")} steps, with the quiz miss at least ${RULES.overBy} above its best` },
-  { key: "impatient", name: "Too impatient", short: "hasty", says: `an auto-stop with patience of ${RULES.impatient} checks or fewer, then Keep training until the quiz beats the curve it kept` },
-  { key: "patient", name: "Patient", short: "patient", says: `an auto-stop with patience of ${RULES.patient} checks or more, keeping the best curve it saw` },
-  { key: "honest", name: "Honest score", short: "honest", says: "the sealed envelope opened only after a stop, to score the curve that was kept" },
+  { key: "over", name: "Overtrained", short: "over", says: `Turn off stopping by patience and press Play. Train past ${RULES.overSteps.toLocaleString("en-US")} steps, until the quiz miss is at least ${RULES.overBy} above its best.` },
+  { key: "impatient", name: "Too impatient", short: "hasty", says: `Turn on stopping by patience with ${RULES.impatient} checks or fewer and let it stop. Then press Keep training until the quiz beats the curve it kept.` },
+  { key: "patient", name: "Patient", short: "patient", says: `Let stopping by patience stop on its own with a patience of ${RULES.patient} checks or more, keeping the best curve it saw.` },
+  { key: "honest", name: "Honest score", short: "honest", says: "After a stop, open the sealed envelope to score the curve that was kept." },
 ];
 
 /**
