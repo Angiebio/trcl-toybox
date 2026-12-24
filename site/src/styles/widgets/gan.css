@@ -1,0 +1,115 @@
+/* toybox.therealcat.ai · src/styles/widgets/gan.css
+   v0.1 · 24DEC2026 · Flame Johnson (gan builder)
+
+   Practical: the GAN widget (Toy 12.5): Fig. 1 (real and fake naps, the detective's score, the
+   forger's arrows), Fig. 2 (the two ouches and the record strip), the readouts, and the twenty
+   forgers' tiles. Builds on global.css (.bench, .stage-col, .stage, .group, .row, .acts, .fig) and
+   reuses fit.css for the readouts, field-note chips, buttons and goal card (the page imports both).
+   On phones both figures are pinned at the top, short enough that the controls stay in reach.
+
+   Philosophical: purple is Siggy's real diary, orange is the forger's pencil, green is the
+   detective's judgment. The two zones are tinted the colors their record cells use, so the strip
+   under Fig. 2 reads like a diary of where the forger has been. */
+
+.gn-stage { padding: 14px 16px 12px; background: #fff; --orange-ink: #a65208; }
+.gn-fig svg { display: block; width: 100%; height: auto; background: var(--paper); border: 1px solid var(--hair); }
+.gn-fig + .gn-fig { margin-top: 8px; }
+.gn-cap { font: 400 12px/1.45 var(--mono); color: var(--ink-soft); margin-top: 4px; }
+.gn-cap b { font: 700 12.5px var(--mono); color: var(--purple); margin-right: 4px; }
+.gn-cap .cap-short { display: none; }
+.gn-cap .v { color: var(--green-ink); font-weight: 700; }
+.gn-cap .sw { display: inline-block; vertical-align: middle; margin: 0 3px 0 2px; }
+.sw.real { width: 11px; height: 9px; border: 1.5px solid var(--purple); background: rgba(155, 125, 173, 0.22); }
+.sw.fake { width: 11px; height: 9px; background: rgba(245, 132, 31, 0.75); }
+.sw.score { width: 16px; height: 0; border-top: 2.5px solid var(--green-lg); }
+.sw.ld { width: 16px; height: 0; border-top: 2.5px solid var(--purple); }
+.sw.lg { width: 16px; height: 0; border-top: 2.5px solid var(--orange); }
+.sw.cell { width: 10px; height: 10px; }
+.sw.cell.c, .gn-st.c { background: #7d5a92; fill: #7d5a92; }
+.sw.cell.l, .gn-st.l { background: #b8860b; fill: #b8860b; }
+.sw.cell.b, .gn-st.b { background: var(--green-lg); fill: var(--green-lg); }
+.sw.cell.n, .gn-st.n { background: #d9cfe0; fill: #d9cfe0; }
+
+/* Fig. 1 */
+.gn-axes text, .gn-zt, .gn-slab { font: 400 9px var(--mono); fill: var(--ink-soft); }
+.gn-zone { stroke: none; }
+.gn-zone.catnap { fill: rgba(125, 90, 146, 0.1); }
+.gn-zone.long { fill: rgba(184, 134, 11, 0.1); }
+.gn-zlabel { font: 700 8.5px var(--mono); }
+.gn-zlabel.catnap { fill: #6a4a7d; }
+.gn-zlabel.long { fill: #7a5a07; }
+.gn-real { fill: rgba(155, 125, 173, 0.22); stroke: var(--purple); stroke-width: 1; }
+.gn-fake { fill: rgba(245, 132, 31, 0.75); stroke: none; }
+.gn-over { fill: var(--orange-lg); }
+.gn-overt { font: 700 8px var(--mono); fill: #a65208; }
+.gn-edge { font: 700 9px var(--mono); fill: #a65208; }
+.gn-score { fill: none; stroke: var(--green-lg); stroke-width: 2.2; stroke-linejoin: round; }
+.gn-half { stroke: rgba(71, 153, 58, 0.55); stroke-width: 1; stroke-dasharray: 3 3; }
+.gn-floor { stroke: var(--purple); stroke-width: 1.2; }
+.gn-zl { stroke: var(--ink-soft); stroke-width: 1.2; }
+.gn-xl { stroke: rgba(74, 8, 115, 0.35); stroke-width: 1; }
+.gn-arrow { stroke: rgba(207, 105, 15, 0.55); stroke-width: 0.9; }
+.gn-head { fill: var(--orange-lg); }
+.gn-arrow.off { stroke-dasharray: 2 2; }
+
+/* Fig. 2 */
+.gn-grid { stroke: rgba(74, 8, 115, 0.1); stroke-width: 1; }
+.gn-ref { stroke: var(--green-lg); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.gn-reft { font: 700 8.5px var(--mono); fill: var(--green-ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
+.gn-line { fill: none; stroke-width: 1.8; stroke-linejoin: round; }
+.gn-ld { stroke: var(--purple); }
+.gn-lg { stroke: var(--orange); }
+.gn-now { stroke: rgba(245, 132, 31, 0.5); stroke-width: 1.2; }
+.gn-stbg { fill: var(--paper); stroke: var(--hair); }
+.gn-stt { font: 400 9px var(--mono); fill: var(--ink-soft); }
+
+/* readouts (fit.css's .fit-foot) */
+.gn-stage .fit-foot { margin-top: 8px; }
+.gn-stage .read.cat b { color: #6a4a7d; }
+.gn-stage .read.lng b { color: #7a5a07; }
+
+/* controls */
+.gn-run { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+.gn-run label { font-weight: 650; color: var(--purple); }
+.gn-run input[type=number] { width: 84px; font: 700 15px var(--mono); color: var(--purple); border: 1.5px solid var(--purple); padding: 6px 8px; background: #fff; border-radius: 0; }
+.gn-run .btn { padding: 8px 14px; font-size: 15px; }
+.gn-run .btn.ghost { background: #fff; color: var(--purple); border: 1.5px solid var(--purple); padding: 6.5px 12px; }
+.speed select { font: 600 14px var(--sans); color: var(--purple); background: #fff; border: 1.5px solid var(--purple); padding: 5px 6px; border-radius: 0; margin-left: 4px; }
+.turns-row { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 40px; }
+.turns-row > span { font-weight: 650; font-size: 15.5px; color: var(--purple); }
+
+/* the twenty */
+.gn-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.gn-tiles[hidden] { display: none; }
+.gn-tile { display: grid; gap: 1px; padding: 4px 4px 3px; background: #fff; border: 1.5px solid var(--hair); cursor: pointer; text-align: left; font: inherit; }
+.gn-tile:disabled { cursor: default; opacity: .55; }
+.gn-tile:not(:disabled):hover { border-color: var(--purple); }
+.gn-tile:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.gn-tile svg { width: 100%; height: auto; display: block; background: var(--paper); }
+.gn-tile .tn { font: 400 10.5px var(--mono); color: var(--ink-soft); }
+.gn-tile .tv { font: 700 11px var(--mono); color: var(--ink-soft); }
+.gn-tile[data-verdict="both"] { border-color: var(--green-lg); }
+.gn-tile[data-verdict="both"] .tv { color: var(--green-ink); }
+.gn-tile[data-verdict="catnap"] .tv { color: #6a4a7d; }
+.gn-tile[data-verdict="long"] .tv { color: #7a5a07; }
+
+/* the goal card picture */
+.gf-real { fill: rgba(155, 125, 173, 0.25); stroke: var(--purple); stroke-width: 1; }
+.gf-fake { fill: rgba(245, 132, 31, 0.8); }
+.gf-ask { fill: none; stroke: var(--green-lg); stroke-width: 1.6; stroke-dasharray: 3 3; }
+
+@media (max-width: 960px) {
+  .gn-stage { display: block; padding: 6px 8px 6px; }
+  .gn-fig svg { width: 100%; height: auto; }   /* toy.js draws them shorter here, at full width */
+  .gn-fig + .gn-fig { margin-top: 4px; }
+  .gn-cap { font-size: 11px; line-height: 1.3; margin-top: 2px; }
+  .gn-cap .cap-long { display: none; }
+  .gn-cap .cap-short { display: inline; }
+  .gn-stage .fit-foot { margin-top: 4px; }
+}
+@media (max-width: 560px) {
+  .gn-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .turns-row { grid-template-columns: 96px minmax(0, 1fr); gap: 8px; }
+  .turns-row > span { font-size: 14.5px; }
+}
+html.instructor .gn-cap { font-size: 15px; }

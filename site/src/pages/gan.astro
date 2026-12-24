@@ -1,0 +1,322 @@
+---
+// gan.astro · Toy 12.5, "Forger and Detective": a generative adversarial network in one dimension.
+// A forger learns to fake Siggy's nap lengths from a detective's scores; mode collapse, hops between
+// humps, and how the settings change the odds.
+// v0.1 · 24DEC2026 · Flame Johnson (gan builder; facts: research/toy-12.5-facts.md)
+//
+// Practical: the anatomy of every toy (BUILDING-A-TOY.md): the goal first, Siggy's tour beside the
+// bench, try this (three field notes), what just happened, the science below, the code (gan.js and
+// judge.js), and Rummage's drawer (the bar in the 2014 paper's thank-yous). The bench is the new gan
+// widget (src/widgets/gan/): Fig. 1 draws real and fake naps, the detective's score and the forger's
+// arrows (after the 2014 paper's own Figure 1), Fig. 2 the two ouches and a strip recording which
+// hump the fakes covered, both pinned on phones. The page's run is trained once at build time
+// (search.js); the many-run counts come from survey.json, which the tests spot-check.
+//
+// Philosophical: the textbook ending of a GAN is a detective that can't tell real from fake. This
+// page is about the other endings too, the common ones, counted.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/fit.css";
+import "../styles/widgets/gan.css";
+import { STEPS } from "../toys/gan/steps.js";
+import { NOTES, DIARY_SIZE, DIARY_MIN, HUMPS, ZONES, SHOWN, RATES_G, RATES_D, TURNS, M, ROUNDS, EVERY, PAGE, PAGE_RUN, BATCH, ODDS_NEED, REAL_SHARES } from "../toys/gan/world.js";
+import { GOAL } from "../toys/gan/guide.js";
+import { search } from "../toys/gan/search.js";
+import { bins } from "../widgets/gan/draw.js";
+import { fakesOf } from "../widgets/gan/judge.js";
+import ganSrc from "../widgets/gan/gan.js?raw";
+import judgeSrc from "../widgets/gan/judge.js?raw";
+
+const F = search();
+const S = F.survey;
+const T = (k: string) => S.by[k].t;
+const a0 = F.at[0], a30 = F.at[30], a300 = F.at[300], a1500 = F.at[1500];
+const tr = F.trace;
+// The page's sentences depend on these; if the world ever changes under them, fail the build loudly.
+const okClaims = a0.lo > 40 && a0.hi < 55 && a0.sMin > 0.25 && a0.sMax < 0.7 && !DIARY_MIN.some((x) => x >= a0.lo && x <= a0.hi)
+  && a30.shares.long > 0.999 && a300.shares.long > 0.999 && a300.shares.catnap === 0 && a300.s20 > a300.s80 + 0.4
+  && Math.abs(a300.slopeMid) < 0.005 && a300.s30 - a300.s65 > 0.4
+  && tr.hops === 3 && tr.verdict === "catnap" && !tr.states.includes("b") && tr.end.catnap > 0.999
+  && Math.abs(F.window.ouchD - F.ideal.ouchD) < 0.06 && Math.abs(F.window.ouchG - F.ideal.ouchG) < 0.06
+  && Math.abs(a1500.s20 - 1 / 3) < 0.05 && a1500.s80 > 0.9
+  && T("page").b < S.n / 2 && T("quickD").b > T("page").b && T("turns3").b > T("page").b && T("slowG").b > T("page").b
+  && T("slowD").b < T("page").b && T("overkill").b < T("quickD").b && T("paperRule").b > T("page").b
+  && S.relabel10 <= 5 && S.relabel30 <= 10 && S.grid.page < ODDS_NEED && S.grid.reach > 0 && S.keptBoth >= S.everBoth - 5
+  && S.hoppedAll > S.n * 0.9 && S.medianHops > tr.hops;
+if (!okClaims) throw new Error(`WIRING FAILURE: gan's claims no longer hold: ${JSON.stringify({ a0: [a0.lo, a0.hi], a300, tr: { hops: tr.hops, at: tr.hopAt, v: tr.verdict }, win: F.window, S: { by: Object.fromEntries(Object.entries(S.by).map(([k, v]: any) => [k, v.t])), relabel: [S.relabel10, S.relabel30], grid: S.grid } })}`);
+const r2 = (n: number) => n.toFixed(2);
+const n0 = (n: number) => n.toLocaleString("en-US");
+const pc = (v: number) => `${Math.round(100 * v)}%`;
+const ganLines = ganSrc.trimEnd().split("\n").length, judgeLines = judgeSrc.trimEnd().split("\n").length;
+const bestAt = S.grid.bestAt.map((g: any) => `forger ${g.rateG}, detective ${g.rateD}, ${g.k} turns`).join("; and ");
+
+// The goal card's picture: Siggy's real naps (purple) and run no. 27's fakes at the end (orange, one hump).
+const GW = 170, GH = 84, BW = 6;
+const realBins = bins(DIARY_MIN, SHOWN, BW).shares, fakeBins = bins(fakesOf(tr.gan, (x: number) => 50 + 30 * x), SHOWN, BW).shares;
+const gx = (m: number) => 4 + (m / 120) * (GW - 8), gy = (s: number) => GH - 6 - (Math.min(s, 0.32) / 0.32) * (GH - 14);
+const barW = gx(BW) - gx(0);
+---
+<ToyShell slug="gan"
+  goal={GOAL}
+  lead="Press Play and watch two tiny networks learn against each other: a forger that turns random numbers into fake nap lengths, and a detective that scores how real a nap length looks. The forger never sees a real nap; it learns only from the detective's score. On the way you'll meet a generative adversarial network (a GAN), mode collapse, and training that goes round in circles."
+  together="Playing together? One of you guesses which hump the fakes will jump to next; the other presses Play. Then race: whose settings get more of the twenty forgers onto both humps?"
+  description="A free toy about generative adversarial networks (GANs): a forger network learns to fake Siggy the lab kitten's nap lengths from a detective network's scores. Watch mode collapse and hops between humps, and find out how the settings change the odds.">
+  <div slot="goal" class="goal-fit label" aria-label="The goal: Siggy's real naps make two humps (purple). Get the forger's fakes (orange) onto both humps, not piled on one, as they are here.">
+    <svg viewBox={`0 0 ${GW} ${GH}`} aria-hidden="true">
+      {realBins.map((s, i) => s > 0 && <rect class="gf-real" x={gx(i * BW) + 0.4} y={gy(s)} width={barW - 0.8} height={GH - 6 - gy(s)} />)}
+      {fakeBins.map((s, i) => s > 0 && <rect class="gf-fake" x={gx(i * BW) + 1.2} y={gy(s)} width={barW - 2.4} height={GH - 6 - gy(s)} />)}
+      <rect class="gf-ask" x={gx(ZONES.long[0])} y="6" width={gx(ZONES.long[1]) - gx(ZONES.long[0])} height={GH - 12} />
+      <line x1="2" x2={GW - 2} y1={GH - 6} y2={GH - 6} stroke="currentColor" stroke-width="1" />
+    </svg>
+    <p><b>THE GOAL</b>Fake naps (<span class="v">orange</span>) on both humps<br />of real naps (purple), not just one.<br />Here they're all catnaps.</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage gn-stage fig">
+          <div class="gn-fig naps">
+            <svg id="naps" role="img" aria-labelledby="naps-title naps-read"></svg>
+            <p class="gn-cap" id="naps-title"><b>Fig. 1.</b> <span class="cap-long">Siggy's naps (made up: synthetic). <span class="sw real"></span>real naps from her diary · <span class="sw fake"></span>the forger's fakes · <span class="sw score"></span>the detective's “looks real” score (0 to 1, right edge) · shaded: the zones the judge counts · below: each arrow carries a random number up to the fake nap it becomes.</span><span class="cap-short"><span class="sw real"></span>real naps · <span class="sw fake"></span>fakes · <span class="sw score"></span>detective's score</span></p>
+            <p class="sr" id="naps-read"></p>
+          </div>
+          <div class="gn-fig ouch">
+            <svg id="ouch" role="img" aria-labelledby="ouch-title strip-read"></svg>
+            <p class="gn-cap" id="ouch-title"><b>Fig. 2.</b> <span class="cap-long">Each one's ouch, averaged over {EVERY} rounds: <span class="sw ld"></span>detective, <span class="sw lg"></span>forger. The strip: what the fakes covered every {EVERY} rounds, <span class="sw cell c"></span>catnaps only, <span class="sw cell l"></span>long naps only, <span class="sw cell b"></span>both, <span class="sw cell n"></span>between. Now <span class="v" id="ouch-read"></span></span><span class="cap-short">ouch: <span class="sw ld"></span>detective <span class="sw lg"></span>forger · strip: <span class="sw cell c"></span>catnaps <span class="sw cell l"></span>long <span class="sw cell b"></span>both</span></p>
+            <p class="sr" id="strip-read"></p>
+          </div>
+          <figcaption class="fit-foot">
+            <span class="read"><span class="k">Round</span><b id="r-round">0</b></span>
+            <span class="read cat"><span class="k"><span class="kl">Catnap zone</span><span class="ks">Catnap</span></span><b id="r-catnap">–</b></span>
+            <span class="read lng"><span class="k"><span class="kl">Long-nap zone</span><span class="ks">Long</span></span><b id="r-long">–</b></span>
+            <span class="read"><span class="k">Hops</span><b id="r-hops">0</b></span>
+            <strong class="fit-word" id="fit-word"></strong>
+            <span class="notes" aria-label="Siggy's field notes">
+              <span class="k">Field notes</span>
+              {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
+              <b class="count" id="notes-count">0 of {NOTES.length}</b>
+              <span class="notes-rule">Only runs and settings you chose count. The tour's own run doesn't.</span>
+            </span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="train">
+            <legend>Training <span>· each round: the detective's turn, then the forger's</span></legend>
+            <div class="fit-btns">
+              <button class="btn orange" id="train-play" type="button" aria-pressed="false">Play</button>
+              <button class="btn ghost" id="step10" type="button">+10 rounds</button>
+              <button class="btn ghost" id="restart" type="button">Start over</button>
+              <label class="speed kv">Speed <select id="speed">
+                <option value="slow">slow</option><option value="medium" selected>medium</option><option value="fast">fast</option>
+              </select></label>
+            </div>
+            <p class="fit-hint">Each step uses {M} naps. Training stops by itself at {n0(ROUNDS)} rounds.</p>
+          </fieldset>
+          <fieldset class="group" data-group="settings">
+            <legend>Settings <span>· how strongly each one learns, and how many turns</span></legend>
+            <div class="row" style="margin-top:6px">
+              <label for="rate-g">Forger learns</label>
+              <input id="rate-g" type="range" min="0" max={RATES_G.length - 1} step="1" value={RATES_G.indexOf(PAGE.rateG)} />
+              <output id="rate-g-out" for="rate-g">{PAGE.rateG}</output>
+            </div>
+            <div class="row">
+              <label for="rate-d">Detective learns</label>
+              <input id="rate-d" type="range" min="0" max={RATES_D.length - 1} step="1" value={RATES_D.indexOf(PAGE.rateD)} />
+              <output id="rate-d-out" for="rate-d">{PAGE.rateD}</output>
+            </div>
+            <div class="turns-row" role="radiogroup" aria-labelledby="turns-k">
+              <span id="turns-k">Detective turns</span>
+              <div class="acts">
+                {TURNS.map((k) => <label><input type="radio" name="turns" value={k} checked={k === PAGE.k} aria-label={`${k} detective ${k === 1 ? "step" : "steps"} per round`} /><span>{k}</span></label>)}
+              </div>
+            </div>
+            <p class="fit-hint" id="settings-read"></p>
+            <p class="fit-hint">The two learning rates are how strongly each network follows its slope (Toy 2.3). Changing a setting starts the run over.</p>
+          </fieldset>
+          <fieldset class="group" data-group="run">
+            <legend>Runs <span>· each number starts from its own random numbers</span></legend>
+            <div class="gn-run">
+              <label for="run-no">Run no.</label>
+              <input id="run-no" type="number" min="1" max="9999" step="1" value={PAGE_RUN} />
+              <button class="btn ghost" id="new-run" type="button">New run</button>
+              <span class="kv" id="run-out"></span>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="batch">
+            <legend>Twenty forgers <span>· runs 1 to {BATCH}, these settings</span></legend>
+            <div class="fit-btns">
+              <button class="btn orange" id="batch-go" type="button">Train {BATCH} forgers</button>
+            </div>
+            <p class="fit-hint" id="batch-read" aria-live="polite"></p>
+            <div class="gn-tiles" id="tiles" hidden></div>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">One hop, one success, <em>and better odds.</em></h2>
+        <p class="lead">Collect Siggy's three field notes with the controls beside the paper. They tick themselves, here and under the paper. Only runs and settings you chose count: press New run, pick a run number, tap a forger's tile or move a setting first.</p>
+        <div class="challenge" role="list">
+          {NOTES.map((n) => (
+            <div class="trow note-row" role="listitem" data-note-row={n.key} data-right="false">
+              <div>
+                <p class="name">{n.name}</p>
+                <p class="clues">{n.says}</p>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <div class="surprise label" id="found" hidden>
+          <img src="/art/thing-cushion.webp" width="220" height="220" alt="" />
+          <div>
+            <p class="k"><b>What we found</b></p>
+            <h3>At the page's settings, most forgers faked one kind of nap and kept hopping. The settings changed the odds, both ways.</h3>
+            <p>We trained {S.n} runs at the page's settings, each for {n0(ROUNDS)} rounds. {T("page").b} ended covering both humps; {T("page").c} ended on catnaps only, {T("page").l} on long naps only, and {T("page").n} between humps. {S.hoppedAll} of the {S.n} hopped at least once (the median run hopped {S.medianHops} times). Covering both humps was sticky: of the {S.everBoth} runs that ever did, {S.keptBoth} still did at the end.</p>
+            <p>One change at a time, {S.n} runs each: a quicker detective (learning rate 0.2) covered both humps in {T("quickD").b}; three detective turns per round, {T("turns3").b}; a slower forger (0.01), {T("slowG").b}. A slower detective (0.01) managed only {T("slowD").b}, and pushing the detective hard (0.5 with five turns) gave {T("overkill").b}: past a point, more detective made things worse again. Of the {S.grid.n} settings on the sliders, {S.grid.reach} got at least {ODDS_NEED} of the twenty forgers onto both humps, and {S.grid.zero} got none.</p>
+          </div>
+        </div>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Find a run that covers both humps and watch Fig. 2. Where do the two ouches settle? Now find one stuck on one hump. Do the ouches tell them apart?</li>
+          <li>Press +10 rounds just before a hop. What does the green line look like in the gap right before the crowd jumps?</li>
+          <li>Slow the detective right down (0.005). Can the forger still find a hump? Does it hop?</li>
+          <li>Give the detective 0.5 and five turns. Is more detective always better? Count it with the twenty.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You trained a forger that never saw the real thing.</h2>
+        <p style="margin-top:14px">Siggy's detective read her diary and learned to score real-looking nap lengths high and the forger's fakes low. Her forger never read the diary at all. Each round it made a handful of fakes, asked the detective for their scores, and nudged itself so each fake would slide a little uphill on the score. Two learners, each chasing a target the other keeps moving: a generative adversarial network.</p>
+        <p>The ending the textbooks describe is a forger so good that the detective can only shrug: ½ for everything. What you mostly saw was different. The forger found one hump the detective believed and piled everything there (mode collapse). The detective caught on and lowered its score there, and the whole crowd of fakes jumped to the other hump, again and again (oscillation). Some runs did cover both humps, and once they did, they nearly always stayed. Luck decided a lot, and the settings changed the luck: a detective that keeps up helped, up to a point.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>the forger</td><td>the generator, G</td></tr>
+            <tr><td>the detective</td><td>the discriminator, D</td></tr>
+            <tr><td>the “looks real” score</td><td>D(x), the discriminator's output (a score; a probability only for a perfect detective)</td></tr>
+            <tr><td>random numbers in</td><td>noise z, the generator's input (here evenly likely from −1 to 1)</td></tr>
+            <tr><td>each one's ouch</td><td>the discriminator's and generator's losses (cross-entropy; the generator's is the “non-saturating” kind)</td></tr>
+            <tr><td>a round: detective turns, then a forger turn</td><td>alternating updates, k discriminator steps per generator step</td></tr>
+            <tr><td>fakes piled on one hump</td><td>mode collapse (partial: one mode of two)</td></tr>
+            <tr><td>hopping between humps</td><td>oscillation, non-convergence</td></tr>
+            <tr><td>learning rates and turns</td><td>hyperparameters</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the game, the score, and the odds.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play.</p>
+        <details class="deep">
+          <summary>The game, exactly</summary>
+          <p>Ian Goodfellow and seven colleagues introduced the idea in 2014 with an analogy: the generator is “a team of counterfeiters, trying to produce fake currency and use it without detection, while the discriminative model is analogous to the police, trying to detect the counterfeit currency.” Written as a game, the detective tries to make E[log D(x)] + E[log(1 − D(G(z)))] as big as it can (real naps scored near 1, fakes near 0) and the forger tries to make it small. Their training recipe alternates k steps for the detective with one for the forger (“We used k = 1, the least expensive option, in our experiments”), which is Siggy's “detective turns”.</p>
+          <p>On the bench, the detective's ouch is its log loss averaged over {M} real naps and {M} fakes. The forger's ouch is −log(score) of its fakes, the swap the paper suggests: “Rather than training G to minimize log(1 − D(G(z))) we can train G to maximize log D(G(z)),” because early on a confident detective leaves the original rule with almost no slope. We tried the paper's original rule too: at the page's settings it covered both humps in {T("paperRule").b} of {S.n} runs, against {T("page").b} with the swap. Siggy's detective starts out unsure (its first scores run from about 0.3 to 0.7), which isn't the situation the swap was made for. The swap is common practice, not a law.</p>
+        </details>
+        <details class="deep">
+          <summary>What the score means (and what the ouches say)</summary>
+          <p>For a fixed forger, the best possible detective scores each nap length p<sub>real</sub> ÷ (p<sub>real</sub> + p<sub>fake</sub>), where p<sub>real</sub> and p<sub>fake</sub> are how common that length is among real naps and among fakes (Proposition 1 of the 2014 paper). So a score is a score, not a promise: it's that ratio only when the detective is perfect.</p>
+          <p>That formula predicts what you saw. If the forger covers one of two equal humps, the perfect detective scores the covered hump ½ ÷ (½ + 1) = ⅓ and the missing hump 1. In run no. {PAGE_RUN} at round 1,500, with every fake a catnap, Siggy's detective scored a 20-minute nap {r2(a1500.s20)} and an 80-minute nap {r2(a1500.s80)}. Its ouch over rounds 1,001 to 1,500 averaged {r2(F.window.ouchD)} and the forger's {r2(F.window.ouchG)}; for a perfect detective facing a forger on one of two equal humps they'd be {r2(F.ideal.ouchD)} and {r2(F.ideal.ouchG)}. If the fakes matched the real naps exactly, every score would be ½ and both ouches {r2(F.ideal.both)}, the dashed line in Fig. 2. (A detective that had learned nothing and said ½ to everything would also land on {r2(F.ideal.both)}, so the line alone proves nothing.)</p>
+        </details>
+        <details class="deep">
+          <summary>Why one hump, and why the hops</summary>
+          <p>The 2014 paper already warned that the generator “must not be trained too much without updating D, in order to avoid ‘the Helvetica scenario’ in which G collapses too many values of z to the same value of x.” Goodfellow's 2016 tutorial: “Mode collapse, also known as the Helvetica scenario, is a problem that occurs when the generator learns to map several different input z values to the same output point. In practice, complete mode collapse is rare, but partial mode collapse is common.” Siggy's forger shows the partial kind: one hump of two, never one single value. There's no agreed exact definition of mode collapse; Siggy's judge states its own (at least a fifth of the fakes in a zone), and judging stricter (a tenth) or looser (three tenths) relabels only {S.relabel10} and {S.relabel30} of the {S.n} endings at the page's settings.</p>
+          <p>Collapse isn't the game's best answer. Scored by the 2014 paper's own measure, a forger on one of two separate humps does worse than one that covers both, so the theory prefers both humps; the tutorial suggests GANs make few kinds of sample “due to a defect in the training procedure, rather than due to the divergence they aim to minimize.” The hops have a picture in the literature too: on a ring of eight humps, Luke Metz and colleagues showed a standard GAN whose generator “rotates through the modes of the data distribution,” and the tutorial describes a generator “cycling between different modes as the discriminator learns to reject each one.” Siggy's two humps make that cycle easy to see.</p>
+        </details>
+        <details class="deep">
+          <summary>Does it ever settle?</summary>
+          <p>Not by any guarantee. The 2014 paper proved that the forger's fakes would come to match the real data if both networks had enough capacity, the detective reached its best at every step, and the forger's whole distribution of fakes could be changed directly. With real networks, whose weights are what change, the paper's conference version says plainly: “we optimize θ<sub>g</sub> rather than p<sub>g</sub> itself, so the proofs do not apply.” Goodfellow's tutorial: “Even if each player successfully moves downhill on that player's update, the same update might move the other player uphill,” and “In practice, GANs often seem to oscillate.”</p>
+          <p>Later work found both kinds of result. Lars Mescheder and colleagues built a one-dimensional example in which plain gradient descent never settles (their real data sit at a single point, unlike Siggy's smooth humps, so the hops here are what we measured, not a theorem). Martin Heusel and colleagues proved that giving each network its own learning rate does settle, near a local balance point, under conditions that include learning rates that shrink over time; Siggy's stay fixed. Charu Aggarwal's own summary of GANs describes the intended ending, the two networks trained “until the discriminator is no longer able to distinguish between real and synthetic samples.” Whether training gets there is the question this toy keeps asking.</p>
+        </details>
+        <details class="deep">
+          <summary>The odds, measured (and what they don't say)</summary>
+          <p>Each count above is a survey we ran with the toy's own code: {S.n} runs at each of seven settings, and the twenty forgers at all {S.grid.n} settings on the sliders. At the page's settings the twenty give {S.grid.page} of {BATCH}. The best settings gave {S.grid.best} of {BATCH} ({bestAt}). One change from the page's settings is enough to reach {ODDS_NEED}, if it's a big one.</p>
+          <p>Those counts are about this toy. Goodfellow's advice for real GANs, as of 2016, was more cautious: running more detective steps per forger step “does not usually result in a clear improvement,” and balancing the two networks, “If such balance is desirable and feasible, it has not yet been demonstrated in any compelling fashion.” A large 2018 study by Mario Lucic and colleagues found that most GAN variants “can reach similar scores with enough hyperparameter optimization and random restarts”: settings and luck, as here.</p>
+        </details>
+        <details class="deep">
+          <summary>Where GANs came from, and what they aren't</summary>
+          <p>Pitting two networks against each other wasn't new in 2014. The paper's conference version discusses Jürgen Schmidhuber's predictability minimization (1992) as “the most relevant work” and explains how it differs; it also discusses noise-contrastive estimation (Michael Gutmann and Aapo Hyvärinen, 2010), which fits a model by telling data from noise. Schmidhuber later argued that GANs are a special case of his 1990 “artificial curiosity”. GANs became famous for making pictures; Goodfellow said in 2025 that they “did eventually get superseded” by other ideas for generating images.</p>
+          <p>Two things GANs are not. They aren't “adversarial examples”, the tiny changes that fool a classifier (Aggarwal keeps them apart: §12.4 Adversarial Deep Learning, §12.5 GANs; the 2014 paper's conference version notes that GANs have “been sometimes confused” with them). And a forger that never sees the data isn't proof it can't reproduce any: the generator is “not being updated directly with data examples, but only with gradients flowing through the discriminator,” yet a 2023 study by Nicholas Carlini and colleagues still recovered some training images from GANs.</p>
+        </details>
+        <details class="deep">
+          <summary>The data and the networks</summary>
+          <p>Siggy's diary is {DIARY_SIZE} made-up naps from a fixed seed: half catnaps (a bell curve around {HUMPS.catnap.mid} minutes, spread {HUMPS.catnap.spread}) and half long naps (around {HUMPS.long.mid}, spread {HUMPS.long.spread}). The networks see lengths as (minutes − 50) ÷ 30. The forger takes one random number, evenly likely from −1 to 1, through 6 helpers that bend it with tanh, to one nap length; it starts small, so its first fakes huddle between {Math.round(a0.lo)} and {Math.round(a0.hi)} minutes. The detective takes one nap length through 8 tanh helpers to a sigmoid score. Both learn by plain gradient descent, {M} naps a step, for {n0(ROUNDS)} rounds.</p>
+          <p>Every {EVERY} rounds the judge sorts the forger's fakes for 400 evenly spread random numbers into the catnap zone ({ZONES.catnap[0]}–{ZONES.catnap[1]} minutes) and the long-nap zone ({ZONES.long[0]}–{ZONES.long[1]}): about two spreads each side of each hump, where {pc(REAL_SHARES.catnap)} and {pc(REAL_SHARES.long)} of the real naps fall. Each run is fixed by its settings and run number, so run no. {PAGE_RUN} is the same on every phone and laptop. We picked it from the first 30 runs because its hops are slow enough to watch; most runs hop far more often. Siggy's settings are learning rates {RATES_G.join(", ")} for the forger, {RATES_D.join(", ")} for the detective, and {TURNS.join(", ")} detective turns.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. §12.5 Generative Adversarial Networks (GANs), §12.5.1 Training a Generative Adversarial Network. (The 1st edition numbers this section 10.4.)</li>
+            <li>Ian J. Goodfellow, Jean Pouget-Abadie, Mehdi Mirza, Bing Xu, David Warde-Farley, Sherjil Ozair, Aaron Courville and Yoshua Bengio, “Generative adversarial nets,” <i>Advances in Neural Information Processing Systems 27</i> (2014): 2672–2680, <a href="https://arxiv.org/abs/1406.2661">arXiv:1406.2661</a>.</li>
+            <li>Ian Goodfellow, “NIPS 2016 tutorial: generative adversarial networks” (2016), <a href="https://arxiv.org/abs/1701.00160">arXiv:1701.00160</a>.</li>
+            <li>Luke Metz, Ben Poole, David Pfau and Jascha Sohl-Dickstein, “Unrolled generative adversarial networks,” ICLR 2017, <a href="https://arxiv.org/abs/1611.02163">arXiv:1611.02163</a>.</li>
+            <li>Lars Mescheder, Andreas Geiger and Sebastian Nowozin, “Which training methods for GANs do actually converge?” ICML 2018, <a href="https://arxiv.org/abs/1801.04406">arXiv:1801.04406</a>.</li>
+            <li>Martin Heusel and colleagues, “GANs trained by a two time-scale update rule converge to a local Nash equilibrium,” NIPS 2017, <a href="https://arxiv.org/abs/1706.08500">arXiv:1706.08500</a>.</li>
+            <li>Zinan Lin, Ashish Khetan, Giulia Fanti and Sewoong Oh, “PacGAN: the power of two samples in generative adversarial networks,” NeurIPS 2018, <a href="https://arxiv.org/abs/1712.04086">arXiv:1712.04086</a>.</li>
+            <li>Mario Lucic and colleagues, “Are GANs created equal? A large-scale study,” NeurIPS 2018, <a href="https://arxiv.org/abs/1711.10337">arXiv:1711.10337</a>.</li>
+            <li>Jürgen Schmidhuber, “Learning factorial codes by predictability minimization,” <i>Neural Computation</i> 4 (1992): 863–879, <a href="https://doi.org/10.1162/neco.1992.4.6.863">doi:10.1162/neco.1992.4.6.863</a>; and “Generative adversarial networks are special cases of artificial curiosity (1990) and also closely related to predictability minimization (1991),” <i>Neural Networks</i> 127 (2020): 58–66, <a href="https://doi.org/10.1016/j.neunet.2020.04.008">doi:10.1016/j.neunet.2020.04.008</a>.</li>
+            <li>Nicholas Carlini and colleagues, “Extracting training data from diffusion models,” USENIX Security 2023, <a href="https://arxiv.org/abs/2301.13188">arXiv:2301.13188</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">A forger, a detective and a judge, <em>in {ganLines + judgeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs to train both networks and to judge which humps the fakes cover, with no machine-learning library. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the forger and the detective</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="gan.js, the code the toy runs"><code>{ganSrc}</code></pre>
+            <figcaption><b>Fig. 3.</b> <code>gan.js</code>, imported into this page from the same file the bench uses. The “paper” rule is only used for the comparison in the science section.</figcaption>
+          </figure>
+        </details>
+        <details class="deep">
+          <summary>Show the judge</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="judge.js, the code that decides what the fakes cover"><code>{judgeSrc}</code></pre>
+            <figcaption><b>Fig. 4.</b> <code>judge.js</code>: the rule behind every “both humps” and every hop on this page.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 2014</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A thank-you to a bar.</h2>
+          <p style="margin-top:8px">Most scientific papers end by thanking funders. The 2014 paper that introduced GANs thanks them too, and then: “Finally, we would like to thank Les Trois Brasseurs for stimulating our creativity.” A 2018 MIT Technology Review profile names Les 3 Brasseurs, “a favorite Montreal watering hole”, as the bar where the idea began.</p>
+          <p>Ian Goodfellow has told the story in interviews since, and these are his recollections. Friends at a going-away party were arguing about how to get a computer to make pictures by itself. He suggested pitting two networks against each other. They doubted it: in his 2025 telling, the objection was “It's hard enough to train one neural network; you can't train a second neural network in the inner loop of training the outer neural net,” which he called “a fair objection.” He went home and coded it that night, and he recalls that it worked the first time. The tellings differ on the details, as memories do: whose party it was, and how fast it went (an hour of work and tens of minutes of training in a 2020 interview; digits “in two minutes” in 2025).</p>
+          <p>His friends' worry is the very thing on this page: keeping two learners in step. Two and a half years later his tutorial still said, “The largest problem facing GANs that researchers should try to resolve is the issue of non-convergence”: training that never settles, like Siggy's hops.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/gan/toy.js";
+</script>
