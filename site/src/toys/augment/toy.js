@@ -281,9 +281,9 @@ function andNext() {
   return `${got} of ${PARTS.length} found.${k ? ` Next: ${NEXT[k]}.` : ""}`;
 }
 function missBy(key, y) {
-  if (key === "proof") return `outer ring ${pct(y.ring2, y.ring2Of)}%, as written ${pct(y.center)}% (Nudge-proof needs 80 and 90)`;
-  if (key === "only") return `up and down ${pct(y.updown2, y.pairOf)}%, left and right ${pct(y.side2, y.pairOf)}% (Only what it's shown needs 80+ and under 50)`;
-  return `${swaps69(y)} sixes and nines mixed up (Six or nine? needs ${LINES.swaps})`;
+  if (key === "proof") return `outer ring ${pct(y.ring2, y.ring2Of)}% (needs ${LINES.ring2 * 100}), as written ${pct(y.center)}% (needs ${LINES.center * 100})`;
+  if (key === "only") return `up and down ${pct(y.updown2, y.pairOf)}% (needs ${LINES.shown * 100}), sideways ${pct(y.side2, y.pairOf)}% (needs under ${LINES.other * 100})`;
+  return `${swaps69(y)} sixes and nines mixed up (needs ${LINES.swaps})`;
 }
 function recipeVerdict(yours, plain) {
   const p = state.progress;
@@ -297,7 +297,7 @@ function recipeVerdict(yours, plain) {
   // the part this recipe was aiming at, by its switches; or else the first one still to find
   const has = (k) => state.allowed.includes(k);
   const aim = [has("upside") && "six", has("updown") && !has("sideways") && "only", "proof", "only", "six"].find((k) => k && !p[k]);
-  return `Not yet: ${missBy(aim, yours)}. ${doneCount(p)} of ${PARTS.length} found.`;
+  return `Not yet: ${missBy(aim, yours)}.`; // the count is in the tracker just above; two lines at most
 }
 
 // Siggy's card reacts to the learner's own result; a part earned just now comes first.

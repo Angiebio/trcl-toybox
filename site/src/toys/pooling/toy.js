@@ -184,7 +184,8 @@ function slideMiss(w) {
   }
   if (w.moved) return `A whole window again: you have that one. ${andNext()}`;
   if (w.shifted) return "The small map moved over, but ink fell off the edge. Back to start and try another direction.";
-  return `${way(dx, dy)[0].toUpperCase()}${way(dx, dy).slice(1)} isn't one of the three. Back to start, then slide one square, or ${size} straight.`;
+  // (the slide itself is named right above, "Slid: 1 right and 1 down"; two lines at most on a phone)
+  return `Not one of the three: back to start, then 1 square or ${size} straight.`;
 }
 function slideVerdict(w) {
   if (state.fresh) return `\u2713 ${NAME[state.fresh]}! ${andNext()}`;

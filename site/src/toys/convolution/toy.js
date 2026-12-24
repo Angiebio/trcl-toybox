@@ -172,13 +172,14 @@ function render() {
   });
   const all = got === CHALLENGE.length;
   const other = CHALLENGE.find((c) => !p[c.key]);
-  const nextBit = other ? ` Next: ${other.key === "updown" ? "an up-and-down finder" : "a side-to-side finder"}.` : "";
+  const nextBit = other ? ` Next: ${other.key === "updown" ? "up-and-down" : "side-to-side"}.` : "";
+  const short = t.flat !== 0 ? `it says ${signed(t.flat)} on flat ink (a finder says 0)` : t.updown !== 0 && t.side !== 0 ? "it lights up on both lines" : "it's blank on every test square";
   need("#challenge-status").textContent = all ? "Both found. Siggy is impressed: you built the first layer of a network that sees, by hand."
     : state.fresh ? `\u2713 ${CHALLENGE.find((c) => c.key === state.fresh).name}! ${got} of ${CHALLENGE.length} found.${nextBit}`
-    : state.drawer ? `A filter from Siggy's drawer doesn't count: change a number to make it yours. ${got} of ${CHALLENGE.length} found.`
-    : !state.mine ? `Change the filter's numbers to make a finder. ${got} of ${CHALLENGE.length} found.${nextBit}`
-    : f.updown || f.side ? `That's ${f.updown ? "an up-and-down" : "a side-to-side"} finder again: you have that one.${nextBit}`
-    : `Not yet: ${why}. ${got} of ${CHALLENGE.length} found.`;
+    : state.drawer ? `Siggy's drawer filters don't count: change a number. ${got} of ${CHALLENGE.length} found.`
+    : !state.mine ? `Change a number to make a finder. ${got} of ${CHALLENGE.length} found.${nextBit}`
+    : f.updown || f.side ? `${f.updown ? "Up-and-down" : "Side-to-side"} again: you have that one. ${got} of ${CHALLENGE.length} found.${nextBit}`
+    : `Not yet: ${short}. ${got} of ${CHALLENGE.length} found.`;
   bench.dataset.solved = String(all);
   $$("[data-tool]").forEach((el) => { el.checked = el.value === pad.mode; });
 }

@@ -1,4 +1,6 @@
 # tests/e2e/play_convolution.py · play Toy 9.1 end to end in Chromium, the way a learner would.
+# v0.3 · 24DEC2026 · Flame Johnson (v0.3: eight steps, the last Your turn; the verdict line says not yet
+#   and why, then ✓ and the next finder; a drawer filter says it doesn't count)
 # v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3) (v0.2: blank/lit labels; the strip above the filter)
 # Run: pnpm build, serve dist/ (python -m http.server 4421 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_convolution.py 4421
@@ -29,6 +31,12 @@ def set_filter(pg, target):
                 pg.click(f'[data-{"inc" if target[i][j] > cur else "dec"}="{i},{j}"]')
                 cur = num(pg.inner_text(f'[data-w="{i},{j}"]'))
     pg.wait_for_timeout(80)
+def says(pg, sel, *bits, timeout=5000):
+    # poll, don't sleep: the verdict is written on the next draw
+    try:
+        pg.wait_for_function("([s, b]) => { const e = document.querySelector(s); return e && b.every((x) => e.textContent.includes(x)); }", arg=[sel, list(bits)], timeout=timeout)
+        return True
+    except Exception: return False
 def tap_map(pg, r, c):
     box = pg.locator("#map").bounding_box()
     pg.mouse.click(box["x"] + (c + 0.5) / 14 * box["width"], box["y"] + (r + 0.5) / 14 * box["height"])
@@ -44,10 +52,10 @@ with sync_playwright() as p:
 
     print("tour")
     titles = []
-    for i in range(7):
+    for i in range(8):
         titles.append(pg.inner_text("#tour-title")); pg.click("#tour-next"); pg.wait_for_timeout(80)
     print("   ", " | ".join(titles))
-    check(len(titles) == 7 and pg.is_hidden("#tour-next"), "seven steps, then free play")
+    check(len(titles) == 8 and titles[-1] == "Your turn" and pg.is_hidden("#tour-next"), "eight steps, the last Your turn, then free play")
 
     pg.click("#reset"); pg.wait_for_timeout(150)
     check(pg.is_visible("#map-empty") and pg.inner_text("#slide") == "Slide", "step 1: the map waits for Slide")
@@ -99,6 +107,20 @@ with sync_playwright() as p:
     check(rows == 2 and "Your filter: 0 0 0 / \u22121 2 \u22121 / 0 0 0" in pg.inner_text('[data-find-row="updown"]'), "both rows ticked below, with the filters that did it")
     stored = json.loads(pg.evaluate("localStorage.getItem('trcl-toys:convolution')") or "{}")
     check(stored.get("solved") is True, "progress saved as solved")
+
+    print("verdicts, from a fresh start on Your turn")
+    pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(300)
+    pg.locator("[data-dot]").last.click(); pg.wait_for_timeout(150)
+    check(says(pg, ".stage-say", "Change a number to make a finder", "0 of 2 found"), f"before a try: {pg.inner_text('#challenge-status')}")
+    set_filter(pg, [[1, 0, 0], [0, 1, 0], [0, 0, 0]])
+    check(says(pg, ".stage-say", "Not yet: it says 2 on flat ink", "0 of 2 found") and "Not a finder yet" in pg.inner_text("#verdict"), f"wrong: {pg.inner_text('#challenge-status')} / {pg.inner_text('#verdict')}")
+    pg.click('[data-dec="1,0"]')   # -1 beside the middle: still 1 on flat ink, not yet
+    pg.click('[data-dec="0,0"]')   # and the corner back to 0: an up-and-down finder, one tap at a time
+    check(says(pg, ".stage-say", "\u2713 An up-and-down finder!", "1 of 2 found", "Next: side-to-side"), f"partial: {pg.inner_text('#challenge-status')}")
+    pg.click('[data-inc="2,2"]')
+    check(says(pg, ".stage-say", "Not yet:", "1 of 2 found"), f"a step away from it says not yet: {pg.inner_text('#challenge-status')}")
+    pg.click('[data-preset="edges"]')
+    check(says(pg, ".stage-say", "drawer filters don't count"), f"a drawer filter says it doesn't count: {pg.inner_text('#challenge-status')}")
 
     print("presets never count")
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(300)

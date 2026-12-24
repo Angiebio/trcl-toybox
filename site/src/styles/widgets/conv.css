@@ -79,6 +79,9 @@
 .cv1-verdict { margin: 4px 0 8px; font: 750 15.5px/1.4 var(--sans); color: var(--purple); }
 .cv1-verdict[data-right="true"] { color: var(--green-ink); }
 .cv1-verdict[data-right="false"] { color: var(--orange-lg); }
+/* on a narrow phone, "Finders:" gives way so "0 of 2" stays on the chips' line: the pinned stage now
+   carries the challenge line too, and every row it saves is room for the controls under it */
+@media (max-width: 480px) { .cv1-foot > .k { display: none; } }
 
 /* the goal card: Siggy's lines, sorted */
 .cv1-goal { max-width: 380px; }
