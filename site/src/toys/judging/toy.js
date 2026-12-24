@@ -179,7 +179,7 @@ function card({ mode, step }) {
     return { note: `Right about ${count(box.cleared)} of ${count(CATS)} cats (${pct(m.accuracy.n, m.accuracy.d)}), and it found ${box.caught} of the ${count(box.missed)} sick cats. A useless test, and it beats the real one on accuracy.` };
   }
   if (step.id === "positive" && state.moved.common && s.common !== START.common) {
-    return { note: `In ${placeName(s.common)}: caught still ${pct(m.sensitivity.n, m.sensitivity.d)}, cleared still ${pct(m.specificity.n, m.specificity.d)}, but only ${count(box.caught)} of ${count(box.caught + box.falseAlarm)} flagged cats are truly sick (${pct(m.ppv.n, m.ppv.d)}). ${step.note}` };
+    return { note: `At ${placeName(s.common)}: caught still ${pct(m.sensitivity.n, m.sensitivity.d)}, cleared still ${pct(m.specificity.n, m.specificity.d)}, but only ${count(box.caught)} of ${count(box.caught + box.falseAlarm)} flagged cats are truly sick (${pct(m.ppv.n, m.ppv.d)}). ${step.note}` };
   }
   if (step.id === "roc" && state.moved.common) {
     return { note: "The curve didn't move. Each point is two shares counted inside a group (the sick, the healthy), and changing how common the illness is changes only how big the groups are." };
@@ -187,7 +187,7 @@ function card({ mode, step }) {
   if (step.id === "update" && s.update) {
     const live = calibration(judge(s).levels).filter((b) => b.cats);
     const lo = live[0], hi = live[live.length - 1];
-    return { note: `In ${placeName(s.common)}, the top bin's scores now average ${score(hi.said)}, but ${count(hi.sick)} of its ${count(hi.cats)} cats have it (${pct(hi.sick, hi.cats)}); the bottom bin's average ${score(lo.said)}, and ${count(lo.sick)} of its ${count(lo.cats)} have it (${pct(lo.sick, lo.cats)}). Same ranking, same area: only what the scores promise has changed.` };
+    return { note: `At ${placeName(s.common)}, the top bin's scores now average ${score(hi.said)}, but ${count(hi.sick)} of its ${count(hi.cats)} cats have it (${pct(hi.sick, hi.cats)}); the bottom bin's average ${score(lo.said)}, and ${count(lo.sick)} of its ${count(lo.cats)} have it (${pct(lo.sick, lo.cats)}). Same ranking, same area: only what the scores promise has changed.` };
   }
   return {};
 }
