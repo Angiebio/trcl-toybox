@@ -1,0 +1,90 @@
+/* styles/widgets/pixels-adversarial.css · Toy 12.4, "Fool the Reader": the digit you change, the
+   reader's shares, the twenty digits, the record, the change map.
+   v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+   v0.2: GPT's and Gemini's reviews (reviews/adversarial-v1/): taps described as they really cycle; the gradient is an estimate of where the loss rises, not an oracle; visibility as an expectation, not a law; the reader as 32 hidden signals, not fixed sums; rows 1 and 2 capped at 4 squares so fooling can't mean redrawing; pushes and shown answers say they don't tick; 84 explained; the term's 2013 preprint.
+
+   Practical: a1-* only, on top of pixels.css (whose .px-bars draw the shares). The digit is a big
+   canvas (paint.js) with orange boxes on changed squares; the stage pairs it with the bars, side by
+   side even on a phone, so the learner sees a tap and its effect together.
+
+   Philosophical: a lab notebook page with a specimen pinned to it. The specimen is a stranger's
+   digit, and every mark you make on it is boxed, so nobody can pretend they barely touched it. */
+
+.a1-stage { display: block; }
+.a1-pair { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.a1-gridwrap { position: relative; }
+.a1-grid { display: block; width: 100%; height: auto; aspect-ratio: 1; image-rendering: pixelated; cursor: pointer; border: 1.5px solid var(--purple); background: var(--paper); box-shadow: 3px 3px 0 rgba(74, 8, 115, 0.12); touch-action: manipulation; }
+.a1-grid:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+.bench[data-view="push"] .a1-grid { cursor: default; }
+.a1-bars-k { margin: 0 0 6px; font-size: 12.5px; }
+.a1-bars .px-bars li { grid-template-columns: 18px minmax(0, 1fr) 40px; gap: 8px; min-height: 20px; }
+
+.a1-foot { margin-top: 8px; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.a1-counts { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0; padding: 0; list-style: none; font: 400 13px var(--mono); color: var(--ink-soft); }
+.a1-foot .a1-counts b { font: 800 18px var(--sans); color: var(--purple); margin-left: 2px; }
+.a1-verdict { margin: 4px 0 0; font-size: 15px; font-weight: 650; color: var(--ink-soft); line-height: 1.4; }
+.a1-verdict[data-state="fooled"] { color: #9a4a08; } /* a darker orange: 5:1 on paper (GPT's note) */
+.a1-verdict[data-state="sure"] { color: var(--green-ink); }
+.a1-track { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; font: 400 13px var(--mono); color: var(--ink-soft); }
+.a1-track b { color: var(--purple); }
+.a1-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1.5px solid var(--hair); color: var(--ink-soft); font: 600 12.5px var(--sans); }
+.a1-chip i { font-style: normal; font-weight: 900; }
+.a1-chip i::before { content: "\00b7"; }
+.a1-chip[data-done="true"] { border-color: var(--green-lg); color: var(--green-ink); }
+.a1-chip[data-done="true"] i::before { content: "\2713"; }
+
+.a1-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 6px; }
+.a1-hint { margin: 6px 0 0; font-size: 14.5px; color: var(--ink-soft); line-height: 1.45; }
+.a1-check { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; color: var(--purple); }
+.a1-check input { width: 20px; height: 20px; accent-color: var(--purple); }
+
+.a1-picks { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.a1-pick { position: relative; padding: 0; border: 1.5px solid var(--hair); background: #fff; cursor: pointer; display: grid; min-height: 44px; }
+.a1-pick canvas { display: block; width: 100%; height: auto; aspect-ratio: 1; image-rendering: pixelated; }
+.a1-pick span { position: absolute; right: 2px; bottom: 0; font: 700 10.5px var(--mono); color: var(--ink-soft); }
+.a1-pick[aria-pressed="true"] { border-color: var(--orange-lg); box-shadow: 0 0 0 2px var(--orange); }
+.a1-pick:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+
+.a1-rec { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 6px 0 0; font-size: 14.5px; }
+.a1-rec dt { font: 700 12.5px var(--mono); color: var(--purple); padding-top: 3px; }
+.a1-rec dd { margin: 0; color: var(--ink); line-height: 1.45; }
+.a1-rec dd b { color: var(--purple); }
+.a1-diff { margin-top: 8px; max-width: 200px; }
+.a1-diff canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--hair); }
+
+.a1-num { font: 800 30px/1 var(--sans); color: var(--lilac); text-align: center; }
+.a1-scroll { overflow-x: auto; max-width: 100%; }
+.a1-scroll:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.a1-table { width: 100%; border-collapse: collapse; font: 400 13.5px var(--mono); margin: 10px 0; }
+.a1-table th, .a1-table td { text-align: right; padding: 3px 7px; border-bottom: 1px solid var(--hair); }
+.a1-table th:first-child, .a1-table td:first-child { text-align: left; }
+.a1-table th { color: var(--purple); border-bottom: 1.5px solid var(--purple); font-size: 12px; vertical-align: bottom; }
+
+.a1-goal-pics { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.a1-goal-pics figure { margin: 0; width: 108px; }
+.a1-goal-pics svg { display: block; width: 96px; height: 96px; border: 1px solid var(--hair); }
+.a1-goal-pics figcaption { font: 400 12px/1.35 var(--mono); color: var(--ink-soft); margin-top: 4px; }
+.a1-goal-pics figcaption b { color: var(--purple); }
+.a1-arrow { font: 700 20px var(--sans); color: var(--orange-lg); }
+.a1-goal-note { margin: 0; font: 400 13px/1.45 var(--sans); color: var(--ink); max-width: 300px; }
+
+@media (max-width: 960px) {
+  .stage.a1-stage { display: block; padding: 6px 8px; }
+  .a1-pair { grid-template-columns: minmax(0, min(46vw, 30vh)) minmax(0, 1fr); gap: 10px; }
+  .a1-bars-k { display: none; }
+  .a1-bars .px-bars { gap: 1px; }
+  .a1-bars .px-bars li { min-height: 15px; grid-template-columns: 14px minmax(0, 1fr) 36px; gap: 6px; }
+  .a1-bars .px-bars__lab { font-size: 12px; }
+  .a1-bars .px-bars__val { font-size: 11.5px; }
+  .a1-bars .px-bars__track { height: 10px; }
+  .a1-foot .a1-counts b { font-size: 16px; }
+  .a1-counts { gap: 0 12px; font-size: 12px; }
+  .a1-verdict { font-size: 14px; }
+  .a1-track > span:first-child { display: none; }
+  .a1-chip { padding: 1px 6px; font-size: 11.5px; }
+}
+@media (max-width: 560px) {
+  .a1-picks { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .a1-counts li:nth-child(4) { display: none; }
+}
+html.instructor .a1-pair { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }

@@ -1,0 +1,351 @@
+---
+// depth.astro · Toy 4.1, "Why Go Deep?": fold a line into a zigzag, two neurons a layer, and see
+// what one wide layer would have to pay for the same zigzag.
+// v0.2 · 24DEC2026 · Flame Johnson (pixels2 builder, batch 4)
+//   v0.2: GPT's and Gemini's reviews (reviews/depth-v1/): the wide layer's first-neuron rule said plainly; one neuron at 0 plus one per corner; a later neuron bends its input once but switches many times across the strip; repetition makes this zigzag cheap, not the only way depth helps; jiggle counts aren't likenesses; mode-scoped controls.
+//
+// Practical: the nine-part page from BUILDING-A-TOY.md around the toy's own drawing (toys/depth/
+// view.js): the goal with a picture of it (the same zigzag at two prices), Siggy's tour, the plot
+// with its paper strip and pegs, the fold, the wide layer, the jiggle, the bill, "Your turn", what
+// just happened, the science below, the file the toy runs, and Rummage's 2002 story. The numbers on
+// this page are worked out here at build time from the toy's files: every peg choice of the wide
+// builder (all 256), every way one-neuron-per-corner could face (the proof's last step, counted),
+// and 101 jiggles at every fold count. If any claim stops holding, the build stops.
+//
+// Philosophical: the famous half of this story is "depth is exponentially powerful". The honest
+// whole is that, for some patterns, depth is exponentially cheaper, when the weights are exactly
+// right. The page shows the first, proves it, and then shakes it.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import { STEPS } from "../toys/depth/steps.js";
+import { BILL, CHALLENGE, GALLIVAN_FOLDS, JIGGLE_SD, MAX_FOLDS, PEGS, PEG_NAMES, SURVEY_N, TARGETS, deepCount, judgeWide, survey, wideNeeds, zigzag } from "../toys/depth/world.js";
+import { GOAL, LEAD } from "../toys/depth/guide.js";
+import foldSrc from "../toys/depth/fold.js?raw";
+import "../styles/widgets/depth.css";
+
+const n = (x: number) => x.toLocaleString("en-US");
+
+// 1. Every peg choice of the wide builder, tried against each target: the fewest neurons that copy
+// it, and that the fewest way is unique (the challenge and the tour lean on these).
+const minimal: Record<number, { count: number; ways: string[] }> = {};
+for (const t of TARGETS) {
+  const ways: { on: boolean[]; k: number }[] = [];
+  for (let m = 0; m < 256; m++) {
+    const on = PEGS.map((_, j) => Boolean((m >> j) & 1));
+    if (judgeWide(on, t).copied) ways.push({ on, k: on.filter(Boolean).length });
+  }
+  const fewest = Math.min(...ways.map((w) => w.k));
+  minimal[t] = { count: fewest, ways: ways.filter((w) => w.k === fewest).map((w) => PEG_NAMES.filter((_, j) => w.on[j]).join(", ")) };
+  if (fewest !== wideNeeds(t) || minimal[t].ways.length !== 1) throw new Error(`WIRING FAILURE: the wide builder's fewest copy of the ${t}-fold zigzag changed: ${JSON.stringify(minimal[t])}`);
+}
+// 2. The proof's last step, counted: with exactly one neuron per corner (each changing the slope by
+// ±2^(k+1)), no way of choosing which neurons face left makes the first piece's slope 2^k.
+function noTightWay(k: number) {
+  const corners = 2 ** k - 1;
+  for (let m = 0; m < 2 ** corners; m++) {
+    let slope0 = 0;
+    for (let j = 0; j < corners; j++) {
+      const change = (j % 2 === 0 ? -1 : 1) * 2 ** (k + 1); // down at each peak, up at each valley
+      if ((m >> j) & 1) slope0 -= change; // a left-facing neuron is awake to the left of its bend
+    }
+    if (slope0 === 2 ** k) return false;
+  }
+  return true;
+}
+for (const k of [1, 2, 3, 4]) if (!noTightWay(k)) throw new Error(`WIRING FAILURE: the one-per-corner proof fails at ${k} folds`);
+// 3. 101 jiggles at every fold count.
+const SURVEY = Array.from({ length: MAX_FOLDS }, (_, i) => survey(i + 1));
+const s6 = SURVEY[5], s10 = SURVEY[9];
+if (s10.median >= s10.full / 2) throw new Error("WIRING FAILURE: the page says jiggles lose most of a 10-fold zigzag");
+if (s6.keptAll !== 1 || Math.max(...s6.counts) !== 65) throw new Error("WIRING FAILURE: the page says one jiggle at 6 folds has 64 pieces or more, and it has 65");
+if (SURVEY.slice(1).some((s) => s.counts[3] !== 1)) throw new Error("WIRING FAILURE: the page says jiggle no. 4 leaves one straight piece from 2 folds up");
+
+// The goal card: the 3-fold zigzag, drawn small, twice.
+const z3 = zigzag(3);
+const mini = z3.xs.map((x, i) => `${i ? "L" : "M"}${(4 + x * 132).toFixed(1)} ${(52 - z3.ys[i] * 44).toFixed(1)}`).join("");
+const d3 = deepCount(3);
+const codeLines = foldSrc.trimEnd().split("\n").length;
+---
+<ToyShell slug="depth"
+  goal={GOAL}
+  lead={LEAD}
+  together="Playing together? One of you folds a real strip of paper in half while the other presses Fold. Open the paper and count the creases against the strip on screen."
+  description="A free toy about why neural networks go deep: fold a line into a zigzag with layers of two neurons, try to copy it with one wide layer, read the bill, then jiggle the weights.">
+  <div slot="goal" class="goal-card label" aria-label={`The goal, pictured: the same 4-tooth zigzag made two ways. Stacked in 3 layers it costs ${d3.neurons} neurons; one wide layer needs ${wideNeeds(3)}.`}>
+    <div class="goal-group"><b>SAME ZIGZAG, TWO PRICES</b>
+      <div class="d1-goal-pics" aria-hidden="true">
+        <figure>
+          <svg viewBox="0 0 140 58"><path d="M4 52H136" stroke="#9b7dad" stroke-width="1" /><path d={mini} fill="none" stroke="#4a0873" stroke-width="2.4" stroke-linejoin="round" /></svg>
+          <figcaption><b>stacked</b>: 3 layers of 2 = {d3.neurons} neurons</figcaption>
+        </figure>
+        <figure>
+          <svg viewBox="0 0 140 58"><path d="M4 52H136" stroke="#9b7dad" stroke-width="1" /><path d={mini} fill="none" stroke="#cf690f" stroke-width="2.4" stroke-linejoin="round" /></svg>
+          <figcaption><b>one wide layer</b>: {wideNeeds(3)} neurons</figcaption>
+        </figure>
+      </div>
+    </div>
+    <p class="d1-goal-note">Fold the line yourself, then try to copy it with neurons side by side. Why does stacking pull ahead, and what's the catch?</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" data-view="deep" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig dp-stage">
+          <div class="dp-plotwrap">
+            <svg id="plot" class="dp-plot" role="img" aria-label="A straight line from 0 up to 1."></svg>
+            <div class="dp-pegs" id="pegs" role="group" aria-label="The wide layer's neurons, one peg per spot. Tap to switch one on or off.">
+              {PEGS.map((_, j) => <button type="button" class="dp-peg" data-peg={j} aria-pressed="false" aria-label={`Neuron at ${PEG_NAMES[j]}: off`}>{PEG_NAMES[j]}</button>)}
+            </div>
+          </div>
+          <figcaption class="dp-foot">
+            <span class="dp-mode" id="r-mode">Stacked · 0 folds</span>
+            <ul class="dp-counts">
+              <li><b id="r-neurons">0</b><span id="u-neurons">neurons</span></li>
+              <li><b id="r-pieces">1</b><span class="dp-long">straight </span><span id="u-pieces">piece</span></li>
+              <li><b id="r-corners">0</b><span id="u-corners">corners</span></li>
+              <li><b id="r-teeth">0</b><span id="u-teeth">teeth</span></li>
+            </ul>
+            <p class="dp-verdict" id="r-verdict" aria-live="off"></p>
+            <span class="dp-track"><span>Your turn:</span>
+              {CHALLENGE.map((c, i) => <span class="dp-chip" data-chip={c.key} role="img" aria-label={`${c.text}: not yet`}>{["2 teeth, no spares", "4 teeth", "12 folds"][i]}<i aria-hidden="true"></i></span>)}
+              <b id="goal-count">0 of 3</b>
+            </span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="mode">
+            <legend>Build it <span>· stacked in layers (deep), or side by side (wide)</span></legend>
+            <div class="acts">
+              <label><input type="radio" name="mode" value="deep" checked /><span>Stacked: fold it</span></label>
+              <label><input type="radio" name="mode" value="wide" /><span>One wide layer</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="fold">
+            <legend>Fold <span>· each fold is one more layer of 2 neurons</span></legend>
+            <div class="d1-buttons">
+              <button class="btn orange" type="button" id="fold">Fold</button>
+              <button class="btn" type="button" id="unfold">Unfold</button>
+              <span>Folds: <output id="folds-out" for="fold unfold">0</output> of {MAX_FOLDS}</span>
+            </div>
+            <p class="d1-hint">The green dashed line marks an answer of ½. The next layer folds the graph's top half down over it, then stretches it back to full height. (Real paper folds along the strip; the network folds the answers, and its new corners land exactly where the paper's creases would.) Past 7 folds the teeth are thinner than a pixel; the counts under the graph are exact.</p>
+          </fieldset>
+          <fieldset class="group" data-group="wide">
+            <legend>One wide layer <span>· every neuron reads the strip itself</span></legend>
+            <p class="d1-hint" style="margin-top:2px">Copy this zigzag (the dashed line):</p>
+            <div class="acts">
+              {TARGETS.map((t) => <label><input type="radio" name="target" value={t} /><span>{2 ** (t - 1)} {t === 1 ? "tooth" : "teeth"}</span></label>)}
+            </div>
+            <p class="d1-hint">Switch neurons on with the pegs under the graph. A neuron at a peg bends the line there and nowhere else. The line stays at 0 until your first neuron's spot (every neuron is asleep before its spot); after that the toy works out the pulls (the weights) so the line passes through the zigzag at every later neuron's spot and at the strip's end. In a real wide layer, each neuron's mood (its bias) could slide its bend anywhere; here the eight pegs are the spots on offer. <button class="link-btn" type="button" id="clear-pegs">Switch them all off</button></p>
+          </fieldset>
+          <fieldset class="group" data-group="jiggle">
+            <legend>Jiggle <span>· nudge every pull and mood a little, at random</span></legend>
+            <label class="d1-check"><input type="checkbox" id="jiggle" /> Jiggle the stack's weights</label>
+            <div class="d1-buttons">
+              <button class="btn" type="button" id="rejiggle">New jiggle</button>
+              <span><output id="jiggle-no" for="jiggle rejiggle">off</output></span>
+            </div>
+            <p class="d1-hint">Each nudge is drawn from a bell curve with a spread of {JIGGLE_SD}, the size other researchers used on this same kind of zigzag. Jiggles are numbered, so jiggle no. 3 is the same for everyone. Of jiggles nos. 1 to {SURVEY_N} at 6 folds, the middle one kept {s6.median} of the 64 straight pieces; at 10 folds, {s10.median} of {n(s10.full)}.</p>
+          </fieldset>
+          <fieldset class="group" data-group="bill">
+            <legend>The bill <span>· neurons needed for each zigzag</span></legend>
+            <div class="d1-billwrap">
+              <table class="d1-bill">
+                <thead><tr><th scope="col">Folds</th><th scope="col">Teeth</th><th scope="col">Straight pieces</th><th scope="col">Stacked</th><th scope="col">One wide layer</th></tr></thead>
+                <tbody>
+                  {BILL.map((b) => (
+                    <tr data-bill-row={b.folds}>
+                      <td>{b.folds}</td><td>{n(b.teeth)}</td><td>{n(b.pieces)}</td>
+                      <td class={b.deep < b.wide ? "d1-win" : ""}>{b.deep}</td><td>{n(b.wide)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p class="d1-hint">Green: the stack is cheaper. Every row is counted by the code, corner by corner.</p>
+          </fieldset>
+          <figure class="group fig d1-net" data-group="net">
+            <svg id="net" role="img" aria-labelledby="net-cap"></svg>
+            <figcaption id="net-cap"><b>Fig. 2.</b> The network on the bench. Each circle is a neuron with one bend; x is the spot on the strip, y the answer. Stacked, every fold adds a column of two. One wide layer is a single column, with a circle for each peg (dashed ones are off).</figcaption>
+          </figure>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt d1-try" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Copy the zigzags, <em>then predict the bill.</em></h2>
+        <p class="lead">Use the wide layer's pegs on the bench above. Each row checks itself, and so does the tracker under the graph. Only what you build counts: the tour never switches a peg on for you.</p>
+        <div class="challenge" role="list">
+          <div class="trow" role="listitem" data-row="lean">
+            <span class="d1-num" aria-hidden="true">1</span>
+            <div>
+              <p class="name">Two teeth, no spare neurons</p>
+              <p class="clues">Copy the 2-tooth zigzag with one wide layer and no spare neurons: none whose pull comes out 0.</p>
+            </div>
+            <p class="verdict"><small>pick "2 teeth" above the pegs</small></p>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow" role="listitem" data-row="four">
+            <span class="d1-num" aria-hidden="true">2</span>
+            <div>
+              <p class="name">Four teeth</p>
+              <p class="clues">Copy the 4-tooth zigzag with one wide layer. The stack made it with {d3.neurons} neurons. How many does it take you?</p>
+            </div>
+            <p class="verdict"><small>pick "4 teeth"</small></p>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow" role="listitem" data-row="guess">
+            <span class="d1-num" aria-hidden="true">3</span>
+            <div>
+              <p class="name">Twelve folds</p>
+              <p class="clues">In 2002 a high-school student folded real paper in half {GALLIVAN_FOLDS} times (the paper-folding story is below). The stack would fold the line {GALLIVAN_FOLDS} times with {2 * GALLIVAN_FOLDS} neurons. How many neurons would one wide layer need to copy that zigzag?</p>
+              <form class="d1-guess" id="guess-form">
+                <label class="sr" for="guess">Neurons one wide layer needs for 12 folds</label>
+                <input id="guess" inputmode="numeric" autocomplete="off" placeholder="neurons" />
+                <button class="btn" type="submit">Check</button>
+              </form>
+              <p class="d1-guess-out" id="guess-out" aria-live="polite"></p>
+            </div>
+            <p class="verdict"><small>the bill stops at {MAX_FOLDS} folds</small></p>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Copy the 1-tooth tent with pegs at 0 and 4/8, then switch on 2/8 as well. The line doesn't change. Why does that neuron get a pull of exactly 0?</li>
+          <li>Jiggle at 1 fold, then at 10 folds. Which loses a bigger share of its straight pieces? (The science below has the counts for 101 jiggles at every fold.)</li>
+          <li>Fold a real strip of paper 4, 5, then 6 times. When does it get hard? Rummage's story below is about someone who refused to stop at 7.</li>
+          <li>Features built on features: in <a href="/convolution/">Toy 9.1</a>, a filter finds up-and-down lines and another finds side-to-side ones. Imagine a second-layer filter that reads both maps and lights up only where an up-and-down line meets a side-to-side one. What shape has it found?</li>
+          <li>Turn on pegs 0, 3/8 and 5/8 against the 1-tooth tent: a lopsided shape with a flat-ish top. A wide layer puts each corner wherever its neuron sits; this two-neuron folding stack, folding at ½ every time, copies one tooth everywhere. What would a stack need to make shapes that don't repeat? (Real deep networks have wider layers, with weights they learn.)</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">Stacking multiplies. <em>Spreading out adds.</em></h2>
+        <p style="margin-top:14px">A neuron bends whatever it's given in one place. Put neurons side by side in one layer, all reading the strip, and their bends just add up: one neuron at 0 starts the climb, and each corner costs one more, so a zigzag with {n(wideNeeds(MAX_FOLDS))} straight pieces ({n(wideNeeds(MAX_FOLDS) - 1)} corners) costs {n(wideNeeds(MAX_FOLDS))} neurons. Stack them instead, and a neuron in a later layer is given a zigzag already: it bends that once, which across the strip means switching on and off at many spots. So each layer folds everything the layers before it made, and every layer of two doubles the zigzag. Ten layers, twenty neurons, {n(BILL[MAX_FOLDS - 1].teeth)} teeth.</p>
+        <p>That's one real reason networks go deep: some patterns are enormously cheaper to build in layers. But only some. The stack's zigzag repeats one tooth over and over, because folding lands spots on top of each other and they get the same answer from then on. And it needs its weights exactly right: give them a small jiggle, and at many folds most of the pieces fall apart. Depth makes room for a pattern; it doesn't promise that training will find it.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a neuron with one bend</td><td>a ReLU unit, max(0, z)</td></tr>
+            <tr><td>a fold (a layer of two neurons)</td><td>a hidden layer of width 2</td></tr>
+            <tr><td>pull, mood</td><td>weight, bias</td></tr>
+            <tr><td>straight pieces, corners</td><td>linear regions, breakpoints</td></tr>
+            <tr><td>the zigzag</td><td>a sawtooth: the tent map composed with itself</td></tr>
+            <tr><td>stacked · one wide layer</td><td>deep · shallow (one hidden layer)</td></tr>
+            <tr><td>the jiggle</td><td>a random perturbation of the weights</td></tr>
+            <tr><td>the bill</td><td>network size (number of units)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the proof, the fine print, the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. Aggarwal's §4.2, "Why Is Depth Beneficial?" (p. 120), makes the general point: stacking straight-line steps only ever gives another straight line, while stacking bent ones gives more powerful models, with each layer building on the features of the one before. The zigzag is not his example; it's one exact case of the idea, from the research papers below.</p>
+        <details class="deep">
+          <summary>The tent and the zigzag, as formulas</summary>
+          <p>On the strip from 0 to 1, one fold is</p>
+          <p class="math">tent(x) = 2·ReLU(x) − 4·ReLU(x − ½), where ReLU(z) = max(0, z)</p>
+          <p>which climbs from 0 to 1 at slope 2 and comes back down. The stack applies it again and again: f<sup>k</sup>(x) = tent(tent(…tent(x)…)), k times. Matus Telgarsky (2016) works out exactly what that makes: “f<sup>k</sup> has 2<sup>k−1</sup> copies of f”, each squeezed into a width of 1/2<sup>k−1</sup>. So k folds give 2<sup>k−1</sup> teeth, 2<sup>k</sup> straight pieces and 2<sup>k</sup> − 1 corners, sitting at the multiples of 1/2<sup>k</sup>, and the slopes are ±2<sup>k</sup>. The toy counts all of these from the network itself, corner by corner (the code checks every corner), and the tests check them against the formula for every fold up to {MAX_FOLDS}.</p>
+          <p>Telgarsky's own tent has one more ReLU wrapped around the outside. On this strip the tent never goes below 0, so that outer ReLU changes nothing, and the toy folds the adding-up (2A − 4B) into the next layer's pulls instead, the move Guido Montúfar and colleagues describe in 2014. That's why each fold here is exactly two neurons.</p>
+          <p>He also gives the folding picture in words: a tent layer has “the effect of reflecting (or folding) the graph … around the horizontal line through 1/2 and then rescaling by 2.” That's the animation you watch when you press Fold.</p>
+        </details>
+        <details class="deep">
+          <summary>Why one wide layer can't keep up (a proof you can check)</summary>
+          <p><b>At most one corner per neuron.</b> A ReLU neuron reading the strip, ReLU(w·x + b), is straight except at one spot. Adding straight-except-at-one-spot lines together can only bend where one of them bends. So m neurons side by side make at most m corners, which is at most m + 1 straight pieces. (Montúfar and colleagues give this count for one input; Raman Arora and colleagues, 2018, show it's tight.) The k-fold zigzag has 2<sup>k</sup> − 1 corners, so one wide layer needs at least 2<sup>k</sup> − 1 neurons.</p>
+          <p><b>And one more.</b> Suppose a wide layer had exactly one neuron per corner and no others. Then each neuron's pull must change the slope by exactly what the zigzag does at its corner: down by 2<sup>k+1</sup> at a peak, up by 2<sup>k+1</sup> at a valley. The slope of the very first piece comes only from neurons that are awake to the left of their bends, so it's a sum of ±2<sup>k+1</sup>s. The zigzag's first slope is 2<sup>k</sup>, which no sum of ±2<sup>k+1</sup>s can equal. So it takes 2<sup>k</sup> neurons, one for every straight piece, which is exactly what the pegs showed you (our code tried all 256 peg choices, and every way of facing those neurons for up to 4 folds).</p>
+          <p>That's for an ordinary wide layer, whose answer is each neuron's answer times its pull, all added up, plus a mood. Wire the strip straight to the answer as well (a skip connection, Toy 4.5) and one fewer will do. Arora and colleagues give the general range: a line with p straight pieces takes between p − 1 and p neurons in one layer.</p>
+        </details>
+        <details class="deep">
+          <summary>The fine print: what depth does and doesn't promise</summary>
+          <p><b>One wide layer can get close to anything, eventually.</b> With enough neurons, each with a pull and a mood it can set freely, a single hidden layer can get as close as you like to any continuous curve on a bounded range (close, not exact): George Cybenko proved it in 1989 for S-shaped neurons, and Moshe Leshno and colleagues in 1993 for any bend that isn't a polynomial, ReLU included. So depth isn't about what's possible; it's about the price. Cybenko said as much about his own theorem: “we have focused only on existence,” and he suspected “the overwhelming majority of approximation problems will require astronomical numbers of terms.”</p>
+          <p><b>Some patterns are exponentially cheaper deep.</b> Telgarsky's theorem: for every k there are networks with about k³ layers and only a few neurons in each that no network with about k layers can match closely unless its neuron count grows like 2<sup>k</sup>. Note what it says and doesn't: it's about whether good weights <i>exist</i>. It says nothing about training finding them.</p>
+          <p><b>Why this zigzag is so cheap: it repeats.</b> Folding puts spots on top of each other, and from then on they get the same answer; Montúfar and colleagues describe each layer as folding the space of the layer before, so a deep network reuses its pieces “exponentially often”. That's why the two-neuron stack's zigzag repeats one tooth, while a wide layer can put its corners anywhere. Aggarwal's §4.2.1 makes the matching point, that depth can exploit repeated regularities in data. Repetition is what makes this example work; it isn't the only way depth can help, and deep networks with wider layers build plenty of shapes that don't repeat.</p>
+        </details>
+        <details class="deep">
+          <summary>The jiggle, and what real networks do</summary>
+          <p>Boris Hanin and David Rolnick (2019) shook a zigzag network like this one, adding bell-curve noise with a spread of 0.1 to its weights and biases, and found that it “ruins this beautiful structure”. The toy repeats their experiment on its own stack. Here are 101 jiggles (nos. 1 to {SURVEY_N}) at every fold count, counted exactly:</p>
+          <div class="d1-scroll" role="region" aria-label="101 jiggles at every fold count" tabindex="0"><table class="d1-survey">
+            <thead><tr><th scope="col">Folds</th><th scope="col">Exact pieces</th><th scope="col">Median (the middle one)</th><th scope="col">Fewest</th><th scope="col">Most</th><th scope="col">As many pieces, or more</th></tr></thead>
+            <tbody>{SURVEY.map((s) => <tr><td>{s.folds}</td><td>{n(s.full)}</td><td>{n(s.median)}</td><td>{n(s.fewest)}</td><td>{n(s.most)}</td><td>{s.keptAll} of {s.n}</td></tr>)}</tbody>
+          </table></div>
+          <p>At one or two folds a jiggle often adds a corner (a first-layer neuron's bend slides onto the strip). With more folds the losses swamp that. And a count isn't a likeness: the one jiggle at 6 folds with 64 pieces or more has 65, lopsided, not the original 64. And look at jiggle no. 4: from 2 folds up it leaves a single straight piece. One early neuron goes quiet over the whole strip, and every layer after it has nothing left to fold.</p>
+          <p>Their bigger finding is about ordinary networks: at the start of training, the average number of straight pieces along a line grows only in proportion to the number of neurons, “far below the exponential upper bound”, and their experiments found it stays far below after training too. Other work (Eran Malach and Shai Shalev-Shwartz, 2019) asks whether gradient descent can use depth's advantages at all, and shows cases where it can't. Depth's practical value may lie as much in making training work as in raw expressive power; that's still argued.</p>
+        </details>
+        <details class="deep">
+          <summary>Edges make shapes: the other story of depth</summary>
+          <p>“Edges make shapes, shapes make whiskers” is the story of depth most people hear: each layer builds features out of the last layer's features. Aggarwal calls it hierarchical feature engineering (§4.2.1; for pictures, §9.2.7). There's real evidence for a version of it. When Matthew Zeiler and Rob Fergus (2014) looked inside a trained picture network, they wrote that “Layer 2 responds to corners and other edge/color conjunctions”, with dog faces and bird legs a few layers up. Chris Olah and colleagues (2020) traced curve detectors assembled from earlier line and curve detectors.</p>
+          <p>Keep it a cartoon, though. Those are hand-picked examples from particular networks; which layer holds what varies; Olah's team call their claims “deliberately speculative”; and single neurons often respond to several unrelated things. The zigzag is the version of the story you can prove.</p>
+        </details>
+        <details class="deep">
+          <summary>Circuits got there first</summary>
+          <p>Decades before the zigzag, computer scientists proved depth matters for logic circuits. Johan Håstad showed in 1986 that checking whether a list of bits has an odd number of 1s (parity) needs exponentially many AND and OR gates (with the inputs' opposites allowed too) if the circuit's depth is held to a fixed small number, while a deeper circuit does it cheaply. Telgarsky presents his result as the neural-network version of these “depth hierarchy theorems”.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. §4.2 “Why Is Depth Beneficial?” (p. 120) and §4.2.1 on hierarchical feature engineering; §9.2.7 (p. 320) and §9.4.7 “The Effects of Depth” (p. 339).</li>
+            <li>Matus Telgarsky, “Benefits of depth in neural networks,” COLT 2016, <a href="https://proceedings.mlr.press/v49/telgarsky16.html">PMLR 49:1517–1539</a>; and the shorter “Representation benefits of deep feedforward networks,” <a href="https://arxiv.org/abs/1509.08101">arXiv:1509.08101</a> (2015).</li>
+            <li>Guido Montúfar, Razvan Pascanu, Kyunghyun Cho and Yoshua Bengio, “On the number of linear regions of deep neural networks,” NeurIPS 2014, <a href="https://arxiv.org/abs/1402.1869">arXiv:1402.1869</a>.</li>
+            <li>Raman Arora, Amitabh Basu, Poorya Mianjy and Anirbit Mukherjee, “Understanding deep neural networks with rectified linear units,” ICLR 2018, <a href="https://arxiv.org/abs/1611.01491">arXiv:1611.01491</a>.</li>
+            <li>Boris Hanin and David Rolnick, “Complexity of linear regions in deep networks,” ICML 2019, <a href="https://proceedings.mlr.press/v97/hanin19a.html">PMLR 97:2596–2604</a>.</li>
+            <li>George Cybenko, “Approximation by superpositions of a sigmoidal function,” <i>Mathematics of Control, Signals, and Systems</i> 2 (1989): 303–314, <a href="https://doi.org/10.1007/BF02551274">doi:10.1007/BF02551274</a>; Moshe Leshno, Vladimir Ya. Lin, Allan Pinkus and Shimon Schocken, “Multilayer feedforward networks with a nonpolynomial activation function can approximate any function,” <i>Neural Networks</i> 6 (1993): 861–867, <a href="https://doi.org/10.1016/S0893-6080(05)80131-5">doi:10.1016/S0893-6080(05)80131-5</a>.</li>
+            <li>Eran Malach and Shai Shalev-Shwartz, “Is deeper better only when shallow is good?” (2019), <a href="https://arxiv.org/abs/1903.03488">arXiv:1903.03488</a>.</li>
+            <li>Matthew D. Zeiler and Rob Fergus, “Visualizing and understanding convolutional networks,” ECCV 2014, <a href="https://doi.org/10.1007/978-3-319-10590-1_53">doi:10.1007/978-3-319-10590-1_53</a>; Chris Olah and colleagues, “Zoom In: An introduction to circuits,” <i>Distill</i> (2020), <a href="https://doi.org/10.23915/distill.00024.001">doi:10.23915/distill.00024.001</a>.</li>
+            <li>Johan Håstad, “Almost optimal lower bounds for small depth circuits,” STOC 1986, <a href="https://doi.org/10.1145/12130.12132">doi:10.1145/12130.12132</a>.</li>
+            <li>Historical Society of Pomona Valley, “Fold in half 12 times” (archived 2005), <a href="http://web.archive.org/web/20050426093144/http://pomonahistorical.org:80/12times.htm">web.archive.org</a>; Guinness World Records, <a href="https://www.guinnessworldrecords.com/world-records/494571-most-times-to-fold-a-piece-of-paper">“Most times to fold a piece of paper”</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The whole folding network, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: the tent, the stack written as a real network, and the wide layer. The exact corner counting lives in a second file, <code>pieces.js</code>, beside it. You don't need either to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="fold.js, the code the toy runs"><code>{foldSrc}</code></pre>
+            <figcaption><b>Fig. 3.</b> <code>fold.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 2002</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A high-school junior folded paper in half twelve times.</h2>
+          <p style="margin-top:8px">Many references said you couldn't fold paper in half more than seven or eight times. Britney Gallivan's math teacher in Pomona, California, offered extra credit to anyone who could fold anything in half 12 times. She did it first with a square of gold foil, and then the challenge was restated: paper. She worked out the math too, in December 2001: a formula for how long the paper has to be. In her words, “you need four times the length to achieve the next fold.”</p>
+          <p>On 27 January 2002, while a junior in high school, she folded a single strip of paper in half 12 times. Guinness lists it as tissue paper, 4,000 feet long. In her words: “After eight hours of crawling on the floor, I was able to successfully fold the paper in half 12 times.”</p>
+          <p>Twelve folds piled up 2<sup>12</sup> = 4,096 layers. Her formula for a strip t thick folded n times is L = (π t / 6)(2<sup>n</sup> + 4)(2<sup>n</sup> − 1). A network has it easier: folding the number line once more costs the same two neurons, whether it's the second fold or the twelfth.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/depth/toy.js";
+</script>
