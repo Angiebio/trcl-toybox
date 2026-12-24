@@ -1,6 +1,9 @@
 # Toys 8.1–8.4 facts packet: "Remember the Last Squeak", "Guess the Next Letter", "The Forgetting Problem", "Gates for Remembering"
 
-*v1.0 · 24 Dec 2026 · fact desk (Flame).*
+*v1.1 · 24 Dec 2026 · fact desk (Flame).*
+*v1.1 adds F4.4–F4.13 for Toy 8.2 (Shannon 1948's approximations, Shannon 1951's guess-until-right experiment and F_N
+table, min-char-rnn, temperature, how much models copy, bits per character), with matching S2, misstated (20–30) and
+unverified entries.*
 
 This file holds sources, not copy. Every fact below was checked against the named source on 24 Dec 2026, unless
 its confidence line says otherwise. Quotes are exact as read. Where I read a scan, a page image or an OCR text
@@ -380,6 +383,342 @@ is received the error declines, since the sequence is increasingly predictable."
 the case of the y in they (see Figure 6)". p. 193: "This simulation should not be taken as a model of word
 acquisition." Confidence: high.
 
+**F4.4 Shannon (1948): the series of approximations to English.** Shannon, C. E. (1948). "A Mathematical Theory of
+Communication." *Bell System Technical Journal* 27(3), 379–423 (Part II is 27(4), 623–656), DOI
+[10.1002/j.1538-7305.1948.tb01338.x](https://doi.org/10.1002/j.1538-7305.1948.tb01338.x) (Crossref record checked: vol.
+27, issue 3, pp. 379–423, July 1948). Read on page images of the journal scan at https://archive.org/details/bstj27-3-379
+(pp. 387–389), cross-checked against the Bell Labs "Reprinted with corrections" text at
+https://people.math.harvard.edu/~ctm/home/text/others/shannon/entropy/entropy.pdf (its pp. 6–7; see the confidence line
+for where the two differ).
+- The orders, defined (end of §2 "The Discrete Source of Information", p. 387): "The zero-order approximation is obtained
+  by choosing all letters with the same probability and independently. The first-order approximation is obtained by
+  choosing successive letters independently but each letter having the same probability that it does in the natural
+  language." "In the second-order approximation, digram structure is introduced. After a letter is chosen, the next one
+  is chosen in accordance with the frequencies with which the various letters follow the first one." "In the
+  third-order approximation, trigram structure is introduced. Each letter is chosen with probabilities which depend on
+  the preceding two letters."
+- The alphabet (§3 "The Series of Approximations to English", p. 388): "In all cases we have assumed a 27-symbol
+  "alphabet," the 26 letters and a space."
+- The six samples (p. 388). Each label is quoted, then the sample exactly as the journal prints it (its line breaks
+  joined with a space; the journal puts no full stop after samples 1–4 and 6):
+  - (1) "Zero-order approximation (symbols independent and equi-probable)." Sample: "XFOML RXKHRJFFJUJ ZLPWCFWKCYJ
+    FFJEYVKCQSGXYD QPAAMKBZAACIBZLHJQD"
+  - (2) "First-order approximation (symbols independent but with frequencies of English text)." Sample: "OCRO HLI RGWR
+    NMIELWIS EU LL NBNESEBYA TH EEI ALHENHTTPA OOBTTVA NAH BRL"
+  - (3) "Second-order approximation (digram structure as in English)." Sample: "ON IE ANTSOUTINYS ARE T INCTORE ST BE S
+    DEAMY ACHIN D ILONASIVE TUCOOWE AT TEASONARE FUSO TIZIN ANDY TOBE SEACE CTISBE"
+  - (4) "Third-order approximation (trigram structure as in English)." Sample: "IN NO IST LAT WHEY CRATICT FROURE BIRS
+    GROCID PONDENOME OF DEMONSTURES OF THE REPTAGIN IS REGOACTIONA OF CRE"
+  - (5) "First-Order Word Approximation. Rather than continue with tetragram, · · · , n-gram structure it is easier and
+    better to jump at this point to word units. Here words are chosen independently but with their appropriate
+    frequencies." Sample: "REPRESENTING AND SPEEDILY IS AN GOOD APT OR COME CAN DIFFERENT NATURAL HERE HE THE A IN CAME
+    THE TO OF TO EXPERT GRAY COME TO FURNISHES THE LINE MESSAGE HAD BE THESE." (the journal hyphenates "FUR-NISHES"
+    at a line end)
+  - (6) "Second-Order Word Approximation. The word transition probabilities are correct but no further structure is
+    included." Sample: "THE HEAD AND IN FRONTAL ATTACK ON AN ENGLISH WRITER THAT THE CHARACTER OF THIS POINT IS
+    THEREFORE ANOTHER METHOD FOR THE LETTERS THAT THE TIME OF WHO EVER TOLD THE PROBLEM FOR AN UNEXPECTED"
+- His reading of them (pp. 388–389): "The resemblance to ordinary English text increases quite noticeably at each of the
+  above steps. Note that these samples have reasonably good structure out to about twice the range that is taken into
+  account in their construction. Thus in (3) the statistical process insures reasonable text for two-letter sequence,
+  but four-letter sequences from the sample can usually be fitted into good sentences." And: "It appears then that a
+  sufficiently complex stochastic process will give a satisfactory representation of a discrete source."
+- How he made them, by hand (p. 389): "The first two samples were constructed by the use of a book of random numbers in
+  conjunction with (for example 2) a table of letter frequencies. This method might have been continued for (3), (4),
+  and (5), since digram, trigram, and word frequency tables are available, but a simpler equivalent method was used. To
+  construct (3) for example, one opens a book at random and selects a letter at random on the page. This letter is
+  recorded. The book is then opened to another page and one reads until this letter is encountered. The succeeding
+  letter is then recorded. Turning to another page this second letter is searched for and the succeeding letter
+  recorded, etc. A similar process was used for (4), (5), and (6). It would be interesting if further approximations
+  could be constructed, but the labor involved becomes enormous at the next stage."
+- The tables he cites (footnote 5, p. 387): "Letter, digram and trigram frequencies are given in "Secret and Urgent" by
+  Fletcher Pratt, Blue Ribbon Books 1939." (The 1951 paper, footnote 2 on p. 51, dates the same book 1942.)
+- Confidence: high (journal page images read; the OCR layer's "1ST" is "IST" on the page). **The reprint differs from
+  the journal**, so quote the journal: the reprint's zero-order sample reads "FFJEYVKCQSGHYD" (checked on the reprint's
+  page image) where the journal reads "FFJEYVKCQSGXYD"; the reprint ends every sample with a full stop and hyphenates
+  samples at its own line ends ("QPAAMKBZAACIBZL-HJQD", "TU-COOWE", "DEMONS-TURES"); and its §2 reads "the same
+  probability that it has in the natural language" where the journal has "that it does".
+- Per-toy note (8.2): Shannon's alphabet is 27 symbols (letters and space). The toy's is 28 (it adds the full stop), so
+  the toy's know-nothing guesser starts at log2 28 ≈ 4.807 bits per letter, against log2 27 ≈ 4.755 for his alphabet
+  (computed, Python 3.13.5). His book method samples straight from a real text: at second order, every adjacent letter
+  pair in his sample was a pair he found in the book (my reading of the procedure, not his words), yet the longer
+  strings are new. That is the "copied pieces, new whole" question the toy's copy meter asks. A hands-on echo: pick a
+  letter, find it in a cat story, write down the letter that follows, repeat.
+
+**F4.5 Shannon (1951): the second experiment, guessing until right ("reduced text"), and the bounds.** Same paper as
+F4.1. Read on page images of the clean journal scan at https://archive.org/details/bstj30-1-50 (pp. 54–57, 64),
+cross-checked against the Princeton scan cited in F4.1.
+- Naming the reduced text (p. 55, about the first experiment's line of dashes): "It might be thought that the second
+  line in (8), which we will call the *reduced text*, contains much less information than the first. Actually, both
+  lines contain the same information in the sense that it is possible, at least in principle, to recover the first line
+  from the second. To accomplish this we need an identical twin of the individual who produced the sequence."
+- The second method (pp. 55–56): "An extension of the above experiment yields further information concerning the
+  predictability of English. As before, the subject knows the text up to the current point and is asked to guess the
+  next letter. If he is wrong, he is told so and asked to guess again. This is continued until he finds the correct
+  letter. A typical result with this experiment is shown below. The first line is the original text and the numbers in
+  the second line indicate the guess at which the correct letter was obtained."
+- The passage in sample (9) (p. 56) is "THERE IS NO REVERSE ON A MOTORCYCLE A FRIEND OF MINE FOUND THIS OUT RATHER
+  DRAMATICALLY THE OTHER DAY", with a guess count printed under each symbol.
+- The tally (p. 56): "Out of 102 symbols the subject guessed right on the first guess 79 times, on the second guess 8
+  times, on the third guess 3 times, the fourth and fifth guesses 2 each and only eight times required more than five
+  guesses. Results of this order are typical of prediction by a good subject with ordinary literary English. Newspaper
+  writing, scientific work and poetry generally lead to somewhat poorer scores."
+- The new alphabet (p. 56): "The original language, with an alphabet of 27 symbols, A, B, · · · , Z, space, has been
+  translated into a new language with the alphabet 1, 2, · · · , 27. The translating has been such that the symbol 1 now
+  has an extremely high frequency."
+- The larger experiment (pp. 56–57): "One hundred samples of English text were selected at random from a book, each
+  fifteen letters in length. The subject was required to guess the text, letter by letter, for each sample as in the
+  preceding experiment. Thus one hundred samples were obtained in which the subject had available 0, 1, 2, 3, · · · , 14
+  preceding letters. To aid in prediction the subject made such use as he wished of various statistical tables, letter,
+  digram and trigram tables, a table of the frequencies of initial letters in words, a list of the frequencies of common
+  words and a dictionary. The samples in this experiment were from "Jefferson the Virginian" by Dumas Malone." Table I:
+  "The entry in column N at row S is the number of times the subject guessed the right letter at the Sth guess when
+  (N-1) letters were known."
+- **Right on the first guess** (Table I, row 1, out of 100, read on the page image): column 1: 18.2; 2: 29.2; 3: 36; 4:
+  47; 5: 51; 6: 58; 7: 48; 8: 66; 9: 66; 10: 67; 11: 62; 12: 58; 13: 66; 14: 72; 15: 60; and 80 in the column headed
+  100, from "a similar test in which 100 letters were known to the subject". Columns 1 and 2 "were not obtained by the
+  experimental procedure outlined above but were calculated directly from the known letter and digram frequencies. Thus
+  with no known letters the most probable symbol is the space (probability .182); the next guess, if this is wrong,
+  should be E (probability .107), etc." (p. 57).
+- The bounds (§6 "Experimental Bounds for English", p. 64), bits per letter: column 15, upper 2.1 and lower 1.2; column
+  100, upper 1.3 and lower .6. "It is evident that there is still considerable sampling error in these figures due to
+  identifying the observed sample frequencies with the prediction probabilities. It must also be remembered that the
+  lower bound was proved only for the ideal predictor, while the frequencies used here are from human prediction."
+- Acknowledgment (p. 64): "The writer is indebted to Mrs. Mary E. Shannon and to Dr. B. M. Oliver for help with the
+  experimental work and for a number of suggestions and criticisms concerning the theoretical aspects of this paper."
+- Confidence: high (clean page images). This scan also settles F4.1's two bracketed restorations: p. 55 reads "as would
+  be expected" and "beginning of words and syllables". The Princeton scan prints the column-100 upper bound as "13" (the
+  decimal point lost); the archive.org page image reads "1.3".
+- Per-toy note (8.2): the toy's one-guess game is Shannon's **first** procedure (F4.1). His entropy bounds come from this
+  **second** procedure, guess until right, so don't hang the "about one bit" result on the one-guess game. "Right on the
+  first guess" on the toy's scoreboard is the same quantity as row 1 of Table I. Every number here is one subject
+  ("the subject", "he") on one book, using frequency tables and a dictionary as aids; with 100 letters known, that
+  subject's first guess was right 80 times in 100.
+
+**F4.6 Shannon (1951): bits per letter at each order, F_N.** Same paper and clean scan (pp. 51, 54; page images read).
+- Definition (§2 "Entropy Calculation from the Statistics of English", p. 51): "F_N may be called the N-gram entropy; it
+  measures the amount of information or entropy due to statistics extending over N adjacent letters of text." "The
+  equation (1) can be interpreted as measuring the average uncertainty (conditional entropy) of the next letter j when
+  the preceding N-1 letters are known." "If spaces and punctuation are ignored we have a twenty-six letter alphabet and
+  F_0 may be taken (by definition) to be log2 26, or 4.7 bits per letter."
+- The table (p. 54): "A similar set of calculations was carried out including the space as an additional letter, giving
+  a 27 letter alphabet. The results of both 26- and 27-letter calculations are summarized below:"
+
+  | | F_0 | F_1 | F_2 | F_3 | F_word |
+  |---|---|---|---|---|---|
+  | 26 letter | 4.70 | 4.14 | 3.56 | 3.3 | 2.62 |
+  | 27 letter | 4.76 | 4.03 | 3.32 | 3.1 | 2.14 |
+
+- Confidence: high (subscripts restored from the page image).
+- Per-toy note (8.2): these are in the toy's own unit, bits per letter, so they make a natural yardstick for the train
+  and held-out numbers: for 27-symbol English, no knowledge costs 4.76 bits, letter frequencies alone 4.03, one letter
+  of context 3.32, two letters 3.1. Mind the index: F_N knows N−1 letters, so F_3 means two letters of context. They
+  describe printed English at large (from published frequency tables), not a small corpus of original cat stories with
+  a 28th symbol, so the toy's numbers are not directly comparable. Avoid "our little network beats Shannon".
+
+**F4.7 Karpathy's min-char-rnn: the 112-line numpy model.** Karpathy, A. "min-char-rnn.py", GitHub gist,
+https://gist.github.com/karpathy/d4dee566867f8291f086 . Raw file read
+(https://gist.githubusercontent.com/karpathy/d4dee566867f8291f086/raw , 112 lines); title and dates read from the gist
+page and its revisions page (https://gist.github.com/karpathy/d4dee566867f8291f086/revisions).
+- Gist title (page title and description): "Minimal character-level language model with a Vanilla Recurrent Neural
+  Network, in Python/numpy". The file's docstring: "Minimal character-level Vanilla RNN model. Written by Andrej
+  Karpathy (@karpathy)", "BSD License".
+- Dates: the revisions page marks it "created" 2015-07-26T21:12:15Z, followed by six revisions, the last
+  2016-05-16T02:57:17Z. Everything below is from the current (2016) revision.
+- Hyperparameters, verbatim: "hidden_size = 100 # size of hidden layer of neurons", "seq_length = 25 # number of steps
+  to unroll the RNN for", "learning_rate = 1e-1".
+- Vocabulary is whatever characters the input file holds: "chars = list(set(data))".
+- Hidden state: "hs[t] = np.tanh(np.dot(Wxh, xs[t]) + np.dot(Whh, hs[t-1]) + bh) # hidden state"; weights start as
+  "np.random.randn(...)*0.01".
+- Loss: "loss += -np.log(ps[t][targets[t],0]) # softmax (cross-entropy loss)", summed over the 25 steps of a chunk and
+  printed as "smooth_loss = smooth_loss * 0.999 + loss * 0.001", starting from "smooth_loss =
+  -np.log(1.0/vocab_size)*seq_length # loss at iteration 0".
+- Gradient clipping: "np.clip(dparam, -5, 5, out=dparam) # clip to mitigate exploding gradients".
+- Optimizer: "# perform parameter update with Adagrad" and "param += -learning_rate * dparam / np.sqrt(mem + 1e-8) #
+  adagrad update".
+- Sampling: "p = np.exp(y) / np.sum(np.exp(y))" then "ix = np.random.choice(range(vocab_size), p=p.ravel())". There is
+  no temperature. It prints a 200-character sample every 100 iterations ("if n % 100 == 0:", "sample(hprev, inputs[0],
+  200)").
+- Confidence: high (code read). It is Python 2 (print statements such as "print 'iter %d, loss: %f' % (n,
+  smooth_loss)", and "xrange"), so it will not run unchanged under Python 3.
+- Per-toy note (8.2): the toy has the same shape (one-hot letters in, a tanh hidden state, softmax out, sampling with
+  np.random.choice), so naming min-char-rnn as its ancestor is fair. Two traps. (a) Its loss uses np.log, so it is in
+  **nats**, and it is a **sum over 25 characters**: bits per letter = loss ÷ 25 ÷ ln 2 (1/ln 2 ≈ 1.4427, computed).
+  (b) Temperature is not in the gist; it is in the blog post (F4.8) and his Lua/Torch char-rnn. The post says he likes
+  "RMSProp or Adam" while the gist uses Adagrad; cite each for what it does.
+
+**F4.8 Karpathy (2015): temperature, and what he says about copying.** Same blog post as F4.2,
+https://karpathy.github.io/2015/05/21/rnn-effectiveness/ (raw HTML read again 24 Dec 2026; his spelling kept).
+- Temperature (in the "Paul Graham generator" section): "Temperature. We can also play with the temperature of the
+  Softmax during sampling. Decreasing the temperature from 1 to some lower number (e.g. 0.5) makes the RNN more
+  confident, but also more conservative in its samples. Conversely, higher temperatures will give more diversity but at
+  cost of more mistakes (e.g. spelling mistakes, etc). In particular, setting temperature very near zero will give the
+  most likely thing that Paul Graham might say:" The sample that follows: "is that they were all the same thing that was
+  a startup is that they were all the same thing that was a startup is that they were all the same thing that was a
+  startup is that they were all the same". Then: "looks like we've reached an infinite loop about startups."
+- The data in that section: "approximately 1MB text file, or about 1 million characters (this is considered a very
+  small dataset by the way)"; the model, "a 2-layer LSTM with 512 hidden nodes (approx. 3.5 million parameters)".
+- The one explicit copy check in the post (baby names): "Lets feed the RNN a large text file that contains 8000 baby
+  names listed out, one per line (names obtained from here). We can feed this to the RNN and then generate new names!
+  Here are some example names, only showing the ones that do not occur in the training data (90% don't):"
+- On memorizing (paragraph headed "Inductive Reasoning, Memories and Attention"): "One problem is that RNNs are not
+  inductive: They memorize sequences extremely well, but they don't necessarily always show convincing signs of
+  generalizing in the correct way (I'll provide pointers in a bit that make this more concrete)."
+- The closing sample is "generated with low temperature to get a more typical sample".
+- The pointer to F4.7: "for educational purposes I also wrote a minimal character-level RNN language model in
+  Python/numpy. It is only about 100 lines long" (linked to the gist URL), and near the end "a more fancy version of this
+  100-line gist".
+- Confidence: high for the quotes. I found no copy check in the post for the Shakespeare, Wikipedia, LaTeX, Linux or
+  Paul Graham samples. The gist the post links to was created 26 July 2015, two months after the post's date line "May
+  21, 2015", so the post as served today includes at least one later edit (see "Low / unverified").
+- Per-toy note (8.2): (a) The temperature dial can quote his trade-off exactly: lower is "more confident, but also more
+  conservative", higher gives "more diversity but at cost of more mistakes". Near zero it loops, which learners can find
+  for themselves. (b) The baby-names line is the toy's copy meter in miniature: he counted which generated names were
+  already in the training list. Avoid "Karpathy showed char-RNNs don't copy": he reports one name-level count (90% new)
+  and elsewhere says RNNs "memorize sequences extremely well".
+
+**F4.9 McCoy, Smolensky, Linzen, Gao & Celikyilmaz (2023): how much language models copy (RAVEN).** "How Much Do
+Language Models Copy From Their Training Data? Evaluating Linguistic Novelty in Text Generation Using RAVEN."
+*Transactions of the Association for Computational Linguistics* 11, 652–670, DOI
+[10.1162/tacl_a_00567](https://doi.org/10.1162/tacl_a_00567) (Crossref record checked). Read in the ACL Anthology PDF,
+https://aclanthology.org/2023.tacl-1.38.pdf (CC-BY 4.0), text layer extracted column by column.
+- Abstract (p. 652): "Current language models can generate high-quality text. Are they simply copying text they have
+  seen before, or have they learned generalizable linguistic abstractions? To tease apart these possibilities, we
+  introduce RAVEN, a suite of analyses for assessing the novelty of generated text, focusing on sequential structure
+  (n-grams) and syntactic structure. We apply these analyses to four neural language models trained on English (an LSTM,
+  a Transformer, Transformer-XL, and GPT-2). For local structure—e.g., individual dependencies—text generated with a
+  standard sampling scheme is substantially less novel than our baseline of human-generated text from each model's test
+  set. For larger-scale structure—e.g., overall sentence structure—model-generated text is as novel or even more novel
+  than the human-generated baseline, but models still sometimes copy substantially, in some cases duplicating passages
+  over 1,000 words long from the training set."
+- The measure (§3, p. 654): "We count a generated structure as duplicated if it appears in the training set or the
+  context (the concatenation of the prompt and the text that the LM has already generated based on the prompt);
+  otherwise, it is novel." Units (§5, p. 656): "an n-gram is a sequence of n words". The yardstick (p. 654): "we compare
+  the model-generated text to human-generated text from the model's (in-distribution) test set".
+- Findings (pp. 656–657): "For n > 6, LM-generated n-grams are almost always novel, both for top-40 sampling and pure
+  sampling". "For all models, for n-grams of size 5 or larger, the majority of n-grams are novel." "with Wikitext-103,
+  the baseline has 6% of its bigrams being novel, while the models have 2% to 3% novelty; for trigrams, the baseline has
+  31% novelty while models have 17% to 22%." Their summary (p. 653): "Our main finding is that LMs do not copy much."
+  And (p. 653): "it is not safe to assume that a particular piece of generated text is novel—we must specifically check
+  for novelty if we want to draw general conclusions about an LM from text it has generated."
+- Their per-word score (p. 657): "This score is equal to the size of the smallest novel n-gram that ends with this
+  word."
+- Temperature (p. 657): "When using a temperature (which scales words' scores before taking the softmax), increasing the
+  temperature increases novelty." "A small k, p, or temperature upweights the head of the model's distribution, and it
+  makes sense that statistical learners would assign higher probability to things they have seen than things they have
+  not, which would lead to the head of a model's distribution being less novel than the tail." And the catch: "all
+  modifications that increase the novelty of generated text also decrease the quality."
+- Recurrence (p. 657, offered as a conjecture): "Recurrence creates a recency bias (Ravfogel et al., 2019) which makes
+  models likely to condition their predictions heavily on immediately preceding tokens, biasing them to memorize bigrams
+  and trigrams."
+- Long copies (p. 658): "we use the term supercopying, which we define as the duplication of an n-gram of size 100 or
+  larger." "supercopied 100-grams appear, on average, over 10 times in the training set, whereas randomly-selected
+  100-grams typically appear only once."
+- Form, not meaning (p. 654): "our main analyses only test whether models have abstractions governing form (e.g.,
+  syntax), not meaning." The abstract adds that "GPT-2's novel text is usually well-formed morphologically and
+  syntactically but has reasonably frequent semantic issues (e.g., being self-contradictory)."
+- Confidence: high for the main text. Their units are words (Moses tokens) and their corpora are large (Wikitext-103,
+  "103 million words"; WebText, "7.7 billion words"). The supplement (Sections D–F, including the decoding sweeps) was
+  not read.
+- Per-toy note (8.2): this is the published form of the toy's copy meter: count the generated n-grams that already
+  appear in the training text, and compare against held-out human text from the same source. It backs two design
+  choices: measure against the held-out stories rather than against zero (short pieces repeat in human writing too),
+  and report several lengths, because short pieces repeat and long ones rarely do. The toy counts letter strings, not
+  words; say "letter strings" and don't carry their percentages over. Note their definition also counts a repeat of the
+  model's own earlier output as duplication. Avoid "models never copy" and "models just copy".
+
+**F4.10 Sutskever, Martens & Hinton (2011): an RNN writing text one character at a time.** "Generating Text with
+Recurrent Neural Networks." *Proceedings of the 28th International Conference on Machine Learning (ICML-11)*, Bellevue,
+WA, pp. 1017–1024 (pages from the official ICML BibTeX, https://icml.cc/2011/papers/524_bibfile.bib ; no DOI). Read in
+the ICML PDF, https://icml.cc/2011/papers/524_icmlpaper.pdf (8 pages, no printed page numbers; "p." below means PDF
+page).
+- Abstract (p. 1), opening and core: "Recurrent Neural Networks (RNNs) are very powerful sequence models that do not
+  enjoy widespread use because it is extremely difficult to train them properly." "In this paper we demonstrate the
+  power of RNNs trained with the new Hessian-Free optimizer (HF) by applying them to character-level language modeling
+  tasks. The standard RNN architecture, while effective, is not ideally suited for such tasks, so we introduce a new RNN
+  variant that uses multiplicative (or "gated") connections which allow the current input character to determine the
+  transition matrix from one hidden state vector to the next. After training the multiplicative RNN with the HF
+  optimizer for five days on 8 high-end Graphics Processing Units, we were able to surpass the performance of the best
+  previous single method for character-level language modeling – a hierarchical non-parametric sequence model."
+- What it was trained on (§5.1, p. 5): "Each dataset is a long string of characters from an 86-character alphabet of
+  about 100MB that includes digits and punctuation". "The last 10 million characters of each dataset are used as a test
+  set." The three: "a sequence of characters from the English Wikipedia", "a collection of articles from the New York
+  Times (Sandhaus, 2008)", and "a corpus of machine learning papers" ("every NIPS and JMLR paper").
+- Train vs test, in bits per character (Table 1, p. 6): "This table shows the test bits per character for each
+  experiment, with the training bits in brackets (where available)." MRNN rows: Wiki 1.60 (1.53), NYT 1.48 (1.44), ML
+  1.31 (1.27).
+- On what it wrote (p. 2): "the text generated by the MRNNs we trained exhibited a significant amount of interesting
+  and high-level linguistic structure, featuring a large vocabulary, a considerable amount of grammatical structure, and
+  a wide variety of highly plausible proper names that were not in the training set." And (p. 8): "the MRNN also assigns
+  probability to (and occasionally generates) plausible words that do not appear in the training set (e.g.,
+  "cryptoliation", "homosomalist", or "un-ameliary")."
+- How the printed sample was chosen (§6.1.1, p. 7): "The sample below was obtained by running the MRNN less than 10
+  times and selecting the most intriguing sample." Its seed: "The MRNN was initialized with the phrase "The meaning of
+  life is"".
+- Confidence: high. The model is a multiplicative RNN with 1500 units, not the plain tanh RNN; in a matched test on the
+  ML data "the MRNN achieved 1.56 bits per character and the RNN achieved 1.65 bits per character" (p. 4).
+- Per-toy note (8.2): (a) a character-level RNN writing text, published in 2011, four years before Karpathy's post. (b)
+  Their Table 1 is the toy's train-vs-held-out display in grown-up form: training bits a little below test bits. (c)
+  Their sample was picked as "the most intriguing" of fewer than ten runs; if the toy shows unpicked samples, that
+  contrast is worth a line.
+
+**F4.11 Graves (2013): bits per character, defined.** Graves, A. "Generating Sequences With Recurrent Neural Networks."
+arXiv:1308.0850, https://arxiv.org/abs/1308.0850 (v5 of 5 Jun 2014 read, PDF text layer; first posted August 2013).
+- Definition (§3.1 "Penn Treebank Experiments", p. 8): "The results are presented with two equivalent metrics:
+  bits-per-character (BPC), which is the average value of −log2 Pr(x_{t+1}|y_t) over the whole test set; and perplexity
+  which is two to the power of the average number of bits per word (the average word length on the test set is about 5.6
+  characters, so perplexity ≈ 2^{5.6 BPC})." (Sub- and superscripts restored; the text layer flattens them.)
+- Train vs held-out (§3.2 "Wikipedia Experiments", Table 2, p. 10): "Wikipedia Results (bits-per-character)": Train
+  1.42, Validation (static) 1.67, Validation (dynamic) 1.33. The dynamic number falls below the training number because
+  "the network underfit the training data" and "some portions of the data are much more difficult than others" (p. 9).
+- On copying (Introduction, pp. 1–2): "RNNs are 'fuzzy' in the sense that they do not use exact templates from the
+  training data to make predictions, but rather—like other neural networks—use their internal representation to perform
+  a high-dimensional interpolation between training examples. This distinguishes them from n-gram models and compression
+  algorithms such as Prediction by Partial Matching [5], whose predictive distributions are determined by counting exact
+  matches between the recent history and the training set. The result—which is immediately apparent from the samples in
+  this paper—is that RNNs (unlike template-based algorithms) synthesise and reconstitute the training data in a complex
+  way, and rarely generate the same thing twice."
+- On writing (p. 1): "novel sequences can be generated from a trained network by iteratively sampling from the
+  network's output distribution, then feeding in the sample as input at the next step. In other words by making the
+  network treat its inventions as if they were real, much like a person dreaming."
+- Confidence: high (text layer; the −log2 is in the layer as printed).
+- Per-toy note (8.2): this is the definition behind the toy's "bits per letter": the average, over the held-out text,
+  of −log2 of the probability the model gave to the letter that actually came next. Graves's "rarely generate the same
+  thing twice" is his reading of his samples, not a measured copy rate; for a measured rate use McCoy et al. (F4.9).
+
+**F4.12 Carlini et al. (2021): training text can be pulled out word for word.** Carlini, N., Tramèr, F., Wallace, E.,
+Jagielski, M., Herbert-Voss, A., Lee, K., Roberts, A., Brown, T., Song, D., Erlingsson, Ú., Oprea, A., & Raffel, C.
+"Extracting Training Data from Large Language Models." *30th USENIX Security Symposium (USENIX Security 21)*, pp.
+2633–2650 (USENIX BibTeX), https://www.usenix.org/conference/usenixsecurity21/presentation/carlini-extracting ; also
+arXiv:2012.07805. Abstract read on the USENIX page and via the arXiv API (identical text).
+- "We demonstrate our attack on GPT-2, a language model trained on scrapes of the public Internet, and are able to
+  extract hundreds of verbatim text sequences from the model's training data." "Our attack is possible even though each
+  of the above sequences are included in just one document in the training data." "Worryingly, we find that larger
+  models are more vulnerable than smaller models."
+- Confidence: high for the abstract; the body was not read.
+- Per-toy note (8.2): this is an attack, a deliberate hunt for memorized text, not ordinary sampling. McCoy et al. draw
+  the same line (p. 658): Carlini et al. "used an adversarial method that deliberately tries to extract training data,
+  instead of freely generating text." Use it for "models can reproduce training text word for word", not for "how much
+  a model copies when it writes".
+
+**F4.13 Goldberg (2015): a counting model as the baseline (optional context).** Goldberg, Y. "The unreasonable
+effectiveness of Character-level Language Models (and why RNNs are still cool)", Jupyter notebook gist,
+https://gist.github.com/yoavg/d76121dfde2618422139 (its revisions page shows it "created" 2015-05-22), listed in the
+replies at the end of Karpathy's post: "Yoav Goldberg compared these RNN results to n-gram maximum likelihood (counting)
+baseline". Raw notebook read (markdown cells; the code was not rerun). Spelling as in the notebook.
+- "We want a model whose job is to guess the next character based on the previous $n$ letters." "Perhaps the simplest
+  approach would be to just count and divide (a.k.a **maximum likelihood estimates**)." "The **unsmoothed** part means
+  that if we did not see a given letter following $h$, we will just give it a probability of zero."
+- "With an order of 4, we already get quite reasonable results. Increasing the order to 7 (~word and a half of history)
+  or 10 (~two short words of history) already gets us quite passable Shakepearan text."
+- Why the RNN still impressed him (the Linux-code samples): "the code is well indented, the braces and brackets are
+  correctly nested, and even the comments start and end correctly. This is not something that can be achieved by simply
+  looking at the previous $n$ letters." And: "If the examples are not cherry-picked".
+- Confidence: high for the quotes; medium as a source (a notebook, not reviewed). He does not measure copying.
+- Per-toy note (8.2): a counting model is Shannon's 1948 approximations (F4.4) done by computer, and the fair "is the
+  network doing more than counting?" comparison. An unsmoothed counter of order n can only write strings whose
+  (n+1)-letter pieces all occur in its training text (my reasoning from his definition, not his claim), so it is a
+  useful foil for the copy meter. Avoid "Goldberg showed n-gram models copy".
+
 ---
 
 ## 5. The forgetting problem (Toy 8.3)
@@ -738,7 +1077,21 @@ wants a lasting blow-up, keep the unit near z = 0 by construction, or use a line
   words. (F4.1)
 - In 1990, Elman's little network, reading letters with no spaces, showed the same pattern: its error was high at
   the start of each word and fell as the word went on. (F4.3)
+- Three years before the guessing experiment, in 1948, Shannon built "approximations to English" by hand. For letter
+  pairs he opened a book at random, picked a letter, opened another page, read until he met that letter, and wrote down
+  the one after it. (F4.4)
+- His letter-pair sample begins "ON IE ANTSOUTINYS ARE T INCTORE ST BE S DEAMY"; with letter triples it begins "IN NO
+  IST LAT WHEY CRATICT FROURE BIRS GROCID". (F4.4)
+- In 1951 he also had a person keep guessing until right and wrote down how many guesses each letter took: in one
+  passage of 102 symbols, 79 were right on the first guess. (F4.5)
+- In 2011 Ilya Sutskever, James Martens and Geoffrey Hinton trained a recurrent network to write text one character at
+  a time; in 2015 Andrej Karpathy's blog post walked through the idea, and he later posted a 100-line numpy version
+  written "for educational purposes". (F4.7, F4.8, F4.10)
+- In 2023 R. Thomas McCoy and colleagues measured how much language models copy: longer stretches were almost always new,
+  short ones were less new than human writing, and now and then a model copied a passage over 1,000 words long. (F4.9)
 - Avoid: "Shannon found English is exactly one bit per letter" (his words: "of the order of one bit"). (F4.1)
+- Avoid: "Shannon's guessing game" as his phrase (he calls it an "experiment"); "Karpathy invented the character-level
+  RNN"; "turning up the temperature makes it more creative". (F4.5, F4.8, F4.9, F4.10)
 
 **S3. The gate that learned to forget (Toy 8.4).** Supported sentences:
 - In 1995 Sepp Hochreiter and Jürgen Schmidhuber wrote up Long Short-Term Memory as a Munich technical report; the
@@ -804,6 +1157,41 @@ wants a lasting blow-up, keep the unit near z = 0 by construction, or use a line
     "of the order of one bit per letter" for long-range effects. (F4.1)
 19. **Cat hearing "to 100 kHz" or similar round numbers.** Heffner & Heffner: 48 Hz to 85 kHz at 70 dB SPL, two
     cats. (F7.1)
+20. **"Shannon proved English carries one bit per letter."** His 1951 figures are bounds from one subject's guesses:
+    with 100 letters known, upper 1.3 and lower 0.6 bits per letter, with "considerable sampling error" by his own
+    account; the abstract says "of the order of one bit per letter". Say "about one bit, with wide bounds". (F4.1, F4.5)
+21. **Pinning the "about one bit" result on the one-guess game.** Shannon ran two procedures: one guess, then told the
+    letter (F4.1, the toy's game); and guess until right, counting guesses (F4.5). The bounds come from the second.
+22. **"Shannon's 1948 fake-English samples were made by a computer."** By hand: "a book of random numbers" with a
+    letter-frequency table for samples 1–2, and for 3–6 "one opens a book at random". (F4.4)
+23. **Quoting the 1948 samples from the retypeset reprint, or giving Shannon 26 symbols.** The widely posted Bell Labs
+    reprint reads "FFJEYVKCQSGHYD" where the journal reads "FFJEYVKCQSGXYD", and adds full stops. Both papers use 27
+    symbols (26 letters and space); the toy's 28th symbol is its own. (F4.4, F4.5)
+24. **"Shannon's guessing game" as Shannon's term.** He calls it an "experiment" ("An experimental demonstration...",
+    "An extension of the above experiment"); "game" does not occur in the archive.org OCR text of the 1951 paper (the
+    Princeton layer's one hit, "game information", is a misreading of "same information" on p. 55). The toy can call
+    its own version a game. (F4.1, F4.5)
+25. **"Turning up the temperature makes the model more creative."** Karpathy: lower is "more confident, but also more
+    conservative"; higher gives "more diversity but at cost of more mistakes"; near zero it loops. McCoy et al.: higher
+    temperature "increases novelty", but "all modifications that increase the novelty of generated text also decrease
+    the quality." Say "more varied, more mistakes". (F4.8, F4.9)
+26. **"A model that writes new sentences understands them."** McCoy et al. test form only ("not meaning"), and GPT-2's
+    novel text "has reasonably frequent semantic issues (e.g., being self-contradictory)". New is not the same as
+    understood. (F4.9)
+27. **"Language models just copy," or its mirror, "if it writes something new, it isn't copying."** McCoy et al.: "LMs
+    do not copy much" (for n > 6, almost always novel), yet short n-grams are less novel than human text, and GPT-2
+    "sometimes duplicates training passages that are over 1,000 words long"; Carlini et al. extract verbatim training
+    text, even sequences "included in just one document". Both slogans fail; measure it, as the toy does. (F4.9, F4.12)
+28. **"Karpathy invented the character-level RNN (char-rnn)."** Sutskever, Martens & Hinton (ICML 2011) trained
+    character-level RNNs that wrote text; Graves (2013) did too; Elman (1990) had a small network predict letters.
+    Karpathy's 2015 post and Torch code reached a wide audience (the post lists readers' own char-rnn projects), and
+    he wrote the numpy gist "for educational purposes". Safe: "a widely read 2015 blog post". (F4.3, F4.7, F4.8, F4.10,
+    F4.11)
+29. **"min-char-rnn has a temperature setting" / "its printed loss is bits per letter."** The gist samples straight from
+    the softmax with np.random.choice; its loss uses np.log (nats), summed over 25 characters and smoothed. Bits per
+    letter = loss ÷ 25 ÷ ln 2. (F4.7)
+30. **"Famous char-RNN samples are typical output."** Sutskever et al. printed "the most intriguing sample" of fewer
+    than ten runs; Goldberg's caveat: "If the examples are not cherry-picked". (F4.10, F4.13)
 
 ## Low / unverified, keep off the page
 
@@ -834,3 +1222,24 @@ wants a lasting blow-up, keep the unit near z = 0 by construction, or use a line
 - **Cats using ultrasonic hearing to hunt mice**: not checked. Only the two abstracts in section 7 were read.
 - **The PDP chapter's Figure 17 caption** was read at lower resolution; its final two sentences were re-read on a
   sharp crop, the first three were not (they were legible).
+- **Who Shannon's 1951 subject was.** The paper says only "the subject" ("he") and thanks "Mrs. Mary E. Shannon and
+  ... Dr. B. M. Oliver for help with the experimental work" (F4.5). Accounts that name Betty (Mary Elizabeth) Shannon as
+  the guesser were not checked. Safe: "with help from Mary E. Shannon and B. M. Oliver".
+- **Where the name "Shannon game" comes from**: not checked (the 1951 paper doesn't use "game"; misstated 24).
+- **Karpathy's post as first published.** Its date line is "May 21, 2015", but it links to a gist created 26 July 2015
+  (F4.7, F4.8), so today's text includes later edits. Wayback Machine copies were not checked; don't present a quote as
+  what readers saw in May 2015.
+- **Who first applied "temperature" to softmax sampling**: not checked. Cite Karpathy (F4.8) and McCoy et al. (F4.9)
+  for what it does, not for its origin.
+- **McCoy et al.'s supplement** (Sections D–F: supercopied examples, untruncated scores, the decoding-parameter sweeps
+  behind the temperature result): not read; only the main-text statements in F4.9.
+- **Carlini et al. (2021) body**: not read; abstract only (F4.12).
+- **Sutskever et al. (2011) printed page numbers.** The ICML PDF has none; pp. 1017–1024 comes from the ICML BibTeX,
+  and F4.10 cites PDF pages. The mapping PDF p. 1 = p. 1017 is inferred, not checked against the printed proceedings.
+- **Graves (2013) arXiv v1** (August 2013): only v5 (June 2014) was read; section and page numbers in F4.11 are v5's.
+- **Shannon 1948 Part II** (October issue, pp. 623–656) and the reprint's own front matter: not read; not needed for
+  F4.4.
+- **Goldberg's notebook outputs** (the order-2 to order-10 Shakespeare samples): the code was not rerun and the stored
+  outputs were not quoted; only his prose (F4.13).
+- **A textbook definition of cross-entropy in bits** (e.g. Goodfellow, Bengio & Courville ch. 3 or 5): not read in
+  this pass; F4.11 (Graves) carries the definition.
