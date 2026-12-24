@@ -1,5 +1,7 @@
 // world.js · Toy 4.4's world: five practice laps, a purr that starts above a warmth, one helper.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (reviews/dying-relu-gemini/): PURR_FLOOR, the purr graph's floor; a test checks that one
+//   step at any rate on the slider, from any of the tour's helpers, keeps her guess above it.
 //
 // Practical: synthetic data. Siggy doesn't purr on a cold lap; above a warmth of 0.4 she purrs
 // louder the warmer it gets (purr = 2 × (warmth − 0.4)). That's a hinge, the very shape one ReLU
@@ -37,6 +39,7 @@ export const TRAIN = 100; // one press of "Train" takes this many steps
 export const WARMTH = { min: 0, max: 1.6, step: 0.01 };
 export const TOTAL = { min: -1.5, max: 2 }; // totals past an edge are drawn at the edge, hollow
 export const MAX_NEW = 3;
+export const PURR_FLOOR = -1.8; // the purr graph's floor: below any guess one step can make (tested)
 
 export { run, blame, step, onRamp };
 

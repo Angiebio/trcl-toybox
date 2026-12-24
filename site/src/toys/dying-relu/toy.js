@@ -1,5 +1,9 @@
 // toy.js · the bench for Toy 4.4, "Dying ReLUs": train a helper, knock it out, wake it up.
-// v0.2 · 23DEC2026 · Flame Johnson
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3 (reviews/dying-relu-gemini/): the purr graph reaches down to −1.8, so a knocked-out guess
+//   (her mood alone, as low as −1.78 from the challenge's biggest step) stays on the graph; the
+//   knock-out line warns at once when that step flipped Siggy's pull or emptied the orange band;
+//   tiny blames read "just under 0" / "just over 0", beside "0 exactly".
 //   v0.2 (reviews/dying-relu-v1/, GPT): after a single step above 2 the rate goes back to 0.5 (a rescue
 //   at a giant rate runs away to infinity); runaway numbers stop training with a message; the bench
 //   counts the steps from dead to a practice lap back on the ramp; a leak's dots get their own words.
@@ -13,12 +17,12 @@
 //   lap    while it's dead, a new lap added on the ramp, then training brings a practice lap back
 //   leak   while it's dead, a leak switched on, then training brings a practice lap back
 //
-// Philosophical: the blame readout prints "0 exactly" when it is exactly zero and "under 0.0001"
-// when it's only small, because the difference between those two is the difference between a
+// Philosophical: the blame readout prints "0 exactly" when it is exactly zero and "just over 0" or
+// "just under 0" when it's only small, because the difference between those two is the difference between a
 // helper that's dead and one that's merely slow.
 
 import { shape } from "./purr.js";
-import { LAPS, SHAPES, RATE, TRAIN, WARMTH, TOTAL, MAX_NEW, leakOf, lap, run, blame, step, onRamp, wakeZone } from "./world.js";
+import { LAPS, SHAPES, RATE, TRAIN, WARMTH, TOTAL, MAX_NEW, PURR_FLOOR, leakOf, lap, run, blame, step, onRamp, wakeZone } from "./world.js";
 import { STEPS, SHOW_ALL, PRESETS } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 import { createCurves } from "../../widgets/curves/plot.js";
@@ -32,7 +36,7 @@ const need = (sel) => {
 };
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fmt = (v, d = 2) => (v < 0 && Math.abs(v) >= 0.5 * 10 ** -d ? "\u2212" : "") + Math.abs(v).toFixed(d);
-const fmtBlame = (g) => (g === 0 ? "0 exactly" : Math.abs(g) < 0.00005 ? `${g < 0 ? "\u2212" : "+"}under 0.0001` : (g > 0 ? "+" : "\u2212") + Math.abs(g).toFixed(4));
+const fmtBlame = (g) => (g === 0 ? "0 exactly" : Math.abs(g) < 0.00005 ? (g < 0 ? "just under 0" : "just over 0") : (g > 0 ? "+" : "\u2212") + Math.abs(g).toFixed(4));
 const fmtOuch = (v) => (v !== 0 && v < 0.00005 ? "under 0.0001" : v.toFixed(4));
 
 const state = {
@@ -64,9 +68,11 @@ const ramp = createCurves(need("#ramp"), {
 const guessCurve = () => ({ key: "guess", label: "her guess", f: (x) => run(state.p, [{ warmth: x }], leak())[0].purr, slope: () => null, tone: "orange", labelAt: 1.5, labelDy: -10 });
 const purr = createCurves(need("#purr"), {
   x: { ...WARMTH, ticks: [0, 0.4, 0.8, 1.2, 1.6], label: "warmth of the lap →" },
-  y: { min: -0.3, max: 2.6, ticks: [0, 1, 2], label: "purr" },
+  // down to −1.8: after a giant step her guess is her mood alone, as low as −1.78 (rate 10 on the
+  // challenge's helper); a graph that stopped at −0.3 hid the flat line the tour talks about
+  y: { min: PURR_FLOOR, max: 2.6, ticks: [-1, 0, 1, 2], label: "purr" },
   fns: [guessCurve()], active: "guess", show: ["guess"], value: state.probe, tangent: false,
-  height: 230,
+  height: 260,
   name: "A new lap's warmth: drag along the purr graph",
   valueText: (x) => probeWords(x),
   onInput: (x) => { state.probe = x; tour.draw(); },
@@ -208,9 +214,13 @@ function card({ mode, step: st }) {
   if (mode !== "free" && st.id !== "challenge") return {};
   const { solved, pr, wz, nAdded } = cardNow;
   const lines = {
-    knock: { face: "amazed", say: "Knocked out! Every practice lap is on the flat side, and the blame on my helper's pull and mood is exactly 0. Now wake it up: a new lap in the orange band, or a leak." },
+    knock: { face: "amazed", say: wz.empty
+      ? "Knocked out! Every practice lap is on the flat side, and the blame on my helper's pull and mood is exactly 0. But that step was so big it left no orange band on the graph, so no new lap can wake it now. A leak still can, or start over with a smaller giant step."
+      : state.p.v <= 0
+        ? "Knocked out! Every practice lap is on the flat side. But that step also flipped my pull from the helper to zero or below, so a new lap may push the wrong way. A leak is the sure way back, or start over with a smaller giant step."
+        : "Knocked out! Every practice lap is on the flat side, and the blame on my helper's pull and mood is exactly 0. Now wake it up: a new lap in the orange band, or a leak." },
     lap: { face: "blep", say: "Awake! That warm lap landed on the ramp, so it sent blame back, my helper's numbers moved, and practice laps came back onto the ramp. Now try the leak: start over, knock it out again, and switch shapes." },
-    leak: { face: "blep", say: "Awake, through the leak! Even on the flat side every lap sent back a trickle of blame, and my helper learned its way back to the ramp." },
+    leak: { face: "blep", say: "Awake, through the leak! Even below zero, every lap sent back a trickle of blame, and my helper learned its way back to the ramp." },
   };
   if (state.event && lines[state.event]) return lines[state.event];
   if (pr === 0 && state.shape === "relu" && nAdded === 0 && wz.empty) {

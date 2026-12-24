@@ -1,7 +1,13 @@
 ---
 // dying-relu.astro · Toy 4.4, "Dying ReLUs": a helper that goes quiet, and two ways to wake it.
-// v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md C1–C7; Toy 1.4's
+// v0.3 · 24DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md C1–C7; Toy 1.4's
 //   leaky ReLU facts in toy-1.4-1.5-1.6-facts.md F8.1–F8.4)
+//   v0.3 (reviews/dying-relu-gemini/): the lead says what the laps are and promises "what has to
+//   change", not a fix; What just happened says people mostly prevent it and the warm lap stands in
+//   for a deeper network's shifting inputs, and gives each zero blame its own reason; added laps are
+//   green in both figures; Fig. 2 shows guesses below 0 and says how the two figures differ; the
+//   glossary names helper, pull, mood, ouch and blame, and writes the gradient as (∂L/∂a) · f′(z);
+//   a leak's left side is "below zero", never "the flat side".
 //   v0.2 (reviews/dying-relu-v1/, GPT): a goal with a finish line; the rate returns to 0.5 after a
 //   giant step and runaway numbers stop; the helper's answer kept apart from Siggy's guess; a leak's
 //   dots explained; "downhill from here"; the whole-layer claim bounded; two authors' names fixed.
@@ -27,9 +33,9 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="dying-relu"
   goal="knock Siggy's purr helper off its ramp with one giant step, see why more practice can't bring it back, then get it back on the ramp two different ways."
-  lead="Siggy's purr helper answers 0 for any total below zero, and down there nothing gets back to teach it. If every example lands below zero, the helper stops learning. You'll see how that happens, why more practice doesn't fix it, and what does."
+  lead="Siggy purrs louder on warmer laps, and her helper learns how much louder. It answers 0 for any total below zero, where nothing gets back to teach it, so if every lap lands there, it stops learning. You'll see how that happens, why more practice doesn't fix it, and what has to change."
   bookWords="ReLU · the “dying ReLU” · leaky ReLU"
-  together="Playing together? One of you picks the giant learning rate; the other predicts how many laps it will knock off the ramp."
+  together="Playing together? One of you picks how big the giant step is; the other predicts how many of the five laps it will knock off the ramp."
   description="A free toy about dying ReLUs: knock a ReLU neuron off its ramp with one giant step, see why its learning stops, and wake it with a new example or a leaky ReLU. With Siggy the lab kitten.">
   <div slot="goal" class="goal-card label relu-goal" aria-label="The goal: keep the helper's examples on its ramp so it keeps learning; if they all fall onto the flat side, wake it two ways.">
     <div class="goal-group"><b>KEEP IT ON THE RAMP</b>
@@ -63,7 +69,7 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
             <span class="tk" data-part="leak" data-name="Wake it with a leak" aria-label="Wake it with a leak: not yet"><span>leak</span><i aria-hidden="true"></i></span>
             <b id="tracker-count">0 of 3</b>
           </div>
-          <figcaption id="ramp-cap"><b>Fig. 1.</b> The helper's shape. Across: its total for a lap (pull × warmth + mood). Up: its answer. Each dot is one lap at its total: filled orange where blame gets through, hollow where the slope is exactly 0 and nothing gets back to the helper. With plain ReLU that's the flat side, shaded green. With a leak the left side slopes a little, so its dots stay filled even below zero.</figcaption>
+          <figcaption id="ramp-cap"><b>Fig. 1.</b> The helper's shape. Across: its total for a lap (pull × warmth + mood). Up: its answer. Each dot is one lap at its total: filled orange where blame gets through, hollow where the slope is exactly 0 and nothing gets back to the helper. With plain ReLU that's the flat side, shaded green. With a leak the left side slopes a little, so its dots stay filled even below zero. Laps you add are green; a dashed ring is the lap you're about to add.</figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
       </div>
@@ -88,7 +94,7 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
 
           <figure class="group fig relu-fig" data-group="fit">
             <svg id="purr" class="cv-plot" aria-describedby="purr-cap"></svg>
-            <figcaption id="purr-cap"><b>Fig. 2.</b> Siggy's purr. Across: how warm the lap is. Up: how loudly she purrs. Purple dots are the five practice laps; orange dots are laps you've added. The orange line is her guess. The orange band is where a new lap would land on the helper's ramp. Drag along the graph to move the marker: it's a lap you could add.</figcaption>
+            <figcaption id="purr-cap"><b>Fig. 2.</b> Siggy's purr. Across: how warm the lap is. Up: how loudly she purrs. Purple dots are the five practice laps; green dots are laps you've added. The orange line is her guess: her pull from the helper times its answer, plus her own mood, so it can dip below 0. The orange band is where a new lap would land on the helper's ramp. Drag along the graph to move the marker: it's a lap you could add. Unlike Fig. 1, where the ramp stays put and the laps' totals move, here the laps stay put and training moves her guess.</figcaption>
           </figure>
 
           <fieldset class="group" data-group="newlap">
@@ -130,7 +136,7 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Knock it out, <em>then wake it twice.</em></h2>
-        <p class="lead">The tour's last step gives you a fresh helper with different numbers. Find a learning rate big enough to push every practice lap off the ramp in a single step. Then wake it up two ways: with the plain ramp, by adding a lap whose total lands on the ramp and training; and with a leak, by switching the shape and training. The tracker under the ramp ticks each part.</p>
+        <p class="lead">The tour's last step gives you a fresh helper with different numbers. Find a learning rate big enough to push every practice lap off the ramp in a single step (if the orange band leaves the graph, or Siggy says her pull flipped, that step was too big for a new lap to help: start over with a smaller one). Then wake it up two ways: with the plain ramp, by adding a lap whose total lands on the ramp and training; and with a leak, by switching the shape and training. The tracker under the ramp ticks each part.</p>
         <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Take me to the challenge</button></p>
         <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:28px;font-size:21px;font-weight:850">More to try</h3>
@@ -149,13 +155,17 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">A helper went quiet, and woke up.</h2>
         <p style="margin-top:14px">A ReLU helper passes its total on when it's above zero and answers 0 below. Learning works backward through its slope, which is 1 on the ramp and 0 on the flat side, so only the laps whose totals land on the ramp can teach it. Some laps on the flat side is normal: for the cold laps the helper adds nothing, and Siggy's guess is then just her own mood, which training brings to about 0.</p>
-        <p>One giant step pushed every practice lap onto the flat side. Then the blame on the helper's pull, its mood and Siggy's pull from it was exactly 0, every step, so more training changed nothing but Siggy's own mood. That's a dead ReLU. It came back when something moved its totals onto the ramp (a warmer lap), or when the flat side stopped being flat (a leak). Smaller steps make it less likely to happen in the first place, though they can't wake a helper that's already dead.</p>
+        <p>One giant step pushed every practice lap onto the flat side. Then the blame on the helper's pull and mood was exactly 0 (the slope there is 0), and so was the blame on Siggy's pull from it (the helper's answer was 0), every step, so more training changed nothing but Siggy's own mood. That's a dead ReLU. It came back when something moved its totals onto the ramp (a warmer lap), or when the flat side stopped being flat (a leak).</p>
+        <p>The usual advice is to prevent it rather than rescue it: gentler learning rates first, or a leaky shape from the start (more under “Causes” below). Smaller steps can't wake a helper that's already dead, though. The warm lap stands in for what can happen inside a bigger network, where a helper's inputs are other helpers' answers and can shift as those learn; it's a way to see the idea, not a recipe for fixing a real network.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
+            <tr><td>a helper</td><td></td><td>a hidden unit (a neuron)</td></tr>
+            <tr><td>a pull / a mood</td><td>w, v / b, c</td><td>a weight / a bias</td></tr>
+            <tr><td>the ouch / a number's blame</td><td>L / ∂L/∂w</td><td>the loss / its gradient</td></tr>
             <tr><td>the helper's shape</td><td>max(0, z)</td><td>ReLU, the rectified linear unit</td></tr>
             <tr><td>the ramp / the flat side</td><td>z &gt; 0 / z ≤ 0</td><td>the active / inactive region</td></tr>
-            <tr><td>blame through the helper</td><td>δ · f′(z)</td><td>the gradient through the activation</td></tr>
+            <tr><td>blame through the helper</td><td>(∂L/∂a) · f′(z)</td><td>the gradient at the output times the activation's slope</td></tr>
             <tr><td>every lap on the flat side</td><td>z ≤ 0 for all examples</td><td>a dead (dying) ReLU</td></tr>
             <tr><td>a leak</td><td>f(z) = αz for z &lt; 0</td><td>leaky ReLU (slope α)</td></tr>
             <tr><td>the giant step</td><td>a large η</td><td>too high a learning rate</td></tr>
@@ -186,7 +196,7 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
         <details class="deep">
           <summary>Causes, and the usual fixes</summary>
           <p>The usual cause named in course notes is a learning rate that's too high, or one large update knocking a unit's numbers into a place where it never turns on; unlucky starts and great depth can do it too. Gentler steps are the first fix.</p>
-          <p>Leaky ReLU keeps a small slope below zero, so a unit on the flat side still gets a trickle of blame. Andrew Maas, Awni Hannun and Andrew Ng named it in 2013 with a slope of 0.01; libraries differ on the default; and in their speech recognizer it performed about the same as plain ReLU, though it trained slightly faster. In 2015 Kaiming He and colleagues let the network learn the slope itself (PReLU). Some people start ReLU units with a small positive mood so they begin on the ramp; the evidence that this helps is mixed.</p>
+          <p>Leaky ReLU keeps a small slope below zero, so a unit whose totals are all below zero still gets a trickle of blame. Andrew Maas, Awni Hannun and Andrew Ng named it in 2013 with a slope of 0.01; libraries differ on the default; and in their speech recognizer it performed about the same as plain ReLU, though it trained slightly faster. In 2015 Kaiming He and colleagues let the network learn the slope itself (PReLU). Some people start ReLU units with a small positive mood so they begin on the ramp; the evidence that this helps is mixed.</p>
           <p>Our leak of 0.1 is bigger than most, so you can see it. With 0.01 the trickle is ten times smaller, and getting a lap back onto the ramp took {SAID.leak01} steps here instead of {SAID.leak1}.</p>
         </details>
         <details class="deep">
@@ -233,6 +243,12 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
     </section>
   </div>
 </ToyShell>
+
+<style>
+  /* added laps are green in both figures (Fig. 1's crowd already draws them green); orange stays for
+     "on the ramp": Fig. 1's filled dots, Fig. 2's band */
+  .relu-fig :global(.curves__pt.is-new) { fill: var(--green-lg); stroke: var(--green-ink); }
+</style>
 
 <script>
   import "../toys/dying-relu/toy.js";

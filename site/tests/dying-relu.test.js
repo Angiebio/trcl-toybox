@@ -1,13 +1,15 @@
 // tests/dying-relu.test.js · Toy 4.4, "Dying ReLUs": every promise the page and its guide make.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (reviews/dying-relu-gemini/): step 2 after one press (blame clearly not zero), the purr
+//   graph's floor, and the knock-out warnings' conditions.
 // Philosophical: "exactly zero" and "can come back" pull in opposite directions, and the page says
 // both. So both get tested: the dead helper's blame is 0 to the last bit, and there are real,
 // checkable ways back (a lap on the ramp, a leak, and a unit whose inputs keep moving).
 
 import { describe, expect, it } from "vitest";
 import { shape, slope, run, blame, step, onRamp } from "../src/toys/dying-relu/purr.js";
-import { LAPS, START, CHALLENGE, RATE, KILL, TRAIN, WARMTH, DEAD, lap, truePurr, train, wakeZone, leakOf, SHAPES } from "../src/toys/dying-relu/world.js";
-import { STEPS, SAID, PRESETS } from "../src/toys/dying-relu/steps.js";
+import { LAPS, START, CHALLENGE, RATE, KILL, TRAIN, WARMTH, DEAD, lap, truePurr, train, wakeZone, leakOf, SHAPES, PURR_FLOOR } from "../src/toys/dying-relu/world.js";
+import { STEPS, SAID, PRESETS, FIT_STEPS } from "../src/toys/dying-relu/steps.js";
 
 const ouch = (p, laps = LAPS, leak = 0) => blame(p, laps, leak).ouch;
 // the blame the slow way: nudge one number up and down and watch the ouch
@@ -39,9 +41,16 @@ describe("purr.js, the code the page shows", () => {
 });
 
 describe("the tour's words match the tour's numbers", () => {
-  it("step 1–2: trained at 0.5, the helper fits the laps, with exactly the two cold laps on the flat side", () => {
+  it("step 1–2: one press of Train at 0.5 fits the laps closely, with exactly the two cold laps on the flat side", () => {
     const p = PRESETS.trained;
-    expect(ouch(p)).toBeLessThan(1e-6);
+    expect(FIT_STEPS).toBe(TRAIN);
+    expect(ouch(p)).toBeLessThan(0.001);
+    // "my guess for them is just my own mood, which training has brought to about 0"
+    expect(Math.abs(p.c)).toBeLessThan(0.01);
+    // and the blame step 2 asks about is clearly not zero (it prints with four decimals, not "just over 0")
+    const g = blame(p, LAPS, 0).g;
+    expect(Math.abs(g.w)).toBeGreaterThan(0.001);
+    expect(Math.abs(g.b)).toBeGreaterThan(0.001);
     expect(run(p, LAPS, 0).map((r) => r.total > 0)).toEqual([false, false, true, true, true]);
     expect(SAID.fitRamp).toBe(3);
   });
@@ -185,5 +194,32 @@ describe("a dead unit woken from upstream (the page's two-layer example)", () =>
       if (!deadB(n)) woke = t;
     }
     expect(woke).not.toBe(null);
+  });
+});
+
+describe("Gemini's review, answered (24 Dec)", () => {
+  const rates = Array.from({ length: 100 }, (_, k) => (k + 1) / 10);
+  it("the purr graph's floor sits below every guess one step can make, from any tour helper at any rate", () => {
+    for (const [name, p0] of Object.entries(PRESETS)) {
+      expect(p0.c, name).toBeGreaterThan(PURR_FLOOR);
+      for (const r of rates) {
+        const p = step(p0, LAPS, 0, r);
+        for (let k = 0; k <= 160; k++) expect(run(p, [{ warmth: k / 100 }], 0)[0].purr, `${name} rate ${r}`).toBeGreaterThan(PURR_FLOOR);
+      }
+    }
+    // the old floor (−0.3) hid the tour's knocked-out guess, her mood alone
+    expect(DEAD.c).toBeLessThan(-0.3);
+  });
+  it("the knock-out warnings: from 9.2 Siggy's pull has flipped, from 9.3 the band has left the graph, below 9.2 neither", () => {
+    for (const r of rates.filter((x) => x >= 6)) {
+      const d = step(CHALLENGE, LAPS, 0, r);
+      expect(d.v <= 0, `rate ${r}`).toBe(r >= 9.2 - 1e-9);
+      expect(wakeZone(d).empty, `rate ${r}`).toBe(r >= 9.3 - 1e-9);
+    }
+  });
+  it("a dead helper's blame on Siggy's pull is 0 because its answer is 0, and on its own numbers because the slope is 0", () => {
+    const rows = run(DEAD, LAPS, 0);
+    expect(rows.every((r) => r.answer === 0)).toBe(true);
+    expect(rows.every((r) => r.total <= 0)).toBe(true);
   });
 });

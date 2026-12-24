@@ -1,6 +1,10 @@
 // steps.js · the guided tour of Toy 4.4, "Dying ReLUs", as data.
-// v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md C1–C7, and
+// v0.3 · 24DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md C1–C7, and
 //   toy-1.4-1.5-1.6-facts F8.1–F8.4 for leaky ReLU, as Toy 1.4 uses them)
+//   v0.3 (reviews/dying-relu-gemini/): step 1 says how Siggy's guess uses the helper's
+//   answer (her pull from it, her mood); step 2 arrives after one press of Train, not 300 steps, so
+//   its blame is clearly not zero, and says tiny blame from tiny misses isn't death; a leak's left
+//   side is "below zero", never "the flat side"; Toy 1.4 named by its title.
 //   v0.2 (reviews/dying-relu-v1/, GPT): the helper's total and the ReLU rule introduced in order;
 //   the data said to be made up; ouch and blame defined; a prediction before the giant step instead
 //   of the answer; the helper's answer kept apart from Siggy's guess; the average purr at rate 0.5;
@@ -17,7 +21,10 @@
 
 import { START, CHALLENGE, LAPS, DEAD, KILL, TRAIN, RATE, train, step, blame, onRamp, wakeZone, lap } from "./world.js";
 
-const fit = train(START, LAPS, 0, RATE.start, 300);
+// Step 2 arrives after one press of Train: fitted well enough that the cold laps sit on the flat
+// side and Siggy's mood is about 0, but not so long that every blame has shrunk to nearly nothing.
+export const FIT_STEPS = TRAIN;
+const fit = train(START, LAPS, 0, RATE.start, FIT_STEPS);
 const settled = train(DEAD, LAPS, 0, RATE.start, 300);
 const backAt = (leak, laps = LAPS) => {
   let p = settled;
@@ -46,7 +53,7 @@ export const STEPS = [
     id: "ramp",
     title: "A helper with a ramp",
     face: "happy",
-    say: "In this toy, five friends let me sit on their laps, and we made up a rule for my purr: none on a cold lap, and on a warm one, the warmer the louder. My helper learns it from those five practice laps. First it multiplies the lap's warmth by its pull and adds its mood: that's its total. Then the ReLU rule keeps a total above zero and turns anything below zero into 0. Each dot on the ramp is one lap's total.",
+    say: "In this toy, five friends let me sit on their laps, and we made up a rule for my purr: none on a cold lap, and on a warm one, the warmer the louder. My helper learns it from those five practice laps. First it multiplies the lap's warmth by its pull and adds its mood: that's its total. Then the ReLU rule keeps a total above zero and turns anything below zero into 0: that's its answer. My purr guess is my pull from the helper times its answer, plus my own mood, so it can dip below 0. Each dot on the ramp is one lap's total.",
     task: "Press “Train 100 steps” a few times and watch my purr guess bend to fit the five laps.",
     show: ["learn", "fit"],
     set: { from: "start", shape: "relu", rate: RATE.start },
@@ -57,6 +64,7 @@ export const STEPS = [
     face: "amazed",
     say: `Look where the dots ended up: ${SAID.fitRamp} on the ramp, and the two cold laps on the flat side, where my helper adds nothing. (My guess for them is then just my own mood, which training has brought to about 0. Right!) The ouch says how far off my guesses are; a number's blame says how the ouch would change if that number were nudged. A dot on the flat side sends no blame back to my helper's pull and mood, because the slope there is 0. Some dots there is normal.`,
     task: "Take one step and read the blame on my helper's pull and mood. They come only from the laps on the ramp.",
+    note: "As my guesses fit better, the misses shrink and so does the blame. Tiny blame from tiny misses is a helper that's nearly done, not a dead one; a dead one's blame reads 0 exactly.",
     show: ["learn", "fit", "numbers"],
     set: { from: "trained", shape: "relu", rate: RATE.start },
   },
@@ -93,9 +101,9 @@ export const STEPS = [
     id: "leaky",
     title: "Leave the door ajar",
     face: "blep",
-    say: "There's another way back. A leaky ReLU lets a little through below zero: a slope of 0.1 here (the 2013 paper that named it used 0.01). Then every lap on the flat side still sends back a trickle of blame, and my helper can learn its way back to the ramp.",
+    say: "There's another way back. A leaky ReLU lets a little through below zero: a slope of 0.1 here (the 2013 paper that named it used 0.01). Then the left side isn't flat anymore: every lap below zero still sends back a trickle of blame, and my helper can learn its way back to the ramp.",
     task: "Switch to Leaky 0.1 and train. Then press “Start over”, switch to Leaky 0.01 and train again. Which one gets a lap back on the ramp sooner?",
-    note: "Watch the numbers start to move before any dot crosses zero; the bench counts the steps until the first practice lap is back on the ramp. A leak isn't a guaranteed fix, either: when it was introduced it did about as well as plain ReLU, not better (Toy 1.4 has that story).",
+    note: "Watch the numbers start to move before any dot crosses zero; the bench counts the steps until the first practice lap is back on the ramp. A leak isn't a guaranteed fix, either: when it was introduced it did about as well as plain ReLU, not better (Toy 1.4, Pick Your Activation, has that story).",
     show: ["learn", "fit", "numbers", "shape"],
     set: { from: "settled", shape: "relu", rate: RATE.start },
   },
