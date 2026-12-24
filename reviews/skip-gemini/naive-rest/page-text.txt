@@ -1,0 +1,350 @@
+All toys › Chapter 4: Why deep is hard, and the fixes
+
+Toy 4.5 · about 12 minutes · Aggarwal §4.4.3
+
+Skip the Queue
+
+Your goal: give every layer of a tall stack a shortcut around it, and see how much more of the learning signal reaches the bottom. Then find out exactly why, and when it still fails.
+
+A shortcut gives the signal a road around each layer, and you'll find the +1 that makes it work. A seven-step tour with Siggy, then four missions.
+
+Start
+Playing together? One of you predicts what the skip stack will pass back; the other changes the pull to try to break it.
+
+In the textbook: skip connections · residual networks (ResNets)
+
+THE SIGNAL THAT REACHES THE BOTTOM OF 10 LAYERS
+plain
+1 in 2.87 million
+with skips
+?
+ADD THE SHORTCUTS. WHY DOES IT WORK?
+
+Step 6 of 7 · Siggy says
+
+The +1 is no promise
+
+Let me try to break it. The layer's own road (pull × the bend's slope) is added to that 1. My S's slope is never negative, but my pull can be. With a pull of −2, layer 1's slope is 0.1966, so its road is −0.3932 and the block passes back 1 − 0.3932 = 0.6068. Through ten such blocks, 0.127 reaches the clue. A road of exactly −1 would cancel the skip. And a big positive road makes the signal grow instead.
+
+Find a pull and mood where a layer's own road is exactly −1. What does that block pass back?
+
+Back
+Skip to free play
+Next
+The whole stack
+One block
+million
+thousand
+1
+thousandth
+millionth
+billionth
+trillionth
+quadrillionth
+quintillionth
+sextillionth
+clue
+5
+top
+0.127
+1 in 3,472
+
+plain stack
+with a skip around every layer
+
+Fig. 1. The stack on its side: the clue on the left, the top on the right. Each dot is the signal at that layer's output: how much the top answer moves per tiny nudge there, 1 at the top. Sizes like “1 in a million” are shares of that 1, not chances. Each gridline is a thousand times smaller than the one above. A hollow dot is negative (a nudge there moves the top the other way); × is exactly 0; ▼ too small to show; ▲ off the top.
+
+Through the plain stack: 1 in 3,472
+Through the stack with skips: 0.127 after 10 layers
+
+Each layer: pull × the answer from below, plus mood, makes its total; the bend turns the total into its answer. With a skip, the layer hands on its answer plus its own input.
+
+Layers
+10
+Bend
+S curve
+ReLU
+Pull (w)
+−2.0
+Mood (b)
+0.0
+Clue (x)
+0.50
+Missions
+1
+2
+3
+4
+0 of 4
+
+One block, up close
+
+Look at layer
+1 of 10
+
+Layer 1 (with its skip): total −1.000 · slope 0.1966 · its own road, pull × slope = −2.0 × 0.1966 = −0.3932 · the block passes back 1 + (−0.3932) = 0.6068.
+
+total −8
++8
+0
+1
+−1.8
+1 in 87.2 million
+skips only
+through all 10
+roads that pass through more layers →
+Fig. 2. 10 skips make 1,024 roads from the top to the clue. The bars add them up by how many layers they pass through.
+
+Start the tour again
+
+Try this
+
+Four missions, one shortcut.
+
+Each one checks itself as you change the stack, and stays ticked once you've done it. Anything you set yourself counts, during the tour or after it.
+
+Take me to the missions
+
+1
+
+Through thirty
+
+With the S curve and 30 layers, get the signal through the skip stack at between 1/2 and 2, while the plain stack's is below a millionth.
+
+A hint
+
+The tour's stack is most of the way there. What happens to each line as you add layers?
+
+·
+
+2
+
+Only the skip road
+
+With 3 or more layers, make every layer pass back exactly nothing, and check that the signal still arrives through the skips at exactly 1.
+
+A hint
+
+Each layer's road passes back pull × slope. What pull makes that 0 for every layer?
+
+·
+
+3
+
+The +1 is no promise
+
+With 5 or more layers, make the size of the signal through the skip stack less than 1/1000 anyway (either sign). Can you make it exactly 0?
+
+A hint
+
+Each block passes back 1 + the layer's own road, and the road is pull × the bend's slope. The bend's slope is never negative, but the pull can be. If a layer's road is −1, what's left? (The S's slope is 0.25 at its middle; ReLU's is 1 when on.)
+
+·
+
+4
+
+Too much of a good thing
+
+Make the signal through the skip stack bigger than 1,000.
+
+A hint
+
+If each layer's own road is positive, each block passes back more than 1. ReLU's slope is 1 when it's on, so its road is just its pull.
+
+·
+
+0 of 4 missions done so far.
+
+More to try
+With the S and a pull of 1, the plain stack passes 1 in 2.87 million through ten layers and the skip stack 1.79. Where on the road bars would you find the plain stack's kind of road?
+With the S, a clue of 0.5, a pull of −4 and a mood of 2, look at layer 1: its own road is exactly −1, and the block passes back exactly 0. What's special about that one layer?
+With ReLU, a pull of 1, a mood of 0 and a clue of 0.5 (so every layer is on), every block doubles the signal. Count the roads: through 10 layers, how many are there, and what does each one carry?
+Now try ReLU with a pull of 2. Which roads carry the most signal now, short or long? (Short roads carry most only when the layers' own roads are small.)
+Playing together? One of you sets a pull; the other has to guess, before looking, whether the skip stack will pass back more or less than 1.
+
+What just happened
+
+You added skip connections.
+
+A plain layer passes the learning signal back times its pull × its slope, and through many layers those factors multiply away. A layer with a skip hands on its answer plus its own input, so its block has two roads back: through the layer, and straight around it with a slope of exactly 1. Roads add, so each block passes the signal back times 1 + (the layer's own road). Even a layer that passes back almost nothing can't stop the signal: it goes around.
+
+With a skip around every layer, the signal has a road around or through each one, so a stack of n layers has 2ⁿ roads. With the starting settings, most of the signal travels the short ones, and the road through every layer still fades like a plain stack; when the layers' own roads are big (ReLU with a pull of 2, say), the long roads carry the most instead. And the +1 is a road, not a promise: a layer whose own road is negative eats into it, and one whose road is big makes the signal grow.
+
+ON THE BENCH	SYMBOL	IN THE TEXTBOOKS
+a skip (shortcut) around a layer	x → x	a skip connection (identity shortcut)
+a layer with its skip	y = F(x) + x	a residual block
+the layer's own road	∂F/∂x	the residual branch's derivative
+what a block passes back	1 + ∂F/∂x	the block's local derivative
+a stack of blocks	xL = xl + Σ F	a residual network (ResNet)
+roads sorted by length	2ⁿ paths	the paths of an unrolled residual network
+
+The science below · optional
+
+For the curious: the math and the sources.
+
+You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.
+
+The +1, in symbols
+
+A block with input x computes F(x) = f(w·x + b) and hands on y = F(x) + x. By the chain rule (Toy 2.1), its local slope is
+
+dy/dx = 1 + w · f′(w·x + b)
+
+and through a stack of blocks the signal at the clue is ∏ (1 + w · f′(zk)). Multiply that product out and you get one term for every way of choosing, at each block, the 1 or the layer's road: those are the 2ⁿ roads, and Fig. 2 adds them up by length.
+
+He, Zhang, Ren and Sun wrote the same thing for real residual networks in 2016. Their equation splits the signal into “two additive terms: a term of ∂E/∂xL that propagates information directly without concerning any weight layers, and another term … that propagates through the weight layers.” They add that it is “unlikely for the gradient ∂E/∂xl to be canceled out for a mini-batch”: unlikely, and for a whole batch of examples at once, not for every single example. Mission 3 asks you to make it nearly vanish for one; you can even cancel it exactly.
+
+Only an unscaled skip works this way
+
+The road around the layer has slope exactly 1 only if the skip hands on the input without scaling it (and nothing after the sum bends it). In the same paper, He and colleagues tried scaling the shortcut by a number λ: “if λi > 1 for all i, this factor can be exponentially large; if λi < 1 for all i, this factor can be exponentially small and vanish, which blocks the backpropagated signal from the shortcut and forces it to flow through the weight layers.” That's Toy 4.2's multiplication, back again on the shortcut.
+
+What skip connections don't do
+
+The paper that introduced residual networks (He, Zhang, Ren and Sun, 2016) didn't present them as a cure for fading signals. It says vanishing and exploding gradients had “been largely addressed by normalized initialization … and intermediate normalization layers”, and that the problem it was attacking, deeper plain networks training worse, was “unlikely to be caused by vanishing gradients”. Its stated idea was that a residual is easier to learn: “We hypothesize that it is easier to optimize the residual mapping than to optimize the original, unreferenced mapping.” The gradient-flow argument above came in a follow-up paper.
+
+Veit, Wilber and Belongie (2016) looked at which roads carry the learning signal in trained residual networks (a measurement, not a rule; the toy shows settings where it flips): “residual networks do not resolve the vanishing gradient problem by preserving gradient flow throughout the entire depth of the network. Rather, they enable very deep networks by shortening the effective paths.” In a 110-layer network, “most of the gradient … comes from paths that are only 10-34 layers deep.”
+
+How this toy simplifies
+
+Each layer here is one neuron, and every layer shares one pull and one mood. With the S, every block adds something positive, so the sums grow as you go up the stack and the S's settle onto their flat ends; that's part of why the skip stack's signal levels off. Real residual networks have many neurons per layer, use normalization layers (Toy 4.8, Keep It Steady) and careful starting pulls to keep sizes in check, and the original design put a ReLU after each sum. The block here hands on answer + input with nothing after the sum, the form He and colleagues recommended in their follow-up, which keeps the road around each layer exactly 1.
+
+Before ResNet
+
+Shortcuts weren't new in 2015; the ResNet paper itself says “practices and theories that lead to shortcut connections … have been studied for a long time.” Highway networks (Srivastava, Greff and Schmidhuber, posted in May 2015) used shortcuts with learned gates. ResNet's shortcuts, posted that December, had no gates, and in most blocks simply copied the input; where a block changed size, the paper tried padding the input with zeros or a learned projection. And the LSTM's “constant error carousel” from 1997 (Toy 4.2's history drawer) is the same idea through time: a road whose slope is held at exactly 1.
+
+Read more
+Charu C. Aggarwal, Neural Networks and Deep Learning: A Textbook, 2nd ed. (Springer, 2023), doi:10.1007/978-3-031-29642-0: §4.4.3 “Using Skip Connections” and, in the chapter on convolutional networks, §9.4.5 “ResNet”.
+Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun, “Deep residual learning for image recognition,” CVPR 2016, 770–778, doi:10.1109/CVPR.2016.90.
+Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun, “Identity mappings in deep residual networks,” ECCV 2016, doi:10.1007/978-3-319-46493-0_38.
+Andreas Veit, Michael Wilber and Serge Belongie, “Residual networks behave like ensembles of relatively shallow networks,” NeurIPS 2016, arxiv.org/abs/1605.06431.
+Rupesh Kumar Srivastava, Klaus Greff and Jürgen Schmidhuber, “Highway networks,” 2015, arxiv.org/abs/1505.00387.
+
+Peek at the code
+
+The stack and its skips, in 71 lines.
+
+This is the exact code the toy runs, with no machine-learning library. stack works the stack forward and hands the signal back; with skip on, each layer's factor is 1 + its own road. roadsByLength adds up the 2ⁿ roads by how many layers they pass through, one layer at a time, without listing them. You don't need it to play.
+
+Show the code
+// chain.js: a tall stack of layers, one neuron each, and the
+// learning signal passed back down it. With a skip, each layer
+// adds its answer to its input. The real code Toys 4.2 and 4.5
+// run. No libraries.
+
+const sig = (v) => 1 / (1 + Math.exp(-v));
+
+// Two bends, each with its slope: how much its answer moves per
+// nudge of its total. The S's slope is never more than 0.25.
+// ReLU's slope is 1 when it's on and 0 when it's off. (Right at
+// a total of 0 it has a corner and no slope; we use 0 there.)
+export const BENDS = {
+  S: { f: sig, d: (z) => sig(z) * (1 - sig(z)) },
+  relu: { f: (z) => Math.max(0, z), d: (z) => (z > 0 ? 1 : 0) },
+};
+
+// Forward, from the clue at the bottom to the top. In this toy
+// every layer has the same pull and the same mood:
+//   total = pull × input + mood,  answer = bend(total).
+// With a skip, the layer hands on its answer plus its input.
+export function stack({ depth, bend, pull, mood, clue, skip }) {
+  const B = BENDS[bend];
+  if (!B) throw new Error(`No bend called "${bend}"`);
+  const layers = [];
+  let input = clue;
+  for (let k = 0; k < depth; k++) {
+    // Sliders move in steps like 0.05, which the computer can't
+    // store exactly (0.1 + 0.2 isn't quite 0.3). When pull × input
+    // and mood should cancel, the total can come out as
+    // 0.00000000000000006 instead of 0. Only that kind of leftover
+    // (tiny next to the two parts) counts as 0; a genuinely tiny
+    // total stays itself. ReLU's corner is a corner.
+    const push = pull * input;
+    let total = push + mood;
+    if (Math.abs(total) <= 1e-12 * (Math.abs(push) + Math.abs(mood))) total = 0;
+    const answer = B.f(total);
+    const out = skip ? answer + input : answer;
+    // A layer's road passes on pull × slope. A skip adds a
+    // second road that passes on exactly 1. Roads add up.
+    const road = pull * B.d(total);
+    const factor = skip ? 1 + road : road;
+    layers.push({ input, total, answer, out, road, factor });
+    input = out;
+  }
+  // Backward, from the top down. The top's signal is 1 (it
+  // moves exactly as much as itself). Each layer hands the
+  // signal down, times its factor. signal[0] is at the clue.
+  const signal = new Array(depth + 1);
+  signal[depth] = 1;
+  for (let k = depth - 1; k >= 0; k--) {
+    signal[k] = signal[k + 1] * layers[k].factor;
+  }
+  return { layers, signal, top: input };
+}
+
+// With skips, a signal from the top can go down through each
+// layer or around it, so n layers make 2^n roads. Sort them by
+// how many layers they go through: share[j] adds up every road
+// through exactly j layers (j = 0 is the skips alone). The
+// shares add up to the whole signal at the clue.
+export function roadsByLength(layers) {
+  let share = [1];
+  for (const { road } of layers) {
+    const next = [...share, 0];
+    for (let j = share.length; j > 0; j--) {
+      next[j] += share[j - 1] * road;
+    }
+    share = next;
+  }
+  return share;
+}
+
+Fig. 3. chain.js, imported into this page from the same file the bench uses.
+
+From Rummage's history drawer · 2015
+
+152 layers, and then 1,202.
+
+In 2015 a team at Microsoft Research, Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun, had a puzzle. Stacking more ordinary layers onto a good image-recognition network made it worse, even on the pictures it was trained on. It wasn't overfitting: the deeper network simply trained worse.
+
+Their fix was to let each block add its own small change to its input: output = F(x) + x. Their residual networks went up to 152 layers, “8× deeper than VGG nets”, and an ensemble of them won first place in the 2015 ImageNet classification contest, with 3.57% top-5 error on the test set.
+
+They also trained one 1,202 layers deep. It learned its training pictures almost perfectly, but did worse on new ones than their 110-layer network. They put that down to overfitting: for a small dataset, it was simply too big.
+
+Using an AI helper?
+
+Give it this toy's guide.
+
+Lots of people learn with an AI assistant beside them. This guide tells it what you're trying to do, the exact code and the science, and asks it to help you find the answer rather than hand it over.
+
+Paste this link into your assistant
+https://toybox.therealcat.ai/skip/agents.md
+
+Copy the link
+Read the guide
+·
+Source on GitHub
+
+← Previous · Toy 4.4
+Dying ReLUs
+Next · Toy 4.6 →
+The Optimizer Race
+
+Chapter 4 · Deep Learning: Principles and Training Algorithms
+
+4.1
+Why Go Deep?
+4.2
+The Fading Signal
+4.3
+Cliffs and Valleys
+4.4
+Dying ReLUs
+4.5
+Skip the Queue
+you're here
+4.6
+The Optimizer Race
+4.7
+Newton's Shortcut
+4.8
+Keep It Steady

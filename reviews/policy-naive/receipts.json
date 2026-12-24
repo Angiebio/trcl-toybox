@@ -1,0 +1,16 @@
+[
+  {
+    "label": "naive-nursing",
+    "model": "gemini-4-hydrogen-low",
+    "tool": "agy -p",
+    "seconds": 16,
+    "date": "2026-12-24 05:40"
+  },
+  {
+    "label": "naive-teen",
+    "model": "gemini-4-hydrogen-low",
+    "tool": "agy -p",
+    "seconds": 18,
+    "date": "2026-12-24 05:40"
+  }
+]

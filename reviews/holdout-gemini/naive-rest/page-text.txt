@@ -1,0 +1,330 @@
+All toys › Chapter 5: Learning the lesson, not the answers
+
+Toy 5.2 · about 12 minutes · Aggarwal §5.3
+
+Hide Some Answers
+
+Your goal: choose how wiggly Siggy's curve should be using only her notebook, then open the sealed envelope once to see how it really does.
+
+Careful builders keep three jobs apart: fitting a curve, choosing its wiggle with a quiz (or by taking turns), and judging the result on a sealed envelope opened only at the end. And you'll see what peeking does.
+
+Start
+Playing together? One of you holds the envelope; the other may open it only after choosing the wiggle.
+
+In the textbook: hold-out testing · validation, including k-fold cross-validation
+
+THE GOAL
+Choose the wiggle with the notebook only (40 checks).
+Then open the envelope (20 more), once.
+Four field notes to collect on the way.
+
+↑ liveliness (0 very quiet, 10 very lively)
+
+0
+5
+10
+midnight
+6 am
+noon
+6 pm
+midnight
+
+time of day →
+
+Practice miss
+1.50
+Turns' average
+1.64
+Envelope
+1.55
+Opened
+Field notes
+Quiz pick
+Luck of the draw
+Honest score
+Caught flattering
+0 of 4
+Your own moves count, even during the tour. The tour's own settings don't.
+Fig. 1. Siggy's notebook (made up: synthetic). practice · quiz (sitting out) · envelope · the curve · in Take turns, each group has its own shape · orange arrows: where the curve leaves the paper.
+
+Wiggle 4. Turns' average: 1.64. Envelope: 1.55.
+
+Step 6 of 8 · Siggy says
+
+Just one more peek
+
+It's open now, and it's so tempting. What if I tried lots of curves, different wiggles practiced on different handfuls of my notebook, and kept whichever one the envelope likes best? Each peek, my favorite's envelope score can only get better...
+
+Press Peek 10 more twice. In Fig. 3, watch my favorite's envelope score (gold) against its real miss on new checks (green).
+
+Back
+Skip to free play
+Next
+WIGGLE · how bendy the curve may be (the polynomial's degree, d)
+Wiggle
+4
+
+stiff
+wild
+
+THE SEALED ENVELOPE · the test set: open it once, at the end
+Open the envelope
+Seal a new envelope
+
+Wiggle 4, on all 40 checks: the envelope says 1.55. Its real miss on new checks, which only the toy knows: 1.53.
+
+PEEK · try a curve, check the envelope, keep the favorite
+Peek once
+Peek 10 more
+0
+0.5
+1
+1.5
+2
+typical miss
+peeks →
+1
+10
+20
+favorite's envelope score
+its real miss
+the wobble: no curve's real miss goes lower
+Fig. 3. After each peek: No peeks yet.
+0
+0.5
+1
+1.5
+2
+2.5
+3
+typical miss
+wiggle →
+0
+1
+2
+3
+4
+5
+6
+7
+8
+practice miss
+turns' average each turn
+Fig. 2. The typical miss at every wiggle. The shaded band is your wiggle; an arrow at the top means off the chart.
+
+Start the tour again
+
+Try this
+
+Choose fairly, test once, then break the rule on purpose.
+
+Collect Siggy's four field notes with the controls beside the paper. They tick themselves, here and under the paper. Your own moves count, even during the tour; the tour's own settings don't.
+
+Quiz pick
+
+Find the wiggle with the lowest quiz miss, set by you with One quiz on.
+
+·
+
+Luck of the draw
+
+Find two different quiz picks, after reshuffling which checks are in the quiz.
+
+·
+
+Honest score
+
+Find the envelope opened only after you set the wiggle the turns pick.
+
+·
+
+Caught flattering
+
+Find 20 or more peeks, and a favorite whose envelope score beats its real miss.
+
+·
+
+0 of 4 field notes so far.
+
+More to try
+With One quiz, reshuffle until the quiz picks a wiggle of 0, a flat line. What happened to the curve's practice dots to make that look best?
+Reshuffle the groups in Take turns several times. How often does the turns' pick change, compared with a single quiz?
+Open the envelope at the turns' pick, then seal a new one and open it at the same wiggle. Do the two envelopes agree? Which is right?
+After 20 peeks, seal a new envelope and open it: the toy also tests your old favorite, exactly as it was, on the fresh checks. Does the fresh envelope agree with the old one or with the real miss?
+Is the real miss ever below the dashed line in Fig. 3? Is the envelope score? Why can one go there and not the other?
+
+What just happened
+
+You kept three jobs apart.
+
+Siggy's practice score could never choose the wiggle: more wiggle never makes it worse. So she hid some answers from herself. A single quiz worked, but it depended on which checks happened to land in it. Taking turns let every check be quizzed once and averaged out that luck. Then she fitted the chosen wiggle to all 40 notebook checks, envelope still sealed, and only then opened it, once, for an independent score of the curve she'd chosen.
+
+When she peeked (tried curve after curve and kept the one the envelope liked best), the envelope stopped being a test. Her curves still learned only from the notebook, but the envelope was choosing the winner, so it had become one more quiz, and the winner of a quiz looks better than it is, partly by luck. Nothing about the checks changed; what changed is that they were used twice. That's why careful work keeps a test set "in a vault", and why a peeked score needs fresh data to check it.
+
+ON THE BENCH	IN THE TEXTBOOKS
+practice checks	the training set
+the quiz	a validation set (hold-out)
+taking turns	k-fold cross-validation (here k = 5)
+choosing the wiggle	model selection (tuning a hyperparameter)
+the sealed envelope	the test set (held out until the end)
+opening it once	model assessment
+peeking	tuning on the test set (selection bias)
+the real miss	the true generalization error (unknowable outside a made-up world)
+
+The science below · optional
+
+For the curious: the method and the sources.
+
+You don't need any of this to play.
+
+Choosing and judging are two different jobs
+
+Trevor Hastie, Robert Tibshirani and Jerome Friedman name them in The Elements of Statistical Learning: model selection, “estimating the performance of different models in order to choose the best one,” and model assessment, “having chosen a final model, estimating its prediction error … on new data.” With enough data, they split it three ways: training, validation and test. “Ideally, the test set should be kept in a ‘vault,’ and be brought out only at the end of the data analysis.” If you keep choosing by the test set, “the test set error of the final chosen model will underestimate the true test error, sometimes substantially.”
+
+Siggy's notebook does both of the first two jobs: the quiz (or the turns) chooses, the practice checks fit. The envelope is the vault.
+
+Taking turns: k-fold cross-validation
+
+Split the data into k groups. Each takes one turn as the quiz while the model trains on the rest. Here every check's quiz miss is squared, the 40 squares are averaged, and the square root of that is the turns' typical miss, so every check counts once. Typical choices of k are 5 or 10. Once the wiggle is chosen, the final curve trains on everything.
+
+Two honest limits. For each wiggle, cross-validation estimates how well fitting at that wiggle does on average, over notebooks like yours, more than how well your one curve will do. And once it has picked the wiggle, its own score is a little rosy too, for the same reason the peeked envelope is: it helped choose. A study of exactly this in gene-expression classifiers found that “using CV to compute an error estimate for a classifier that has itself been tuned using CV gives a significantly biased estimate of the true error” (Varma and Simon, 2006). The fix is the envelope, or a second layer of turns around the first (nested cross-validation).
+
+The same book's favorite warning: choosing which measurements to use by looking at all the data, then cross-validating, once gave a 3% error estimate for a classifier whose true error was 50%. Every choosing step has to happen inside the turns.
+
+Who came up with this?
+
+Setting part of a sample aside goes back at least to S. C. Larson, who split an education study in 1931. Mervyn Stone's 1974 paper, the one usually cited for cross-validation, says so itself: “The concept of such assessment is an old one.” His own description of the hold-out idea is lovely: a “cautious statistician who sets aside a randomly selected part of his sample without looking at it and then plays without inhibition on what is left.” Stone's step was to use cross-validation to choose a predictor and then assess that choice with a second layer, “a ‘two-deep’ analysis.” Seymour Geisser is credited with splitting the data into k groups (1975).
+
+For health students: internal and external validation
+
+The TRIPOD statement for reporting clinical prediction models (Collins and colleagues, 2015) puts it in clinic terms. Performance measured on the data a model was built from (“apparent performance”) “will tend to give an optimistic estimate of performance, owing to overfitting.” Cross-validation and bootstrapping are internal validation, “a necessary part of model development.” And it is “strongly recommended” to evaluate the model “in other participant data than was used for the model development”: external validation, in new times, places or patients. Siggy's envelope is fresh checks from the same made-up world, like a held-out test set; external validation goes further, testing the finished model where the world itself may be different, such as another hospital.
+
+The data, the real miss, and our own slip
+
+Synthetic: we made up these checks for the toy. The shape is borrowed from studies that tracked colony cats around the clock: activity peaked near dawn and dusk and dipped at midday and midnight. Real cats vary, and house cats often follow their people's schedule. Every check is Siggy's real rhythm plus a bell-curve wobble with a spread of 1 point. The notebook's 40 checks and the envelope's 20 each fall one to a slice of the day, so no stretch is left empty. A peek fits a curve of a random wiggle from 3 to 8 to a random 30 of the notebook.
+
+The real miss is the typical miss a curve would make on brand-new checks: √(wobble² + the average squared gap between the curve and her real rhythm over the whole day), averaged over 480 evenly spaced times. No curve can beat the wobble, 1, on new checks, but a small envelope can be lucky, so an envelope score below 1 is possible even without peeking. At the turns' pick (wiggle 6), this world's first envelope says 1.12 and the real miss is 1.12.
+
+We showed you world no. 12 of the first 30 we made because it makes the effects easy to see while staying typical on both counts: one honest look lands close to the truth, and 20 peeks flatter by about the average amount (1.02 against a real 1.18). Across 200 worlds, one honest look scored below the real miss in 105 and above it in 95, averaging 1.16 against 1.17; after 50 peeks the favorite's score was below its real miss in 154, averaging 1.03 against 1.18. So one flattering score proves nothing on its own; peeking makes flattery the usual result.
+
+Our own slip, since this toy is about honesty: when we built Toy 1.9, Draw a Digit, a bug in the part that picked its settings meant its test score was seen twice during development before the fix. We wrote that down in its fact packet.
+
+Read more
+Charu C. Aggarwal, Neural Networks and Deep Learning: A Textbook, 2nd ed. (Springer, 2023), doi:10.1007/978-3-031-29642-0. §5.3 Generalization Issues in Model Tuning and Evaluation, §5.3.1 Evaluating with Hold-Out and Cross-Validation. (The 1st edition numbers these 4.3 and 4.3.1.)
+Trevor Hastie, Robert Tibshirani and Jerome Friedman, The Elements of Statistical Learning, 2nd ed. (Springer, 2009), §7.2 and §7.10, free online.
+M. Stone, “Cross-validatory choice and assessment of statistical predictions,” Journal of the Royal Statistical Society B 36 (1974): 111–147, doi:10.1111/j.2517-6161.1974.tb00994.x.
+Sudhir Varma and Richard Simon, “Bias in error estimation when using cross-validation for model selection,” BMC Bioinformatics 7 (2006): 91, doi:10.1186/1471-2105-7-91; Gavin C. Cawley and Nicola L. C. Talbot, “On over-fitting in model selection and subsequent selection bias in performance evaluation,” JMLR 11 (2010): 2079–2107, free online.
+Cynthia Dwork and colleagues, “The reusable holdout: preserving validity in adaptive data analysis,” Science 349 (2015): 636–638, doi:10.1126/science.aaa9375. How to look at a holdout more than once, safely.
+Gary S. Collins, Johannes B. Reitsma, Douglas G. Altman and Karel G. M. Moons, “Transparent reporting of a multivariable prediction model for individual prognosis or diagnosis (TRIPOD),” BMJ 350 (2015): g7594, doi:10.1136/bmj.g7594.
+James Bennett and Stan Lanning, “The Netflix Prize,” Proceedings of KDD Cup and Workshop (2007).
+
+Peek at the code
+
+Quizzes and turns, in 55 lines.
+
+This is the exact code the toy runs to deal the quiz and the turns, score each wiggle, and work out the real miss, with no machine-learning library. It's part of measure.js; the curve fitting itself is fit.js (Toy 5.1 shows it). You don't need it to play.
+
+Show the code
+/** Which dots are in the quiz: `count` of n, chosen by a seeded shuffle. Returns a Set of indexes. */
+export function quizOf(n, count, seed) {
+  return new Set(shuffle(n, seeded(seed)).slice(0, count));
+}
+
+/** Deal n dots into k folds, as evenly as possible, by a seeded shuffle. Returns each dot's fold. */
+export function foldsOf(n, k, seed) {
+  const fold = new Array(n);
+  shuffle(n, seeded(seed)).forEach((idx, r) => { fold[idx] = r % k; });
+  return fold;
+}
+
+/**
+ * k-fold cross-validation at each degree: each fold takes a turn as the quiz while the curve
+ * practices on the rest. `average` pools every quiz miss (each dot is quizzed exactly once);
+ * `perFold` keeps each turn's own typical miss, for the faint lines on the chart.
+ */
+export function crossValidate(dots, fold, degrees, domain) {
+  const k = Math.max(...fold) + 1;
+  return degrees.map((degree) => {
+    const fit = fitter({ degree, domain });
+    let total = 0, ok = true;
+    const perFold = [];
+    for (let f = 0; f < k; f++) {
+      const quiz = dots.filter((_, i) => fold[i] === f), rest = dots.filter((_, i) => fold[i] !== f);
+      const m = fit(rest);
+      if (!m.ok) { ok = false; perFold.push(NaN); continue; }
+      const sq = quiz.reduce((a, d) => a + (m.predict(d.x) - d.y) ** 2, 0);
+      total += sq;
+      perFold.push(Math.sqrt(sq / quiz.length));
+    }
+    return { degree, ok, average: ok ? Math.sqrt(total / dots.length) : NaN, perFold };
+  });
+}
+
+/** The lowest finite value's index (ties go to the simpler, earlier one). */
+export function argmin(values) {
+  let best = -1;
+  values.forEach((v, i) => { if (Number.isFinite(v) && (best < 0 || v < values[best])) best = i; });
+  return best;
+}
+
+/** Evenly spaced points across a domain, for averaging over "any time of day". */
+export const grid = ([lo, hi], n = 480) => Array.from({ length: n }, (_, i) => lo + ((i + 0.5) / n) * (hi - lo));
+
+/**
+ * The typical miss you'd expect at a random time on a brand-new day: the world's wobble plus how
+ * far the curve sits from the world's true rule, averaged over the whole domain.
+ * √(noise² + average over x of (curve(x) − rule(x))²)
+ */
+export function expectedMiss(predict, { rule, noise, domain }) {
+  const xs = grid(domain);
+  const off = xs.reduce((a, x) => a + (predict(x) - rule(x)) ** 2, 0) / xs.length;
+  return Math.sqrt(noise * noise + off);
+}
+Fig. 4. From measure.js, imported into this page from the same file the bench uses.
+
+From Rummage's history drawer · 2006–2009
+
+A grand prize, and a quiz that wasn't the exam.
+
+In 2006 Netflix offered a grand prize to anyone who could predict its customers' movie ratings 10% better than its own system. Teams sent in predictions for about 3 million hidden ratings. Netflix scored half of them, the “quiz” half, and posted that score on a public leaderboard. The other half, the “test” half, it kept secret, and that's the one that decided the prize. Why? In its own words, to make it “difficult for you to simply train and optimize against ‘the answer oracle’.” Teams could ask the quiz only once a day.
+
+It ended in 2009 with a photo finish. On the public quiz half, a team called The Ensemble led by 0.0001. On the secret test half, they and BellKor's Pragmatic Chaos tied to four decimal places, 0.8567. The rules broke a tie by whoever submitted first; BellKor had sent its entry about 20 minutes before The Ensemble's. Nobody needed to have overfit the quiz for the lesson to land: the score everyone watched was never the score that counted.
+
+Using an AI helper?
+
+Give it this toy's guide.
+
+Lots of people learn with an AI assistant beside them. This guide tells it what you're trying to do, the exact code and the science, and asks it to help you find the answer rather than hand it over.
+
+Paste this link into your assistant
+https://toybox.therealcat.ai/holdout/agents.md
+
+Copy the link
+Read the guide
+·
+Source on GitHub
+
+← Previous · Toy 5.1
+Too Good to Be True
+Next · Toy 5.3 →
+Judging a Model
+
+Chapter 5 · Teaching Deep Learners to Generalize
+
+5.1
+Too Good to Be True
+5.2
+Hide Some Answers
+you're here
+5.3
+Judging a Model
+5.4
+Shrink the Weights
+5.5
+Practice with Missing Whiskers
+5.6
+Ask the Whole Litter
+5.7
+Know When to Stop
+5.8
+Clean Up the Picture
