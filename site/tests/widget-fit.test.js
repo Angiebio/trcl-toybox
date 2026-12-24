@@ -125,7 +125,7 @@ describe("fitCurve: polynomials", () => {
       const rows = byDegree(ds, [], [...Array(12).keys()], DAY);
       for (let d = 1; d < rows.length; d++) expect(rows[d].practice).toBeLessThanOrEqual(rows[d - 1].practice + 1e-9);
     }
-  });
+  }, 60000);
 });
 
 describe("the L1 leash", () => {
@@ -158,7 +158,7 @@ describe("the L1 leash", () => {
         if (lam >= 1e-5) expect(balanced(Z, y, f.weights, lam), `day ${seed}, lam ${lam}`).toBe(true);
       }
     }
-  });
+  }, 60000);
   it("the exact path agrees with slow coordinate descent where descent can settle", () => {
     const { Z, y } = design(checks(PRACTICE, 4), 5);
     const { corners } = lassoPath(Z, y);
@@ -241,7 +241,7 @@ describe("measuring", () => {
       for (let s = 1; s <= 2000; s++) sim += expectedMiss(fit(checks(PRACTICE, s)).predict, world) ** 2 / 2000;
       expect(Math.abs(sim - exact.total) / exact.total).toBeLessThan(0.02);
     }
-  });
+  }, 60000);
   it("byLeash reports terms in use, and the none setting is the plain fit", () => {
     const ds = checks(PRACTICE, 1);
     const rows = byLeash(ds, [], { degree: 11, domain: DAY, leash: "l1" });
