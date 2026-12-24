@@ -1,0 +1,295 @@
+---
+// som.astro · Toy 12.6, "A Map That Sorts Itself": a self-organizing map sorts a box of crayons.
+// v0.1 · 24DEC2026 · Flame Johnson (somrec builder)
+//
+// Practical: the nine-part page from BUILDING-A-TOY.md around the som widget (src/widgets/som/):
+// the goal with a before-and-after of map no. 1, Siggy's tour, the map as squares and as a net,
+// the challenge (twist, untwist, two right answers), what just happened, the science below, the
+// code, and Rummage's 1981 story. Every number about many maps is worked out at build time by
+// claims.js from the code the bench runs, and tests/som.test.js checks the sentences.
+//
+// Philosophical: a map that sorts itself sounds like it needs a mind. It needs a rule, a few
+// thousand crayons and a schedule; the page's job is to make each of those three visible.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import { STEPS } from "../toys/som/steps.js";
+import { BOX, DEFAULTS, START, ORDER_CHOICES, TWIST_MIN, GREEN, trainMap } from "../toys/som/world.js";
+import { randomMap, PULL, FINE, SIDE } from "../toys/som/som.js";
+import { atDefaults, hurried20, hurried10, startSmall, pct, MAPS } from "../toys/som/claims.js";
+import { seeded } from "../widgets/fit/rng.js";
+import { css } from "../widgets/som/colors.js";
+import somSrc from "../toys/som/som.js?raw";
+import "../styles/widgets/som.css";
+
+// The claims, worked out by running the toy's own code on map numbers 1 to 200.
+const d = atDefaults(), h20 = hurried20(), h10 = hurried10(), small = startSmall();
+if (d.tidy !== MAPS || d.laidOut !== MAPS || d.edgeOnlyMin < 1 || d.layouts.length !== 8 || h10.tidy !== 0 || h20.tidy > 10 || small.tidy > 20) {
+  throw new Error(`WIRING FAILURE: the page's map claims no longer hold: ${JSON.stringify({ d: d.tidy, layouts: d.layouts.length, h20: h20.tidy, h10: h10.tidy, small: small.tidy })}`);
+}
+const n = (x: number) => x.toLocaleString("en-US");
+const fewest = Math.min(...d.layouts.map(([, c]) => c)), most = Math.max(...d.layouts.map(([, c]) => c));
+
+// The goal card: map no. 1 before and after, as squares drawn before any script runs.
+const before = randomMap(seeded(1));
+const after = trainMap(1, DEFAULTS);
+const rects = (map: number[][]) => map.map((c, i) => `<rect x="${i % SIDE}" y="${Math.floor(i / SIDE)}" width="1.02" height="1.02" fill="${css(c)}"/>`).join("");
+const codeLines = somSrc.trimEnd().split("\n").length;
+---
+<ToyShell slug="som"
+  goal="press Train and watch a jumble of colors sort itself into a map where colors that look alike sit side by side."
+  lead="Nobody tells this map where any color goes. It's a self-organizing map: it looks at one crayon at a time, finds the square most like it, and nudges that square and its neighbors. Later you'll rush it until it twists, and find out why there's no single right map."
+  together="Playing together? Before each Train, one of you guesses which corner orange will land in; the other keeps score. Then swap."
+  description="A free toy about self-organizing maps: watch 100 random colors sort themselves into a tidy map, one crayon at a time, see why the reach has to start wide, rush it into twists, and find out why there's more than one right answer.">
+  <div slot="goal" class="goal-card label som-goal" aria-label="The goal: map number 1 before training, 100 squares of random colors, and after training, a smooth map where green, orange, sky blue and pink sit in the four corners and colors blend between them.">
+    <div class="goal-group"><b>MAP NO. 1</b>
+      <div class="som-goal-pics">
+        <figure><svg viewBox="0 0 10 10" aria-hidden="true" set:html={rects(before)} /><figcaption>before</figcaption></figure>
+        <span class="som-goal-arrow" aria-hidden="true">→</span>
+        <figure><svg viewBox="0 0 10 10" aria-hidden="true" set:html={rects(after)} /><figcaption>after {n(DEFAULTS.order + FINE)} steps</figcaption></figure>
+      </div>
+    </div>
+    <p class="som-goal-note">100 squares, 200 crayons, one rule. Alike colors end up side by side.</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" data-net="false" data-view="squares" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig som-stage">
+          <div class="som-top">
+            <p class="k"><span>Map no. <b id="seed-now">1</b></span> · <span>step <b id="t-now">0</b> of <b id="t-total">3,000</b></span></p>
+            <div class="acts som-viewpick" role="radiogroup" aria-label="Which picture to show">
+              <label><input type="radio" name="view" value="squares" checked /><span>Squares</span></label>
+              <label><input type="radio" name="view" value="net" /><span>Net</span></label>
+            </div>
+          </div>
+          <div class="som-body">
+            <div class="som-views">
+              <div class="som-viewbox som-sq">
+                <div id="map" data-help="map-help"></div>
+                <span class="k som-vlab"><b>Fig. 1</b> · the map, 10 × 10</span>
+              </div>
+              <div class="som-viewbox som-nt">
+                <div id="net"></div>
+                <span class="k som-vlab"><b>Fig. 2</b> · the same map as a net</span>
+              </div>
+            </div>
+            <div class="som-side">
+              <div class="som-actions">
+                <button class="btn orange som-go" type="button" id="train" aria-pressed="false">Train</button>
+                <button class="btn som-btn" type="button" id="step" data-show="step">Step</button>
+                <button class="btn som-btn" type="button" id="newmap" data-show="new">New map</button>
+              </div>
+              <p class="som-nums k">reach <b id="reach-now">5.0</b> · pull <b id="pull-now">0.50</b></p>
+              <p class="som-twist">Twisted<span class="wide-label"> crayons</span>: <b id="tw-now">0</b> of {BOX.length}</p>
+            </div>
+          </div>
+          <figcaption class="som-foot">
+            <p class="som-status" id="status" aria-live="off"></p>
+            <span class="som-track" role="list" aria-label="The challenge">
+              <span class="k"><span class="wide-label">Find:</span></span>
+              <span class="som-chip" role="listitem" data-item="twisted">twisted <i data-check aria-label="not yet">·</i></span>
+              <span class="som-chip" role="listitem" data-item="untwisted">untwisted <i data-check aria-label="not yet">·</i></span>
+              <span class="som-chip" role="listitem" data-item="two">two right <i data-check aria-label="not yet">·</i></span>
+              <b id="goal-count">0 of 3</b>
+            </span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+        <p class="sr" id="map-help">The map is a table of 100 squares, each named for its color. Tap a square, or focus the table and use the arrow keys, to read its color as numbers and how many crayons call it home.</p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="read">
+            <legend>Read the map <span>· tap a square</span></legend>
+            <p class="som-read" id="pick-read" aria-live="polite"></p>
+            <div class="som-checks">
+              <label><input type="checkbox" id="codes" /> <span>Names on the squares</span></label>
+              <label><input type="checkbox" id="show-twists" checked /> <span>Show twists</span></label>
+            </div>
+            <p class="rule" id="layout-read"></p>
+            <p class="rule">Each square is named for the nearest of 27 named colors (red, green and blue each at 0, 128 or 255). The three-letter names: grn green, olv olive, org orange, tea teal, gry gray, sal salmon, sky sky blue, per periwinkle, pnk pink; on the messy map, others too.</p>
+          </fieldset>
+          <fieldset class="group" data-group="schedule">
+            <legend>Reach and pull <span>· the schedule</span></legend>
+            <figure class="fig curve-fig som-sched">
+              <div id="sched"></div>
+              <figcaption><b>Fig. 3.</b> How far the pull reaches (in squares) and how strong it is (the share of the way the best match moves) at every step. <span id="sched-now"></span></figcaption>
+            </figure>
+          </fieldset>
+          <fieldset class="group som-dials" data-group="dials">
+            <legend>The dials <span>· how the schedule starts</span></legend>
+            <div class="row">
+              <label for="start">Starting reach</label>
+              <input type="range" id="start" min={START.min} max={START.max} step={START.step} value={DEFAULTS.start} />
+              <output id="start-out" for="start">5 squares</output>
+            </div>
+            <div class="row">
+              <label for="order">Ordering time</label>
+              <input type="range" id="order" min="0" max={ORDER_CHOICES.length - 1} step="1" value={ORDER_CHOICES.indexOf(DEFAULTS.order)} aria-describedby="order-help" />
+              <output id="order-out" for="order">1,000 steps</output>
+            </div>
+            <p class="rule" id="order-help">Ordering time is how many steps the reach takes to shrink to 1 square while the pull fades from {PULL[0].toFixed(2)} to {PULL[1].toFixed(2)}; then come {n(FINE)} steps of gentle fine-tuning. Moving a dial starts this map again from its messy start, with the same crayons in the same order.</p>
+          </fieldset>
+          <fieldset class="group" data-group="shelf">
+            <legend>Your maps <span>· the last six</span></legend>
+            <ol class="som-shelf" id="shelf"></ol>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Twist it, untwist it, <em>find two right answers.</em></h2>
+        <p class="lead">Three things to find. Each one checks itself, here and in the tracker under the map, for maps you made yourself: after moving a dial or pressing New map.</p>
+        <div class="challenge" role="list">
+          <div class="trow som-trow" role="listitem" data-item="twisted">
+            <span class="som-num" aria-hidden="true">1</span>
+            <div><p class="name">Twist a map</p><p class="som-rule">Train a map that ends with at least {TWIST_MIN} of the {BOX.length} crayons twisted: their best square and runner-up don't touch.</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow som-trow" role="listitem" data-item="untwisted">
+            <span class="som-num" aria-hidden="true">2</span>
+            <div><p class="name">Untwist it</p><p class="som-rule">Take a map number that came out twisted and, with dials you choose, train the same map number until none of its crayons is twisted. Same number, same messy start, same crayons in the same order.</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+          <div class="trow som-trow" role="listitem" data-item="two">
+            <span class="som-num" aria-hidden="true">3</span>
+            <div><p class="name">Two right answers</p><p class="som-rule">Make two maps with no twisted crayons whose corners are laid out differently (orange or pink in a different place).</p></div>
+            <p class="check" data-check aria-label="not yet">·</p>
+          </div>
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Set the starting reach to 1 and leave the ordering time at 1,000. That's the other way to fail that Kohonen warned about. Is it worse or better than hurrying?</li>
+          <li>Press Pause at step 50, 200 and 1,000 of a normal run. When does the map stop looking random? When does the net stop moving much?</li>
+          <li>Find the shortest ordering time that still sorts map no. 1. Does the same time work for map no. 2?</li>
+          <li>Step through the first few crayons of a messy map with the starting reach at 7. How many squares change color in one step?</li>
+          <li>Turn on Names and read a row of a finished map aloud. Do the names change gradually, or jump?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">Order from one rule, <em>with no teacher.</em></h2>
+        <p style="margin-top:14px">Nobody showed the map a right answer. Each crayon only pulled the square most like it, and that square's neighbors, a little toward itself. Because neighbors move together, squares that sit side by side end up holding colors that look alike, and after a few thousand crayons the whole map is sorted. The reach has to start wide so the map agrees on its overall direction first; if it shrinks too soon, patches settle facing different ways and the map keeps its twists.</p>
+        <p>And there isn't one right map. The crayons differ in two ways (more or less red, more or less blue) and the map has two directions, so it lays one along each. Which way round is up to chance: in {n(d.n)} maps with the usual dials, all {d.layouts.length} ways of turning and flipping a square showed up, each between {fewest} and {most} times.</p>
+        <table class="map som-words">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a crayon (its red, green and blue)</td><td>x</td><td>an input vector, a data point</td></tr>
+            <tr><td>a square's color</td><td>mᵢ</td><td>a unit's weight vector (a prototype, a codebook vector)</td></tr>
+            <tr><td>the best match</td><td>c, the mᵢ nearest x</td><td>the best-matching unit, the winner</td></tr>
+            <tr><td>the pull</td><td>α(t)</td><td>the learning rate (Kohonen's adaptation gain)</td></tr>
+            <tr><td>the reach</td><td>σ(t)</td><td>the neighborhood radius (width)</td></tr>
+            <tr><td>how much a neighbor moves</td><td>α(t) · exp(−d²/2σ²)</td><td>the neighborhood function hᶜᵢ(t)</td></tr>
+            <tr><td>ordering time, then fine-tuning</td><td></td><td>the ordering phase, then the fine-adjustment (convergence) phase</td></tr>
+            <tr><td>a twisted crayon</td><td></td><td>a topographic error (counted here with corners as next door)</td></tr>
+            <tr><td>map no.</td><td></td><td>the random seed (the initial weights and the order of the data)</td></tr>
+            <tr><td>learning with no right answers given</td><td></td><td>unsupervised learning; competitive learning with neighbors</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>wide then narrow, twists, and eight right answers.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the details behind it.</p>
+        <details class="deep">
+          <summary>The map, in symbols</summary>
+          <p>Each of the 100 squares holds a color mᵢ = (red, green, blue), each from 0 to 1, starting at random. A crayon x comes out of the box at random. Its best match is the square c whose color is closest in straight-line distance:</p>
+          <p class="math">‖x − m꜀‖ = min over i of ‖x − mᵢ‖</p>
+          <p>Then every square moves toward the crayon, the best match most and the rest by how near they are on the grid (d is the grid distance from square i to c, in squares):</p>
+          <p class="math">mᵢ ← mᵢ + α(t) · exp(−d² / 2σ(t)²) · (x − mᵢ)</p>
+          <p>A square σ away moves exp(−½) ≈ 0.61 as far as the best match, which is why the dashed circle is drawn at the reach. The schedule here: during the ordering time the reach σ shrinks in a straight line from the starting reach to 1 square and the pull α fades from {PULL[0].toFixed(2)} to {PULL[1].toFixed(2)}; then for {n(FINE)} steps the reach stays at 1 and the pull fades to {PULL[2].toFixed(2)}. The crayon box: {BOX.length} crayons, each with green {GREEN} of 255 and red and blue drawn at random (seed 7).</p>
+          <p>That's the form Teuvo Kohonen gave in 1990. His 1982 paper picked the winner a little differently, by the largest product of the input with each unit's (re-normalized) weights, and already let the step size shrink over time: “A decreasing sequence was necessary for stabilization.”</p>
+        </details>
+        <details class="deep">
+          <summary>Why wide, then narrow</summary>
+          <p>Kohonen's advice in 1990: “for good global ordering, it has experimentally turned out to be advantageous to let N꜀ be very wide in the beginning and shrink monotonically with time.” His explanation: a wide neighborhood “first induces a rough global order,” and narrowing it later “improves the spatial resolution of the map; the acquired global order, however, is not destroyed later on.” His rule of thumb was a pull that starts close to 1 and falls over roughly the first 1,000 steps while the radius shrinks to about one unit, then small values (about 0.01 or less) for a long fine-tuning phase. This toy starts gentler (0.50) and takes far fewer steps than the up to 100,000 he used, which is plenty for 100 squares and a box of crayons that differ in only two ways.</p>
+          <p>He also wrote down what goes wrong: “If the neighborhood is too small to start with, the map will not be ordered globally. Instead various kinds of mosaic-like parcellations of the map are seen, between which the ordering direction changes discontinuously.” Those patches are the twists. And in 2013: “the final value of σ shall not go to zero, because otherwise the process loses its ordering power.” Here it stops at 1.</p>
+          <p>Measured here, with map numbers 1 to {n(MAPS)}: with the usual dials (start {DEFAULTS.start}, ordering {n(DEFAULTS.order)}), {d.tidy} of {d.n} maps came out with no twisted crayons. Squeeze the ordering into 20 steps and {h20.tidy} of {h20.n} did (on average {Math.round(h20.mean)} crayons were twisted); into 10 steps, {h10.tidy} of {h10.n} (on average {Math.round(h10.mean)}). Start the reach at 1 square with the usual ordering time and {small.tidy} of {small.n} did (on average {Math.round(small.mean)}).</p>
+          <p>A mathematical result points the same way. Ed Erwin, Klaus Obermayer and Klaus Schulten proved in 1992, for a chain of units mapping a line, that with the usual bell-shaped neighborhood there's a width above which stuck in-between states can't exist; below it, such states exist and “may trap the algorithm during the learning process.”</p>
+        </details>
+        <details class="deep">
+          <summary>How the twists are counted</summary>
+          <p>A crayon is twisted when its best square and its runner-up (the second-closest square) don't touch. The share of twisted crayons is the topographic error that Kimmo Kiviluoto introduced in 1996. The SOM Toolbox from Kohonen's lab in Helsinki defines it as “the proportion of all data vectors for which first and second BMUs are not adjacent units.”</p>
+          <p>“Adjacent” depends on the grid. The toolbox's default grid is hexagonal, where every touching cell is next door. On a square grid it counts only the four squares that share an edge, and then a well-sorted map still scores above zero, because a crayon near a corner of its square can have a diagonal runner-up. Here, with the usual dials, every one of the {d.n} maps scored at least {d.edgeOnlyMin} by that stricter count, and half of them {d.edgeOnlyHalf} or more ({pct(d.edgeOnlyHalf, BOX.length)}% of the crayons), though not one had a twisted crayon with corners counted. So this toy counts all eight touching squares, corners included.</p>
+          <p>The toolbox's authors add a fair warning: “you should <i>not</i> trust the measures blindly.” A twisted-crayon count says whether neighbors on the map are neighbors among the crayons; it doesn't say how closely the squares match the crayons. (For that, the quantization error: with the usual dials, a crayon's best square was {d.gapMean.toFixed(1)} away on average, on the 0 to 255 scale.)</p>
+        </details>
+        <details class="deep">
+          <summary>Eight right answers</summary>
+          <p>Kohonen saw it in his first computer runs: “There are eight equally probable symmetrical alternatives in which the map may be realized in the ordering process.” A square can be turned four ways and flipped, and nothing in the rule prefers one. In 1990 he added that which one you get is “mainly depending on the initial values,” and that the easiest way to favor one is an uneven start.</p>
+          <p>Here the map number sets the start. In {n(d.n)} maps with the usual dials, every one came out laid out by corners, and all {d.layouts.length} turnings and flippings showed up, each between {fewest} and {most} times. The toy reads a map's layout from which way red and which way blue grow across it.</p>
+          <p>That neat eight comes from the crayons differing in exactly two ways, as many as the map has directions. Data that differ in more ways than the map has directions don't lay out this cleanly.</p>
+        </details>
+        <details class="deep">
+          <summary>Not a hill to roll down</summary>
+          <p>Most toys in this box learn by rolling downhill on one number, a loss. The basic self-organizing map doesn't, quite. Erwin, Obermayer and Schulten proved in 1992, for a chain of units and a smooth spread of inputs, that “the learning dynamics cannot be described by a gradient descent on a single energy function.” Kohonen wrote in 2013 that this basic form “has not yet been shown to be derivable from any energy function,” though slightly modified versions have been (Heskes and Kappen, 1993, among others).</p>
+        </details>
+        <details class="deep">
+          <summary>Maps in the brain, and the family tree</summary>
+          <p>The idea came from the brain. Kohonen in 1982: “There are indeed many kinds of maps or images of sensory experiences in the brain; the most familiar ones are the retinotopic, somatotopic, and tonotopic projections.” Neighboring spots on the skin, or neighboring pitches, are mostly handled by neighboring patches of cortex. He was careful about the leap, writing that “the intention is by no means to assert that self-organization is mainly of neural origin.”</p>
+          <p>He wasn't the first to have units organize themselves. Christoph von der Malsburg's 1973 model grew orientation-sensitive cells in clusters “analogous to cortical columns”; David Willshaw and von der Malsburg showed in 1976 how ordered connections between two sheets of cells could set themselves up; Shun-ichi Amari analyzed “nerve fields” in 1980. Kohonen called their ordering power “still weak”: it was one-dimensional, or broke into small patches. What his process added was a simple rule that orders the whole map. Aggarwal's book files the map under competitive learning (§12.6), right after vector quantization (§12.6.1): the winner learns, and with Kohonen, its neighbors do too.</p>
+          <p>Sorting colors is a popular teaching demo with no clear first author; we didn't find it in Kohonen's own papers.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Competitive learning is §12.6 and the Kohonen self-organizing map §12.6.2, after vector quantization (§12.6.1). (The 1st edition numbers the map 10.5.2.)</li>
+            <li>T. Kohonen, “Self-organized formation of topologically correct feature maps,” <i>Biological Cybernetics</i> 43 (1982): 59–69, <a href="https://doi.org/10.1007/BF00337288">doi:10.1007/BF00337288</a>.</li>
+            <li>T. Kohonen, “The self-organizing map,” <i>Proceedings of the IEEE</i> 78, no. 9 (1990): 1464–1480, <a href="https://doi.org/10.1109/5.58325">doi:10.1109/5.58325</a>.</li>
+            <li>T. Kohonen, “Essentials of the self-organizing map,” <i>Neural Networks</i> 37 (2013): 52–65, <a href="https://doi.org/10.1016/j.neunet.2012.09.018">doi:10.1016/j.neunet.2012.09.018</a>.</li>
+            <li>K. Kiviluoto, “Topology preservation in self-organizing maps,” <i>Proceedings of ICNN'96</i>, vol. 1 (IEEE, 1996): 294–299, <a href="https://doi.org/10.1109/ICNN.1996.548907">doi:10.1109/ICNN.1996.548907</a>; the definition quoted is from the SOM Toolbox's <code>som_quality.m</code> (<a href="https://github.com/ilarinieminen/SOM-Toolbox">github.com/ilarinieminen/SOM-Toolbox</a>).</li>
+            <li>E. Erwin, K. Obermayer and K. Schulten, “Self-organizing maps: stationary states, metastability and convergence rate,” <i>Biological Cybernetics</i> 67 (1992): 35–45, <a href="https://doi.org/10.1007/BF00201800">doi:10.1007/BF00201800</a>; and “Self-organizing maps: ordering, convergence properties and energy functions,” 47–55, <a href="https://doi.org/10.1007/BF00201801">doi:10.1007/BF00201801</a>.</li>
+            <li>C. von der Malsburg, “Self-organization of orientation sensitive cells in the striate cortex,” <i>Kybernetik</i> 14 (1973): 85–100, <a href="https://doi.org/10.1007/BF00288907">doi:10.1007/BF00288907</a>.</li>
+            <li>The fact packet behind this page: <a href="https://github.com/Angiebio/trcl-toybox/blob/main/research/toy-12.6-3.4-facts.md">research/toy-12.6-3.4-facts.md</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The whole map, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: plain JavaScript you can read top to bottom. The bench calls <code>schedule</code> and <code>step</code> once per crayon, the same steps as <code>train</code>, so you can watch them. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="som.js, the code the toy runs"><code>{somSrc}</code></pre>
+            <figcaption><b>Fig. 4.</b> <code>som.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1981</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A map nobody drew.</h2>
+          <p style="margin-top:8px">In early 1981 Teuvo Kohonen, a professor of technical physics at the Helsinki University of Technology, was trying out ways a sheet of simple units might organize itself, and found one that, as he put it later, “seemed generally to produce globally well-organized maps.” He showed it at a Scandinavian conference on image analysis that year, and the journal version came out in <i>Biological Cybernetics</i> in January 1982.</p>
+          <p>What he was after was the brain's habit of keeping neighbors together, the way touch from neighboring fingers mostly lands in neighboring patches of cortex. The map turned out to be most useful somewhere else: as a way for people to look at piles of data, laid out flat with like near like. By 2001 his book counted “some 4000” papers on it. Finland's research council called it “one of the most famous neurocomputing algorithms” when he died in December 2021, at 87. Aggarwal's preface says he kept a few “forgotten” architectures in the book, this map among them, for their potential in many applications.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/som/toy.js";
+</script>

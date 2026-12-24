@@ -1,0 +1,155 @@
+/* toybox.therealcat.ai · src/styles/widgets/som.css
+   v0.1 · 24DEC2026 · Flame Johnson (somrec builder)
+
+   Practical: the som widget (.som-mapbox, .som-net, the schedule) and Toy 12.6's bench (.som-*).
+   The map is a real table under an SVG of marks; every mark is a pale halo under a dark line so it
+   reads on any square. On a wide screen the squares and the net sit side by side; on a phone the
+   pinned stage shows one at a time (the Squares/Net switch). Shares nothing with other toys' CSS.
+
+   Philosophical: the colors are the data, so the page around them stays quiet: purple ink, cream
+   paper, and orange only for the one thing that just happened. */
+
+/* ---------- the map as squares ---------- */
+/* a table's rows won't share out a fixed height evenly, so each square is sized from the box's
+   width instead (container units): ten squares across, ten down, always square */
+.som-mapbox { position: relative; width: 100%; aspect-ratio: 1; container-type: inline-size; }
+.som-map { position: absolute; left: 0; top: 0; width: 100%; border-collapse: collapse; table-layout: fixed; cursor: pointer; }
+.som-map td { width: 10%; height: 10cqw; padding: 0; border: 0; text-align: center; vertical-align: middle; overflow: hidden; font: 700 10.5px/1 var(--mono); letter-spacing: -0.02em; }
+.som-code { display: none; }
+.som-mapbox[data-codes="true"] .som-code { display: inline; }
+.som-map:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+.som-over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+.som-over * { vector-effect: non-scaling-stroke; fill: none; }
+.som-over .halo { stroke: #fff; stroke-width: 5px; opacity: .9; }
+.som-over .ink { stroke: var(--night); stroke-width: 2.2px; }
+.som-best .ink { stroke: var(--orange); stroke-width: 3px; }
+.som-best .halo { stroke: var(--night); stroke-width: 6.5px; opacity: 1; }
+.som-reach .ink { stroke-dasharray: 6 5; }
+.som-reach .halo { stroke-width: 4.5px; opacity: .7; }
+.som-picked .ink { stroke: var(--green-ink); stroke-dasharray: 4 3; stroke-width: 2.6px; }
+.som-twists circle.ink { fill: var(--night); stroke-width: 1px; }
+.som-twists circle.halo { fill: #fff; }
+.som-twists line.ink { stroke-width: 2px; }
+
+/* ---------- the map as a net ---------- */
+.som-net { width: 100%; }
+.som-net__svg { display: block; width: 100%; height: auto; background: var(--paper); border: 1px solid var(--hair); }
+.som-net .frame { fill: none; stroke: var(--hair); }
+.som-net .ax { font: 400 10.5px var(--mono); fill: var(--ink-soft); }
+.som-net .data circle { stroke: rgba(29, 11, 38, .25); stroke-width: .5; }
+.som-net .data circle.marked { stroke: var(--night); stroke-width: 1.8; r: 4.2px; }
+.som-net .lines line { stroke: var(--purple); stroke-width: 1.1; opacity: .6; }
+.som-net .knots circle { stroke: var(--night); stroke-width: .8; }
+.som-net .bestk { fill: none; stroke: var(--orange); stroke-width: 2.8; }
+
+/* ---------- the stage ---------- */
+.som-stage { display: grid; gap: 10px; }
+.som-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+.som-top .k b { font-weight: 700; }
+.som-viewpick { margin: 0; display: none; }
+.som-viewpick span { padding: 3px 10px; font-size: 13.5px; }
+.som-views { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: center; }
+.bench[data-net="true"] .som-views { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.som-viewbox { display: grid; gap: 4px; width: 100%; max-width: 400px; min-width: 0; }
+.som-vlab { font-size: 12.5px; }
+.som-nt { display: none; }
+.bench[data-net="true"] .som-nt { display: grid; }
+.som-body { display: grid; gap: 10px; }
+.som-side { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.som-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn.som-go { padding: 8px 18px; font-size: 15.5px; min-width: 7.5em; }
+.btn.som-btn { background: #fff; color: var(--purple); border: 1.5px solid var(--purple); padding: 6px 12px; font-size: 14.5px; }
+.btn.som-btn:hover { background: var(--lilac-pale); }
+.som-nums { margin-left: auto; font-size: 13px; }
+.som-nums b { font-weight: 700; }
+.som-foot { display: grid; gap: 6px; margin: 0; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.som-status { font-size: 15px; line-height: 1.45; color: var(--purple); font-weight: 650; min-height: 2.9em; }
+.som-twist { font: 400 14px var(--mono); color: var(--ink-soft); flex-basis: 100%; }
+.som-twist b { font: 700 17px var(--mono); color: var(--purple); }
+.bench[data-result="tidy"] .som-twist b, .bench[data-result="tidy"] .som-status { color: var(--green-ink); }
+.bench[data-result="twisted"] .som-twist b, .bench[data-result="twisted"] .som-status { color: var(--orange-lg); }
+.som-track { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.som-track .k { font-weight: 700; color: var(--purple); }
+.som-chip { display: inline-flex; align-items: center; gap: 5px; font: 700 13px var(--mono); color: var(--purple); border: 1.5px solid var(--purple); background: #fff; padding: 3px 8px; }
+.som-chip i { font: 900 13px var(--sans); font-style: normal; color: var(--ink-soft); }
+.som-chip[data-done="true"] { border-color: var(--green-lg); }
+.som-chip[data-done="true"] i { color: var(--green-ink); }
+.som-track #goal-count { margin-left: auto; }
+
+/* ---------- the panel ---------- */
+.som-read { font: 400 15px/1.5 var(--mono); color: var(--purple); background: #fff; border: 1px solid var(--hair); padding: 6px 10px; min-height: 3.2em; }
+.som-checks { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }
+.som-checks label { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; color: var(--purple); cursor: pointer; min-height: 32px; }
+.som-checks input { width: 20px; height: 20px; accent-color: var(--purple); margin: 0; }
+.som-sched svg { max-width: 420px; }
+.som-dials .row { grid-template-columns: 118px minmax(0, 1fr) 96px; }
+.som-sched .nm { font: 700 11px var(--mono); fill: var(--purple); }
+.som-sched figcaption span { font: 700 13.5px var(--mono); color: var(--green-ink); }
+.som-shelf { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.som-shelf li { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 10px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--hair); }
+.som-shelf canvas { width: 50px; height: 50px; border: 1px solid var(--hair); }
+.som-shelf p { font: 400 13.5px/1.45 var(--mono); color: var(--ink); }
+.som-shelf b { color: var(--purple); }
+.som-shelf li[data-tidy="true"] b::after { content: " \2713"; color: var(--green-ink); }
+.som-shelf .som-shelf__empty { display: block; font-size: 14.5px; color: var(--ink-soft); border: 0; }
+.trow.som-trow { grid-template-columns: 48px minmax(0, 1fr) 44px; }
+.trow.som-trow[data-done="true"] .check { color: var(--green-lg); }
+.som-num { font: 850 30px/1 var(--sans); color: var(--purple); text-align: center; }
+.som-rule { font-size: 16.5px; line-height: 1.55; color: var(--ink); margin-top: 2px; max-width: 46rem; }
+
+/* ---------- the goal card ---------- */
+.som-goal { max-width: 340px; }
+.som-goal-pics { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+.som-goal-pics figure { margin: 0; text-align: center; }
+.som-goal-pics svg { width: 92px; height: 92px; display: block; border: 1px solid var(--hair); }
+.som-goal-pics figcaption { font: 400 12px var(--mono); color: var(--ink-soft); margin-top: 3px; }
+.som-goal-arrow { font: 700 20px var(--sans); color: var(--ink-soft); }
+.som-goal-note { margin-top: 6px; font: 400 13px/1.45 var(--mono); color: var(--ink-soft); }
+
+/* ---------- phones and tablets: one picture at a time, pinned while you scroll ---------- */
+@media (max-width: 960px) {
+  .stage.som-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 10px; }
+  /* the picture on the left, the buttons and numbers stacked on its right */
+  .som-body { grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
+  .som-views, .bench[data-net="true"] .som-views { width: min(52vw, 30vh, 300px); grid-template-columns: minmax(0, 1fr); }
+  .bench[data-net="true"] .som-viewpick { display: flex; }
+  .bench[data-view="net"] .som-sq, .bench[data-view="squares"] .som-nt { display: none; }
+  .som-viewbox { max-width: none; }
+  .som-vlab { display: none; }
+  .som-side { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; }
+  .som-actions { flex-direction: column; align-items: stretch; gap: 6px; }
+  .som-nums { margin-left: 0; }
+  .som-twist { flex-basis: auto; }
+  .btn.som-go { padding: 6px 12px; font-size: 14.5px; min-width: 6.5em; }
+  .btn.som-btn { padding: 4px 9px; font-size: 13.5px; }
+  .som-status { font-size: 13px; min-height: 2.8em; line-height: 1.35; }
+  .som-foot { gap: 4px; padding-top: 5px; }
+  .som-chip { font-size: 12px; padding: 2px 6px; }
+  .som-goal { max-width: none; }
+  .wide-label { display: none; }
+}
+@media (max-width: 560px) {
+  .som-chip { font-size: 11.5px; padding: 2px 5px; }
+  .som-track { gap: 4px; }
+  .som-dials .row { grid-template-columns: 96px minmax(0, 1fr) 84px; }
+  .som-top .k { font-size: 12.5px; }
+  .som-nums { font-size: 11.5px; }
+  .som-twist { font-size: 12.5px; }
+  .som-twist b { font-size: 15px; }
+  .som-status { font-size: 12.5px; }
+  .som-map td { font-size: 8.5px; }
+  .som-goal-pics svg { width: 76px; height: 76px; }
+}
+/* the words table: three columns with long words in them fit a 360px phone at a smaller size */
+@media (max-width: 420px) {
+  .som-words { font-size: 14px; }
+  .som-words th, .som-words td { padding: 6px 5px; }
+  .som-words th { font-size: 11px; letter-spacing: .03em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .som-net * { transition: none !important; }
+}
+
+/* ---------- instructor view ---------- */
+html.instructor .som-viewbox { max-width: 520px; }
+html.instructor .som-status { font-size: 19px; }
