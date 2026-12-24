@@ -267,7 +267,7 @@ const GP = 12, gk = 3;
         <div class="label">
           <p class="k"><b>From Rummage's history drawer</b> · 1989</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The network that padded with −1.</h2>
-          <p style="margin-top:8px">In 1989 Yann LeCun and his colleagues at AT&amp;T Bell Laboratories trained a network to read handwritten zip codes: 9,298 digits from mail that passed through the post office in Buffalo, New York, each scaled to 16 by 16 squares. Its first layer slid 5-by-5 filters across each digit, and every filter used the same weights at every spot.</p>
+          <p style="margin-top:8px">In 1989 Yann LeCun and his colleagues at AT&amp;T Bell Laboratories trained a network to recognize handwritten digits cut from zip codes: 9,298 of them, from mail that passed through the post office in Buffalo, New York, each scaled to 16 by 16 squares. Its first layer slid 5-by-5 filters across each digit, and every filter used the same weights at every spot.</p>
           <p>It took steps of 2. In the paper's words, the windows of neighboring units were “two pixels apart. Thus, the input image is undersampled and some position information is eliminated.” And at the edges it padded, not with zeros but with a “virtual background plane” set to −1, because −1 meant blank paper in its pictures.</p>
           <p>Each of its feature maps was 8 by 8. The paper doesn't say how far the background reached, but the size rule can work it out: with two rings, 16 + 2 × 2 − 5 = 15 squares of room, 7 whole steps of 2, plus the first spot, makes {lecun}. Rummage checked it twice, because that's what you do with a drawer this old.</p>
         </div>

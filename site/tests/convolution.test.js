@@ -206,12 +206,49 @@ describe("the tour", () => {
     expect(t.flat).toBe(0);
     expect(t.updown).not.toBe(0);
     expect(t.side).not.toBe(0);
-    expect(STEPS[3].say).toMatch(/4 in the middle and −1 above, below and on each side/);
+    expect(STEPS[3].say).toMatch(/4 in the middle, −1 above, below and on each side, and 0 in the corners/);
     expect(f).toEqual([[0, -1, 0], [-1, 4, -1], [0, -1, 0]]);
   });
   it("the whisker hint is right: a finder on its side finds whiskers", () => {
     for (const f of allSmall().filter((f) => finds(f).updown)) expect(finds(T(f)).side).toBe(true);
   });
+});
+
+describe("the outside reviews' catches (reviews/convolution-v1/)", () => {
+  it("centered on each side of Siggy's head, the window holds the same nine squares, so any filter gives the same total", () => {
+    // her head's sides are columns 4 and 11; windows centered on them start at columns 3 and 10
+    for (const r of [3, 4, 5, 6]) {
+      const left = [0, 1, 2].map((i) => portrait[r + i].slice(3, 6).join(""));
+      const right = [0, 1, 2].map((i) => portrait[r + i].slice(10, 13).join(""));
+      expect(left).toEqual(["010", "010", "010"]);
+      expect(right).toEqual(left);
+      for (let t = 0; t < 50; t++) { const f = randomFilter(); const m = slide(portrait, f); expect(m[r][3]).toBe(m[r][10]); }
+    }
+  });
+  it("on a solid block an up-and-down finder colors the two edges oppositely (the replacement bonus)", () => {
+    const block = [0, 1, 2, 3, 4, 5, 6, 7].map(() => [0, 0, 1, 1, 1, 1, 0, 0]);
+    const m = slide(block, PREWITT_V);
+    expect(Math.sign(m[2][0])).toBe(-Math.sign(m[2][4]));
+    expect(m[2][0]).not.toBe(0);
+  });
+  it("a 180-degree turn: symmetric filters unchanged, [−1 0 1] rows swap sign, others can reshape", () => {
+    const turn = (f) => f.slice().reverse().map((row) => row.slice().reverse());
+    expect(turn(FILTERS.blur.rows)).toEqual(FILTERS.blur.rows);
+    expect(turn(FILTERS.edges.rows)).toEqual(FILTERS.edges.rows);
+    expect(turn(PREWITT_V)).toEqual(PREWITT_V.map((row) => row.map((x) => -x || 0)));
+    const top = [[-1, 0, 1], [0, 0, 0], [0, 0, 0]];
+    expect(slide(portrait, turn(top))).not.toEqual(slide(portrait, top).map((row) => row.map((x) => -x)));
+  });
+  it("some winning filters say 0 with the window centered on the line and light up beside it", () => {
+    const centred = slide(PROBES[1].rows, PREWITT_V).map((row) => row[1]);
+    expect(centred.every((x) => x === 0)).toBe(true);
+    expect(testSquares(PREWITT_V).updown).not.toBe(0);
+  });
+  it("the all-edges filter ignores a lone corner square (its corners are 0)", () => {
+    const corner = [[1, 0, 0], [0, 0, 0], [0, 0, 0]];
+    expect(slide(corner, FILTERS.edges.rows)[0][0]).toBe(0);
+  });
+  it("50,176 → 1,764 → 9", () => expect([256 * 196, 196 * 9]).toEqual([50176, 1764]));
 });
 
 describe("the guide for AI helpers", () => {

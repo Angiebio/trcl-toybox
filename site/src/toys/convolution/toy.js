@@ -1,5 +1,8 @@
 // toy.js · the bench for "Sliding Filters": a picture in, a filter's map out.
-// v0.1 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+// v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+//   v0.2 (outside reviews): the test squares' results sit in a strip right above the filter's
+//   numbers, so every change shows its verdict where the learner's thumb is; 0 is "blank", not
+//   "dark" (ink is the dark thing here).
 //
 // Practical: the picture is a pad (widgets/pixels/pad.js, 16 × 16, a thin hard pen so every
 // square is 0 or 1). Every change runs filter.js, the file the page shows, and repaints: the map
@@ -127,14 +130,20 @@ function render() {
     const pm = createGrid(4, 4); pm.v = Float64Array.from(slide(p.rows, state.filter).flat());
     paintGrid($(`[data-probe-map="${p.key}"]`), pm, { signed: true, max: scale, cell: 18 });
     const out = $(`[data-probe-val="${p.key}"]`);
-    out.textContent = t[p.key] === 0 ? "0: dark" : `${signed(t[p.key])}: lights up`;
+    out.textContent = t[p.key] === 0 ? "0: blank" : `${signed(t[p.key])}: lit`;
     out.dataset.lit = String(t[p.key] !== 0);
   }
+  // the same three results, in one line right above the filter's numbers
+  $$("[data-strip]").forEach((el) => {
+    const v = t[el.dataset.strip];
+    el.textContent = signed(v);
+    el.dataset.lit = String(v !== 0);
+  });
   need("#verdict").textContent = f.updown ? "This filter is an up-and-down finder."
     : f.side ? "This filter is a side-to-side finder."
     : t.flat !== 0 ? "It says something on flat ink, so it isn't either finder yet."
     : t.updown !== 0 && t.side !== 0 ? "It lights up on both lines, so it isn't either finder yet."
-    : "It's dark on every test square, so it isn't either finder yet.";
+    : "It's blank on every test square, so it isn't either finder yet.";
 
   // the tracker and the challenge rows
   const p = state.progress;

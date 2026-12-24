@@ -15,7 +15,8 @@
 //   relu(g) · scaleBy(g, x) · sameGrid(a, b) · kernelOf(rows) · reach(kernel)
 // Like most deep-learning libraries this slides the filter without flipping it (cross-correlation,
 // which the field calls convolution; Goodfellow, Bengio & Courville 2016, §9.1). With learned
-// filters the flip makes no difference; with hand-set ones it only swaps the sign of the map.
+// filters the flip makes no difference. With hand-set ones it depends: a 180-degree turn leaves a
+// symmetric filter alone, swaps the sign of a left-minus-right one, and can reshape others.
 // Shared by Toys 9.1 (Sliding Filters), 9.2 (Padding and Strides) and 9.3 (Pool It Down), and
 // written for 9.4 and 9.5 to stand on.
 //

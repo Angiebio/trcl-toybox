@@ -79,10 +79,16 @@
 /* the goal card: Siggy's lines, sorted */
 .cv1-goal { max-width: 380px; }
 .cv1-goal-pics { display: flex; gap: 14px; align-items: flex-start; margin-top: 8px; }
+.cv1-goal-pics figure { margin: 0; display: grid; gap: 3px; }
+.cv1-goal-pics figcaption { font: 700 12px var(--mono); color: var(--purple); }
 .cv1-goal-pics svg { width: 128px; height: 128px; display: block; background: var(--paper); border: 1px solid var(--hair); }
 .cv1-goal-note { font: 400 13px/1.45 var(--mono); color: var(--ink-soft); }
 .cv1-goal-note .w { color: var(--orange-lg); font-weight: 700; }
 .cv1-goal-note .c { color: #6a3fc0; font-weight: 700; }
+.cv1-goal-note .g { color: var(--green-ink); font-weight: 700; }
+.cv1-strip { font: 400 14px var(--mono); color: var(--ink); margin: 4px 0 2px; }
+.cv1-strip b { display: inline-block; min-width: 1.6em; padding: 0 4px; text-align: center; font-weight: 800; color: var(--ink-soft); border: 1px solid var(--hair); background: #fff; }
+.cv1-strip b[data-lit="true"] { color: var(--orange-lg); border-color: var(--orange); }
 
 /* the challenge rows below the bench */
 .cv-rows { display: grid; gap: 0; margin-top: 22px; border-top: 2px solid var(--purple); max-width: 860px; }

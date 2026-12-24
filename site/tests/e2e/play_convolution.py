@@ -1,5 +1,5 @@
 # tests/e2e/play_convolution.py · play Toy 9.1 end to end in Chromium, the way a learner would.
-# v0.1 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
+# v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3) (v0.2: blank/lit labels; the strip above the filter)
 # Run: pnpm build, serve dist/ (python -m http.server 4421 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_convolution.py 4421
 # It walks the tour (Slide builds the map; tapping and the arrow keys pick a spot; the presets
@@ -77,7 +77,9 @@ with sync_playwright() as p:
     pg.click("#tour-next"); pg.wait_for_timeout(120)
     check(pg.is_visible('[data-group="tests"]'), "step 4 shows the test squares")
     vals = {k: pg.inner_text(f'[data-probe-val="{k}"]') for k in ["flat", "updown", "side"]}
-    check(vals["flat"].startswith("0") and "lights up" in vals["updown"] and "lights up" in vals["side"], f"all edges: {vals}")
+    check(vals["flat"] == "0: blank" and vals["updown"].endswith(": lit") and vals["side"].endswith(": lit"), f"all edges: {vals}")
+    strip = [pg.inner_text(f'[data-strip="{k}"]') for k in ["flat", "updown", "side"]]
+    check(pg.is_visible(".cv1-strip") and strip == ["0", "2", "2"], f"the strip above the filter says the same: {strip}")
     check("both lines" in pg.inner_text("#verdict"), pg.inner_text("#verdict"))
 
     pg.click("#tour-next"); pg.wait_for_timeout(120)
