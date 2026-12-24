@@ -145,9 +145,9 @@ export const TOYS = [
   { n: "5.7", chapter: 5, slug: "early-stop", status: "live", widget: "fit", minutes: 12, book: "§5.6",
     title: "Know When to Stop", em: "When to Stop",
     blurb: "Watch the practice miss and the quiz miss part ways, keep the best curve so far, and decide how long to wait before you stop." },
-  { n: "5.8", chapter: 5, slug: "denoise", status: "planned", widget: "pixels", book: "§5.10.2",
+  { n: "5.8", chapter: 5, slug: "denoise", status: "live", widget: "pixels", minutes: 12, book: "§5.10.2",
     title: "Clean Up the Picture", em: "the Picture",
-    blurb: "A denoising autoencoder learns what a clean picture looks like by fixing smudged ones." },
+    blurb: "A denoising autoencoder learns what clean handwriting looks like by fixing smudged digits. Even a doodled heart comes out digit-like." },
 
   // ---- Chapter 6 ----
   { n: "6.1", chapter: 6, slug: "bumps", status: "live", widget: "plane", minutes: 12, book: "§6.2–6.3",
@@ -158,12 +158,12 @@ export const TOYS = [
     blurb: "Put a bump on every reading and connect the dots: too narrow and the curve sags between them, too wide and it turns shaky." },
 
   // ---- Chapter 7 ----
-  { n: "7.1", chapter: 7, slug: "hopfield", status: "planned", widget: "pixels", book: "§7.2",
+  { n: "7.1", chapter: 7, slug: "hopfield", status: "live", widget: "pixels", minutes: 12, book: "§7.2",
     title: "Siggy Remembers", em: "Remembers",
-    blurb: "A Hopfield network stores pictures and rebuilds them from a smudged scrap." },
-  { n: "7.2", chapter: 7, slug: "rbm", status: "planned", widget: "pixels", book: "§7.3–7.4",
+    blurb: "A Hopfield network stores Siggy's pictures and rebuilds one from a spoiled scrap, a square at a time. Store too many and it mixes them up." },
+  { n: "7.2", chapter: 7, slug: "rbm", status: "live", widget: "pixels", minutes: 15, book: "§7.3–7.4",
     title: "Dream a Little Dream", em: "a Little Dream",
-    blurb: "A restricted Boltzmann machine learns patterns, then dreams up new ones." },
+    blurb: "A restricted Boltzmann machine studies real handwriting, then dreams digits nobody wrote. With too few lessons, it copies." },
 
   // ---- Chapter 8 ----
   { n: "8.1", chapter: 8, slug: "rnn", status: "live", widget: "tape", minutes: 12, book: "§8.2, 8.2.2",
