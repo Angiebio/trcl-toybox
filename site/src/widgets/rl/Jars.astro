@@ -1,0 +1,34 @@
+---
+// widgets/rl/Jars.astro · the rl widget's treat jars: one drawing used for every jar (so none looks
+// fuller), a label on each, and under it a bar for what Siggy believes about that jar.
+// v0.1 · 24DEC2026 · Flame Johnson (rl builder)
+//
+// Practical: jars.js fills in the live parts ([data-fill] her guess, [data-doubt] the benefit of
+// the doubt, [data-true] the real chance once the lids are lifted, [data-guess]/[data-count] the
+// numbers, [data-pop] a treat or an empty paw after each dip). Each jar is a real <button>, so a
+// keyboard or a screen reader can dip too; the page decides when dipping by hand is allowed.
+// Philosophical: the bar is a belief, the tick is the truth, and the gap between them is what a
+// learner needs to see shrink. Neither is ever drawn as if it were the other.
+import { EMBLEMS } from "./emblems.js";
+interface Jar { key: string; name: string; short: string; color: string }
+interface Props { jars: Jar[] }
+const { jars } = Astro.props;
+---
+<div class="rl-jars" data-rl-jars>
+  {jars.map((j, i) => (
+    <div class="rl-jar" data-jar={i} style={`--tag:${j.color}`}>
+      <span class="rl-pop" data-pop aria-hidden="true"></span>
+      <button type="button" class="rl-jar__btn" data-pick={i} aria-label={`${j.short} jar: not tried yet`}>
+        <img src="/art/thing-jar.webp" width="240" height="240" alt="" />
+        <svg class="rl-tag" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.2" /><path d={EMBLEMS[j.key]} /></svg>
+      </button>
+      <div class="rl-bar" aria-hidden="true">
+        <i class="rl-bar__doubt" data-doubt></i>
+        <i class="rl-bar__fill" data-fill></i>
+        <i class="rl-bar__true" data-true hidden><span data-true-label></span></i>
+      </div>
+      <p class="rl-jar__num"><b data-guess>?</b><small data-count>not tried</small></p>
+      <p class="rl-jar__name">{j.short}</p>
+    </div>
+  ))}
+</div>
