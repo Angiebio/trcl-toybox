@@ -1,8 +1,17 @@
 // plane.js · the plane widget: a map of two features where the learner places points and a model
 // learns to split them. Reused by every toy that draws a boundary.
+// v0.4 · 24DEC2026 · Flame Johnson (merging batch 3's two plane builders)
+//   v0.4: both v0.3s below, together (the "path" and "image" overlay marks sit side by side).
 // v0.3 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
 //   v0.3 (batch 3, Toy 5.6): a "path" overlay mark, many little segments drawn as one SVG path (a
 //   kitten's curvy border, out of marching squares). Opt-in, so every earlier toy draws as before.
+// v0.3 · 24DEC2026 · Flame Johnson (bumps builder)
+//   v0.3 (Toy 6.1): handles, things the learner drags that aren't points (a model may offer
+//   handles() → [{ at, label, cls }] and moveHandle(i, at); they're drawn in Plane.astro's handles
+//   layer, grabbed before points with a finger-sized target, carried by keyboard with G like a
+//   point, and reported as onUpdate({ kind: "handle", index, done })); an "image" overlay mark;
+//   and the summary found by [data-plane-summary], so two maps can share a page. A model without
+//   handles() draws and behaves exactly as in v0.2.
 // v0.2 · 23DEC2026 · Flame Johnson (plane builder)
 //   v0.2 (batch 2, Chapter 3): more than two kinds (class 2 is a green triangle); exact region
 //   polygons from model.regions(); maps with no wash at all (model.wash === false, for the
@@ -25,6 +34,7 @@
 //     names: ["not a toy", "a toy"],   // one name per kind (three for a three-kind map)
 //     onUpdate(evt),   // evt.kind: "points" | "line" | "beat" | "settled" | "play" | "pause" | "reset"
 //                      //   | "grab" (a drag of point evt.index begins) | "probe" (evt.at: the probe brush)
+//                      //   | "handle" (v0.3: handle evt.index grabbed, moved, or dropped: evt.grab / evt.done)
 //   });
 //   plane.draw()                        // repaint from the model and points (call from your render)
 //   plane.points / plane.setPoints(ps)  // the live points (copied in)
@@ -78,9 +88,10 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
   const ctx = canvas.getContext("2d");
   const layer = (name) => need(svg, `[data-layer="${name}"]`);
   const L = { regions: layer("regions"), overlays: layer("overlays"), ghost: layer("ghost"), boundary: layer("boundary"),
-    knobs: layer("knobs"), points: layer("points"), marker: layer("marker"), cursor: layer("cursor") };
+    knobs: layer("knobs"), points: layer("points"), marker: layer("marker"), cursor: layer("cursor"),
+    handles: svg.querySelector('[data-layer="handles"]') }; // v0.3, optional
   const fig = root.closest("figure") || root;
-  const summary = fig.querySelector("#plane-summary");
+  const summary = fig.querySelector("[data-plane-summary]") || fig.querySelector("#plane-summary");
   const bar = {
     step: fig.querySelector("[data-plane-step]"),
     play: fig.querySelector("[data-plane-play]"),
@@ -110,6 +121,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     cursor: null,            // keyboard cursor, data coordinates
     probe: null,             // where the probe brush last read the map, data coordinates
     kgrab: null,             // index of the point the keyboard is carrying, or null
+    khandle: null,           // v0.3: index of the handle the keyboard is carrying, or null
   };
 
   const emit = (kind, extra = {}) => onUpdate({ kind, ...extra });
@@ -304,6 +316,10 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
           return `M${a.toFixed(1)} ${b.toFixed(1)}L${c.toFixed(1)} ${e.toFixed(1)}`;
         }).join("");
         if (d) el("path", { d, class: cls("ov-path") }, L.overlays);
+      } else if (o.kind === "image") {
+        // v0.3: a small picture centred on a spot (a landmark: the radiator, the window)
+        const [x, y] = toSvg(o.at), sz = o.size ?? 40;
+        el("image", { href: o.href, x: x - sz / 2, y: y - sz / 2, width: sz, height: sz, class: cls("ov-image") }, L.overlays);
       } else if (o.kind === "text") {
         const [x, y] = toSvg(o.at);
         const t = el("text", { x, y, class: cls("hint-label"), "text-anchor": "middle" }, L.overlays);
@@ -320,6 +336,36 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
         }
       }
     }
+  }
+
+  // v0.3: handles, drawn above the points so they can always be grabbed
+  function drawHandles() {
+    if (!L.handles) return;
+    L.handles.replaceChildren();
+    if (!S.model.handles) return;
+    S.model.handles().forEach((h, i) => {
+      const [x, y] = toSvg(h.at);
+      const g = el("g", { class: `handle${h.cls ? " " + h.cls : ""}${S.drag && S.drag.kind === "handle" && S.drag.index === i ? " held" : ""}`, "data-handle": i, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` }, L.handles);
+      el("circle", { r: handleHit(), class: "handle-hit" }, g);
+      el("circle", { r: 13, class: "handle-dot" }, g);
+      if (h.label) { const t = el("text", { class: "handle-label", "text-anchor": "middle", y: 5 }, g); t.textContent = h.label; }
+    });
+  }
+  // a finger-sized target: at least 24 screen pixels, however small the map is drawn
+  function handleHit() {
+    const m = svg.getScreenCTM && svg.getScreenCTM();
+    const unitsPerPx = m && m.a ? 1 / m.a : 1;
+    return Math.max(HIT, 24 * unitsPerPx);
+  }
+  function nearestHandle(s, within = handleHit()) {
+    if (!S.model.handles || !S.model.moveHandle) return -1;
+    let best = -1, bd = within;
+    S.model.handles().forEach((h, i) => {
+      const [x, y] = toSvg(h.at);
+      const d = Math.hypot(x - s[0], y - s[1]);
+      if (d < bd) { bd = d; best = i; }
+    });
+    return best;
   }
 
   function drawGhost() {
@@ -431,6 +477,10 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
       el("line", { x1: x, x2: x, y1: y + 5, y2: y + 16, class: "probe" }, L.cursor);
     }
     if (!S.cursor || document.activeElement !== svg) return;
+    if (S.khandle !== null && S.model.handles) {
+      const h = S.model.handles()[S.khandle];
+      if (h) { const [hx, hy] = toSvg(h.at); el("circle", { cx: hx, cy: hy, r: 19, class: "kcursor held" }, L.cursor); }
+    }
     if (S.kgrab !== null && S.points[S.kgrab]) {
       const [gx, gy] = toSvg(S.points[S.kgrab].x);
       el("circle", { cx: gx, cy: gy, r: S.points[S.kgrab].key ? 30 : 17, class: "kcursor held" }, L.cursor);
@@ -455,6 +505,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
       S.knobs = null;
     }
     drawPoints();
+    drawHandles();
     drawMarker();
     drawCursor();
     // the screen-reader summary waits while training plays, so it doesn't chatter every beat
@@ -533,8 +584,13 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     const s = svgPoint(e);
     const at = fromSvg(s);
     const k = S.hand && S.knobs ? nearestKnob(s) : -1;
+    const hd = k < 0 ? nearestHandle(s) : -1;
     if (k >= 0) {
       S.drag = { kind: "knob", index: k, moved: false };
+    } else if (hd >= 0) {
+      // v0.3: a handle (a bump's centre) is grabbed before any point under it
+      S.drag = { kind: "handle", index: hd, moved: false };
+      emit("handle", { index: hd, grab: true });
     } else if (S.brush === "probe") {
       // the probe reads the map: no point is added, and it works even when the map is locked
       if (at[0] < -0.03 || at[0] > 1.03 || at[1] < -0.03 || at[1] > 1.03) return;
@@ -568,6 +624,10 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     if (S.drag.kind === "probe") {
       S.probe = clampPt(at);
       emit("probe", { at: S.probe });
+    } else if (S.drag.kind === "handle") {
+      S.model.moveHandle(S.drag.index, clampPt(at));
+      S.drag.moved = true;
+      emit("handle", { index: S.drag.index });
     } else if (S.drag.kind === "point") {
       const p = S.points[S.drag.index];
       if (!p) return;
@@ -588,6 +648,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     S.drag = null;
     svg.releasePointerCapture?.(e.pointerId);
     if (d.kind === "knob" && d.moved) emit("line", { by: "hand", done: true });
+    else if (d.kind === "handle") emit("handle", { index: d.index, done: true, moved: d.moved });
     else if (d.kind === "probe") emit("probe", { at: S.probe, done: true });
     else emit("points", { change: "drop" });
   };
@@ -598,6 +659,12 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
   svg.addEventListener("focus", () => { if (!S.cursor) S.cursor = [0.5, 0.5]; emit("frame"); });
   // put down whatever the keyboard is carrying (one finished drag, like a pointer's release)
   const keyDrop = () => {
+    if (S.khandle !== null) {
+      const i = S.khandle;
+      S.khandle = null;
+      emit("handle", { index: i, done: true, moved: true });
+      return true;
+    }
     if (S.kgrab === null) return false;
     S.kgrab = null;
     emit("points", { change: "drop" });
@@ -612,6 +679,15 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     if (e.key === "g" || e.key === "G") {
       e.preventDefault();
       if (keyDrop()) return;
+      // v0.3: a handle near the cursor is picked up before any point (handles move even when points are locked)
+      const hi = nearestHandle(toSvg(c), HIT * 1.5);
+      if (hi >= 0) {
+        S.khandle = hi;
+        S.cursor = [...S.model.handles()[hi].at];
+        emit("handle", { index: hi, grab: true });
+        emit("frame");
+        return;
+      }
       if (!S.editable) return;
       const i = nearestPoint(toSvg(c), HIT * 1.5);
       if (i < 0) return;
@@ -621,7 +697,16 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
       emit("frame");
       return;
     }
-    if (S.kgrab !== null && (e.key === "Enter" || e.key === "Escape" || e.key === " ")) { e.preventDefault(); keyDrop(); return; }
+    if ((S.kgrab !== null || S.khandle !== null) && (e.key === "Enter" || e.key === "Escape" || e.key === " ")) { e.preventDefault(); keyDrop(); return; }
+    if (S.khandle !== null && moves[e.key] && S.model.moveHandle) {
+      e.preventDefault();
+      const h = S.model.handles()[S.khandle];
+      const at = clampPt([h.at[0] + moves[e.key][0], h.at[1] + moves[e.key][1]]);
+      S.model.moveHandle(S.khandle, at);
+      S.cursor = [...at];
+      emit("handle", { index: S.khandle });
+      return;
+    }
     if (S.kgrab !== null && moves[e.key] && S.points[S.kgrab]) {
       e.preventDefault();
       const p = S.points[S.kgrab];
@@ -708,7 +793,7 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
       S.model.onPoints?.(S.points);
     },
     get model() { return S.model; },
-    setModel(m) { pause(); S.model = m; S.anim = null; S.ghost = null; S.judged = null; },
+    setModel(m) { pause(); S.model = m; S.anim = null; S.ghost = null; S.judged = null; S.khandle = null; },
     get editable() { return S.editable; },
     set editable(v) { S.editable = Boolean(v); svg.classList.toggle("locked", !S.editable); },
     get showModel() { return S.showModel; },

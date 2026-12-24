@@ -1,5 +1,9 @@
 // widgets/fit/plot.js · the fit widget's picture: dots on graph paper, the curve through them, its
 // misses, faint curves from other days, and the world's true rule when we choose to show it.
+// v0.2 · 24DEC2026 · Flame Johnson (bumps builder)
+//   v0.2 (Toys 6.2, 5.7): curves of kind "part" (one bump times its weight, thin, under everything)
+//   and "kept" (green dashed: the curve an early stop kept), and `centres` (small marks on the floor
+//   where bumps sit). All opt-in; Chapter 5's first toys draw as before.
 // v0.1 · 23DEC2026 · Flame Johnson
 //
 // Practical: createFitPlot(root, opts) draws into the markup FitPlot.astro writes (an <svg
@@ -17,7 +21,10 @@
 //     dots: [{ x, y, role }],   // role: "practice" (filled), "hidden" (hollow), "test" (hollow
 //                               // square), "off" (faint, not in play); optional fold: 0–4 (a mark)
 //     curves: [{ f, kind }],    // kind: "main" (orange), "ghost" (faint lilac), "truth" (green
-//                               // dashed), "mean" (purple dashed); f(x) → y. NaN breaks the line.
+//                               // dashed), "mean" (purple dashed), "part" (thin, one piece of a sum:
+//                               // Toy 6.2's weighted bumps), "kept" (green dashed: Toy 5.7's kept
+//                               // curve); f(x) → y. NaN breaks the line.
+//     centres: [x, ...],        // small green marks on the floor (where Toy 6.2's bumps sit)
 //     misses: "practice" | "hidden" | "all" | null,   // grey ticks from dots to the main curve
 //     shade: [x0, x1] | null,   // a band to point at (a stretch of the day)
 //   });
@@ -44,7 +51,7 @@ export function createFitPlot(root, opts = {}) {
   if (!svg) throw new Error("fit plot: the markup is missing .fp__svg");
   const o = { x: [0, 1], y: [0, 1], xTicks: [], yTicks: [], editable: false, maxDots: 40, onEdit: null, describe: null, ...opts };
   const id = `fp${++uid}`;
-  const s = { dots: [], curves: [], misses: null, shade: null, w: 0, h: 0, sel: -1, drag: null };
+  const s = { dots: [], curves: [], misses: null, shade: null, centres: [], w: 0, h: 0, sel: -1, drag: null };
   const pad = { l: 30, r: 10, t: 10, b: 26 };
 
   // ---------- coordinates ----------
@@ -108,7 +115,7 @@ export function createFitPlot(root, opts = {}) {
     if (s.shade) el("rect", { class: "fp-shade", x: X(s.shade[0]), y: pad.t, width: X(s.shade[1]) - X(s.shade[0]), height: h - pad.t - pad.b }, body);
 
     // curves: ghosts first, then the rule, the average, and the main curve on top
-    const order = { ghost: 0, truth: 1, mean: 2, main: 3 };
+    const order = { part: -1, ghost: 0, truth: 1, mean: 2, kept: 2.5, main: 3 };
     const main = s.curves.find((c) => c.kind === "main");
     // misses: from each dot to the main curve
     if (main && s.misses) {
@@ -128,6 +135,17 @@ export function createFitPlot(root, opts = {}) {
       el("path", { class: `fp-curve fp-curve--${c.kind}`, d }, body);
       if (c.kind === "main") offMarks.push(...exits);
     });
+
+    // where the bumps sit: a small mark on the floor for each centre
+    if (s.centres.length) {
+      const cg = el("g", { class: "fp-centres" }, svg);
+      const fy = h - pad.b;
+      for (const c of s.centres) {
+        if (c < o.x[0] || c > o.x[1]) continue;
+        const x = X(c);
+        el("path", { d: `M${x - 4.5} ${fy}L${x} ${fy - 7}L${x + 4.5} ${fy}Z` }, cg);
+      }
+    }
 
     // dots
     const dg = el("g", { class: "fp-dots" }, svg);
@@ -256,7 +274,7 @@ export function createFitPlot(root, opts = {}) {
     /** Update any of dots, curves, misses, shade; then redraw. */
     set(next = {}) {
       if (next.dots) { s.dots = next.dots.map((d) => ({ ...d })); if (s.sel >= s.dots.length) s.sel = -1; }
-      for (const k of ["curves", "misses", "shade"]) if (k in next) s[k] = next[k];
+      for (const k of ["curves", "misses", "shade", "centres"]) if (k in next) s[k] = k === "centres" ? next[k] || [] : next[k];
       draw();
     },
     get dots() { return s.dots.map((d) => ({ ...d })); },

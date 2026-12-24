@@ -250,3 +250,15 @@ html.instructor .pl-axes text { font-size: 15px; }
   .tally td.n { font-size: 14px; }
   .share { grid-template-columns: 6.4em minmax(0, 1fr) 3.8em; font-size: 14px; }
 }
+
+/* ---------- v0.3 · 24DEC2026 (bumps builder): Toy 6.1's bump handles, rings and landmarks ---------- */
+.handle { cursor: grab; }
+.handle.held { cursor: grabbing; }
+.handle-hit { fill: transparent; }
+.handle-dot { fill: #fff; stroke: var(--green-ink); stroke-width: 3.5; }
+.handle:hover .handle-dot, .handle.held .handle-dot { fill: #eaf6e4; }
+.handle-label { font: 800 14px var(--sans); fill: var(--green-ink); pointer-events: none; }
+.ov-ring.bump { fill: none; stroke: var(--green-lg); stroke-width: 2.2; }
+.ov-ring.bump.far { stroke-dasharray: 5 5; stroke-width: 1.6; opacity: .8; }
+.ov-image { pointer-events: none; opacity: .92; }
+.ov-image.landmark { opacity: .5; }

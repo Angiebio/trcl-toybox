@@ -1,0 +1,327 @@
+All toys › Chapter 6: Bumps that bend space
+
+Toy 6.2 · Aggarwal §6.3.4
+
+Connect the Bumps
+
+Your goal: connect Siggy's dots with a curve made of little hills, one on each dot: wide enough to be smooth, not so wide that the sums go shaky. Then find out what to do when the dots wobble.
+
+On the way you'll meet radial basis functions (the bumps), exact interpolation (a curve through every point), why very wide bumps make a computer's sums shaky (ill-conditioning), and when smoothing beats passing through every point.
+
+Start
+Playing together? Before each move of the slider, one of you guesses: smoother, or shakier? The other moves it.
+
+THE GOAL
+A smooth curve through every dot, built from hills.
+Too narrow: a picket fence (dashed).
+Too wide: sums too shaky to trust.
+Then: dots that wobble.
+
+↑ liveliness (0 very quiet, 10 very lively)
+
+0
+5
+10
+midnight
+6 am
+noon
+6 pm
+midnight
+
+time of day →
+
+Through the dots
+0.00
+Off her real rhythm
+1.48
+Shakiness
+6,690
+Through every dot
+Field notes
+Picket fence
+Hug the rhythm
+Shaky
+Smooth the wobbles
+0 of 4
+Your own moves count, even during the tour. The tour's own settings don't.
+Fig. 1. Siggy's day (made up: synthetic). her readings · the curve · each bump times its weight · her real rhythm · where a bump sits · orange arrows: where the curve leaves the paper. "Through the dots" is the typical miss on the dots (0 means through every one); "off her real rhythm" is the typical gap from the dashed line over the whole day.
+
+Width 3 hours, a bump on every dot. Off her real rhythm by 1.48. Shakiness 6,690.
+
+Step 6 of 7 · Siggy says
+
+Loosen the grip
+
+What if my curve didn't have to pass through every dot? A leash on the weights, the same idea as in Toy 5.4, lets the curve miss each dot a little in exchange for calmer weights. Then the wobbles can partly cancel instead of being copied.
+
+Raise the leash a notch at a time. Watch 'off my real rhythm', the weights, and the shakiness.
+
+Another way to loosen up: use a few bumps spread evenly instead of one on every dot (in free play, under Bumps).
+
+Back
+Skip to free play
+Next
+THE DOTS · what the curve has to go on
+Exact readings
+One day's checks
+New day
+day no. 28
+BUMP WIDTH · how far each bump reaches (σ, in hours)
+Width
+3 h
+
+narrow
+wide
+
+LEASH · a pull on every weight toward zero (ridge, as in Toy 5.4)
+Leash
+none
+
+through every dot
+calm
+
+SHOW · on the paper
+
+the bumps
+her real rhythm
+
+weight (bars stop at ±10)
+b1
+b2
+b3
+b4
+b5
+b6
+b7
+b8
+b9
+b10
+b11
+b12
+Fig. 2. Each bump's weight, one bar per bump, from the earliest to the latest in the day; the biggest is 1,898 (bars stop at 10).
+1
+10²
+10⁴
+10⁶
+10⁸
+10¹⁰
+10¹²
+10¹⁴
+10¹⁶
+how far a nudge to one dot can be magnified →
+shaky
+I give up
+Fig. 3. Shakiness (the condition number): how many times over a tiny change to one dot can be magnified in the weights. Each mark is ten times the last. Now: 6,690.
+
+Start the tour again
+
+Try this
+
+Four ways a curve can go, found by you.
+
+Collect Siggy's four field notes with the controls beside the paper. They tick themselves, here and under the paper. Your own moves count, even during the tour; the tour's own settings don't.
+
+Picket fence
+
+Find a bump on every exact reading, narrow enough that the curve sags below 1 between dots.
+
+·
+
+Hug the rhythm
+
+Find a bump on every exact reading that stays within 0.1 of her real rhythm without turning shaky.
+
+·
+
+Shaky
+
+Find a bump on every exact reading, wide enough that the fit turns shaky (past 1,000,000).
+
+·
+
+Smooth the wobbles
+
+Find the wobbly day's curve within 0.8 of her real rhythm, closer than any curve through every dot can get.
+
+·
+
+0 of 4 field notes so far.
+
+More to try
+With exact readings and Show the bumps on, widen slowly from 2 to 6 hours. The thin hills grow taller and start dipping below the floor. What has to happen for their sum to stay calm?
+Press Nudge a dot at 2.5 hours, then again at 4. Which moved more, the weights or the curve?
+Switch Bumps to "A few, spread evenly" on the wobbly day. How few bumps can you use and still follow her two busy times?
+On a wobbly day, can a curve through every dot ever beat a smoothed one? Press New day a few times and look.
+With a few bumps and a very narrow width, the curve does something strange between the bumps. Why can't it reach the dots?
+
+What just happened
+
+You built curves out of bumps.
+
+Every curve on the paper was the same recipe: a bell-shaped bump on each dot, each scaled by a weight, all added up. With one bump per dot, there are exactly as many weights as dots, so the weights can be chosen to pass through every dot. That's exact interpolation.
+
+The width decided everything else. Too narrow, and each bump only covers its own dot: a picket fence. Wide enough, and the bumps overlap into a smooth curve that followed Siggy's real rhythm closely. Wider still, and neighbouring bumps became so alike that the weights had to grow huge and cancel each other to keep passing through the dots. The curve stayed fairly calm while the weights screamed, which is why the toy measured how shaky they were and eventually refused to draw.
+
+Then the dots wobbled. Passing through every dot meant copying every wobble, so Siggy loosened her grip: a leash on the weights, or fewer bumps than dots. Her curve stopped touching the dots and got closer to the truth.
+
+ON THE BENCH	IN THE TEXTBOOKS
+a bump	a radial basis function (here a Gaussian), one hidden unit of an RBF network
+where it sits	its centre (prototype, μ)
+its width	the bandwidth σ (others write a shape parameter ε or γ)
+a bump on every dot, through every dot	exact (strict) interpolation
+shakiness	the condition number; very shaky is ill-conditioned
+the leash	ridge (Tikhonov) regularization
+a few bumps, spread evenly	fewer centres than data points, weights by least squares
+off her real rhythm	the error against the true function (knowable only in a made-up world)
+
+The science below · optional
+
+For the curious: the math and the sources.
+
+You don't need any of this to play.
+
+The recipe
+
+A bump centred at c with width σ is
+
+φ(x) = exp(−(x − c)² / (2σ²))
+
+which is 1 at its centre and fades away on both sides. That is the Gaussian radial basis function, written the way Aggarwal writes it (his eq. 6.1, with σ the "bandwidth"). The curve is a sum of bumps, f(x) = w₁φ₁(x) + w₂φ₂(x) + … , with no extra constant. Far from every bump, it falls back toward zero, which is why narrow bumps slump to the floor between dots.
+
+With a bump on each of the 12 dots, "pass through every dot" is 12 equations in 12 unknown weights. When the dots sit at different hours, the bell-shaped bump guarantees exactly one answer: its table of overlaps is what mathematicians call positive definite, a classical result. Charles Micchelli proved the same kind of guarantee in 1986 for a cousin of the bump, Hardy's multiquadric, settling a conjecture of Richard Franke (Rummage has that story).
+
+Other books write the same bump as exp(−(εr)²) or exp(−γr²). It's the same knob on different scales: ε² = γ = 1/(2σ²). So a small ε means a wide bump.
+
+Why wide bumps make shaky sums
+
+The shakiness number is the condition number of the 12 equations: how many times over a tiny change in one dot can be magnified in the weights. A computer keeps about 16 significant digits, and a condition number of 10ⁿ can use up about n of them. With the exact readings it was 1.71 at 1 hour wide, 533 at 2.5 hours, 1.0 million at 4 hours, and 141 billion at 7 hours, where this toy refuses to draw (its limit is 100 billion).
+
+The Nudge button is the condition number made visible. Lifting the 1:00 pm dot by 0.01 moved the weights by up to 0.36 at 2.5 hours wide, and by up to 520 at 4 hours, while the curve moved by at most 0.01 and 0.05. Bengt Fornberg, Elisabeth Larsson and Natasha Flyer describe exactly this: as bumps flatten, the weights "become extremely large in magnitude (some positive and others negative), and a vast amount of numerical cancellation then occurs." Their point is that the curve itself is not the problem: "the only thing that was ill-conditioned was the most immediate numerical algorithm." Their 2011 method computes the same curve without the huge weights. Robert Schaback had shown that for the direct method, "the error and the condition number cannot both be kept small" (1995).
+
+And very wide bumps aren't the end of smoothness. In one dimension, as bumps flatten, the curve heads toward the single polynomial through all the dots (Tobin Driscoll and Bengt Fornberg proved this in 2002 for bump shapes meeting a condition; for the bell shape they observed the condition in their tests but did not prove it). That polynomial is Toy 5.1's too-good curve, off her real rhythm by 3.83 here. You can watch the drift: off by 0.026 at 2.5 hours, 0.23 at 4, 0.94 at 6, and between the first and last dot the biggest gap from that polynomial shrinks from 2.92 to 1.96.
+
+Passing through every dot, or not
+
+David Broomhead and David Lowe, who drew these sums as a network in 1988, saw the trap with noisy data: a surface through every training point is possible, "However, all that this accomplishes is a fit to the noise on the training points which may oscillate wildly between the constraining "knots."" They used fewer bumps than points, with weights fitted by least squares. Christopher Bishop's textbook says the same plainly: with noisy targets "exact interpolation is undesirable because this corresponds to an over-fitted solution."
+
+The leash is ridge again, from Toy 5.4: it adds leash × (the weights squared, added up) to what the fit minimizes. It also tames shakiness, because it can't let any weight grow without paying for it. Aggarwal notes that an RBF network's hidden layer usually has fewer units than there are training points: "always less than or equal to the number of training points."
+
+Two honest limits. "Off her real rhythm" needs the true rhythm, which only exists because we made it up. In real work you'd choose the width, the leash or the number of bumps with a quiz or by taking turns (Toy 5.2). And over 200 days we compared each method at its best setting chosen with that truth in hand, so the averages (0.67 against 0.88) are a best case for both.
+
+The data
+
+Synthetic: we made up these checks for the toy. The shape is borrowed from studies that tracked colony cats around the clock: activity peaked near dawn and dusk and dipped at midday and midnight. Real cats vary, and house cats often follow their people's schedule. The dots sit at 1:00 am, 3:00 am, 5:00 am, 7:00 am, 9:00 am, 11:00 am, 1:00 pm, 3:00 pm, 5:00 pm, 7:00 pm, 9:00 pm, 11:00 pm. "Exact readings" are her made-up rhythm itself; "one day's checks" add a bell-curve wobble with a spread of 1 point. We showed you day no. 28 of the first 30 because smoothing's win there (0.88 down to 0.67) is close to the median over 200 days.
+
+Read more
+Charu C. Aggarwal, Neural Networks and Deep Learning: A Textbook, 2nd ed. (Springer, 2023), doi:10.1007/978-3-031-29642-0. Chapter 6, Radial Basis Function Networks; §6.3.4 Application to Interpolation. (The 1st edition numbers it 5.3.4.)
+D. S. Broomhead and David Lowe, “Multivariable functional interpolation and adaptive networks,” Complex Systems 2 (1988): 321–355, free online.
+Charles A. Micchelli, “Interpolation of scattered data: distance matrices and conditionally positive definite functions,” Constructive Approximation 2 (1986): 11–22, doi:10.1007/BF01893414.
+Bengt Fornberg, Elisabeth Larsson and Natasha Flyer, “Stable computations with Gaussian radial basis functions,” SIAM Journal on Scientific Computing 33 (2011): 869–892, doi:10.1137/09076756X.
+Tobin A. Driscoll and Bengt Fornberg, “Interpolation in the limit of increasingly flat radial basis functions,” Computers & Mathematics with Applications 43 (2002): 413–422, doi:10.1016/S0898-1221(01)00295-4.
+Robert Schaback, “Error estimates and condition numbers for radial basis function interpolation,” Advances in Computational Mathematics 3 (1995): 251–264, doi:10.1007/BF02432002.
+Rolland L. Hardy, “Multiquadric equations of topography and other irregular surfaces,” Journal of Geophysical Research 76 (1971): 1905–1915, doi:10.1029/JB076i008p01905; Richard Franke, A Critical Comparison of Some Methods for Interpolation of Scattered Data, Naval Postgraduate School report NPS-53-79-003 (1979), free online.
+Christopher M. Bishop, Pattern Recognition and Machine Learning (Springer, 2006), §6.3 Radial Basis Function Networks.
+
+Peek at the code
+
+Bumps to curve, in 58 lines.
+
+This is the exact code the toy runs to build a curve from bumps, with no machine-learning library. The matrix arithmetic underneath (a singular value decomposition) is svd.js, shared with Chapter 5's toys. You don't need it to play.
+
+Show the code
+// bumps.js: a curve built from bumps. This is the real code
+// "Connect the Bumps" runs, shown as it is, with no libraries
+// (svd.js beside it does the matrix arithmetic). Each bump is a
+// bell shape sitting on a CENTRE; the curve is a WEIGHT times
+// each bump, all added up. Fitting means choosing the weights.
+// v0.1 · 24DEC2026 · Flame Johnson (bumps builder)
+
+import { solve } from "./svd.js";
+import { SHAKY, NONSENSE } from "./fit.js";
+
+// One bump: exactly 1 at its centre, fading as you walk away.
+// sigma is its width (Aggarwal writes it σ): how far it reaches.
+export const bump = (x, centre, sigma) =>
+  Math.exp(-((x - centre) ** 2) / (2 * sigma * sigma));
+
+// Centres spread evenly over [lo, hi], one in the middle of
+// each of k equal slices (for "a few bumps", not one per dot).
+export const spaced = (k, [lo, hi]) =>
+  Array.from({ length: k }, (_, j) => lo + ((j + 0.5) * (hi - lo)) / k);
+
+// Find the weights. centres: where the bumps sit (one on every
+// dot, or fewer). leash: 0 to pass through the dots exactly when
+// the bumps can; more to trade closeness for calmer weights.
+export function fitBumps(dots, { centres, sigma, leash = 0 }) {
+  const N = dots.length, k = centres.length;
+  if (!N || !k) return { ok: false, status: "empty", N, k };
+  // two bumps in the same place can't be told apart
+  for (let i = 0; i < k; i++) {
+    for (let j = i + 1; j < k; j++) {
+      if (Math.abs(centres[i] - centres[j]) < 1e-9) {
+        return { ok: false, status: "twins", N, k };
+      }
+    }
+  }
+  // A has one row per dot and one column per bump: how much
+  // of each bump reaches each dot
+  const A = dots.map((d) => centres.map((c) => bump(d.x, c, sigma)));
+  const y = dots.map((d) => d.y);
+  // rankTol 1e-16: let the condition number speak for itself
+  const fit = solve(A, y, { ridge: leash, rankTol: 1e-16 });
+  // how shaky: how much a nudge to one dot can be magnified in
+  // the weights (with a leash, of the leashed problem)
+  const s = fit.s, big = s[0], small = s[k - 1] ?? 0;
+  const extra = N * leash;
+  const cond = Math.sqrt((big * big + extra)
+    / (small * small + extra));
+  if (!fit.unique || !(cond <= NONSENSE)) {
+    return { ok: false, status: k > N && !leash ? "too-many"
+      : "nonsense", N, k, cond };
+  }
+  const w = fit.w;
+  const predict = (x) =>
+    centres.reduce((v, c, j) => v + w[j] * bump(x, c, sigma), 0);
+  // each bump times its weight, for drawing the curve's parts
+  const part = (j) => (x) => w[j] * bump(x, centres[j], sigma);
+  return { ok: true, status: cond > SHAKY ? "shaky" : "ok",
+    predict, part, weights: w, centres, sigma, leash, cond, N, k };
+}
+
+Fig. 4. bumps.js, imported into this page from the same file the bench uses.
+
+From Rummage's history drawer · 1971–1988
+
+It started with maps of the ground.
+
+In 1971 Rolland Hardy published a way to draw uneven ground from heights measured at scattered points: add up simple curved shapes, each centred on a point, with weights chosen to fit the measurements. He called them multiquadrics, and he and his coworkers used them widely in surveying and mapping.
+
+In 1979 Richard Franke, at the Naval Postgraduate School, put 29 ways of filling in between scattered points through a bake-off. His verdict: “The most impressive method in these tests is the multiquadric method of Hardy. It is consistently best or near best in terms of accuracy, and always results in visually pleasant surfaces.” And then: “Nonetheless, a certain skepticism persists because the method has no apparent mathematical basis to explain its efficacy.” Franke guessed that Hardy's equations could always be solved. In 1986 Charles Micchelli proved it.
+
+Two years later David Broomhead and David Lowe, at the Royal Signals and Radar Establishment in Malvern, England, drew the same kind of sum as a network: one hidden unit for each centre, and learning that was “equivalent to the solution of a set of linear equations.” Toy 6.1 has their network.
+
+Using an AI helper?
+
+Give it this toy's guide.
+
+Lots of people learn with an AI assistant beside them. This guide tells it what you're trying to do, the exact code and the science, and asks it to help you find the answer rather than hand it over.
+
+Paste this link into your assistant
+https://toybox.therealcat.ai/interpolate/agents.md
+
+Copy the link
+Read the guide
+·
+Source on GitHub
+
+That's the newest toy
+Back to all toys
+
+Chapter 6 · Radial Basis Function Networks
+
+6.1
+Bumps That Bend Space
+coming
+6.2
+Connect the Bumps
+you're here

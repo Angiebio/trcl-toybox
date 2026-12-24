@@ -1,0 +1,319 @@
+---
+// interpolate.astro · Toy 6.2, "Connect the Bumps": a curve through every dot built from bumps
+// (exact interpolation with radial basis functions), wide versus narrow, shaky sums, and smoothing.
+// v0.2 · 24DEC2026 · Flame Johnson (bumps builder; facts: research/toy-5.7-6.1-6.2-facts.md)
+//   v0.2 (GPT's and Gemini's reviews, reviews/interpolate-v1/): bumps and weights told apart; the
+//   condition number described as a worst-case, proportional warning; the wobbly day measured against
+//   its own best curve through every dot; "typical gap" for the RMS misses; the polynomial's degree
+//   and its extrapolation named; log-scale weights; the pairing line no longer pits smooth vs shaky.
+//
+// Practical: the anatomy of every toy (BUILDING-A-TOY.md): the goal first, Siggy's tour beside the
+// bench, try this (four field notes), what just happened, the science below, the code (bumps.js),
+// and Rummage's drawer (Hardy's maps, Franke's bake-off, Micchelli's proof, Broomhead and Lowe's
+// network). The bench is the fit widget with bumps.js, a weights chart and a shakiness gauge.
+// Every number in the prose is computed at build time by search.js; the build fails if the world
+// stops saying what the page says.
+//
+// Philosophical: the oldest puzzle in drawing, connecting the dots, turns out to hold two lessons
+// about trust: trust exact data enough to pass through it, and don't trust sums your computer can
+// barely hold.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import FitPlot from "../widgets/fit/FitPlot.astro";
+import "../styles/widgets/fit.css";
+import { STEPS } from "../toys/interpolate/steps.js";
+import { NOTES, RULES, WIDTHS, LEASHES, FEW, NUDGE, NUDGE_DOT, HOURS, PAGE_DAY, NOISE, GROUNDING, SHAKY, NONSENSE, exactDots, fitFor, clock, words } from "../toys/interpolate/world.js";
+import { GOAL } from "../toys/interpolate/guide.js";
+import { search } from "../toys/interpolate/search.js";
+import bumpsSrc from "../widgets/fit/bumps.js?raw";
+
+const F = search();
+const tw = F.toward;
+// The page's sentences depend on these; if the world ever changes under them, fail the build loudly.
+const okClaims = F.picket.includes(0.5) && F.hug.includes(2.5) && F.best.sigma === 2.5 && F.firstShaky.sigma === 4 && F.firstRefused.sigma === 7
+  && F.page.smooth.off < F.page.interp.off - 0.1 && F.page.beat > 20 && F.days.smoothWins === F.days.n && F.poly.inside < F.poly.off
+  && tw.every((t, i) => i === 0 || t.fromPoly < tw[i - 1].fromPoly) && F.wild.weights > 100 && F.wild.curve < 0.1;
+if (!okClaims) throw new Error(`WIRING FAILURE: interpolate's claims no longer hold: ${JSON.stringify({ picket: F.picket, hug: F.hug, best: F.best.sigma, shaky: F.firstShaky.sigma, refused: F.firstRefused.sigma, page: F.page, wins: F.days.smoothWins })}`);
+const r2 = (n: number) => n.toFixed(2);
+const r3 = (n: number) => n.toFixed(3);
+const row = (s: number) => F.table.find((t) => t.sigma === s)!;
+const codeLines = bumpsSrc.trimEnd().split("\n").length;
+const lastToward = tw[tw.length - 1];
+const nudgePct = ((100 * NUDGE) / exactDots()[NUDGE_DOT].y).toFixed(1);
+
+// The goal card's picture: the exact readings, their bumps at 2 hours, the curve, and a picket fence.
+const exact = exactDots();
+const good = fitFor({ dots: exact, sigma: 2 });
+const fence = fitFor({ dots: exact, sigma: 0.35 });
+const GW = 170, GH = 96;
+const gx = (x: number) => 4 + (x / 24) * (GW - 8), gy = (y: number) => GH - 6 - (y / 10) * (GH - 12);
+const path = (f: (x: number) => number) => {
+  let d = "";
+  for (let k = 0; k <= 240; k++) { const x = (k / 240) * 24; const y = Math.max(-3, Math.min(13, f(x))); d += `${k ? "L" : "M"}${gx(x).toFixed(1)} ${gy(y).toFixed(1)}`; }
+  return d;
+};
+if (!good.ok || !fence.ok) throw new Error("WIRING FAILURE: interpolate's goal picture has no curve");
+---
+<ToyShell slug="interpolate"
+  goal={GOAL}
+  lead="Start by widening the little hills until the gaps between the dots fill in. On the way you'll meet radial basis functions (the bumps), exact interpolation, ill-conditioning (sums too shaky to trust) and smoothing."
+  together="Playing together? Before each move of the width slider, one of you guesses whether the gaps between dots will fill in, the other whether the weights will get shakier. Then move it, and swap."
+  description="A free toy about radial basis function interpolation: build a curve through Siggy the lab kitten's dots out of bumps, see narrow bumps make a picket fence and wide ones make shaky sums, and smooth a wobbly day.">
+  <div slot="goal" class="goal-fit label" aria-label="The goal: a smooth orange curve through every dot, built from thin purple hills, one on each dot. A faint line shows what too-narrow hills do: a picket fence that slumps between the dots.">
+    <svg viewBox={`0 0 ${GW} ${GH}`} aria-hidden="true">
+      <defs><clipPath id="gfclip"><rect x="0" y="0" width={GW} height={GH} /></clipPath></defs>
+      <g clip-path="url(#gfclip)">
+        {good.centres.map((_, j) => <path class="gf-part" d={path(good.part(j))} />)}
+        <path class="gf-fence" d={path(fence.predict)} />
+        <path class="gf-curve" d={path(good.predict)} />
+        {exact.map((p) => <circle class="gf-dot" cx={gx(p.x)} cy={gy(p.y)} r="3" />)}
+      </g>
+    </svg>
+    <p><b>THE GOAL</b>A smooth curve through every dot, built from <span class="v">hills</span>.<br />Too narrow: a picket fence (the faint line).<br />Too wide: sums too shaky to trust.<br />Then: dots that wobble.</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage fit-stage fig">
+          <FitPlot id="plot" label="Siggy's day on graph paper: purple dots are her readings, the orange line is the curve built from bumps, thin purple hills are the separate bumps, and the dashed green line is her real rhythm." x="time of day" y="liveliness (0 very quiet, 10 very lively)" />
+          <figcaption class="fit-foot">
+            <span class="read"><span class="k"><span class="kl">Through the dots</span><span class="ks">Dots</span></span><b id="r-through">–</b></span>
+            <span class="read hid"><span class="k"><span class="kl">Off her real rhythm</span><span class="ks">Off</span></span><b id="r-off">–</b></span>
+            <span class="read"><span class="k"><span class="kl">Shakiness</span><span class="ks">Shaky</span></span><b id="r-shaky">–</b></span>
+            <strong class="fit-word" id="fit-word"></strong>
+            <span class="fit-warn" id="fit-warn" role="status"></span>
+            <span class="notes" aria-label="Siggy's field notes">
+              <span class="k">Field notes</span>
+              {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
+              <b class="count" id="notes-count">0 of {NOTES.length}</b>
+              <span class="notes-rule">Your own moves count, even during the tour. The tour's own settings don't.</span>
+            </span>
+            <span class="fit-legend"><b>Fig. 1.</b> Siggy's day (made up: synthetic). <span class="sw dot"></span>her readings · <span class="sw line"></span>the curve · <span class="sw part"></span>each bump times its weight · <span class="sw truth"></span>her real rhythm · <span class="sw centre"></span>where a bump sits · orange arrows: where the curve leaves the paper. "Through the dots" is the typical miss on the dots (0 means through every one); "off her real rhythm" is the typical gap from the dashed line over the whole day.</span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="data">
+            <legend>The dots <span>· what the curve has to go on</span></legend>
+            <div class="acts" role="radiogroup" aria-label="Which dots">
+              <label><input type="radio" name="data" value="exact" /><span>Exact readings</span></label>
+              <label><input type="radio" name="data" value="day" /><span>One day's checks</span></label>
+            </div>
+            <div class="fit-btns" style="margin-top:10px">
+              <button class="btn ghost" id="new-day" type="button">New day</button>
+              <span class="kv" id="day-out" aria-live="off"></span>
+            </div>
+            <p class="fit-hint" id="bench-read"></p>
+          </fieldset>
+          <fieldset class="group" data-group="width">
+            <legend>Bump width <span>· how far each bump reaches (σ, in hours)</span></legend>
+            <div class="row">
+              <label for="width">Width</label>
+              <input id="width" type="range" min="0" max={WIDTHS.length - 1} step="1" value="0" />
+              <output id="width-out" for="width">{WIDTHS[0]} h</output>
+            </div>
+            <p class="ends" aria-hidden="true"><span>narrow</span><span>wide</span></p>
+          </fieldset>
+          <fieldset class="group" data-group="bumps">
+            <legend>Bumps <span>· where they sit (the hidden layer's centres)</span></legend>
+            <div class="acts" role="radiogroup" aria-label="Where the bumps sit">
+              <label><input type="radio" name="bumps" value="every" /><span>One on every dot</span></label>
+              <label><input type="radio" name="bumps" value="few" /><span>A few, spread evenly</span></label>
+            </div>
+            <div class="row" id="count-row" style="margin-top:6px">
+              <label for="count">How many</label>
+              <input id="count" type="range" min={FEW.min} max={FEW.max} step="1" value={FEW.start} />
+              <output id="count-out" for="count">{FEW.start}</output>
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="leash">
+            <legend>Leash <span>· a pull on every weight toward zero (ridge, as in Toy 5.4)</span></legend>
+            <div class="row">
+              <label for="leash">Leash</label>
+              <input id="leash" type="range" min="0" max={LEASHES.length - 1} step="1" value="0" />
+              <output id="leash-out" for="leash">none</output>
+            </div>
+            <p class="ends" aria-hidden="true"><span>through every dot</span><span>calm</span></p>
+          </fieldset>
+          <fieldset class="group" data-group="show">
+            <legend>Show <span>· on the paper</span></legend>
+            <p style="display:flex;gap:10px 20px;flex-wrap:wrap">
+              <label class="toggle"><input type="checkbox" id="parts" /> each bump × its weight</label>
+              <label class="toggle"><input type="checkbox" id="truth" /> her real rhythm</label>
+            </p>
+          </fieldset>
+          <fieldset class="group" data-group="nudge">
+            <legend>Nudge <span>· test how steady the weights are</span></legend>
+            <div class="fit-btns">
+              <button class="btn ghost" id="nudge" type="button" aria-pressed="false">Nudge a dot</button>
+            </div>
+            <p class="fit-hint" id="nudge-read" aria-live="polite"></p>
+          </fieldset>
+          <figure class="group fig mini-fig" data-group="weights">
+            <svg id="weights" viewBox="0 0 320 200" role="img" aria-labelledby="weights-cap"></svg>
+            <figcaption id="weights-cap"><b>Fig. 2.</b> Each bump's weight, one bar per bump, earliest in the day on the left, on a scale where each faint line is 100 times the last (so 15 and 15 million both fit). Dashed outlines: the weights before a nudge. Now <span class="v" id="weights-read"></span></figcaption>
+          </figure>
+          <figure class="group fig mini-fig gauge-fig" data-group="gauge">
+            <svg id="gauge" viewBox="0 0 320 90" role="img" aria-labelledby="gauge-cap"></svg>
+            <figcaption id="gauge-cap"><b>Fig. 3.</b> Shakiness (the condition number), a worst-case warning: a small slip in the dots can grow about this many times over in the weights, measured as a share of their size. Each labelled mark is 100 times the last. Now: <span class="v" id="gauge-read"></span></figcaption>
+          </figure>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Four ways a curve can go, <em>found by you.</em></h2>
+        <p class="lead">Collect Siggy's four field notes with the controls beside the paper. They tick themselves, here and under the paper. Your own moves count, even during the tour; the tour's own settings don't.</p>
+        <div class="challenge" role="list">
+          {NOTES.map((n) => (
+            <div class="trow note-row" role="listitem" data-note-row={n.key} data-right="false">
+              <div>
+                <p class="name">{n.name}</p>
+                <p class="clues">Find {n.says}.</p>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <div class="surprise label" id="found" hidden>
+          <img src="/art/rummage-read.webp" width="979" height="777" alt="" style="width:120px;height:auto" />
+          <div>
+            <p class="k"><b>What we found</b></p>
+            <h3>Exact dots can be passed through. Here, wobbly ones did better smoothed.</h3>
+            <p>With the exact readings, a bump on every dot did best at {F.best.sigma} hours wide: a typical gap from her real rhythm of only {r3(F.best.off)}, with a shakiness of {words(F.best.cond)}. At {F.firstShaky.sigma} hours the shakiness passed a million and the biggest weight was {words(F.firstShaky.biggest)}, for dots no higher than 10.</p>
+            <p>With wobbly checks, passing through every dot copies every wobble. On day no. {PAGE_DAY}, the best curve through all twelve dots had a typical gap of {r3(F.page.interp.off)}; a leash or a few bumps got to {r3(F.page.smooth.off)}. Over {F.days.n} made-up days, smoothing beat the best curve through every dot on {F.days.smoothWins === F.days.n ? "every one" : `${F.days.smoothWins}`}: {r2(F.days.smooth)} against {r2(F.days.interp)} on average. Too much leash loses her busy times, though, so it isn't "smaller weights are always better". And we could only check all this because we made up her real rhythm; in real life you'd judge a leash on readings you held back (Toy 5.2).</p>
+          </div>
+        </div>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>With exact readings and "each bump × its weight" on, widen slowly from 2 to 6 hours. The weighted bumps grow taller and some flip below the floor. What has to happen for their sum to stay calm?</li>
+          <li>Press Nudge a dot at {F.calm.sigma} hours, then again at {F.wild.sigma}. Which moved more, the weights or the curve?</li>
+          <li>In free play, switch Bumps to "A few, spread evenly" on the wobbly day. How few bumps can you use and still follow her two busy times?</li>
+          <li>On a wobbly day, can a curve through every dot ever beat a smoothed one? Press New day a few times and look.</li>
+          <li>With a few bumps and a very narrow width, the curve does something strange between the bumps. Why can't it reach the dots?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You built curves out of bumps.</h2>
+        <p style="margin-top:14px">Every curve on the paper was the same recipe: a bell-shaped bump of height 1 on each dot, each stretched or flipped by a weight, all added up. These bells have a useful property: with one sitting on each different reading time and no leash, exactly one set of weights makes the sum pass through every dot. That's exact interpolation.</p>
+        <p>The width decided everything else. Too narrow, and each bump only covers its own dot: a picket fence. Wide enough, and the bumps overlap into a smooth curve that followed Siggy's real rhythm closely. Wider still, and neighbouring bumps became so alike that the weights had to grow huge and cancel each other to keep passing through the dots. The curve stayed fairly calm while the weights screamed, which is why the toy measured how shaky they were and eventually refused to draw.</p>
+        <p>Then the dots wobbled. Passing through every dot meant copying every wobble, so Siggy loosened her grip: a leash on the weights, or fewer bumps than dots. Her curve stopped touching the dots and got closer to the truth, up to a point: too much leash flattened her busy times.</p>
+        <p>Two quirks of this recipe. It has no baseline number, so far from every bump the curve sinks toward 0 (that's the picket fence's floor). And the day runs as a strip from midnight to midnight that doesn't wrap around, so the curve's two ends don't have to meet.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a bump</td><td>a radial basis function (here a Gaussian), one hidden unit of an RBF network</td></tr>
+            <tr><td>where it sits</td><td>its centre (prototype, μ)</td></tr>
+            <tr><td>its width</td><td>the bandwidth σ (others write a shape parameter ε or γ)</td></tr>
+            <tr><td>a bump on every dot, through every dot</td><td>exact (strict) interpolation</td></tr>
+            <tr><td>shakiness</td><td>the condition number; very shaky is ill-conditioned</td></tr>
+            <tr><td>the leash</td><td>ridge (Tikhonov) regularization</td></tr>
+            <tr><td>a few bumps, spread evenly</td><td>fewer centres than data points, weights by least squares</td></tr>
+            <tr><td>off her real rhythm</td><td>the error against the true function (knowable only in a made-up world)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play.</p>
+        <details class="deep">
+          <summary>The recipe</summary>
+          <p>A bump centred at c with width σ is</p>
+          <p class="math">φ(x) = exp(−(x − c)² / (2σ²))</p>
+          <p>which is 1 at its centre and fades away on both sides. That is the Gaussian radial basis function, written the way Aggarwal writes it (his eq. 6.1, with σ the "bandwidth"). The curve is a sum of bumps, f(x) = w₁φ₁(x) + w₂φ₂(x) + … , with no extra constant. Far from every bump, it falls back toward zero, which is why narrow bumps slump to the floor between dots.</p>
+          <p>With a bump on each of the {HOURS.length} dots, "pass through every dot" is {HOURS.length} equations in {HOURS.length} unknown weights. When the dots sit at different hours, the bell-shaped bump guarantees exactly one answer: its table of overlaps is what mathematicians call positive definite, a classical result. Charles Micchelli proved the same kind of guarantee in 1986 for a cousin of the bump, Hardy's multiquadric, settling a conjecture of Richard Franke (Rummage, the lab's history-loving gremlin, tells that story at the bottom of the page).</p>
+          <p>Other books write the same bump as exp(−(εr)²) or exp(−γr²). It's the same knob on different scales: ε² = γ = 1/(2σ²). So a small ε means a wide bump.</p>
+        </details>
+        <details class="deep">
+          <summary>Why wide bumps make shaky sums</summary>
+          <p>The shakiness number is the condition number of the {HOURS.length} equations, a worst-case warning: a small slip in the dots, measured as a share of their size, can grow about that many times over in the weights, measured as a share of theirs. It doesn't say what any one nudge will do; it bounds the worst. A computer keeps about 16 significant digits, and a condition number of 10ⁿ can use up about n of them. With the exact readings it was {words(row(1).cond)} at 1 hour wide, {words(F.best.cond)} at {F.best.sigma} hours, {words(F.firstShaky.cond)} at {F.firstShaky.sigma} hours, and {words(F.firstRefused.cond)} at {F.firstRefused.sigma} hours, where this toy refuses to draw (its limit is {words(NONSENSE)}).</p>
+          <p>The Nudge button tries one real slip. Lifting the {clock(HOURS[NUDGE_DOT])} dot by {NUDGE} (about {nudgePct}% of its height) moved the weights by up to {r2(F.calm.weights)} at {F.calm.sigma} hours wide, and by up to {words(F.wild.weights)} at {F.wild.sigma} hours, while the curve moved by at most {r2(F.calm.curve)} and {r2(F.wild.curve)}. Bengt Fornberg, Elisabeth Larsson and Natasha Flyer describe exactly this: as bumps flatten, the weights "become extremely large in magnitude (some positive and others negative), and a vast amount of numerical cancellation then occurs." Their point is that the curve itself is not the problem: "the only thing that was ill-conditioned was the most immediate numerical algorithm." Their 2011 method computes the same curve without the huge weights. Robert Schaback had shown that for the direct method, "the error and the condition number cannot both be kept small" (1995).</p>
+          <p>And very wide bumps aren't the end of smoothness. In one dimension, as bumps flatten, the curve heads toward the polynomial of degree 11 or less through all twelve dots (Tobin Driscoll and Bengt Fornberg proved this in 2002 for bump shapes meeting a condition; for the bell shape they observed the condition in their tests but did not prove it). That's the kind of curve Toy 5.1 called too good to be true: it passes through every dot and swings between them. Here its typical gap from her real rhythm is {r2(F.poly.inside)} between the first reading (1 am) and the last (11 pm), and {r2(F.poly.off)} over the whole day, because in the hour before the first reading and after the last it has to guess beyond the dots (extrapolate), and swings wildly. You can watch the bumps drift toward it: a typical gap of {r3(F.best.off)} at {F.best.sigma} hours, {r2(row(4).off)} at 4, {r2(lastToward.off)} at {lastToward.sigma}, while between the first and last dot the biggest gap from the polynomial shrinks from {r2(tw[0].fromPoly)} to {r2(lastToward.fromPoly)}.</p>
+        </details>
+        <details class="deep">
+          <summary>Passing through every dot, or not</summary>
+          <p>David Broomhead and David Lowe, who drew these sums as a network in 1988, saw the trap with noisy data: a surface through every training point is possible, "However, all that this accomplishes is a fit to the noise on the training points which may oscillate wildly between the constraining "knots."" They used fewer bumps than points, with weights fitted by least squares. Christopher Bishop's textbook says the same plainly: with noisy targets "exact interpolation is undesirable because this corresponds to an over-fitted solution."</p>
+          <p>The leash is ridge again, from Toy 5.4: it adds the leash times the sum of the squared weights to the average squared miss, and the fit makes that total as small as it can. It also tames shakiness, because it can't let any weight grow without paying for it. Aggarwal notes that an RBF network's hidden layer usually has fewer units than there are training points: "always less than or equal to the number of training points."</p>
+          <p>Two honest limits. "Off her real rhythm" needs the true rhythm, which only exists because we made it up. In real work you'd choose the width, the leash or the number of bumps by checking them on readings held back from the fit (a quiz, or taking turns, which is cross-validation: Toy 5.2). And over {F.days.n} days we compared each method at its best setting chosen with that truth in hand, so the averages ({r2(F.days.smooth)} against {r2(F.days.interp)}) are a best case for both.</p>
+        </details>
+        <details class="deep">
+          <summary>The data</summary>
+          <p>{GROUNDING} The dots sit at {HOURS.map(clock).join(", ")}. "Exact readings" are her made-up rhythm itself; "one day's checks" add a bell-curve wobble with a spread of {NOISE} point. We showed you day no. {PAGE_DAY} of the first 30 because smoothing's win there ({r2(F.page.interp.off)} down to {r2(F.page.smooth.off)}) is close to the median over {F.days.n} days.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Chapter 6, Radial Basis Function Networks; §6.3.4 Application to Interpolation. (The 1st edition numbers it 5.3.4.)</li>
+            <li>D. S. Broomhead and David Lowe, “Multivariable functional interpolation and adaptive networks,” <i>Complex Systems</i> 2 (1988): 321–355, <a href="https://www.complex-systems.com/abstracts/v02_i03_a05/">free online</a>.</li>
+            <li>Charles A. Micchelli, “Interpolation of scattered data: distance matrices and conditionally positive definite functions,” <i>Constructive Approximation</i> 2 (1986): 11–22, <a href="https://doi.org/10.1007/BF01893414">doi:10.1007/BF01893414</a>.</li>
+            <li>Bengt Fornberg, Elisabeth Larsson and Natasha Flyer, “Stable computations with Gaussian radial basis functions,” <i>SIAM Journal on Scientific Computing</i> 33 (2011): 869–892, <a href="https://doi.org/10.1137/09076756X">doi:10.1137/09076756X</a>.</li>
+            <li>Tobin A. Driscoll and Bengt Fornberg, “Interpolation in the limit of increasingly flat radial basis functions,” <i>Computers &amp; Mathematics with Applications</i> 43 (2002): 413–422, <a href="https://doi.org/10.1016/S0898-1221(01)00295-4">doi:10.1016/S0898-1221(01)00295-4</a>.</li>
+            <li>Robert Schaback, “Error estimates and condition numbers for radial basis function interpolation,” <i>Advances in Computational Mathematics</i> 3 (1995): 251–264, <a href="https://doi.org/10.1007/BF02432002">doi:10.1007/BF02432002</a>.</li>
+            <li>Rolland L. Hardy, “Multiquadric equations of topography and other irregular surfaces,” <i>Journal of Geophysical Research</i> 76 (1971): 1905–1915, <a href="https://doi.org/10.1029/JB076i008p01905">doi:10.1029/JB076i008p01905</a>; Richard Franke, <i>A Critical Comparison of Some Methods for Interpolation of Scattered Data</i>, Naval Postgraduate School report NPS-53-79-003 (1979), <a href="https://hdl.handle.net/10945/35052">free online</a>.</li>
+            <li>Christopher M. Bishop, <i>Pattern Recognition and Machine Learning</i> (Springer, 2006), §6.3 Radial Basis Function Networks.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Bumps to curve, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs to build a curve from bumps, with no machine-learning library. The matrix arithmetic underneath (a singular value decomposition) is <code>svd.js</code>, shared with Chapter 5's toys. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="bumps.js, the code the toy runs"><code>{bumpsSrc}</code></pre>
+            <figcaption><b>Fig. 4.</b> <code>bumps.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1971–1988</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">It started with maps of the ground.</h2>
+          <p style="margin-top:8px">In 1971 Rolland Hardy published a way to draw uneven ground from heights measured at scattered points: add up simple curved shapes, each centred on a point, with weights chosen to fit the measurements. He called them multiquadrics, and he and his coworkers used them widely in surveying and mapping.</p>
+          <p>In 1979 Richard Franke, at the Naval Postgraduate School, put 29 ways of filling in between scattered points through a bake-off. His verdict: “The most impressive method in these tests is the multiquadric method of Hardy. It is consistently best or near best in terms of accuracy, and always results in visually pleasant surfaces.” And then: “Nonetheless, a certain skepticism persists because the method has no apparent mathematical basis to explain its efficacy.” Franke guessed that Hardy's equations could always be solved. In 1986 Charles Micchelli proved it.</p>
+          <p>Two years later David Broomhead and David Lowe, at the Royal Signals and Radar Establishment in Malvern, England, drew the same kind of sum as a network: one hidden unit for each centre, and learning that was “equivalent to the solution of a set of linear equations.” Toy 6.1 has their network.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<style is:global>
+  /* the goal card's extra marks (Toy 6.2 only) */
+  .gf-part { fill: none; stroke: rgba(74, 8, 115, 0.45); stroke-width: 1; }
+  .gf-fence { fill: none; stroke: var(--lilac); stroke-width: 1.4; opacity: .9; }
+  /* the pressed Nudge button stays readable under the mouse (fit.css's ghost hover is pale lilac) */
+  .fit-btns .btn.ghost[aria-pressed="true"], .fit-btns .btn.ghost[aria-pressed="true"]:hover { background: var(--purple); color: #fff; }
+</style>
+
+<script>
+  import "../toys/interpolate/toy.js";
+</script>

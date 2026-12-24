@@ -1,0 +1,269 @@
+---
+// bumps.astro · Toy 6.1, "Bumps That Bend Space": radial basis functions on a map. No straight line
+// splits a cozy circle from the chilly ring around it; one bump re-plots every spot by its
+// closeness, and a straight cut in that "bump space" is a circle in the room. Two bumps, two cozy
+// spots. And Toy 1.8's XOR, with bumps.
+// v0.2 · 24DEC2026 · Flame Johnson (bumps builder; facts: research/toy-5.7-6.1-6.2-facts.md)
+//   v0.2 (GPT's and Gemini's reviews, reviews/bumps-v1/): score, decision and border told apart;
+//   the one-bump circle with its conditions; Cover's count with its geometry; Broomhead and Lowe's
+//   two-centre XOR needed an output bias (checked in their paper); the rings' numbers; a neutral
+//   caption with map-aware keys; no spoiler before Start.
+//
+// Practical: the anatomy of every toy (BUILDING-A-TOY.md). The bench is two plane widgets (v0.3):
+// the room (Fig. 1, pinned, where bumps are dragged) and bump space (Fig. 2, beside the tour, where a
+// perceptron learns a straight cut). toys/bumps/toy.js keeps them in step. Every "can't" on the page
+// is proved at build time by search.js (exhaustive lines, convex hulls); the build fails if not.
+//
+// Philosophical: the most useful trick in machine learning might be this one: if you can't split
+// it where it is, move it somewhere you can. Bumps move it.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import Plane from "../widgets/plane/Plane.astro";
+import "../styles/widgets/plane.css";
+import { STEPS } from "../toys/bumps/steps.js";
+import { MAPS, MAP_KEYS, WIDTHS, START_WIDTH, BUMP_AXES, CHALLENGE, HEATER, toSpace, startBumps } from "../toys/bumps/world.js";
+import { GOAL } from "../toys/bumps/guide.js";
+import { search } from "../toys/bumps/search.js";
+import rbfSrc from "../widgets/plane/rbf.js?raw";
+
+const F = search();
+const c = MAPS.circle;
+// The page's sentences depend on these; if the world ever changes under them, fail the build loudly.
+const widthsSolve2 = F.two.solved.filter((r) => r.best === 0).map((r) => r.width);
+const okClaims = F.circle.bestLine === F.circle.cozy && F.circle.cozyInsideChilly === F.circle.cozy && F.two.between >= 1 && F.two.cozyInsideChilly === F.two.cozy
+  && MAP_KEYS.every((k) => F[k].preset.every((m) => m > 0)) && F.circle.solved.every((r) => r.best === 0)
+  && F.circle.solved[0].rounds === null && F.circle.solved[START_WIDTH].rounds !== null && Math.max(...widthsSolve2) === 0.25 && F.two.rule.width > 0.25
+  && F.fun.funCorners.every((m) => m === 0) && F.fun.dullCorners.every((m) => m === 0) && F.cover.xor.separable === 14;
+if (!okClaims) throw new Error(`WIRING FAILURE: bumps' claims no longer hold: ${JSON.stringify(F)}`);
+const n = c.points.length;
+const r06 = F.circle.solved.find((r) => r.width === 0.06)!;
+const fastR = [...new Set(F.circle.solved.filter((r) => r.width >= 0.1).map((r) => r.rounds))];
+const fastRounds = fastR.length === 1 ? `${fastR[0]} round${fastR[0] === 1 ? "" : "s"} each` : `${Math.min(...fastR)} to ${Math.max(...fastR)} rounds`;
+const codeLines = rbfSrc.trimEnd().split("\n").length;
+const startSpace = toSpace(c.points, startBumps("circle", 1), WIDTHS[START_WIDTH]);
+const coverHalf = F.cover.half[0];
+
+// the goal card's picture: the cozy circle, its chilly ring, the radiator, and a circle around it
+const GS = 120, gx = (v: number) => 6 + v * (GS - 12), gy = (v: number) => GS - 6 - v * (GS - 12);
+---
+<ToyShell slug="bumps"
+  goal={GOAL}
+  lead="On the way you'll meet radial basis functions, the hidden layer of an RBF network, and see how measuring something new about every spot can let a straight cut split a pattern that no straight line could."
+  together="Playing together? One of you moves the line, and later the bumps; the other calls out how many spots are on the wrong side."
+  description="A free toy about radial basis functions: no straight line can split Siggy the lab kitten's cozy spots from the chilly ring around them, but one bump turns the map into a space where one can, and its straight cut becomes a circle.">
+  <div slot="goal" class="goal-card label goal-bumps" aria-label="The goal: the cozy spots near the radiator sit inside a ring of chilly spots. No straight line splits them; a circle does.">
+    <svg viewBox={`0 0 ${GS} ${GS}`} aria-hidden="true">
+      <circle class="gb-ring" cx={gx(HEATER[0])} cy={gy(HEATER[1])} r={0.2 * (GS - 12)} />
+      {c.points.map((p) => p.c === 1
+        ? <circle class="gb-cozy" cx={gx(p.x[0])} cy={gy(p.x[1])} r="3.4" />
+        : <rect class="gb-chilly" x={gx(p.x[0]) - 3} y={gy(p.x[1]) - 3} width="6" height="6" />)}
+    </svg>
+    <img src="/art/thing-heater.webp" width="220" height="220" alt="" />
+    <p><b>THE GOAL</b>Split the <span class="v">cozy</span> spots from the chilly ones.<br />One straight line can't.<br />A bump can.</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col" id="room">
+        <Plane x={c.axes.x} y={c.axes.y} points={c.points} names={c.names} fig={1} hand bar={false}
+          keys="To move a bump, put the cursor near its letter, press G, carry it with the arrow keys, and press G or Enter to put it down."
+          caption="Siggy's map. The purple ink is her border: the orange kind on the orange side, the lilac kind on the lilac side. Each bump is a green letter in rings: closeness is 1 at the letter, about 0.61 at the solid ring and 0.14 at the dashed one, and keeps fading beyond. Drag the letter to move the bump.">
+          <div class="plane-status" aria-live="off">
+            <strong id="st-mistakes">…</strong>
+            <span class="k" id="st-more"></span>
+          </div>
+          <p class="k" id="kind-note" style="margin-top:4px">The lab floor: orange circles are cozy spots, lilac squares are chilly.</p>
+          <div class="tracker" aria-label="Try this: three borders to make">
+            <a class="k" href="#try">Try this</a>
+            {CHALLENGE.map((x) => <span class="tick" data-tick={x.key}><i></i>{x.short}</span>)}
+            <b id="tracker-count">0 of {CHALLENGE.length}</b>
+          </div>
+        </Plane>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+        <div class="controls">
+          <div class="group" data-group="bspace" id="space">
+            <Plane uid="bspace" x={BUMP_AXES.x} y={BUMP_AXES.y} points={startSpace} names={c.names} fig={2} hand
+              keys="Comma and period turn the cut, minus and equals slide it."
+              caption="Bump space: every spot re-plotted by its closeness to bump A (across) and to bump B (up), from 0 far away to 1 right on the bump; with no bump B, everyone sits on the bottom edge. The purple line is the cut, where the score is exactly 0. Play trains it (a perceptron); it never moves the bumps.">
+              <p class="k" id="space-status" style="margin-top:6px"></p>
+            </Plane>
+          </div>
+          <fieldset class="group" data-group="bumps">
+            <legend>Bumps <span>· the hidden layer: where each sits, and how far it reaches</span></legend>
+            <div class="acts tight" role="radiogroup" aria-label="How many bumps">
+              <label><input type="radio" name="count" value="1" /><span>One bump (A)</span></label>
+              <label><input type="radio" name="count" value="2" /><span>Two bumps (A and B)</span></label>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <label for="width">Width</label>
+              <input id="width" type="range" min="0" max={WIDTHS.length - 1} step="1" value={START_WIDTH} />
+              <output id="width-out" for="width">{WIDTHS[START_WIDTH]}</output>
+            </div>
+            <p class="ends" aria-hidden="true"><span>narrow</span><span>wide</span></p>
+            <p class="points-acts"><span class="k" id="bump-where" aria-live="off"></span></p>
+          </fieldset>
+          <fieldset class="group" data-group="map">
+            <legend>Map <span>· which spots to split</span></legend>
+            <div class="acts tight" role="radiogroup" aria-label="Which map">
+              {MAP_KEYS.map((k) => <label><input type="radio" name="map" value={k} checked={k === "circle"} /><span>{MAPS[k].name}</span></label>)}
+            </div>
+          </fieldset>
+          <fieldset class="group" data-group="points">
+            <legend>Spots <span>· the data</span></legend>
+            <div class="acts tight" role="radiogroup" aria-label="What a tap on the room map does">
+              <label><input type="radio" name="brush" value="1" checked /><span>Add cozy</span></label>
+              <label><input type="radio" name="brush" value="0" /><span>Add chilly</span></label>
+              <label><input type="radio" name="brush" value="erase" /><span>Eraser</span></label>
+            </div>
+            <p class="points-acts"><span class="k">Drag any spot to move it. (Borders made on changed spots don't count for Try this.)</span>
+              <button class="link-btn" type="button" id="restore-points">Put the starting spots back</button></p>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Three borders, <em>one straight cut.</em></h2>
+        <p class="lead">Three things to do on the maps above. Each row ticks itself when you've done it, and so does the tracker under the room map. Your own moves count, even during the tour; the tour's starting bumps never solve a map.</p>
+        <div class="challenge" role="list">
+          {CHALLENGE.map((x, i) => (
+            <div class="trow plane-row" role="listitem" data-row={x.key}>
+              <p class="num" aria-hidden="true">{i + 1}</p>
+              <div><p class="name">{x.name}</p><p class="how">{x.says}</p></div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>On the cozy circle, put the bump on the radiator and make it very narrow, {WIDTHS[0]}. Press Reset and Play under Fig. 2. A cut that splits them exists; why does mine take so long to find it? (In our run, at {WIDTHS[0]} it hadn't finished after 5,000 rounds; at 0.06 it took {r06.rounds}; from 0.1 to 0.5, {fastRounds}.) Hint: each mistake nudges the mood by a full step, but the pull only by the spot's closeness, which here is tiny.</li>
+          <li>On the two cozy spots, with a bump on each, widen the bumps to 0.3 or more. What happens to the chilly spot halfway between the warm ones?</li>
+          <li>On the fun map, David Broomhead and David Lowe (Rummage's story, below) put their two bumps on the two corners that are NOT fun. Does that work here too? What does the mood have to do?</li>
+          <li>On the cozy circle, try two bumps both near the radiator. What does Fig. 2 look like now?</li>
+          <li>In free play, add a cozy spot far out in a corner of the room. Can one bump still do it?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You bent the space, then cut it straight.</h2>
+        <p style="margin-top:14px">On the room map, the cozy spots were surrounded: no straight line could split them from the chilly ones. So Siggy measured something new about every spot, its closeness to a bump: 1 right on it, fading toward 0 far away, the same in every direction. Re-plotted by closeness, the cozy spots and the chilly ones sat apart, and a cutoff split them. Back in the room, "closer than this much" is a circle.</p>
+        <p>Two warm spots needed two closenesses, so bump space became a flat map of its own, closeness to A across and to B up, and a straight cut there drew a border of two loops in the room. That's a radial basis function network. The bumps are the hidden layer, each turning a spot into one number. The output multiplies each number by a pull (a weight), adds a mood (the bias), and gives a score: above 0, cozy; below, chilly. The cut, and the border, is where the score is exactly 0. The score is a strength, not a probability.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a bump</td><td>a radial basis function (here a Gaussian): one hidden unit</td></tr>
+            <tr><td>where it sits / how wide it is</td><td>its centre (prototype, μ) / its bandwidth σ</td></tr>
+            <tr><td>closeness to a bump</td><td>the hidden unit's output, exp(−‖x − μ‖² / 2σ²)</td></tr>
+            <tr><td>bump space (Fig. 2)</td><td>the hidden layer's feature space</td></tr>
+            <tr><td>pull / mood</td><td>an output weight / the output bias</td></tr>
+            <tr><td>the score (above 0: cozy)</td><td>the output unit's weighted sum, thresholded at 0</td></tr>
+            <tr><td>the straight cut there</td><td>the output layer's decision boundary: a linear classifier (here a perceptron)</td></tr>
+            <tr><td>the curved border in the room</td><td>the network's nonlinear decision boundary</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play.</p>
+        <details class="deep">
+          <summary>The formula</summary>
+          <p>A bump centred at μ with width σ gives each spot x a closeness</p>
+          <p class="math">h = exp(−‖x − μ‖² / (2σ²))</p>
+          <p>which is Aggarwal's eq. 6.1 (he calls σ the bandwidth). With two bumps, a spot becomes the pair (h_A, h_B), and the output is the perceptron's score w_A·h_A + w_B·h_B + b: cozy above 0, chilly below 0, and exactly 0 (on the border) counted as a mistake. With one bump, the border is where h_A = −b/w_A. When that cutoff lies between 0 and 1 it's a circle around μ, with cozy inside if the pull w_A is positive and outside if it's negative; otherwise there's no border in the room at all, and every spot gets the same answer. Aggarwal puts the idea this way: the hidden layer takes points “in which the class structure might not be linearly separable, and transforms them into a new space that is (often) linearly separable.”</p>
+        </details>
+        <details class="deep">
+          <summary>Why no line, and no single bump, can do it</summary>
+          <p>On the cozy circle, every cozy spot sits inside the outline you'd get by stretching a rubber band around the chilly spots. A straight line keeps one side's spots and that whole outline on its own side, so any line with all the chilly spots on one side has every cozy spot there too. The best a line can do is call everything chilly: {n - F.circle.bestLine} of {n} right (we also checked every possible line).</p>
+          <p>On the two cozy spots, one chilly spot sits exactly halfway between two cozy ones. A circle is round all the way, so a circle holding both cozy spots holds everything on the straight path between them, the chilly one included. And a circle the other way round, chilly inside and cozy out, would have to hold all the chilly spots and so their whole outline, which has every cozy spot inside it. One bump can only draw one circle, so one bump can't.</p>
+          <p>The widths matter too. With a bump on each warm spot, every width on the slider through {Math.max(...widthsSolve2)} allows a perfect cut, and at 0.3, 0.4 and 0.5 none does: the two bumps' readings blur together over the chilly spot between them. A textbook rule of thumb for one shared width, the largest distance between bumps divided by the square root of how many there are (from Aggarwal's slides for the 1st edition), gives {F.two.rule.width.toFixed(2)} here: too wide for this map. His slides also suggest tuning the width on validation data: Toy 5.2's held-back checks.</p>
+        </details>
+        <details class="deep">
+          <summary>Cover's theorem, said carefully</summary>
+          <p>Aggarwal grounds RBF networks in “Cover's theorem on separability of patterns, which states that pattern classification problems are more likely to be linearly separable when cast into a high-dimensional space with a nonlinear transformation.” The theorem behind that slogan is a count. Thomas Cover's 1965 paper (crediting earlier proofs going back to Ludwig Schläfli) shows that for N points in general position in d dimensions, the number of ways to split them into two kinds that a flat cut through the origin can separate is</p>
+          <p class="math">C(N, d) = 2 · Σ_(k=0…d−1) (N−1 choose k)</p>
+          <p>That's a count, not a guess. The chances come in if you imagine giving each point its kind by a fair coin toss: when the number of points is twice the number of directions (N = 2d), exactly half of all the labelings can be split ({coverHalf}); with many more points than that, almost none can. For the four corners of a square, cut by a line that needn't pass through the corner of the map (three numbers: two pulls and a mood), {F.cover.xor.separable} of the {F.cover.xor.of} labelings can be split; the two that can't are the alternating diagonals, XOR's. (That needs the four spots in a convex shape with no three in a line; other layouts fail differently.)</p>
+          <p>Three cautions. The cozy circle isn't a coin toss: one bump splits it because the cozy spots are the close ones. Our bumps didn't even add dimensions: one bump turned two numbers into one, two bumps into two. What made the difference is that you aimed them. Cover's own table has the dimension-adding version: keep both coordinates and add the squared distance as a third, and any circle becomes a flat cut. And more bumps aren't free: the cut gets more ways to fit the spots you have, which is Chapter 5's overfitting all over again.</p>
+        </details>
+        <details class="deep">
+          <summary>Choosing the bumps</summary>
+          <p>In this toy you place the bumps by hand. Aggarwal's 1st-edition slides give the usual recipes: “The prototypes can be sampled from data or can be centroids of clusters,” learned without the labels, and then the output layer is trained with them. Broomhead and Lowe spread their centres evenly or picked a subset of the training points; John Moody and Christian Darken (1989) trained their “locally-tuned processing units” with a faster hybrid of self-organized and supervised learning. Putting a bump on every training point is possible too (Toy 6.2 does it on a line), and it ties RBF networks to kernel methods such as kernel support vector machines (Aggarwal §6.4).</p>
+          <p>Compared with Toy 1.8's network: there, each hidden unit scored a spot along a straight line and squeezed that score with tanh into a smooth reading between −1 and 1, so its reading changed across a line (and stayed the same along it). Here each hidden unit's answer changes with distance from a point, the same in every direction. Both are hidden layers that move the data somewhere a straight cut works. Jooyoung Park and Irwin Sandberg proved in 1991 that RBF networks with enough bumps (even all of one width) can approximate a wide class of functions as closely as you like, much as other one-hidden-layer networks can.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Chapter 6, Radial Basis Function Networks: §6.2 Training an RBF Network, §6.3.1–6.3.3 classification and an example of linear separability promoted by RBF. (The 1st edition's Chapter 5.)</li>
+            <li>D. S. Broomhead and David Lowe, “Multivariable functional interpolation and adaptive networks,” <i>Complex Systems</i> 2 (1988): 321–355, <a href="https://www.complex-systems.com/abstracts/v02_i03_a05/">free online</a>.</li>
+            <li>Thomas M. Cover, “Geometrical and statistical properties of systems of linear inequalities with applications in pattern recognition,” <i>IEEE Transactions on Electronic Computers</i> EC-14 (1965): 326–334, <a href="https://doi.org/10.1109/PGEC.1965.264137">doi:10.1109/PGEC.1965.264137</a>.</li>
+            <li>John Moody and Christian J. Darken, “Fast learning in networks of locally-tuned processing units,” <i>Neural Computation</i> 1 (1989): 281–294, <a href="https://doi.org/10.1162/neco.1989.1.2.281">doi:10.1162/neco.1989.1.2.281</a>.</li>
+            <li>J. Park and I. W. Sandberg, “Universal approximation using radial-basis-function networks,” <i>Neural Computation</i> 3 (1991): 246–257, <a href="https://doi.org/10.1162/neco.1991.3.2.246">doi:10.1162/neco.1991.3.2.246</a>.</li>
+            <li>Christopher M. Bishop, <i>Pattern Recognition and Machine Learning</i> (Springer, 2006), §6.3 Radial Basis Function Networks.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Bumps and bump space, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs to turn a spot into closenesses and score it, with no machine-learning library. The straight cut is Toy 1.2's perceptron (<code>perceptron.js</code>), trained on the re-plotted spots. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="rbf.js, the code the toy runs"><code>{rbfSrc}</code></pre>
+            <figcaption><b>Fig. 3.</b> <code>rbf.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1988</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">A network borrowed from map-makers.</h2>
+          <p style="margin-top:8px">In 1988 David Broomhead and David Lowe, at the Royal Signals and Radar Establishment in Malvern, England, noticed that a trick numerical analysts used for filling in between scattered measurements, adding up radial basis functions (Toy 6.2 has that story), had the shape of a layered network. They drew it that way: one hidden unit for each centre. Their network had a property they prized: learning “is equivalent to the solution of a set of linear equations,” so it had “a guaranteed learning rule.”</p>
+          <p>They tested it on the puzzle from Toy 1.8, exclusive-or, “a classic example of a logic function that cannot be represented by a linear perceptron.” First they put a bump on each of the four corners. Then they tried “just two radial basis function centers”, on opposite corners, the two where exclusive-or says no. On their own, the two bumps' sum “does not reproduce the required qualitative details of the exclusive-OR function.” Adding a constant at the output, a bias like Siggy's mood, let the whole surface be “floated” to the right level, and two bumps were enough. They found their weights by solving equations; Siggy's cut learns by being nudged after each mistake.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<style is:global>
+  /* Toy 6.1 only: the goal card's little map */
+  .goal-bumps { display: grid; grid-template-columns: auto auto minmax(150px, 1fr); gap: 12px; align-items: center; padding: 12px 36px 12px 12px; max-width: 520px; }
+  .goal-bumps svg { width: 120px; height: 120px; background: var(--paper); border: 1px solid var(--purple); }
+  .goal-bumps img { width: 64px; height: auto; }
+  .goal-bumps p { font: 400 13px/1.5 var(--mono); color: var(--purple); }
+  .goal-bumps p b { display: block; letter-spacing: .06em; }
+  .goal-bumps .v { font-weight: 700; color: #a65208; }
+  .gb-ring { fill: rgba(255, 166, 61, 0.18); stroke: var(--purple); stroke-width: 2; }
+  .gb-cozy { fill: var(--orange); stroke: var(--night); stroke-width: 1; }
+  .gb-chilly { fill: var(--purple); stroke: var(--night); stroke-width: 1; }
+  #space .plane-stage { padding: 10px; border-style: dashed; }
+  #space .plane-box { max-width: 440px; }
+  @media (max-width: 560px) { .goal-bumps { grid-template-columns: auto minmax(0, 1fr); } .goal-bumps img { display: none; } }
+</style>
+
+<script>
+  import "../toys/bumps/toy.js";
+</script>

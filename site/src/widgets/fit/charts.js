@@ -1,5 +1,9 @@
 // widgets/fit/charts.js · the small figures beside the fit plot: misses against wiggle (or leash),
 // bias and variance stacked up, a curve's weights as bars, and the two-weight leash picture.
+// v0.2 · 24DEC2026 · Flame Johnson (bumps builder)
+//   v0.2: drawGauge (how shaky a fit is, on a scale of powers of ten: Toy 6.2) and drawTraining
+//   (misses against training steps on a scale of powers of ten, drawn only as far as training has
+//   gone: Toy 5.7). The four v0.1 charts are unchanged.
 // v0.1 · 23DEC2026 · Flame Johnson
 //
 // Practical: each draws into an <svg> the page already holds (viewBox 0 0 320 200), from numbers
@@ -7,8 +11,10 @@
 // "huge" never looks like "a bit high".
 //   drawErrors(svg, { ticks, series: [{ values, cls }], at, best, yMax, floor, xTitle, yTitle })
 //   drawBiasVariance(svg, { rows: [{ bias2, variance, noise2 }], ticks, at, yMax })
-//   drawWeights(svg, { names, weights, max, ghost })
+//   drawWeights(svg, { names, weights, max, ghost, log })   (log: v0.2)
 //   drawLeash(svg, { two, kind, w, budget })   (two: measure.js twoTerms())
+//   drawGauge(svg, { value, marks: [{ at, label, cls }], max, height })    (v0.2)
+//   drawTraining(svg, { series: [{ t, v, cls }], tMax, yMax, at, best, stop }) (v0.2)
 //
 // Philosophical: a learner moves one slider and three pictures answer. Each is the same fit seen
 // from a different side: how it scores, why it scores that way, and what it's made of.
@@ -96,21 +102,36 @@ export function drawBiasVariance(svg, { rows, ticks, at = null, yMax, yStep = 1 
 }
 
 const SUP = { 0: "\u2070", 1: "\u00b9", 2: "\u00b2", 3: "\u00b3", 4: "\u2074", 5: "\u2075", 6: "\u2076", 7: "\u2077", 8: "\u2078", 9: "\u2079" };
+const sup = (k) => [...String(k)].map((c) => (c === "-" ? "\u207b" : SUP[c])).join("");
 /** "u^11" → "u¹¹", for labels. */
 export const pretty = (name) => name.replace(/\^(\d+)/, (_, k) => [...k].map((c) => SUP[c]).join(""));
 
-/** A curve's weights as bars, one per term; exact zeros get a small "0", bars past the edge an arrow. */
-export function drawWeights(svg, { names, weights, max = 6, ghost = null }) {
-  const pad = { l: 10, r: 10, t: 14, b: 26 };
+/**
+ * A curve's weights as bars, one per term; exact zeros get a small "0", bars past the edge an arrow.
+ * v0.2 (Toy 6.2): `log: true` draws each bar's height on a scale of powers of ten (sign kept), so a
+ * weight of 15 and one of 15 million both fit, with faint lines at ±1, ±100, ±10,000 ...; `ghost`
+ * (dashed outlines, e.g. the weights before a nudge) works on either scale.
+ */
+export function drawWeights(svg, { names, weights, max = 6, ghost = null, log = false }) {
+  const pad = { l: log ? 34 : 10, r: 10, t: 14, b: 26 };
   svg.replaceChildren();
   const n = names.length;
-  const slot = (W - pad.l - pad.r) / n, bw = Math.min(16, slot * 0.6);
+  const slot = (W - pad.l - pad.r) / Math.max(1, n), bw = Math.min(16, slot * 0.6);
   const X = (i) => pad.l + slot * (i + 0.5);
   const mid = pad.t + (H - pad.t - pad.b) / 2, half = (H - pad.t - pad.b) / 2 - 6;
-  const Yv = (v) => mid - (Math.max(-max, Math.min(max, v)) / max) * half;
+  const top = Math.log10(1 + max);
+  const f = (v) => (log ? Math.sign(v) * Math.log10(1 + Math.abs(v)) / top : v / max);
+  const Yv = (v) => mid - Math.max(-1, Math.min(1, f(v))) * half;
   const g = el("g", { class: "fc-axes" }, svg);
+  if (log) {
+    for (let k = 2; 10 ** k <= max; k += 2) {
+      for (const sgn of [1, -1]) el("line", { class: "fc-grid", x1: pad.l, x2: W - pad.r, y1: Yv(sgn * 10 ** k), y2: Yv(sgn * 10 ** k) }, g);
+      el("text", { x: pad.l - 4, y: Yv(10 ** k) + 3.5, "text-anchor": "end" }, g, k === 0 ? "1" : `10${sup(k)}`);
+      el("text", { x: pad.l - 4, y: Yv(-(10 ** k)) + 3.5, "text-anchor": "end" }, g, k === 0 ? "\u22121" : `\u221210${sup(k)}`);
+    }
+  }
   el("line", { x1: pad.l, x2: W - pad.r, y1: mid, y2: mid }, g);
-  el("text", { x: pad.l, y: pad.t - 3 }, g, `weight (bars stop at \u00b1${max})`);
+  el("text", { x: pad.l, y: pad.t - 3 }, g, log ? "weight (each faint line is 100\u00d7 the last)" : `weight (bars stop at \u00b1${max})`);
   names.forEach((nm, i) => {
     el("text", { x: X(i), y: H - pad.b + 14, "text-anchor": "middle" }, g, pretty(nm));
     if (ghost) {
@@ -122,9 +143,9 @@ export function drawWeights(svg, { names, weights, max = 6, ghost = null }) {
     const y = Yv(v);
     el("rect", { class: v > 0 ? "fc-wpos" : "fc-wneg", x: X(i) - bw / 2, y: Math.min(mid, y), width: bw, height: Math.max(1, Math.abs(y - mid)) }, svg);
     if (Math.abs(v) > max) {
-      const top = v > 0;
-      const yy = top ? pad.t + 2 : H - pad.b - 2;
-      el("path", { class: v > 0 ? "fc-wpos" : "fc-wneg", d: top ? `M${X(i) - 5} ${yy + 7}L${X(i)} ${yy}L${X(i) + 5} ${yy + 7}Z` : `M${X(i) - 5} ${yy - 7}L${X(i)} ${yy}L${X(i) + 5} ${yy - 7}Z` }, svg);
+      const up = v > 0;
+      const yy = up ? pad.t + 2 : H - pad.b - 2;
+      el("path", { class: v > 0 ? "fc-wpos" : "fc-wneg", d: up ? `M${X(i) - 5} ${yy + 7}L${X(i)} ${yy}L${X(i) + 5} ${yy + 7}Z` : `M${X(i) - 5} ${yy - 7}L${X(i)} ${yy}L${X(i) + 5} ${yy - 7}Z` }, svg);
     }
   });
 }
@@ -187,4 +208,79 @@ export function drawLeash(svg, { two, kind, w, budget }) {
   // axis names outside the frame, so they never sit on the shapes
   el("text", { x: S - pad, y: S - 3, "text-anchor": "end" }, svg, "across: u's weight →");
   el("text", { x: pad, y: 10 }, svg, "up: u\u00b2's weight ↑");
+}
+
+
+// ---------- v0.2 · 24DEC2026 ----------
+
+
+/**
+ * How shaky a fit is: its condition number on a bar marked in powers of ten (1, 10, 100, ...), so
+ * a thousand and a trillion both fit on one chart and each step right is ten times shakier.
+ * marks: [{ at, label, cls }] are lines across the bar (where "shaky" starts, where the toy gives
+ * up). A value past `max` is drawn at the end with an arrow; Infinity (no answer) says so in words.
+ */
+export function drawGauge(svg, { value, marks = [], max = 1e16, height = 90 }) {
+  svg.replaceChildren();
+  svg.setAttribute("viewBox", `0 0 ${W} ${height}`);
+  const pad = { l: 14, r: 16, t: 26 }, top = Math.log10(max);
+  const X = (v) => pad.l + (Math.min(Math.max(Math.log10(Math.max(v, 1)), 0), top) / top) * (W - pad.l - pad.r);
+  const g = el("g", { class: "fc-axes" }, svg);
+  const barY = pad.t, barH = 22;
+  el("rect", { class: "gg-bar", x: pad.l, y: barY, width: W - pad.l - pad.r, height: barH }, svg);
+  const shown = Number.isFinite(value) ? Math.min(value, max) : max;
+  el("rect", { class: "gg-fill", x: pad.l, y: barY, width: Math.max(1.5, X(shown) - pad.l), height: barH }, svg);
+  for (let k = 0; k <= top; k += 2) {
+    el("line", { x1: X(10 ** k), x2: X(10 ** k), y1: barY + barH, y2: barY + barH + 4 }, g);
+    el("text", { x: X(10 ** k), y: barY + barH + 15, "text-anchor": "middle" }, g, k === 0 ? "1" : `10${sup(k)}`);
+  }
+  for (const m of marks) {
+    const x = X(m.at);
+    el("line", { class: `gg-mark ${m.cls || ""}`, x1: x, x2: x, y1: barY - 5, y2: barY + barH }, svg);
+    el("text", { class: `gg-label ${m.cls || ""}`, x, y: barY - 9, "text-anchor": "middle" }, svg, m.label);
+  }
+  // where the fit is now: a bold line across the bar (an arrow past the end if it's off the scale)
+  el("line", { class: "gg-now", x1: X(shown), x2: X(shown), y1: barY - 2, y2: barY + barH + 2 }, svg);
+  if (!(value <= max)) el("path", { class: "gg-needle", d: `M${W - pad.r + 2} ${barY + 4}L${W - pad.r + 10} ${barY + barH / 2}L${W - pad.r + 2} ${barY + barH - 4}Z` }, svg);
+  el("text", { x: pad.l, y: height - 6 }, g, "shakier \u2192 (each labelled mark is 100\u00d7 the last)");
+}
+
+/**
+ * Misses against training steps, on a scale of powers of ten (1, 10, 100, ... steps), so the
+ * first quick plunge and the long slow drift both get room. Each series is { t: [steps], v:
+ * [misses], cls }, drawn only as far as it goes (the future isn't drawn until training gets there).
+ * at: the step now (a thin band); best: { t, v } ringed; stop: a step marked with a flag line.
+ * A series with a `label` gets it written beside its newest point (so the lines name themselves).
+ */
+export function drawTraining(svg, { series, tMax, yMax, yStep = 0.5, at = null, best = null, stop = null, xTitle = "practice steps \u2192", yTitle = "typical miss" }) {
+  const pad = { l: 30, r: 12, t: 16, b: 30 };
+  const lt = Math.log10(tMax);
+  const X = (t) => pad.l + (Math.log10(Math.max(1, t)) / lt) * (W - pad.l - pad.r);
+  const yTicks = []; for (let v = 0; v <= yMax + 1e-9; v += yStep) yTicks.push(+v.toFixed(4));
+  const { Y, g } = frame(svg, pad, { yMax, yTicks, yTitle, xTitle });
+  for (let k = 0; k <= Math.floor(lt); k++) {
+    const t = 10 ** k;
+    el("line", { class: "fc-grid", x1: X(t), x2: X(t), y1: pad.t, y2: H - pad.b }, g);
+    el("text", { x: X(t), y: H - pad.b + 12, "text-anchor": "middle" }, g, t.toLocaleString("en-US"));
+  }
+  if (at !== null && at >= 1) el("line", { class: "tc-now", x1: X(at), x2: X(at), y1: pad.t, y2: H - pad.b }, svg);
+  if (stop !== null && stop >= 1) {
+    el("line", { class: "tc-stop", x1: X(stop), x2: X(stop), y1: pad.t, y2: H - pad.b }, svg);
+    el("path", { class: "tc-flag", d: `M${X(stop)} ${pad.t}l9 4l-9 4Z` }, svg);
+  }
+  for (const s of series) {
+    let d = "", pen = false;
+    s.t.forEach((t, i) => {
+      const v = s.v[i];
+      if (!Number.isFinite(v)) { pen = false; return; }
+      d += `${pen ? "L" : "M"}${X(t).toFixed(1)} ${Y(Math.min(v, yMax)).toFixed(1)}`; pen = true;
+    });
+    if (d) el("path", { class: `fc-line ${s.cls}`, d }, svg);
+    const k = s.t.length - 1;
+    if (s.label && k >= 0 && Number.isFinite(s.v[k])) {
+      const x = Math.min(X(s.t[k]) + 4, W - pad.r - 34), y = Math.max(pad.t + 8, Y(Math.min(s.v[k], yMax)) + (s.labelDy ?? -5));
+      el("text", { class: `tc-label ${s.cls}`, x, y }, svg, s.label);
+    }
+  }
+  if (best && Number.isFinite(best.v)) el("circle", { class: "fc-best", cx: X(best.t), cy: Y(Math.min(best.v, yMax)), r: 6 }, svg);
 }

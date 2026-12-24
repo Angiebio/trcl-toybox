@@ -1,0 +1,16 @@
+{
+  "job": "thing-heater",
+  "model": "google/gemini-nano-banana-2.1",
+  "prompt": "A single object drawn as a game item: an old-fashioned cast-iron radiator with rounded ribbed sections and little feet, painted cream, with soft wavy heat lines rising from its top, seen straight on at a slight angle, chunky and readable at small size. No writing, no dials with numbers. The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image.",
+  "references": [
+    "child1-card.png",
+    "potato-card.png",
+    "governance-card.png"
+  ],
+  "style": "cast",
+  "aspect": "1:1",
+  "made": "2026-12-24T06:38:42+00:00",
+  "cost_usd": 0.040836,
+  "seconds": 9.2,
+  "made_by": "Flame Johnson, via OpenRouter"
+}

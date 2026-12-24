@@ -64,7 +64,7 @@ const codeLines = code.trimEnd().split("\n").length;
       <div class="stage-col">
         <Plane x={AXES.x} y={AXES.y} points={world1.practice} names={NAMES} fig={1}
           tapHint="Tap anywhere to ask the kittens about that spot; a tap near a new thing asks about that thing."
-          keys="Keyboard: arrow keys move a cursor over the map (hold Shift for small moves); Enter or Space asks the kittens about the spot under the cursor."
+          keyHelp="Keyboard: arrow keys move a cursor over the map (hold Shift for small moves); Enter or Space asks the kittens about the spot under the cursor."
           mistake="a ring: the verdict in view disagrees with the label"
           caption="Siggy's map. The wash is the verdict in view: orange says toy, lilac says not a toy. In the litter's view, deeper means more kittens agree and paler means they're split (17 of 25 saying toy is a vote, not a 68% chance); in the lone kitten's view, deeper means a stronger score from that one kitten. Some notes are labeled wrong on purpose.">
           <Fragment slot="legend"><span><span class="sw-ink" aria-hidden="true"></span>the border in view</span> <span><span class="sw-kitten" aria-hidden="true"></span>a kitten's border</span> <span><span class="sw-lone" aria-hidden="true"></span>the lone kitten's</span> <span><span class="sw-fresh" aria-hidden="true"></span><span class="sw-fresh c0" aria-hidden="true"></span>a new thing (toy, not)</span></Fragment>

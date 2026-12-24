@@ -1,0 +1,308 @@
+---
+// early-stop.astro · Toy 5.7, "Know When to Stop": early stopping, patience, keeping the best
+// curve, and why the quiz that chose the moment can't also grade it.
+// v0.2 · 24DEC2026 · Flame Johnson (bumps builder; facts: research/toy-5.7-6.1-6.2-facts.md)
+//   v0.2 (GPT's and Gemini's reviews, reviews/early-stop-v1/): the goal no longer promises hindsight;
+//   misses, not scores; the starting curve is nearly flat, not flat; half the mean squared miss; the
+//   L2 link and the history stated carefully; Fig. 1's key beside Fig. 1; fixed curve styles.
+//
+// Practical: the anatomy of every toy (BUILDING-A-TOY.md): the goal first, Siggy's tour beside the
+// bench, try this (four field notes), what just happened, the science below, the code (net.js), and
+// Rummage's drawer (Morgan and Bourlard, 1989). The bench is the fit widget again, with a small
+// network trained live (net.js) and a training chart on a powers-of-ten step axis, pinned with the
+// paper so both stay in view while it trains. The page's world is trained once at build time
+// (search.js); the 200-world averages come from survey.json, which the tests spot-check.
+//
+// Philosophical: more practice is not always more learning. The toy's whole job is to let a
+// learner see the moment those two part ways, and to decide what to do about it.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import FitPlot from "../widgets/fit/FitPlot.astro";
+import "../styles/widgets/fit.css";
+import { STEPS } from "../toys/early-stop/steps.js";
+import { NOTES, RULES, NOTEBOOK, QUIZ, ENVELOPE, HELPERS, RATE, EVERY, MAX_STEPS, PATIENCES, PAGE_WORLD, NOISE, GROUNDING } from "../toys/early-stop/world.js";
+import { GOAL } from "../toys/early-stop/guide.js";
+import { search } from "../toys/early-stop/search.js";
+import netSrc from "../toys/early-stop/net.js?raw";
+
+const F = search();
+const S = F.survey;
+const sp = (p: number) => F.stops.find((s) => s.patience === p)!;
+const p1 = sp(1), p30 = sp(30), p3 = sp(3);
+const s30 = S.byP.find((b) => b.patience === 30)!, s1 = S.byP.find((b) => b.patience === 1)!, s3 = S.byP.find((b) => b.patience === 3)!, s100 = S.byP.find((b) => b.patience === 100)!;
+// The page's sentences depend on these; if the world ever changes under them, fail the build loudly.
+const okClaims = p1.stop <= 50 && p1.beatenAt !== null && p30.at === F.best.at && p1.real > F.best.real + 0.5
+  && F.q20k - F.best.quiz >= RULES.overBy && F.end.real > F.best.real + 0.3 && F.practiceRise <= 1e-9
+  && F.best.quiz < F.best.real && S.bestBeatsEnd > 180 && S.p30vs3.better > S.p30vs3.worse && S.p30vs3.same > S.n / 2
+  && S.flatter.meanQuiz < S.flatter.meanReal && S.flatter.meanFixedQuiz > S.flatter.meanFixedReal;
+if (!okClaims) throw new Error(`WIRING FAILURE: early-stop's claims no longer hold: ${JSON.stringify({ p1, p30, best: F.best, q20k: F.q20k, rise: F.practiceRise, S: { beats: S.bestBeatsEnd, p30vs3: S.p30vs3, flatter: S.flatter } })}`);
+const r2 = (n: number) => n.toFixed(2);
+const n0 = (n: number) => n.toLocaleString("en-US");
+const pc = (a: number) => Math.round((100 * a) / S.n);
+const codeLines = netSrc.trimEnd().split("\n").length;
+
+// The goal card's picture: the page's world, practice (purple) and quiz (orange) on a log step axis.
+const GW = 170, GH = 96, lt = Math.log10(MAX_STEPS);
+const gx = (t: number) => 6 + (Math.log10(Math.max(1, t)) / lt) * (GW - 12), gy = (v: number) => GH - 6 - (Math.min(v, 3.5) / 3.5) * (GH - 12);
+const line = (key: "practice" | "quiz") => F.curve.map((h, i) => `${i ? "L" : "M"}${gx(h.t).toFixed(1)} ${gy(h[key]).toFixed(1)}`).join("");
+---
+<ToyShell slug="early-stop"
+  goal={GOAL}
+  lead="Press Start, then Play, and watch two misses: how far Siggy's curve is from the dots it practices on, and from a quiz it never practices on (in liveliness points; lower is better). On the way you'll meet overfitting during training, early stopping, patience, and why the quiz that picked the moment can't also be the judge."
+  together="Playing together? Turn off stopping by patience. One of you watches the curve and Fig. 2 and shouts “stop!”; the other presses Stop here, then Keep training to check the call."
+  description="A free toy about early stopping: train a small network on Siggy the lab kitten's day, watch the practice miss and the quiz miss part ways, stop with patience, keep the best curve, and score it fairly on a sealed envelope.">
+  <div slot="goal" class="goal-fit label" aria-label="The goal: keep the curve with the lowest quiz miss so far (orange line), not the lowest practice miss (purple), and decide how long to wait for a better one. The practice line keeps falling; the quiz line falls, then climbs.">
+    <svg viewBox={`0 0 ${GW} ${GH}`} aria-hidden="true">
+      <line class="gf-flag" x1={gx(F.best.at)} x2={gx(F.best.at)} y1="4" y2={GH - 4} />
+      <path class="gf-prac" d={line("practice")} />
+      <path class="gf-curve" d={line("quiz")} />
+      <circle class="gf-best" cx={gx(F.best.at)} cy={gy(F.best.quiz)} r="4" />
+    </svg>
+    <p><b>THE GOAL</b>Keep the curve with the lowest <span class="v">quiz</span> miss so far (orange),<br />not practice (purple).<br />How long should you wait for a better one?</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage fit-stage fig es-stage">
+          <FitPlot id="plot" label="Siggy's notebook on graph paper: filled dots are practice checks, hollow dots are the quiz, gold squares are the envelope's checks once it's open, the orange line is the network's curve now, and green dashes are the curve a stop kept." x="time of day" y="liveliness (0 very quiet, 10 very lively)" />
+          <p class="fit-legend es-legend"><b>Fig. 1.</b> Siggy's notebook (made up: synthetic). <span class="sw dot"></span>practice · <span class="sw hollow"></span>quiz (never trained on) · <span class="sw sq"></span>envelope · <span class="sw line"></span>the network's curve now · <span class="sw kept"></span>the curve a stop kept · orange arrows: where the curve leaves the paper.</p>
+          <div class="es-chart fig">
+            <svg id="chart" viewBox="0 0 320 200" role="img" aria-labelledby="chart-cap"></svg>
+            <p class="es-chart-cap" id="chart-cap"><b>Fig. 2.</b> <span class="cap-long">Misses as training goes on, lower is better (each mark along the bottom is ten times more steps, so equal stretches of training look wide early and tiny late; step 0's misses are under the paper): </span><span class="sw-i prac"></span>practice, <span class="sw-i quiz"></span>quiz<span class="cap-long">; the green ring is the quiz's best so far, the green flag a stop. Now <span class="v" id="chart-read"></span></span><span class="cap-short">; ring: quiz's best; flag: a stop</span></p>
+          </div>
+          <figcaption class="fit-foot">
+            <span class="read"><span class="k">Step</span><b id="r-step">0</b></span>
+            <span class="read"><span class="k"><span class="kl">Practice miss</span><span class="ks">Practice</span></span><b id="r-prac">–</b></span>
+            <span class="read hid"><span class="k"><span class="kl">Quiz miss</span><span class="ks">Quiz</span></span><b id="r-quiz">–</b></span>
+            <strong class="fit-word" id="fit-word"></strong>
+            <span class="fit-kept" id="r-which"></span>
+            <span class="notes" aria-label="Siggy's field notes">
+              <span class="k">Field notes</span>
+              {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
+              <b class="count" id="notes-count">0 of {NOTES.length}</b>
+              <span class="notes-rule">Your own moves count, even during the tour. Runs the tour loads for you don't.</span>
+            </span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="train">
+            <legend>Training <span>· one step downhill on the practice dots at a time</span></legend>
+            <div class="fit-btns">
+              <button class="btn orange" id="train-play" type="button" aria-pressed="false">Play</button>
+              <button class="btn ghost" id="restart" type="button">Start over</button>
+              <label class="speed kv">Speed <select id="speed">
+                <option value="slow">slow</option><option value="medium" selected>medium</option><option value="fast">fast</option>
+              </select></label>
+            </div>
+            <p class="fit-hint">Training speeds up as it goes and stops by itself at {n0(MAX_STEPS)} steps.</p>
+          </fieldset>
+          <fieldset class="group" data-group="stop">
+            <legend>Stop by patience <span>· early stopping, keeping the best curve</span></legend>
+            <label class="toggle"><input type="checkbox" id="auto" /> stop by myself when the quiz stops improving</label>
+            <div class="row" style="margin-top:8px">
+              <label for="patience">Patience</label>
+              <input id="patience" type="range" min="0" max={PATIENCES.length - 1} step="1" value="2" />
+              <output id="patience-out" for="patience">10 checks</output>
+            </div>
+            <p class="fit-hint" id="patience-hint"></p>
+          </fieldset>
+          <fieldset class="group" data-group="keep">
+            <legend>The stop <span>· what was kept, and what came after</span></legend>
+            <div class="fit-btns">
+              <button class="btn ghost" id="keep-best" type="button">Stop here, keep the best so far</button>
+            </div>
+            <p class="fit-hint" id="stop-read" aria-live="polite"></p>
+          </fieldset>
+          <fieldset class="group" data-group="envelope">
+            <legend>The sealed envelope <span>· the test set: open it once, after stopping</span></legend>
+            <div class="fit-btns">
+              <button class="btn orange" id="open-env" type="button">Open the envelope</button>
+            </div>
+            <p class="fit-hint" id="env-read" aria-live="polite"></p>
+          </fieldset>
+          <fieldset class="group" data-group="world">
+            <legend>Worlds <span>· a fresh notebook, quiz, envelope and starting network</span></legend>
+            <div class="fit-btns">
+              <button class="btn ghost" id="new-world" type="button">New world</button>
+              <span class="kv" id="world-out"></span>
+            </div>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Too long, too soon, just right, <em>and an honest score.</em></h2>
+        <p class="lead">Collect Siggy's four field notes with the controls beside the paper. They tick themselves, here and under the paper. Your own moves count, even during the tour; the tour's own settings don't.</p>
+        <div class="challenge" role="list">
+          {NOTES.map((n) => (
+            <div class="trow note-row" role="listitem" data-note-row={n.key} data-right="false">
+              <div>
+                <p class="name">{n.name}</p>
+                <p class="clues">{n.says}</p>
+              </div>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <div class="surprise label" id="found" hidden>
+          <img src="/art/thing-envelope.webp" width="220" height="220" alt="" />
+          <div>
+            <p class="k"><b>What we found</b></p>
+            <h3>Stopping at the quiz's best usually beat training to the end. Its own quiz miss tended to flatter it.</h3>
+            <p>We trained {S.n} made-up worlds like this one, each for {n0(MAX_STEPS)} steps. The curve at the quiz's best had a lower real miss than the curve at the end in {S.bestBeatsEnd} of them ({r2(S.bestReal)} against {r2(S.endReal)} on average). Patience 1 kept a curve with an average real miss of {r2(s1.real)} and stopped within the first 100 steps in {s1.within100} worlds; patience 30 averaged {r2(s30.real)}; patience 100, {r2(s100.real)}, after a median of {n0(s100.medianStop)} steps instead of {n0(s30.medianStop)}.</p>
+            <p>And the kept curve's quiz miss tended to flatter it: at the quiz's best, the quiz averaged {r2(S.flatter.meanQuiz)} while the real miss averaged {r2(S.flatter.meanReal)}; the envelope, which played no part, averaged {r2(S.flatter.meanEnv)}. At a step fixed in advance (step {n0(S.flatter.fixedStep)}), the quiz averaged {r2(S.flatter.meanFixedQuiz)} against a real {r2(S.flatter.meanFixedReal)}: no flattery when the quiz doesn't choose.</p>
+          </div>
+        </div>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Turn off stopping by patience and use “Stop here, keep the best so far” by eye. How close can you get to the quiz's best? Then keep training: were you early or late?</li>
+          <li>With patience 1, press New world a few times. How often do I give up in the first 100 steps?</li>
+          <li>Open the envelope at a stop, then keep training to {n0(MAX_STEPS)} steps. Judged by the real miss (shown with the envelope) or by how jagged the orange curve gets, is the end curve better or worse than the one you kept? In real life there's no real miss, and you mustn't use the envelope to pick which curve to keep.</li>
+          <li>Watch the curve on the paper around the moment the quiz turns around. Where does it start to bend toward single dots?</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">You stopped a learner before it learned too much.</h2>
+        <p style="margin-top:14px">Siggy's network practiced on 20 checks, one small step at a time, on all 20 at once. Here every step fit those 20 a little better, so its practice miss fell steadily, all the way to {r2(F.end.practice)}, below the {r2(F.floor)} that her real rhythm itself scores on those dots: by then it was fitting the wobble. Its quiz, 10 checks it never trained on, told a different story: better for a while, then worse for a long stretch, as the curve bent toward single practice dots. That's overfitting, happening as training goes on.</p>
+        <p>So she watched the quiz, kept a copy of the best curve she'd seen, and stopped once the quiz hadn't beaten it for a while: her patience. Too little patience and a small early rise fooled her into quitting with a nearly flat line. More patience rode out the wobbles, for more steps.</p>
+        <p>Then the catch. The quiz chose the moment, so the kept curve's quiz miss was the best of many looks, which tends to flatter it. The honest score came from the sealed envelope, which played no part: the same lesson as Toy 5.2, with training time as the setting being chosen.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a step</td><td>one gradient-descent update (here on all 20 practice checks: one epoch)</td></tr>
+            <tr><td>practice checks / the quiz / the sealed envelope</td><td>training set / validation set / test set</td></tr>
+            <tr><td>stopping when the quiz stops improving</td><td>early stopping</td></tr>
+            <tr><td>patience</td><td>patience: evaluations allowed without a new best</td></tr>
+            <tr><td>keeping the best curve</td><td>restoring the best weights (a checkpoint)</td></tr>
+            <tr><td>the kept curve's quiz miss</td><td>validation error at the chosen step (optimistic on average: it was used to choose)</td></tr>
+            <tr><td>the real miss</td><td>the true generalization error (unknowable outside a made-up world)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the rule and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play.</p>
+        <details class="deep">
+          <summary>The rule, exactly</summary>
+          <p>Every {EVERY} steps, measure the quiz miss. If it's the lowest so far, save a copy of the network and reset a counter; if not, add one to the counter. When the counter reaches the patience, stop and hand back the saved copy. That's Algorithm 7.1 in Ian Goodfellow, Yoshua Bengio and Aaron Courville's <i>Deep Learning</i>, where p is “the ‘patience,’ the number of times to observe worsening validation set error before giving up”; in their loop, as in this toy, the counter resets only on a new best. They call early stopping “probably the most commonly used form of regularization in deep learning.”</p>
+          <p>Rolling back to the best copy is a choice, not part of stopping itself. The popular Keras library's early-stopping tool keeps the last weights unless you ask it to restore the best (its <code>restore_best_weights</code> setting is off by default), and its patience defaults to 0.</p>
+        </details>
+        <details class="deep">
+          <summary>Why the quiz turns around</summary>
+          <p>Neural networks tend to pick up the broad, smooth shape of the data first and the fine, jagged detail later. Nasim Rahaman and colleagues called this the spectral bias, “lower frequencies are learned first”, and noted that with high-frequency noise in the targets “the validation loss dips early in the training” (2019; they studied networks with a different bend, ReLU, on their own tasks, so it's a tendency, not a law). Siggy's two busy times are the smooth shape; the day-to-day wobble is the jagged part, so the quiz improves while the shape is learned and worsens once the wobble is.</p>
+          <p>For a simple linear model with squared error trained by plain gradient descent, Goodfellow and coauthors show that stopping early acts much like an L2 penalty on the weights, the leash of Toy 5.4: both shrink the weights most in the directions the data pin down least. The two match exactly only when the step size, the number of steps and the leash strength are tied together in a particular way (and, for other models, only “under the quadratic approximation of the objective function”); in general they give different weights. Both use the quiz to choose a setting, but early stopping tries every stopping time in a single run, where a leash needs a run for each strength.</p>
+        </details>
+        <details class="deep">
+          <summary>Not always a U</summary>
+          <p>Real quiz curves are bumpy. Lutz Prechelt, comparing stopping rules in 1998: “Real validation error curves almost always have more than one local minimum. The above curve exhibits as many as 16 local minima before severe overfitting begins at about epoch 400.” That's why a patience of 1 is risky: in this toy's world no. {PAGE_WORLD} it quit at step {n0(p1.stop)}, keeping the step-{n0(p1.at)} curve, almost flat, whose real miss was {r2(p1.real)}; patience 30 stopped at step {n0(p30.stop)} and kept the lowest quiz miss of the whole run, from step {n0(p30.at)}, with a real miss of {r2(p30.real)}.</p>
+          <p>And some curves come back down. Preetum Nakkiran and colleagues found that in large networks trained on data with some wrong labels, the test error can fall, rise and then fall again with longer training (“epoch-wise double descent”), so “stopping the training when the test error starts to increase may not always be the best strategy.” Siggy's small network on clean-ish data shows the classic U; big modern models don't always.</p>
+        </details>
+        <details class="deep">
+          <summary>Patience, measured</summary>
+          <p>Across {S.n} made-up worlds: patience 30 never stopped sooner than patience 3 (it can't: it waits at least as long) and kept exactly the same curve in {S.p30vs3.same} worlds. Judged by the real miss on fresh checks, which only a made-up world can tell us, its curve was better in {S.p30vs3.better} and worse in {S.p30vs3.worse}. Patience 1 found the run's lowest quiz miss in {s1.foundBest} worlds, patience 30 in {s30.foundBest}, patience 100 in {s100.foundBest}.</p>
+          <p>Prechelt's own experiment, 1,296 training runs on 12 problems, came to a similar trade-off: slower stopping rules “allow for small improvements in generalization (here: about 4% on average), but cost much more training time (here: about factor 4 longer on average).”</p>
+        </details>
+        <details class="deep">
+          <summary>Why the kept curve's quiz miss flatters, and what careful people do</summary>
+          <p>A quiz miss for a network fixed in advance is a fair estimate (a little noisy). The quiz miss of the step picked because it was lowest tends not to be: the pick favours moments when the quiz's own luck was kind. That's the model-selection lesson of Toy 5.2, applied to one setting, how long to train. Our {S.n} worlds show the tendency: {pc(S.flatter.quiz)}% of kept curves had a quiz miss lower (better-looking) than their real miss, against {pc(S.flatter.fixedQuiz)}% at a step fixed in advance, and {pc(S.flatter.env)}% for the envelope, which is fair but still has luck of its own.</p>
+          <p>Two more habits from the textbooks. Prechelt kept a separate test set to judge his stopping rules. And because early stopping holds data back from training, Goodfellow and coauthors describe retraining afterwards on the training and validation data together (Siggy's practice and quiz checks, never the envelope) for the number of steps the quiz picked (their Algorithm 7.2), while warning there's no perfect way to know whether to match the steps or the passes through the data.</p>
+        </details>
+        <details class="deep">
+          <summary>The data and the network</summary>
+          <p>{GROUNDING} Every check is her made-up rhythm plus a bell-curve wobble with a spread of {NOISE} point. Each world has {NOTEBOOK} notebook checks ({NOTEBOOK - QUIZ} practice, {QUIZ} quiz, chosen by a seeded shuffle) and an envelope of {ENVELOPE}, each spread one to a slice of the day.</p>
+          <p>The network has one input (the hour), {HELPERS} helpers that each bend it with tanh, and one output. It starts as a nearly flat line near the practice average: wide random pulls and moods so the helpers' bends spread across the day, and small random says in the answer. Each step is plain gradient descent on half the average squared miss over the practice checks, step size {RATE} (the same as 0.05 on the average squared miss itself), up to {n0(MAX_STEPS)} steps. The quiz is checked every {EVERY} steps. We showed you world no. {PAGE_WORLD} of the first 30 because it shows each part of the story plainly: an early stumble that fools a patience of 1, a clear best at step {n0(F.best.at)}, and a quiz miss {r2(F.q20k - F.best.quiz)} above its best by step 20,000. Not every world is that tidy; the averages above are over {S.n}.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. §5.6 Early Stopping, §5.6.1 Understanding Early Stopping from the Variance Perspective. (The 1st edition numbers these 4.6 and 4.6.1.)</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), §7.8 Early Stopping, <a href="https://www.deeplearningbook.org/contents/regularization.html">free online</a>.</li>
+            <li>Lutz Prechelt, “Early stopping — but when?” in <i>Neural Networks: Tricks of the Trade</i>, LNCS 1524 (Springer, 1998): 55–69, <a href="https://doi.org/10.1007/3-540-49430-8_3">doi:10.1007/3-540-49430-8_3</a>.</li>
+            <li>Nasim Rahaman and colleagues, “On the spectral bias of neural networks,” ICML 2019, <a href="https://arxiv.org/abs/1806.08734">arXiv:1806.08734</a>.</li>
+            <li>Preetum Nakkiran and colleagues, “Deep double descent: where bigger models and more data hurt,” ICLR 2020, <a href="https://arxiv.org/abs/1912.02292">arXiv:1912.02292</a>.</li>
+            <li>N. Morgan and H. Bourlard, “Generalization and parameter estimation in feedforward nets: some experiments,” <i>Advances in Neural Information Processing Systems 2</i> (1990): 630–637, <a href="https://papers.neurips.cc/paper_files/paper/1989/hash/63923f49e5241343aa7acb6a06a751e7-Abstract.html">free online</a>.</li>
+            <li>Keras, <a href="https://keras.io/api/callbacks/early_stopping/">EarlyStopping</a> (patience, restore_best_weights).</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The network and its watcher, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs to train the network and decide when to stop, with no machine-learning library. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="net.js, the code the toy runs"><code>{netSrc}</code></pre>
+            <figcaption><b>Fig. 3.</b> <code>net.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1989</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">The test set that was really a quiz.</h2>
+          <p style="margin-top:8px">In 1989 two speech-recognition researchers, N. Morgan at the International Computer Science Institute in Berkeley and H. Bourlard at Philips Research in Brussels, reported experiments on how big a network should be. Their most significant result, they wrote, was that “it was possible to greatly reduce the sensitivity to the choice of network size by directly observing the network performance on an independent test set during the course of learning.” They stopped iterating when it showed “no new test set performance improvement”, and said they had already found that necessary in their speech research.</p>
+          <p>One twist: the set they called “test” is what we'd call the quiz now, the validation set. And they kept a third set, “absolutely independent of the training procedure”, which they called “validation”: Siggy's sealed envelope. The words swapped places since; the idea didn't. And the idea is older than this study: mathematicians fitting unstable “inverse problems” to noisy measurements had studied stopping an iterative fit early since at least the 1970s.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<style is:global>
+  /* Toy 5.7 only: the training chart pinned with the paper, and the goal card's two lines */
+  .es-chart { margin-top: 10px; }
+  .es-legend { margin-top: 6px; }
+  .es-chart svg { width: 100%; max-width: 640px; height: auto; max-height: 250px; display: block; margin: 0 auto; background: var(--paper); border: 1px solid var(--hair); }
+  .es-chart-cap .cap-short { display: none; }
+  .es-chart svg text { font: 400 10px var(--mono); fill: var(--ink-soft); }
+  .es-chart-cap { font: 400 12px/1.45 var(--mono); color: var(--ink-soft); margin-top: 4px; }
+  .es-chart-cap .v { color: var(--green-ink); font-weight: 700; }
+  .sw-i { display: inline-block; width: 16px; height: 0; vertical-align: middle; margin: 0 3px 0 2px; border-top: 2.5px solid var(--purple); }
+  .sw-i.quiz { border-top-color: var(--orange-lg); }
+  .gf-prac { fill: none; stroke: var(--purple); stroke-width: 2; }
+  .gf-flag { stroke: var(--green-lg); stroke-width: 1.5; stroke-dasharray: 3 3; }
+  .gf-best { fill: none; stroke: var(--green-lg); stroke-width: 2; }
+  .speed select { font: 600 14px var(--sans); color: var(--purple); background: #fff; border: 1.5px solid var(--purple); padding: 5px 6px; border-radius: 0; margin-left: 4px; }
+  @media (max-width: 960px) {
+    .es-stage .fp__paper { height: min(18vh, 150px); }
+    .es-chart { margin-top: 4px; }
+    .es-chart svg { height: min(17vh, 140px); width: 100%; }
+    .es-chart-cap { font-size: 11px; line-height: 1.3; margin-top: 2px; }
+    .es-chart-cap .cap-long { display: none; }
+    .es-chart-cap .cap-short { display: inline; }
+  }
+</style>
+
+<script>
+  import "../toys/early-stop/toy.js";
+</script>
