@@ -93,9 +93,9 @@ export const TOYS = [
   { n: "3.4", chapter: 3, slug: "recommend", status: "planned", widget: "matrix", book: "§3.5",
     title: "Recommend Me a Toy", em: "a Toy",
     blurb: "Which toy will this cat like? Fill in the blanks of a ratings grid from hidden tastes." },
-  { n: "3.5", chapter: 3, slug: "word2vec", status: "planned", widget: "words", book: "§3.6",
+  { n: "3.5", chapter: 3, slug: "word2vec", status: "live", widget: "words", minutes: 12, book: "§3.6",
     title: "Words Near Words", em: "Near Words",
-    blurb: "Train word2vec on a tiny cat story and watch words that keep the same company drift together." },
+    blurb: "Train word2vec on Siggy's tiny diary and watch words that keep the same company end up pointing the same way." },
 
   // ---- Chapter 4 ----
   { n: "4.1", chapter: 4, slug: "depth", status: "planned", widget: "pixels", book: "§4.2",
@@ -219,12 +219,12 @@ export const TOYS = [
     blurb: "Reward the wrong thing and a clever learner finds the shortcut you didn't mean." },
 
   // ---- Chapter 12 ----
-  { n: "12.1", chapter: 12, slug: "attention", status: "planned", widget: "attention", book: "§12.2",
+  { n: "12.1", chapter: 12, slug: "attention", status: "live", widget: "attention", minutes: 10, book: "§12.2",
     title: "Where to Look", em: "to Look",
-    blurb: "Attention: for each word, how much should it look at every other word?" },
-  { n: "12.2", chapter: 12, slug: "self-attention", status: "planned", widget: "attention", book: "§12.2.5",
+    blurb: "How much should a word look at each word in its sentence, itself included? Aim one word's query and find out." },
+  { n: "12.2", chapter: 12, slug: "self-attention", status: "live", widget: "attention", minutes: 15, book: "§12.2.5",
     title: "Queries, Keys and Values", em: "Keys and Values",
-    blurb: "Inside self-attention, with positions and more than one head." },
+    blurb: "Every word asks, offers and hands over by the same three recipes. Add places and a second head to tell \"Siggy chased the mouse\" from its flip." },
   { n: "12.3", chapter: 12, slug: "temperature", status: "planned", widget: "bars", book: "§12.2.6",
     title: "Next Word, Please", em: "Please",
     blurb: "How a language model picks its next word, and what the temperature dial really does." },
