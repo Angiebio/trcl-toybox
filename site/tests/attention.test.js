@@ -20,7 +20,7 @@ describe("attention.js", () => {
     expect(dot([1, 2], [3, 4])).toBe(11);
     expect(dot([1, 0], [0, 5])).toBe(0);
     expect(dot([1, 1], [-1, -1])).toBe(-2);
-    expect(() => dot([1, 2], [1, 2, 3])).toThrow(/same length/);
+    expect(() => dot([1, 2], [1, 2, 3])).toThrow(/as many numbers/);
   });
   it("attend: scores are dot products, shares are Toy 1.5's softmax of them, the mix is the weighted average", () => {
     const q = [1.2, 2], keys = [[-1, 1.7], [1, 1.7], [0, -1.2]], vals = [[-1, 1], [1, 1], [0, -1]];
@@ -132,6 +132,23 @@ describe("the tour and the challenge", () => {
     const r = look("squeaked", [1.2, 2]);
     expect(r.scores.indexOf(Math.max(...r.scores))).toBe(MOUSE);
     expect(r.shares[MOUSE]).toBeLessThan(1);
+  });
+  it("the 'look at itself' puzzle: possible past half in 'hungry', not in 'squeaked' (a longer key points nearly the same way)", () => {
+    const best = (k) => { let b = 0; for (const x of grid) for (const y of grid) b = Math.max(b, look(k, [x, y]).shares[LOOKER]); return b; };
+    expect(best("hungry")).toBeGreaterThan(0.5);
+    expect(best("squeaked")).toBeLessThan(0.5);
+  });
+  it("step 2's claim: a long key pointing almost your way can beat a short key pointing exactly your way", () => {
+    const itKey = WORDS.it.key, r = look("squeaked", itKey);
+    const sq = r.words.indexOf("squeaked");
+    expect(r.scores[sq]).toBeGreaterThan(r.scores[LOOKER]);
+  });
+  it("step 4's claim: doubling the query sends negative scores further down", () => {
+    const a = look("squeaked", START_QUERY), b = look("squeaked", START_QUERY.map((v) => 2 * v));
+    a.scores.forEach((s, i) => { if (s < 0) expect(b.scores[i]).toBeLessThan(s); if (s > 0) expect(b.scores[i]).toBeGreaterThan(s); });
+  });
+  it("the doubling example on the page fits the sliders", () => {
+    for (const v of [0.6, 1.0, 1.2, 2.0]) expect(Math.abs(v)).toBeLessThanOrEqual(RANGE.max);
   });
   it("step 2's answer: pointing opposite the mouse's key gives it a score below zero", () => {
     expect(look("squeaked", [-1, -1.7]).scores[MOUSE]).toBeLessThan(0);

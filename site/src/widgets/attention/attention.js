@@ -4,12 +4,12 @@
 import { softmax } from "../bars/softmax.js";
 
 // The dot product: multiply the matching numbers, then add them.
-// Arrows pointing the same way give a big positive score, square
-// on gives 0, opposite gives a score below zero. Longer arrows give
-// bigger scores either way.
+// Arrows pointing the same way give a positive score, at right
+// angles 0, opposite ways a score below zero. Length counts too:
+// a longer arrow pushes a score farther from zero, either way.
 export function dot(a, b) {
   if (a.length !== b.length) {
-    throw new Error("A query and a key need the same length");
+    throw new Error("A query and a key need as many numbers each");
   }
   let s = 0;
   for (let i = 0; i < a.length; i++) s += a[i] * b[i];
@@ -21,7 +21,7 @@ export function dot(a, b) {
 //   2. share the scores out with softmax: shares that add up to 1,
 //   3. mix the values in those shares: what the word takes away.
 // `scale` divides every score first. Toy 12.1 uses 1 (no dividing);
-// Toy 12.2 divides by the square root of the key's length.
+// Toy 12.2 divides by the square root of how many numbers a key has.
 export function attend(query, keys, values, scale = 1) {
   const scores = keys.map((k) => dot(query, k) / scale);
   const shares = softmax(scores);

@@ -106,7 +106,9 @@ export function createCompass(root, { range = 3, snap = 0.1, onQuery, ariaLabel 
     el("line", { x1: f1(x), x2: f1(x), y1: CE / 2, y2: C - CE / 2, class: v === 0 ? "axis" : "tick" }, gGrid);
     el("line", { y1: f1(y), y2: f1(y), x1: CE / 2, x2: C - CE / 2, class: v === 0 ? "axis" : "tick" }, gGrid);
   }
-  const snapTo = (v) => Math.round(v / snap) * snap;
+  // the grid snap, plus a gentle click onto the axes (within one step), so "straight up" is easy
+  // to hit with a finger
+  const snapTo = (v) => { const g = Math.round(v / snap) * snap; return Math.abs(g) <= snap + 1e-9 ? 0 : g; };
   const clamp = (v) => Math.max(-range, Math.min(range, v));
   let dragging = null;
   const set = (e, done) => {

@@ -8,7 +8,7 @@ import { TOYS } from "../registry.js";
 import { STEPS } from "./steps.js";
 import { WORDS, ENDINGS, RANGE, START_QUERY, TARGETS, look, shown, hits } from "./world.js";
 
-export const GOAL = "aim the word \u201cit\u201d so it looks at the word it means, in three versions of one sentence.";
+export const GOAL = "aim an arrow so the word \u201cit\u201d pays attention to the mouse in one sentence, to Siggy in another, and to both in a third.";
 
 /** How many query settings (on the slider grid) meet each target: the page and the tests use these. */
 export function facts() {
@@ -36,7 +36,7 @@ export function attentionGuide(code) {
       "Targets are judged on the shares as printed: two decimals, largest-remainder rounded so they add up to exactly 1.00. A target counts only in the tour's last step or free play, from the learner's own aiming, and stays ticked. Each ending keeps its own query.",
       "Keep the claims modest. The keys, values and queries here are hand-made; in a real network they're computed from the words by learned weights (Toy 12.2). Attention weights show where a layer mixed information from; whether they explain a model's decision is debated (Jain & Wallace 2019; Wiegreffe & Pinter 2019).",
       "History: Bahdanau, Cho and Bengio (arXiv Sept 2014, ICLR 2015) introduced attention to neural machine translation. Their score was a small learned network (additive attention), not the plain dot product used here; Luong, Pham and Manning (2015) compared dot, general and concat scores. Don't say attention was invented in 2017.",
-      "Shares come from Toy 1.5's softmax. Doubling the query doubles every score, which is exactly halving the softmax temperature.",
+      "Shares come from Toy 1.5's softmax. Doubling the query doubles every score (positive ones rise, negative ones fall), which is exactly halving the softmax temperature. Direction and length both matter: keys have different lengths. Equal shares can print 0.01 apart because printed shares are rounded to total exactly 1.00.",
       "The learners are often outside computer science (nursing, pharmacy, law, policy, business, teens). Keep the math optional.",
     ],
     steps: STEPS,
@@ -46,7 +46,8 @@ export function attentionGuide(code) {
       "score_i = q · k_i (a dot product); share_i = softmax(score)_i; mix = Σ share_i v_i. Shares are positive and add to 1, so the mix is a weighted average of the values and always lands inside their outline.",
       "Bahdanau, Cho & Bengio (2014/2015): \"we conjecture that the use of a fixed-length vector is a bottleneck\" in encoder–decoder translation; they let the decoder \"(soft-)search\" the source sentence. Their weights were a softmax of scores from a feedforward \"alignment model\", v_aᵀ tanh(W_a s + U_a h); the context vector was the weighted sum. The paper says this \"implements a mechanism of attention in the decoder\".",
       "Luong, Pham & Manning (EMNLP 2015) compared three score functions, dot, general and concat. Vaswani et al. (2017) used dot products divided by √d_k (Toy 12.2) and called Bahdanau's version additive attention.",
-      "Earlier soft focusing that Bahdanau et al. credit or that appeared alongside: Graves 2013 (handwriting), Mnih et al. 2014 (recurrent visual attention), Graves, Wayne & Danihelka 2014 (Neural Turing Machines, which compare a key vector with memory using cosine similarity and a softmax).",
+      "Earlier or parallel ways of focusing: Graves 2013 (a learned soft window for handwriting, which Bahdanau et al. credit), Mnih et al. 2014 (recurrent visual attention, which samples glimpses rather than averaging softly), Graves, Wayne & Danihelka 2014 (Neural Turing Machines, which compare a key vector with memory using cosine similarity and a softmax). Attention didn't begin in 2014; it came to machine translation then.",
+      "One layer of self-attention gives the same word the same query whenever its input numbers are the same. Different queries for \"it\" in different sentences come from earlier layers mixing context into its numbers (and a left-to-right model can't see an ending it hasn't read). In this toy the learner supplies that context by hand.",
       "Attention as explanation: Jain & Wallace (2019) found attention weights often uncorrelated with gradient-based importance and alternative weightings giving the same predictions; Wiegreffe & Pinter (2019) argued that depends on what counts as an explanation. Both studied RNN models.",
     ],
     refs: [

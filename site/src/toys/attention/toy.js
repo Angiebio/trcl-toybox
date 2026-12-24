@@ -92,12 +92,22 @@ function render() {
   const k = r.keys[state.picked];
   need("#score-work").textContent = `\u201c${r.words[state.picked]}\u201d: query \u00b7 key = (${f1(q()[0])} \u00d7 ${f1(k[0])}) + (${f1(q()[1])} \u00d7 ${f1(k[1])}) = ${f2(r.scores[state.picked])}.`;
   need("#share-sum").textContent = printed.reduce((a, b) => a + Number(b), 0).toFixed(2);
-  need("#share-note").textContent = printed.some((p, i) => p === "0.00" && r.shares[i] > 0) ? "(rounded: a 0.00 is a sliver, never zero)" : "(rounded)";
+  // Two exactly equal shares can print 0.01 apart (we round so the printed total is exactly 1.00);
+  // say so when it happens, so nobody reads a hidden preference into it.
+  const tiedApart = r.shares.some((s, i) => r.shares.some((t, j) => j > i && Math.abs(s - t) < 1e-12 && printed[i] !== printed[j]));
+  need("#share-note").textContent = tiedApart ? "(rounded so they total 1.00: equal shares can print 0.01 apart)"
+    : printed.some((p, i) => p === "0.00" && r.shares[i] > 0) ? "(rounded: a 0.00 is a sliver, never zero)" : "(rounded)";
 
   // the mix
   mix.draw({ values: r.words.map((w, i) => ({ label: w, vec: r.values[i] })), shares: r.shares, mix: r.mix, mixLabel: "what \u201cit\u201d takes" });
+  // "mostly" only when one word really has most of the attention (GPT's and Gemini's catch)
   const top = r.shares.indexOf(Math.max(...r.shares));
-  need("#mix-read").textContent = `\u201cIt\u201d takes away (${f2(r.mix[0])}, ${f2(r.mix[1])}): mostly ${r.words[top]}'s value, with ${printed[top]} of its attention.`;
+  const rest = (1 - Number(printed[top])).toFixed(2);
+  need("#mix-read").textContent = r.shares[top] >= 0.5
+    ? `\u201cIt\u201d takes away (${f2(r.mix[0])}, ${f2(r.mix[1])}): mostly ${r.words[top]}'s value, with ${printed[top]} of its attention.`
+    : r.shares[top] >= 0.2
+      ? `\u201cIt\u201d takes away (${f2(r.mix[0])}, ${f2(r.mix[1])}): a mix led by ${r.words[top]} (${printed[top]}), pulled toward the other words (${rest} together).`
+      : `\u201cIt\u201d takes away (${f2(r.mix[0])}, ${f2(r.mix[1])}): a nearly even mix of every word's value.`;
 
   // endings, tracker and rows
   $$('input[name="ending"]').forEach((i) => { i.checked = i.value === state.ending; });
@@ -136,6 +146,10 @@ function card({ mode, step }) {
   if (state.event && said[state.event]) {
     const done = state.found.size === TARGETS.length;
     return { face: "amazed", say: `${said[state.event]} ${done ? "That's all three!" : `${state.found.size} of ${TARGETS.length}.`}` };
+  }
+  if (mode !== "free" && step.id === "dot") {
+    const r = look(state.ending, q()), k = r.keys[state.picked];
+    return { note: `\u201c${r.words[state.picked]}\u201d: (${f1(q()[0])} \u00d7 ${f1(k[0])}) + (${f1(q()[1])} \u00d7 ${f1(k[1])}) = ${f2(r.scores[state.picked])}.` };
   }
   if (mode !== "free" && step.id === "longer") {
     const r = look(state.ending, q());

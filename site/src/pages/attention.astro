@@ -1,7 +1,13 @@
 ---
 // attention.astro · Toy 12.1, "Where to Look": the word "it" sends out a query, every word answers
 // with a key, softmax shares out its attention, and it takes away a mix of the values.
-// v0.1 · 24DEC2026 · Flame Johnson (attention builder; fact desk: research/toy-3.5-12.1-12.2-facts.md)
+// v0.2 · 24DEC2026 · Flame Johnson (attention builder; fact desk: research/toy-3.5-12.1-12.2-facts.md)
+//   v0.2 (reviews/attention-v1/, GPT and Gemini, Flame's verdicts): a goal that names shares of
+//   attention, not meanings; where different queries really come from (earlier layers); longer
+//   arrows push scores away from zero; "mostly" only for a majority; the value of "it" placed by
+//   us; attention came to translation in 2014, it didn't begin there; d_k is a count of numbers; the
+//   doubling example fits the sliders; a "look at itself" puzzle that can be solved; equal shares
+//   that print 0.01 apart say so. Pushed back: the tracker is hidden until step 6 already.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the attention widget
 // (src/widgets/attention/). toy.js wires the bench; this file lays it out. The numbers the copy
@@ -24,7 +30,7 @@ import code from "../widgets/attention/attention.js?raw";
 
 const f = facts();
 // doubling the query is halving the temperature, on a real query
-const qd = [1.2, 2.0], r = look("squeaked", qd);
+const qd = [0.6, 1.0], r = look("squeaked", qd);
 const doubled = attend(qd.map((v) => 2 * v), r.keys, r.values).shares;
 const halfT = softmax(r.scores, 0.5);
 if (Object.values(f.start).some(Boolean) || Object.values(f.count).some((n) => n === 0) || f.count.fast > f.count.squeaked
@@ -37,9 +43,9 @@ const fmt = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1);
 <ToyShell slug="attention"
   together="Playing together? One of you reads an ending aloud and says who “it” is; the other aims the arrow."
   goal={GOAL}
-  lead="Underneath is attention: how a network decides, word by word, how much to look at every other word. A query, keys, scores, shares from the same softmax as Toy 1.5, and a weighted mix. It began in 2014, in machine translation."
+  lead="Underneath is attention: how a network reading a sentence decides how much each word should look at every word, itself included, and what to take from each. You aim one word's arrow; the same softmax as Toy 1.5 does the sharing."
   description="A free toy about attention: aim the word “it”'s query so it looks at the word it means, watch dot-product scores become softmax shares, and see what it takes away: a weighted mix of the values.">
-  <div slot="goal" class="goal-card label" aria-label="The goal: in three versions of one sentence, make the word it look at the word it means: the mouse, Siggy, or both.">
+  <div slot="goal" class="goal-card label" aria-label="The goal: in three versions of one sentence, make the word it pay attention to the mouse, to Siggy, or to both.">
     <div class="goal-group"><b>ONE SENTENCE</b>
       <p class="att-goal-s">Siggy chased the mouse<br />because <span class="att-goal-it">it</span> …</p>
     </div>
@@ -128,8 +134,8 @@ const fmt = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1);
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Point the query straight down. Which word wins now, and why? (Look at which key points down.)</li>
-          <li>Make the query as short as you can. What happens to the shares? What does “it” take away?</li>
-          <li>Find a query where “it” looks mostly at itself. Would that ever be useful?</li>
+          <li>Make the query as short as you can. What happens to the shares? (At zero every word gets exactly the same share; a few print 0.01 apart only because we round so the total is exactly 1.00.) What does “it” take away?</li>
+          <li>In “… was hungry”, find a query where “it” looks mostly at itself. Now try in “… squeaked”: why can't it get past half there? (Look for a key that points almost the same way as “it”'s, and is longer.)</li>
           <li>The split for “fast” is narrow: only {f.count.fast} of the {f.settings.toLocaleString("en-US")} slider settings land it. Why does the query have to point almost exactly between Siggy and the mouse?</li>
           <li>Playing together: one of you makes up a new ending (“because it was sleepy”), the other decides who “it” is and aims.</li>
         </ul>
@@ -141,7 +147,7 @@ const fmt = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1);
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You aimed <em>attention.</em></h2>
         <p style="margin-top:14px">The word “it” asked a question, an arrow called a query. Every word answered with its key, and each answer got a score: the dot product of query and key, big when they point the same way. Softmax, the same as in Toy 1.5, shared the scores out into shares that add up to 1. Then “it” took away a mix of every word's value, each counted by its share. When it looked at the mouse, it took away mostly the mouse.</p>
-        <p>The same word needed a different query in each ending, and you had to set it by hand, because you knew who was hungry. A network has to work that out from the sentence itself: its queries, keys and values are computed from the words, with numbers it learned in training. That's self-attention, in Toy 12.2.</p>
+        <p>The same word needed a different query in each ending, and you had to set it by hand, because you knew who was hungry. In a network, queries, keys and values are computed from each word's numbers by recipes it learned in training (that's self-attention, Toy 12.2), and one layer would give “it” the same query in all three sentences. Earlier layers can mix the surrounding words into “it”'s numbers, so a later layer can ask a different question. Here you supplied that context yourself.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -165,7 +171,7 @@ const fmt = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1);
           <summary>The formula</summary>
           <p>For a query q and words with keys k₁ … k<sub>n</sub> and values v₁ … v<sub>n</sub>:</p>
           <p class="math">score<sub>i</sub> = q · k<sub>i</sub><br />weight<sub>i</sub> = e<sup>score<sub>i</sub></sup> / (e<sup>score<sub>1</sub></sup> + … + e<sup>score<sub>n</sub></sup>)<br />output = weight₁ v₁ + … + weight<sub>n</sub> v<sub>n</sub></p>
-          <p>The weights are all above 0 and add up to 1, so the output is a weighted average of the values: it always lands inside their outline, pulled toward the heavy ones. Doubling the query doubles every score, which does exactly what halving the temperature did in Toy 1.5 (for the query (1.2, 2.0) in “squeaked”, the mouse's share goes from {r.shares[3].toFixed(2)} to {doubled[3].toFixed(2)}).</p>
+          <p>The weights are all above 0 and add up to 1, so the output is a weighted average of the values: it always lands inside their outline, pulled toward the heavy ones. Doubling the query doubles every score (positive ones rise, negative ones fall), which does exactly what halving the temperature did in Toy 1.5: in “squeaked”, doubling the query (0.6, 1.0) to (1.2, 2.0) takes the mouse's share from {r.shares[3].toFixed(2)} to {doubled[3].toFixed(2)}.</p>
           <p>Here every word's key and value are two numbers we chose by hand:</p>
           <table class="att-table att-words">
             <thead><tr><th>Word</th><th>Key</th><th>Value</th></tr></thead>
@@ -176,11 +182,11 @@ const fmt = (v: number) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1);
           <summary>Where attention came from</summary>
           <p>In 2014, a popular kind of translation network (an encoder–decoder) read a whole sentence into one fixed-length list of numbers and then wrote the translation from it. Dzmitry Bahdanau, Kyunghyun Cho and Yoshua Bengio “conjecture[d] that the use of a fixed-length vector is a bottleneck”, and let the network, as it wrote each word, look back over every word of the source sentence instead, with softmax weights for how much to use each one. Their paper says this “implements a mechanism of attention in the decoder.” It was posted in September 2014 and published at ICLR in 2015.</p>
           <p>Their scores didn't come from a plain dot product. They came from a small network of their own, trained along with everything else (today it's called additive attention). In 2015 Minh-Thang Luong, Hieu Pham and Christopher Manning compared three ways to score, including the plain dot product this toy uses. Softly weighting where to look was in the air: Bahdanau and colleagues credit Alex Graves's 2013 handwriting network, and 2014 also brought attention for images (Volodymyr Mnih and colleagues) and Neural Turing Machines.</p>
-          <p>In 2017 Ashish Vaswani and colleagues built a whole network out of attention, the transformer, with dot products divided by a square root. That's Toy 12.2.</p>
+          <p>In 2017 Ashish Vaswani and colleagues built the transformer around attention, with no recurrence: attention layers plus simple feed-forward layers, with each dot product divided by the square root of how many numbers a key has. That's Toy 12.2.</p>
         </details>
         <details class="deep">
           <summary>Where queries and keys come from</summary>
-          <p>Here you set the query by hand and we set the keys. In a real network nobody does: each word's query, key and value are computed from its numbers (like the word vectors of Toy 3.5) by multiplying them by grids of numbers the network learned in training. That's how the same word can ask different questions in different sentences. Toy 12.2 opens that up.</p>
+          <p>Here you set the query by hand and we set the keys. In a real network nobody does: each word's query, key and value are computed from its numbers (like the word vectors of Toy 3.5) by multiplying them by grids of numbers the network learned in training. One layer would give the same word the same query every time its numbers are the same. Different questions in different sentences come from stacking layers: an earlier one mixes the neighbouring words into each word's numbers, and the next computes its queries from those. (A model that writes left to right can't use an ending it hasn't read yet.) Toy 12.2 opens up one layer.</p>
         </details>
         <details class="deep">
           <summary>Does attention explain a model?</summary>
