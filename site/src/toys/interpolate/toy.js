@@ -7,9 +7,9 @@
 // v0.1 · 24DEC2026 · Flame Johnson (bumps builder)
 //
 // Practical: one state object, one render(). The fit comes from bumps.js through world.js fitFor;
-// the paper shows the dots, the curve (orange), each weighted bump (thin purple, "Show the bumps"),
-// her real rhythm (dashed green) and where the bumps sit (green marks on the floor). Fig. 2 is the
-// weights as bars (they stop at ±10 and get an arrow past it), Fig. 3 the condition number on a
+// the paper shows the dots, the curve (orange), each weighted bump (thin purple, "each bump × its
+// weight"), her real rhythm (dashed green) and where the bumps sit (green marks on the floor).
+// Fig. 2 is the weights as bars on a powers-of-ten scale, Fig. 3 the condition number on a
 // powers-of-ten gauge. Nudge lifts the 1 pm dot by 0.01 and keeps the curve from before as a faint
 // line, so learners can compare how far the weights and the curve each moved.
 // Field notes count only for what the learner sets after the last tour preset (state.touched).
