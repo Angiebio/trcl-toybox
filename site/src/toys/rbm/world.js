@@ -1,5 +1,7 @@
 // world.js · Toy 7.2's little world: real handwritten lessons, how Siggy studies, how a dream is
 // judged, and the challenge.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: whyNot(), the first rule an uncaught dream broke, so the
+//   page can say "not caught: only 5 squares from a 4 you caught" instead of nothing)
 // v0.2 · 24DEC2026 · Flame Johnson
 //   v0.2 (GPT's and Gemini's reviews, reviews/rbm-v1/): the same step for every picture looked at,
 //   whatever the pile's size (the 3-lesson pile used to get 3.3 times as much); and "new" is not
@@ -110,6 +112,22 @@ export function judgeChallenge(progress, { judged, digit, own, picture }) {
   if (got.length >= GOAL || got.some((k) => differ(k, picture) < NEW_MIN)) return false;
   got.push(picture);
   return true;
+}
+
+/**
+ * Why a dream wasn't caught (24 Dec, for the plain verdict): the first of judgeChallenge's rules it
+ * broke, in the same order, with the number that broke it. Null when judgeChallenge would catch it.
+ * Ask before judgeChallenge, or after it says false (a catch changes progress).
+ */
+export function whyNot(progress, { judged, digit, own, picture }) {
+  if (!own) return { why: "unstudied" };
+  if (judged.kind !== "new") return { why: judged.kind, dist: judged.dist, closest: judged.closest };
+  if (judged.reads !== digit) return { why: "reads", reads: judged.reads };
+  const got = progress.caught[digit];
+  if (got.length >= GOAL) return { why: "full" };
+  const near = got.length ? Math.min(...got.map((k) => differ(k, picture))) : Infinity;
+  if (near < NEW_MIN) return { why: "near", dist: near };
+  return null;
 }
 
 /** Study number n of a digit and a pile size: its own seed, the same for everyone. */

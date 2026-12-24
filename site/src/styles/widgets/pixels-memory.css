@@ -1,4 +1,5 @@
 /* toybox.therealcat.ai · src/styles/widgets/pixels-memory.css
+   v0.2 · 24DEC2026 · Flame Johnson (v0.2: 7.1's short-cue rebuild isn't green; it didn't count)
    v0.1 · 24DEC2026 · Flame Johnson (batch 3: Toys 7.1, 7.2 and 5.8)
 
    Practical: the benches of the three memory toys built on the pixel widget: .hp-* for 7.1
@@ -69,6 +70,8 @@
 .hp-mapfig canvas { max-width: 260px; }
 .hp-energy svg { max-width: 420px; }
 .bench[data-result="memory"] .mm-status { color: var(--green-ink); }
+/* v0.2: a rebuild from a cue too tidy for the challenge isn't green; it didn't count (24 Dec audit) */
+.bench[data-result="memory"][data-short="true"] .mm-status { color: var(--purple); }
 .bench[data-result="ghost"] .mm-status, .bench[data-result="negative"] .mm-status { color: var(--orange-lg); }
 
 /* ---------- phones and tablets: the grids stay pinned while you scroll the panel ---------- */

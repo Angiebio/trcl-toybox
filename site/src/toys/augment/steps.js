@@ -1,4 +1,6 @@
 // steps.js · the guided tour of Toy 9.4, "Same Cat, New Angle", as data.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: a "Your turn" step at the end, naming the three parts as
+//   the challenge; an audit found the tour never said there was one. It sets no recipe.)
 // v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
 //   v0.2 (GPT's review): the grid's directions in step 1; sideways practice "helped sideways, not
 //   up and down" instead of "only those"; step 5 turns Upside down on before looking at the 6;
@@ -90,6 +92,16 @@ export const STEPS = [
     face: "happy",
     say: "I didn't collect anyone else's handwriting. Changed copies are an idea of mine, written as examples: “a nudge doesn't change a digit, so don't let it change your answer.” Tell it something false, like “an upside-down 6 is still a 6”, and it learns that too. And one run is one run: some luck is in every result.",
     task: "Find the recipe you'd trust most, then press New run and teach it again. Does it hold up?",
+    show: SHOW_ALL,
+    set: {},
+  },
+  {
+    id: "challenge",
+    title: "Your turn",
+    face: "happy",
+    say: "Three recipes to find, each with your own switches. Nudge-proof: the outer ring at 80% or more on average, with digits as written at 90% or more. Only what it's shown: up and down at 80% or more while left and right stay under 50%. And Six or nine?: a recipe that mixes up sixes and nines at least 4 times.",
+    task: "Flip the switches under Your recipe and press Teach. The line under the grids says what each recipe earned, or what it missed by.",
+    focus: "recipe",
     show: SHOW_ALL,
     set: {},
   },

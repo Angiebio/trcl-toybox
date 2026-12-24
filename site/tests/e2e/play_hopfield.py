@@ -1,4 +1,6 @@
 # tests/e2e/play_hopfield.py · play Toy 7.1 end to end in Chromium: spoil, remember, haunt, overfill.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: the verdict line: the tour's own cue doesn't count, a
+#   cue too tidy says the rule it missed, a rebuild says ✓ and names the next part)
 # v0.1 · 24DEC2026 · Flame Johnson
 # Run: pnpm build, serve dist/ (python -m http.server 4422 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_hopfield.py 4422
@@ -27,6 +29,13 @@ def rub_left_half(pg):
         pg.mouse.move(*cell(box, 0, r)); pg.mouse.down()
         pg.mouse.move(*cell(box, 4.2, r), steps=6); pg.mouse.up()
     pg.wait_for_timeout(100)
+
+def says(pg, sel, *bits, timeout=6000):
+    # poll, don't sleep: the verdict lands when the recall finishes
+    try:
+        pg.wait_for_function("([s, b]) => { const e = document.querySelector(s); return e && b.every((x) => e.textContent.includes(x)); }", arg=[sel, list(bits)], timeout=timeout)
+        return True
+    except Exception: return False
 
 def remember(pg):
     pg.click("#remember")
@@ -103,6 +112,23 @@ with sync_playwright() as p:
     check("She remembered Siggy's face" in pg.inner_text("#status"), f"she rebuilds her face: {pg.inner_text('#status')}")
     check(pg.inner_text("#goal-count") == "3 of 3" and "All three" in pg.inner_text("#challenge-status"), f"all three found: {pg.inner_text('#goal-count')}")
     check("blep" in (pg.get_attribute("#tour-face", "src") or ""), "Siggy bleps at the find")
+
+    print("verdicts, from a fresh start on Your turn")
+    pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(300)
+    pg.locator("[data-dot]").last.click(); pg.wait_for_timeout(150)
+    remember(pg)
+    check(says(pg, ".stage-say", "the tour's own cue, so it doesn't count"), f"the preset cue doesn't count, and says so: {pg.inner_text('#challenge-status')}")
+    pg.click("#smudge"); pg.click("#smudge"); pg.wait_for_timeout(80)
+    remember(pg)
+    check(says(pg, ".stage-say", "Not yet: your cue had only", "a rebuild needs 30", "0 of 3 found"), f"wrong: {pg.inner_text('#challenge-status')}")
+    check("the challenge needs 30" in pg.inner_text("#status") and pg.get_attribute("[data-bench]", "data-short") == "true", f"the status keeps the rule, and isn't green: {pg.inner_text('#status')}")
+    pg.click('[data-cue="siggy"]'); pg.wait_for_timeout(80)
+    rub_left_half(pg)
+    remember(pg)
+    check(says(pg, ".stage-say", "\u2713 Rebuilt from a badly smudged cue!", "1 of 3 found", "Next: catch her settling on a ghost"), f"partial: {pg.inner_text('#challenge-status')}")
+    pg.check('[data-store="fish"]'); pg.wait_for_timeout(100)
+    check(says(pg, "#challenge-status", "Not yet: all 4 stored pictures still hold still") or says(pg, "#challenge-status", "\u2713 Overfilled!"), f"a shelf change gets an answer: {pg.inner_text('#challenge-status')}")
+    pg.uncheck('[data-store="fish"]'); pg.wait_for_timeout(100)
 
     print("all at once")
     pg.click("#tour-next"); pg.wait_for_timeout(100)

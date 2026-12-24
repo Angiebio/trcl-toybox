@@ -1,4 +1,7 @@
 // toy.js · the bench for Toy 8.3, "The Forgetting Problem": one squeak, a long quiet, and the signal back to it.
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: the plain verdict. Angie's 14-year-old "can't tell when I've won";
+//   here the missions were four numbered chips and a near miss got no target. #challenge-status, mirrored in the
+//   stage, now names the next mission and what the setting still lacks ("10 steps (needs 20+)"), or the tick.)
 // v0.1 · 24DEC2026 · Flame Johnson
 //
 // Practical: one state object, one render(). The tape widget draws the sounds, her memory after each step (the
@@ -14,7 +17,7 @@ import { createTape, tapeNum, sureNum } from "../../widgets/tape/tape.js";
 import { slope } from "../../widgets/tape/rnn.js";
 import { createTanhSketch } from "../../widgets/tape/sketch.js";
 import { sizeWords } from "../../widgets/graph/words.js";
-import { RANGES, START, MISSIONS, SURE, U, work, meets } from "./world.js";
+import { RANGES, START, MISSIONS, SURE, U, work, meets, lacks } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 
@@ -31,7 +34,7 @@ const n2 = (v) => tapeNum(v);
 const p4 = (v) => (v === 0 ? "0" : Number(v.toPrecision(4)).toString().replace("-", "\u2212"));
 const num = (s) => Number(String(s).replace("\u2212", "-"));
 
-const state = { ...START, look: 1, touched: false, done: new Set() };
+const state = { ...START, look: 1, touched: false, done: new Set(), news: "" };
 const bench = need("[data-bench]");
 const sketch = createTanhSketch(need("#fg-sketch"));
 const tape = createTape(need("#fg-tape"), {
@@ -103,7 +106,8 @@ function render() {
   if (show.includes("look")) inspect(r);
 
   const now = meets(state);
-  for (const m of MISSIONS) if (now[m.key] && state.touched) state.done.add(m.key);
+  const fresh = MISSIONS.filter((m) => now[m.key] && state.touched && !state.done.has(m.key));
+  for (const m of fresh) state.done.add(m.key);
   MISSIONS.forEach((m) => {
     const ok = state.done.has(m.key);
     const tk = need(`[data-mission="${m.key}"]`);
@@ -118,9 +122,14 @@ function render() {
   need("#tracker-count").textContent = `${n} of ${MISSIONS.length}`;
   const solved = n === MISSIONS.length;
   bench.dataset.solved = String(solved);
+  // The plain verdict (24 Dec): a tick names itself and the next mission; otherwise the next mission says what
+  // this setting still lacks, from world.js's lacks() (the same conditions the ticks check).
+  const nextM = MISSIONS.find((m) => !state.done.has(m.key));
+  if (fresh.length) state.news = `\u2713 ${fresh.map((m) => m.title).join(" and ")}! ${n} of ${MISSIONS.length} done.${nextM ? ` Next: ${nextM.title}.` : ""}`;
+  const said = { pull: () => `pull ${n2(state.w)}`, steps: () => `${state.length} steps`, signal: () => `signal ${sizeWords(r.first)}`, memory: () => `memory ${sureNum(r.last)}` };
   need("#challenge-status").textContent = solved
     ? "All four missions done. Washed out, steady, blown up, and remembered but out of reach: one multiplication, the same pull at every step."
-    : `${n} of ${MISSIONS.length} missions done so far.`;
+    : state.news || `Not yet, ${nextM.title}: ${lacks(nextM.key, state, r).map((x) => `${said[x.k]()} (needs ${x.need})`).join(", ")}. ${n} of ${MISSIONS.length} done.`;
   const saved = tour.load();
   if ((saved.missions || []).length !== n || (solved && !saved.solved)) tour.save({ missions: [...state.done], ...(solved ? { solved: true } : {}) });
   cardNow = { solved };
@@ -142,9 +151,10 @@ function apply(step) {
   const set = step.set || {};
   for (const k of ["length", "w", "first", "look"]) if (k in set) state[k] = set[k];
   state.touched = false;
+  state.news = "";
 }
 
-function changed() { state.touched = true; tour.draw(); }
+function changed() { state.touched = true; state.news = ""; tour.draw(); }
 for (const id of Object.keys(RANGES)) need(`#fg-${id}`).addEventListener("input", (e) => { state[id] = +e.target.value; changed(); });
 need("#fg-look").addEventListener("input", (e) => { state.look = +e.target.value - 1; tour.draw(); tape.show(state.look); });
 $("[data-goto-challenge]")?.addEventListener("click", () => {

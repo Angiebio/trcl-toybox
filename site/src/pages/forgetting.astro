@@ -65,7 +65,7 @@ const codeLines = rnnSrc.trimEnd().split("\n").length;
             </div>
             <div class="tp-tapes" role="group" aria-label="Missions">
               <span class="k">Missions</span>
-              {MISSIONS.map((m, i) => <span class="tp-tape fg-tk" data-mission={m.key} aria-label={`${m.title}: not yet`}>{i + 1}<i aria-hidden="true"></i></span>)}
+              {MISSIONS.map((m) => <span class="tp-tape fg-tk" data-mission={m.key} aria-label={`${m.title}: not yet`}>{m.chip}<i aria-hidden="true"></i></span>)}
               <b id="tracker-count">0 of 4</b>
             </div>
             <p class="tp-key"><b>Fig. 1.</b> One sound at step 1, then quiet. Middle row: Siggy's memory after each step (the dashed marks are our ±0.5 line: at it or beyond, she's sure; our game rule), with the same memory pull (w) on every arrow. Bottom row, the signal, read from the right: if her memory at a step were nudged a tiny bit, how many times that nudge her memory at the end would move (a sensitivity, not how important the step was). At the last step it is exactly 1. Each gridline is a thousand times smaller than the one above. × on the floor is exactly 0; ▼ is too small to show; ▲ is off the top.</p>

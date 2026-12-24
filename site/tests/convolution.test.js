@@ -181,6 +181,8 @@ describe("the tour", () => {
     for (const s of STEPS) if (s.set.filter) expect(finds(FILTERS[s.set.filter].rows)).toEqual({ updown: false, side: false });
     expect(STEPS.find((s) => s.id === "updown").set.filter).toBeUndefined();
     expect(STEPS.find((s) => s.id === "whiskers").set.filter).toBeUndefined();
+    expect(STEPS.at(-1)).toMatchObject({ id: "challenge", title: "Your turn" });
+    expect(STEPS.at(-1).set.filter).toBeUndefined();
   });
   it("step 1 starts from Siggy with the map not yet built, and asks for Slide (the goal's first move)", () => {
     const s = STEPS[0];

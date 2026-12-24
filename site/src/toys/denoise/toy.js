@@ -1,4 +1,7 @@
 // toy.js · the bench for "Clean Up the Picture": a smudged digit in, a cleaned one out.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: right or not, in words, after every try. Angie's 14-year-old
+//   "can't tell when I've won"; here the plain "A rescue: ticked." went only to screen readers. Now
+//   #challenge-status, which the stage mirrors, says what each try earned or what it still lacks.)
 // v0.2 · 24DEC2026 · Flame Johnson (v0.2: the reviews' wording; Clean again in the toolbar; the
 //   ruler's figure stays blank until there's a drawing, and shows both closest digits)
 //
@@ -42,6 +45,7 @@ const state = {
   loading: false,
   last: null,        // the latest reading: { x, cleaned, hidden, rs, rc, nearS, nearC }
   earned: [],
+  verdict: "",       // what the last try earned or lacked, in words (cleared when a new picture goes down)
   progress: newProgress(),
 };
 
@@ -140,9 +144,9 @@ function render() {
   }
   const n = solvedCount(p);
   need("#goal-count").textContent = `${n} of 3`;
-  need("#challenge-status").textContent = n === 3
+  need("#challenge-status").textContent = n === 3 // once solved, the win line stays: the banner quoted it, and there's nothing left to judge
     ? "All three found. Siggy is delighted: you've seen a cleaner rescue a digit, tip one into another, and redraw a doodle."
-    : `${n} of 3 found so far.`;
+    : state.verdict || `${n} of 3 found. Next: ${nextPart()}.`;
   bench.dataset.solved = String(n === 3);
 }
 
@@ -163,11 +167,40 @@ function saveProgress() { tour.save({ found: state.progress, ...(solvedCount(sta
 
 // Judge the picture as it stands, after a stroke, a smudge, or a change of cleaner.
 const words = { rescued: "A rescue: ticked.", fooled: "Tipped into another digit: ticked.", doodle: "A doodle made more digit-like: ticked." };
+// The three parts in the order the tracker shows them, said short enough for the stage's line.
+const NEXT = {
+  rescued: "a rescue (smudge it till only the cleaned one reads right)",
+  fooled: "tip it (smudge it till the cleaned one reads another digit)",
+  doodle: `a doodle the cleaner makes ${CLOSER} squares more digit-like`,
+};
+const PART = { rescued: "A rescue", fooled: "Tipped into another digit", doodle: "A doodle made more digit-like" };
+const nextPart = () => NEXT[["rescued", "fooled", "doodle"].find((k) => !state.progress[k])] || "";
+const andNext = () => { const n = solvedCount(state.progress); return `${n} of 3 found.${n < 3 ? ` Next: ${nextPart()}.` : ""}`; };
+// Practical: one sentence for the try just made, from the same readings judge() used (world.js).
+// Philosophical: a try that earns nothing still taught the player something; say what it was.
+function verdictNow() {
+  const L = state.last, p = state.progress;
+  if (inkTotal(pad.grid) < 0.5) return "";
+  if (state.plain) return "The twin's cleaning doesn't count: switch back to the cleaner to earn a tick.";
+  if (state.earned.length) return `\u2713 ${state.earned.map((k) => PART[k]).join(", and ")}! ${andNext()}`;
+  const d = state.from?.digit;
+  if (state.from) {
+    if (readPicture(state.from.grid.v).digit !== d) return `The reader misreads this ${d} even unsmudged, so it can't count. Press ${d} for another.`;
+    if (L.rc.digit !== d) return `Tipped again: you have that one. ${andNext()}`;
+    if (L.rs.digit !== d) return `A rescue again: you have that one. ${andNext()}`;
+    return `Not yet: the reader still reads both pictures as ${d}. Smudge more. ${solvedCount(p)} of 3 found.`;
+  }
+  if (inkTotal({ v: L.x }) < MIN_INK) return `Keep drawing: a doodle needs more ink before it counts. ${solvedCount(p)} of 3 found.`;
+  const closer = L.nearS.dist - L.nearC.dist;
+  if (closer >= CLOSER) return `A doodle again: you have that one. ${andNext()}`;
+  return `Not yet: cleaning brought it ${Math.max(0, closer)} ${closer === 1 ? "square" : "squares"} closer to a real digit, and a doodle needs ${CLOSER}. ${solvedCount(p)} of 3 found.`;
+}
 function judgeNow() {
   measure();
   const L = state.last;
   state.earned = state.plain ? [] : judge(state.progress, { smudged: L.x, cleaned: L.cleaned, from: state.from, own: state.own });
   if (state.earned.length) saveProgress();
+  state.verdict = verdictNow();
   const blank = inkTotal(pad.grid) < 0.5;
   if (!blank) need("#announce").textContent = `${need("#status").textContent} ${state.earned.map((k) => words[k]).join(" ")}`;
 }
@@ -194,6 +227,7 @@ function apply(step) {
   if (set.blank) { quiet = true; pad.clear(); quiet = false; state.from = null; state.own = false; }
   if (set.plain !== undefined) state.plain = set.plain && Boolean(state.plainNet);
   state.earned = [];
+  state.verdict = "";
 }
 
 // ---------- wiring ----------
@@ -224,6 +258,7 @@ $$("[data-example]").forEach((b) => b.addEventListener("click", () => {
   const k = state.from && state.from.digit === +b.dataset.example ? (list.indexOf(state.from) + 1) % list.length : 0;
   putPicture(list[k].grid, list[k]);
   state.own = false;
+  state.verdict = "";
   if (tour.mode === "tour" && !["challenge", "lessons", "inside"].includes(tour.step.id)) tour.leave();
   tour.draw();
   need("#announce").textContent = `A real ${list[k].digit} by a stranger is on the pad.`;

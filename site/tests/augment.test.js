@@ -274,8 +274,9 @@ describe("the challenge's rules (score.js)", () => {
 });
 
 describe("the tour and the guide", () => {
-  it("seven steps; only steps 1 and 2 set a recipe, and it's none (which earns nothing on any run)", () => {
-    expect(STEPS).toHaveLength(7);
+  it("eight steps, the last Your turn; only steps 1 and 2 set a recipe, and it's none (which earns nothing on any run)", () => {
+    expect(STEPS).toHaveLength(8);
+    expect(STEPS.at(-1)).toMatchObject({ id: "challenge", title: "Your turn" });
     STEPS.forEach((s, i) => {
       if (i < 2) expect(s.set.recipe).toEqual([]);
       else expect(s.set.recipe).toBeUndefined();

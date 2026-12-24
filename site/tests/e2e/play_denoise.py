@@ -1,4 +1,6 @@
 # tests/e2e/play_denoise.py · play Toy 5.8 end to end in Chromium: smudge, clean, rescue, fool, doodle.
+# v0.2 · 24DEC2026 · Flame Johnson (v0.2: the verdict line says "Not yet" after a try that earns
+#   nothing and "✓ A rescue!" after one that does, in #challenge-status and the stage's line)
 # v0.1 · 24DEC2026 · Flame Johnson
 # Run: pnpm build, serve dist/ (python -m http.server 4422 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_denoise.py 4422
@@ -22,6 +24,12 @@ def stroke(pg, pts):
     pg.mouse.move(*cell(box, *pts[0])); pg.mouse.down()
     for q in pts[1:]: pg.mouse.move(*cell(box, *q), steps=8)
     pg.mouse.up(); pg.wait_for_timeout(150)
+def says(pg, sel, *bits, timeout=4000):
+    # poll, don't sleep: the verdict is written after the stroke's judge, a frame or two later
+    try:
+        pg.wait_for_function("([s, b]) => { const e = document.querySelector(s); return e && b.every((x) => e.textContent.includes(x)); }", arg=[sel, list(bits)], timeout=timeout)
+        return True
+    except Exception: return False
 def done(pg, item): return pg.get_attribute(f'.mm-chip[data-item="{item}"]', "data-done") == "true"
 HEART = [[8, 5], [6, 3], [4, 3], [3, 5], [4, 8], [8, 12], [12, 8], [13, 5], [12, 3], [10, 3], [8, 5]]
 
@@ -76,6 +84,10 @@ with sync_playwright() as p:
 
     pg.click("#tour-next"); pg.wait_for_timeout(150)
     check(pg.inner_text("#tour-title") == "Your turn", "the challenge step")
+    check(says(pg, "#challenge-status", "2 of 3 found. Next: a rescue"), f"before a try, the line names the next part: {pg.inner_text('#challenge-status')}")
+    pg.click("#original")
+    check(says(pg, "#challenge-status", "Not yet: the reader still reads both pictures as 2", "Smudge more"), f"a try that earns nothing says not yet, and why: {pg.inner_text('#challenge-status')}")
+    check(says(pg, ".stage-say", "Not yet:") and pg.is_visible(".stage-say"), "the stage's line shows the verdict too")
     pg.check('input[name="tool"][value="eraser"]', force=True)
     stroke(pg, [[2, 13.5], [14, 13.5]])
     check(done(pg, "rescued"), f"the hint: rubbing out a 2's bottom stroke is a rescue: {pg.inner_text('#status')}")
@@ -86,6 +98,19 @@ with sync_playwright() as p:
     check(pg.inner_text("#goal-count") == "3 of 3" and "All three" in pg.inner_text("#challenge-status"), f"all three found: {pg.inner_text('#goal-count')}")
     pg.click("#again"); pg.wait_for_timeout(120)
     check(pg.inner_text("#status").startswith("Yours:"), "Clean again puts the cleaned picture back on the pad")
+
+    print("verdicts, from a fresh start on Your turn")
+    pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(300)
+    pg.locator("[data-dot]").last.click(); pg.wait_for_timeout(150)
+    check(pg.inner_text("#tour-title") == "Your turn", "the last dot is the challenge")
+    pg.click("#original")
+    check(says(pg, ".stage-say", "Not yet: the reader still reads both pictures as 2", "0 of 3 found"), f"wrong: {pg.inner_text('#challenge-status')}")
+    pg.check('input[name="tool"][value="eraser"]', force=True)
+    stroke(pg, [[2, 13.5], [14, 13.5]])
+    check(says(pg, ".stage-say", "\u2713 A rescue!", "1 of 3 found", "Next: tip it"), f"partial: {pg.inner_text('#challenge-status')}")
+    stroke(pg, [[2, 12.5], [14, 12.5]])
+    check(says(pg, "#challenge-status", "A rescue again: you have that one") or says(pg, "#challenge-status", "\u2713 Tipped into another digit!") or says(pg, "#challenge-status", "Not yet"), f"another try still gets an answer: {pg.inner_text('#challenge-status')}")
+    pg.check('input[name="tool"][value="pen"]', force=True)
 
     print("keyboard")
     pg.click("#blank"); pg.focus("#pad")

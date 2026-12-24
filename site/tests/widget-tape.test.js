@@ -1,4 +1,5 @@
 // tests/widget-tape.test.js · the tape widget's math: one recurrent unit and one LSTM cell, forward and back.
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: stillWrong, the tapes named in the plain verdict)
 // v0.1 · 24DEC2026 · Flame Johnson
 // Philosophical: every backward number a toy shows ("how much step 1 still matters", "each copy's share of
 // blame") is a derivative, so each one is checked here the slow, honest way: nudge the input, rerun, measure.
@@ -6,7 +7,17 @@
 import { describe, expect, it } from "vitest";
 import { run, back, blame, slope } from "../src/widgets/tape/rnn.js";
 import { runCell, backCell } from "../src/widgets/tape/lstm.js";
-import { tapeNum, sureNum } from "../src/widgets/tape/tape.js";
+import { tapeNum, sureNum, stillWrong } from "../src/widgets/tape/tape.js";
+
+describe("stillWrong (the plain verdict's list)", () => {
+  it("names the tapes not yet right, by number, the way a person says a list", () => {
+    expect(stillWrong([true, false, false, true, false])).toBe("tapes 2, 3 and 5");
+    expect(stillWrong([true, true, false, true, true])).toBe("tape 3");
+    expect(stillWrong([false, false])).toBe("all 2");
+    expect(stillWrong([true, true, true])).toBe("");
+    expect(stillWrong([false, true, false])).toBe("tapes 1 and 3");
+  });
+});
 
 const fd = (f, x, h = 1e-6) => (f(x + h) - f(x - h)) / (2 * h);
 

@@ -1,4 +1,8 @@
 // toy.js · the bench for "Same Cat, New Angle": choose the changes, teach a reader, nudge the test.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: every Teach gets an answer. Angie's 14-year-old "can't
+//   tell when I've won"; here a recipe that earned nothing never said so, and the card's verdict was
+//   off screen. #challenge-status, mirrored in the stage on the new Your turn step, names the part a
+//   recipe earned, or the line it missed and by how much.)
 // v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
 //   v0.2 (GPT's review): a share is "its biggest share", a score, not a promise; the grids' sums show
 //   both of the challenge's numbers; "helped much more" rather than "exactly those".
@@ -202,7 +206,7 @@ function render() {
   });
   need("#challenge-status").textContent = got === PARTS.length
     ? "All three found. Siggy's notebook now says: a change teaches what you tell it, true or not."
-    : `${got} of ${PARTS.length} found so far.`;
+    : recipeVerdict(yours?.y, plain?.y);
   bench.dataset.solved = String(got === PARTS.length);
 
   renderLesson();
@@ -265,9 +269,40 @@ function renderClose(plain, yours) {
   need("#close-yours").innerHTML = need("#box-yours").hidden ? "" : said(yours, "Your recipe");
 }
 
+// ---------- the plain verdict for a recipe (24 Dec) ----------
+// Practical: from the same summaries and lines score.js judges, one sentence after each Teach: what
+// the recipe earned, or the part it was closest to and the numbers it missed by. Philosophical:
+// Angie's 14-year-old "can't tell when I've won"; two grids of percentages are evidence, not an
+// answer. The answer should name the line and how far off it was.
+const PART_OF = Object.fromEntries(PARTS.map((x) => [x.key, x]));
+const NEXT = { proof: "Nudge-proof", only: "Only what it's shown", six: "Six or nine?" };
+function andNext() {
+  const got = doneCount(state.progress), k = PARTS.find((x) => !state.progress[x.key])?.key;
+  return `${got} of ${PARTS.length} found.${k ? ` Next: ${NEXT[k]}.` : ""}`;
+}
+function missBy(key, y) {
+  if (key === "proof") return `outer ring ${pct(y.ring2, y.ring2Of)}%, as written ${pct(y.center)}% (Nudge-proof needs 80 and 90)`;
+  if (key === "only") return `up and down ${pct(y.updown2, y.pairOf)}%, left and right ${pct(y.side2, y.pairOf)}% (Only what it's shown needs 80+ and under 50)`;
+  return `${swaps69(y)} sixes and nines mixed up (Six or nine? needs ${LINES.swaps})`;
+}
+function recipeVerdict(yours, plain) {
+  const p = state.progress;
+  if (state.fresh) return `\u2713 ${PART_OF[state.fresh].name}! ${andNext()}`;
+  if (state.busy) return `Teaching\u2026 ${doneCount(p)} of ${PARTS.length} found.`;
+  if (!state.own) return `The tour's recipe doesn't count: flip a switch under Your recipe, then press Teach. ${andNext()}`;
+  if (!state.allowed.length) return `Plain lessons can't earn a part: flip a switch, then press Teach. ${andNext()}`;
+  if (!yours || !plain) return `Press Teach to try this recipe. ${doneCount(p)} of ${PARTS.length} found.`;
+  const met = PARTS.filter((x) => x.test(yours, plain));
+  if (met.length) return `${met.map((x) => x.name).join(" and ")} again: you have ${met.length > 1 ? "those" : "that one"}. ${andNext()}`;
+  // the part this recipe was aiming at, by its switches; or else the first one still to find
+  const has = (k) => state.allowed.includes(k);
+  const aim = [has("upside") && "six", has("updown") && !has("sideways") && "only", "proof", "only", "six"].find((k) => k && !p[k]);
+  return `Not yet: ${missBy(aim, yours)}. ${doneCount(p)} of ${PARTS.length} found.`;
+}
+
 // Siggy's card reacts to the learner's own result; a part earned just now comes first.
 function card({ mode, step }) {
-  const live = mode === "free" || ["sideways", "updown", "upside", "true", "learned"].includes(step.id);
+  const live = mode === "free" || ["sideways", "updown", "upside", "true", "learned", "challenge"].includes(step.id);
   if (!live) return {};
   const yours = results.get(keyOf(state.allowed, state.run))?.y, plain = results.get(keyOf([], state.run))?.y;
   if (state.fresh) {

@@ -1,4 +1,6 @@
 // toy.js · the bench for Toy 8.4, "Gates for Remembering": a memory belt, three gates, forty rustly steps.
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: the plain verdict, as in 8.1: Siggy's "✓ right" names its tape, and
+//   #challenge-status, mirrored in the stage, judges all five tapes and names the ones still wrong.)
 // v0.1 · 24DEC2026 · Flame Johnson
 //
 // Practical: one state object, one render(). The tape widget draws the sounds, the belt (cell state) as a conveyor
@@ -10,7 +12,7 @@
 // Philosophical: every chip on this tape is a multiplication by a number between 0 and 1. That's all a gate is.
 // The magic is only in where the multiplications sit: one of them, keep, sits on the only road back.
 
-import { createTape, tapeNum, sureNum } from "../../widgets/tape/tape.js";
+import { createTape, tapeNum, sureNum, stillWrong } from "../../widgets/tape/tape.js";
 import { sizeWords } from "../../widgets/graph/words.js";
 import { TAPES, DIALS, DIAL_RANGE, HALF, U, isSound, hear } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
@@ -91,8 +93,9 @@ function render() {
 
   const last = r.steps[n - 1];
   need("#ls-face").src = `/art/siggy-face-${r.says === "unsure" ? "puzzled" : r.right ? "blep" : "puzzled"}.webp`;
-  need("#ls-say").innerHTML = `At step ${n}: <b data-says="${r.says}">${SAYS[r.says]}</b> <span class="num">answer ${sureNum(last.h)} \u00b7 belt ${n2(last.c)}</span>` +
-    (r.says === "unsure" ? "" : r.right ? " \u2713 right" : ` \u2717 the last noise was ${T.want === "squeak" ? "a squeak" : "a woof"}`);
+  // "Tape 1": this line judges the one tape on the bench; the five-tape verdict is the challenge line (24 Dec)
+  need("#ls-say").innerHTML = `Tape ${state.tape + 1}, step ${n}: <b data-says="${r.says}">${SAYS[r.says]}</b> <span class="num">answer ${sureNum(last.h)} \u00b7 belt ${n2(last.c)}</span>` +
+    (r.says === "unsure" ? "" : r.right ? ` \u2713 right for tape ${state.tape + 1}` : ` \u2717 the last noise was ${T.want === "squeak" ? "a squeak" : "a woof"}`);
 
   for (const k of DIALS) {
     const sl = need(`#ls-${k}`);
@@ -123,7 +126,9 @@ function render() {
     ? (right === TAPES.length && state.by === "hand"
       ? "All five, forty steps each. Keep on the belt, shut out the rustles, and let go when a new noise comes."
       : `Solved earlier. Right now: ${right} of 5.`)
-    : `${right} of ${TAPES.length} tapes right with these gates.`;
+    : right === TAPES.length
+      ? "All five with the tour's gates, so it doesn't count: move a dial to make it yours."
+      : `Not yet: ${right} of ${TAPES.length} tapes right. Still wrong: ${stillWrong(results.map((x) => x.right))}.`;
   const saved = tour.load();
   if (state.solved && !saved.solved) tour.save({ solved: true });
   cardNow = { solved: state.solved };

@@ -1,4 +1,8 @@
 // toy.js · the bench for "Sliding Filters": a picture in, a filter's map out.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: right or not, in words, after every change. Angie's
+//   14-year-old "can't tell when I've won"; here a miss said nothing near the thumb. The verdict
+//   line under the strip says finder or not and why; #challenge-status, mirrored in the stage on
+//   the new Your turn step, adds the count, the next finder, and when a drawer filter can't count.)
 // v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3)
 //   v0.2 (outside reviews): the test squares' results sit in a strip right above the filter's
 //   numbers, so every change shows its verdict where the learner's thumb is; 0 is "blank", not
@@ -45,6 +49,7 @@ const state = {
   revealed: M * M,    // how many map squares are showing (fewer while sliding)
   spot: [0, 0],       // the map square shown up close: [row, col]
   fresh: null,        // a finder found just now, for Siggy's card
+  drawer: false,      // is the filter one just loaded from Siggy's drawer? (it can't count)
   progress: newProgress(),
 };
 
@@ -139,11 +144,15 @@ function render() {
     el.textContent = signed(v);
     el.dataset.lit = String(v !== 0);
   });
-  need("#verdict").textContent = f.updown ? "This filter is an up-and-down finder."
-    : f.side ? "This filter is a side-to-side finder."
-    : t.flat !== 0 ? "It says something on flat ink, so it isn't either finder yet."
-    : t.updown !== 0 && t.side !== 0 ? "It lights up on both lines, so it isn't either finder yet."
-    : "It's blank on every test square, so it isn't either finder yet.";
+  // Finder or not, and why, from the same three test squares world.js judges (24 Dec: said plainly).
+  const why = t.flat !== 0 ? `it says ${signed(t.flat)} on flat ink, and a finder says 0 there`
+    : t.updown !== 0 && t.side !== 0 ? "it lights up on both lines, and a finder lights up on one"
+    : "it's blank on every test square, and a finder lights up on one line";
+  const verdict = need("#verdict");
+  verdict.textContent = f.updown ? "\u2713 This filter is an up-and-down finder."
+    : f.side ? "\u2713 This filter is a side-to-side finder."
+    : `\u2717 Not a finder yet: ${why}.`;
+  verdict.dataset.right = String(f.updown || f.side);
 
   // the tracker and the challenge rows
   const p = state.progress;
@@ -162,14 +171,21 @@ function render() {
     $("[data-yours]", row).textContent = p[k] ? `Your filter: ${p[k].map((r) => r.map(signed).join(" ")).join(" / ")}` : "not found yet";
   });
   const all = got === CHALLENGE.length;
-  need("#challenge-status").textContent = all ? "Both found. Siggy is impressed: you built the first layer of a network that sees, by hand." : `${got} of ${CHALLENGE.length} found so far.`;
+  const other = CHALLENGE.find((c) => !p[c.key]);
+  const nextBit = other ? ` Next: ${other.key === "updown" ? "an up-and-down finder" : "a side-to-side finder"}.` : "";
+  need("#challenge-status").textContent = all ? "Both found. Siggy is impressed: you built the first layer of a network that sees, by hand."
+    : state.fresh ? `\u2713 ${CHALLENGE.find((c) => c.key === state.fresh).name}! ${got} of ${CHALLENGE.length} found.${nextBit}`
+    : state.drawer ? `A filter from Siggy's drawer doesn't count: change a number to make it yours. ${got} of ${CHALLENGE.length} found.`
+    : !state.mine ? `Change the filter's numbers to make a finder. ${got} of ${CHALLENGE.length} found.${nextBit}`
+    : f.updown || f.side ? `That's ${f.updown ? "an up-and-down" : "a side-to-side"} finder again: you have that one.${nextBit}`
+    : `Not yet: ${why}. ${got} of ${CHALLENGE.length} found.`;
   bench.dataset.solved = String(all);
   $$("[data-tool]").forEach((el) => { el.checked = el.value === pad.mode; });
 }
 
 // Siggy's face and words where they depend on what the learner just did.
 function card({ mode, step }) {
-  const playing = mode === "free" || ["updown", "whiskers", "draw"].includes(step.id);
+  const playing = mode === "free" || ["updown", "whiskers", "draw", "challenge"].includes(step.id);
   if (!playing) return {};
   if (state.fresh === "updown") return { face: "blep", say: "That's it! It lights up on the up-and-down line and says exactly 0 on the other two. Now look at my map: the sides of my head light up, and out along my whiskers it says 0.", note: "" };
   if (state.fresh === "side") return { face: "blep", say: "Whiskers found! It lights up on the side-to-side line and says exactly 0 on the other two. On my map, my whiskers light up, and along the sides of my head it says 0.", note: "" };
@@ -214,6 +230,7 @@ function finishSlide() {
 // ---------- the learner's changes ----------
 function edited() {
   state.mine = true;
+  state.drawer = false;
   const fresh = judge(state.progress, state.filter, state.mine);
   state.fresh = fresh[0] ?? null;
   if (fresh.length) {
@@ -242,6 +259,7 @@ function apply(step) {
   state.revealed = M * M;
   if (set.spot) state.spot = set.spot.slice();
   state.fresh = null;
+  state.drawer = false;
   quiet = false;
 }
 
@@ -265,6 +283,7 @@ $$("[data-preset]").forEach((b) => b.addEventListener("click", () => {
   state.filter = copyRows(FILTERS[b.dataset.preset].rows);
   state.mine = false; // a drawer filter is Siggy's, not the learner's
   state.fresh = null;
+  state.drawer = true;
   tour.draw();
   need("#announce").textContent = `The ${FILTERS[b.dataset.preset].name} filter is loaded.`;
 }));

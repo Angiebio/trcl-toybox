@@ -1,4 +1,7 @@
 // toy.js · the bench for Toy 8.1, "Remember the Last Squeak": a tape of sounds, one unit unrolled under it.
+// v0.2 · 24DEC2026 · Flame Johnson (v0.2: the plain verdict. Angie's 14-year-old "can't tell when I've won";
+//   here a big "✓ right" judged the one tape in the player while three of five were wrong. Siggy's line now
+//   names its tape, and #challenge-status, mirrored in the stage, judges all five: "Still wrong: tapes 2 and 3.")
 // v0.1 · 24DEC2026 · Flame Johnson
 //
 // Practical: one state object, one render(). The tape widget draws the sounds, her memory after each one (with
@@ -10,7 +13,7 @@
 // Philosophical: reading one sound at a time is the whole idea, so the first thing a learner does is press a
 // button and hear one. The memory is never shown all at once until they've watched it travel.
 
-import { createTape, tapeNum, sureNum } from "../../widgets/tape/tape.js";
+import { createTape, tapeNum, sureNum, stillWrong } from "../../widgets/tape/tape.js";
 import { createTanhSketch } from "../../widgets/tape/sketch.js";
 import { SOUNDS, TAPES, RANGES, LEARN, SURE, hear, score, lesson, ouchAt, shares } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
@@ -100,8 +103,10 @@ function render() {
       ` ${Math.abs(v) >= SURE ? `(past my line: ${v > 0 ? "squeak" : "woof"})` : "(inside my line: not sure)"}`;
   } else {
     face.src = `/art/siggy-face-${heard.says === "unsure" ? "puzzled" : heard.right ? "blep" : "puzzled"}.webp`;
-    say.innerHTML = `At the end: <b data-says="${heard.says}">${SAYS[heard.says]}</b> <span class="num">memory ${sureNum(nowH)}</span>` +
-      (heard.says === "unsure" ? lean(nowH) : heard.right ? " \u2713 right" : ` \u2717 the last noise was ${T.want === "squeak" ? "a squeak" : "a woof"}`);
+    // "Tape 1", not "At the end": this line judges the one tape in the player, and a bare "right" read as the
+    // whole challenge (the 24 Dec audit). The five-tape verdict is the challenge line under the chips.
+    say.innerHTML = `Tape ${state.tape + 1}, at the end: <b data-says="${heard.says}">${SAYS[heard.says]}</b> <span class="num">memory ${sureNum(nowH)}</span>` +
+      (heard.says === "unsure" ? lean(nowH) : heard.right ? ` \u2713 right for tape ${state.tape + 1}` : ` \u2717 the last noise was ${T.want === "squeak" ? "a squeak" : "a woof"}`);
   }
   need("#rn-next").disabled = done;
   need("#rn-all").disabled = done;
@@ -160,8 +165,10 @@ function render() {
       ? "All five, by hand. That memory holds through the quiet and lets go when a new noise comes."
       : `Solved earlier, by hand. Right now: ${right} of 5.`)
     : right === TAPES.length && state.by === "learning"
-      ? "Learning found a setting that gets all five. Can you find one of your own by hand?"
-      : `${right} of ${TAPES.length} tapes right with these knobs.`;
+      ? "Learning found a setting that gets all five, so it doesn't count: find one of your own by hand."
+      : right === TAPES.length
+        ? "All five with the tour's knobs, so it doesn't count: move a knob to make it yours."
+        : `Not yet: ${right} of ${TAPES.length} tapes right. Still wrong: ${stillWrong(results.map((x) => x.right))}.`;
   const saved = tour.load();
   if (state.solved && !saved.solved) tour.save({ solved: true });
   cardNow = { solved: state.solved };
