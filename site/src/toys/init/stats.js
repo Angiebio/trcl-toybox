@@ -1,5 +1,8 @@
 // stats.js · Toy 2.7's "we tried it 200 times" numbers, worked out at build time.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (Gemini's review): a comparison group for the flat-end count. The starts that did finish
+//   are trained on to the same 2,000 steps and counted the same way (doneFlat), so "the unfinished
+//   ones ended on flat ends" sits beside how often the finished ones did.
 //
 // Practical: the page says how often each kind of start gets all four things right within 2,000
 // steps. Running the shown code (init.js, through the net widget's backward) 1,400 times takes
@@ -66,23 +69,41 @@ export function solveWithin(net, patience = PATIENCE) {
 export const SEEDS = 200;
 export const SPREADS = [0.1, 0.5, 1, 2, 4, 8];
 let memo = null;
-/** For each spread (and for Glorot's per-layer spreads), how many of seeds 1–200 solve within 2,000 steps,
- *  and of the rest, how many ended with at least 4 of the helpers' 8 answers on a flat end. */
+/** Train on from wherever a run stopped, up to `patience` steps in all. */
+export function trainOn(net, from, patience = PATIENCE) {
+  const n = flat(net);
+  for (let t = from; t < patience; t++) fastStep(n);
+  return unflat(n);
+}
+/** For each spread (and for Glorot's per-layer spreads), how many of seeds 1–200 solve within 2,000 steps;
+ *  of the rest, how many ended with at least 4 of the helpers' 8 answers on a flat end (stuckFlat); and,
+ *  for comparison, how many of the solved ones did, trained on to the same 2,000 steps (doneFlat). */
 export function spreadStats() {
   if (memo) return memo;
   const row = (spreads) => {
-    let solved = 0, stuckFlat = 0;
+    let solved = 0, stuckFlat = 0, doneFlat = 0;
     const at = [];
     for (let seed = 1; seed <= SEEDS; seed++) {
       const r = solveWithin(random(spreads, seed));
-      if (r.at) { solved++; at.push(r.at); }
+      if (r.at) {
+        solved++; at.push(r.at);
+        // the comparison group: a solved run, trained to the same 2,000 steps, counted the same way
+        if (flatAnswers(trainOn(r.net, r.at)) >= 4) doneFlat++;
+      }
       // the ones not solved: how many ended with at least half their helper answers flat?
       else if (flatAnswers(r.net) >= 4) stuckFlat++;
     }
     at.sort((a, b) => a - b);
-    return { solved, median: at.length ? at[at.length >> 1] : null, stuckFlat };
+    return { solved, median: at.length ? at[at.length >> 1] : null, stuckFlat, doneFlat };
   };
-  memo = { seeds: SEEDS, patience: PATIENCE, spreads: SPREADS.map((s) => ({ spread: s, ...row(s) })), glorot: { spreads: GLOROT, ...row(GLOROT) } };
+  // More to try's two-player clue: at spread 8, does a start's flat-end count hint at how it ends?
+  const clue = { spread: 8, many: 0, manyDone: 0, few: 0, fewDone: 0 };
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const n = random(8, seed), f = flatAnswers(n), done = solveWithin(n).at !== null;
+    if (f >= 4) { clue.many++; if (done) clue.manyDone++; }
+    if (f <= 1) { clue.few++; if (done) clue.fewDone++; }
+  }
+  memo = { seeds: SEEDS, patience: PATIENCE, spreads: SPREADS.map((s) => ({ spread: s, ...row(s) })), glorot: { spreads: GLOROT, ...row(GLOROT) }, clue };
   return memo;
 }
 

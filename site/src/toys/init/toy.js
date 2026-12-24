@@ -1,5 +1,9 @@
 // toy.js · the bench for Toy 2.7, "Don't Start as Twins": pick a start, train, watch the helpers.
-// v0.2 · 23DEC2026 · Flame Johnson
+// v0.3 · 24DEC2026 · Flame Johnson
+//   v0.3 (reviews/init-gemini/): a "Back to twins" button for a fresh twin start (the Twins choice
+//   can't be pressed again while it's already chosen, and the old "Reset to this start", now
+//   "Rewind to step 0", keeps an edit); tiny blames read "just under 0" or "just over 0", not
+//   "−under 0.0001".
 //   v0.2 (reviews/init-v1/): Siggy's map (her score over every mix of the two clues), each helper's
 //   job in words, scores to three decimals, tiny blames as "under 0.0001" (never "0.0000"), the
 //   helpers' jobs named when the challenge is solved.
@@ -133,8 +137,9 @@ function openEditor(focus = false) {
 
 // ---------- drawing helpers ----------
 const f2 = (v) => fmt(v, 2), f3 = (v) => fmt(v, 3);
-// A blame that's tiny but not zero says so, rather than printing as 0.0000.
-const fmtBlame = (g) => (g === 0 ? "0" : Math.abs(g) < 0.00005 ? `${g < 0 ? "\u2212" : "+"}under 0.0001` : fmtSigned(g, 4));
+// A blame that's tiny but not zero says so, rather than printing as 0.0000 (or as "−under 0.0001",
+// which reads as if every negative number weren't under 0.0001).
+const fmtBlame = (g) => (g === 0 ? "0" : Math.abs(g) < 0.00005 ? (g < 0 ? "just under 0" : "just over 0") : fmtSigned(g, 4));
 // Siggy's map: her score over every mix of wiggle and noise, on a 16 × 16 grid.
 const MAP_N = 16;
 function drawMap(net) {
@@ -241,7 +246,7 @@ function render() {
   need("#spread-row").hidden = state.mode !== "random" || !show.includes("random");
   need("#roll-row").hidden = state.mode === "twins" || !(show.includes("random") || show.includes("glorot"));
   need("#glorot-line").hidden = state.mode !== "glorot";
-  ["#train", "#one-step", "#copy-ab", "#roll"].forEach((s) => { need(s).disabled = state.running; });
+  ["#train", "#one-step", "#copy-ab", "#roll", "#to-twins"].forEach((s) => { need(s).disabled = state.running; });
 
   // the edit box: what's picked, and how the start differs from twins
   const s = specFor(state.picked);
@@ -254,7 +259,7 @@ function render() {
   need("#changed-line").textContent = !diff ? "The start isn't twins (it's random), so there's nothing to compare it with."
     : diff.length === 0 ? `This start is the twin start: every pull ${state.value.toFixed(1)}, every mood 0.`
       : diff.length === 1 ? `This start is one number away from twins: ${diff[0].name}, ${fmtSigned(diff[0].by, 2)}.`
-        : `This start differs from twins in ${diff.length} numbers. For the challenge, start over from twins and change just one.`;
+        : `This start differs from twins in ${diff.length} numbers. For the challenge, press “Back to twins” and change just one.`;
 
   // the challenge
   if (crediting() && state.steps > 0) {
@@ -299,10 +304,10 @@ function card({ mode, step }) {
     return { face: "puzzled", say: "Still twins! You changed my own mood, and it belongs to neither helper, so they still get the same blame. Change one of THEIR numbers." };
   }
   if (state.steps >= BATCH && diff && diff.length === 0 && gap === 0) {
-    return { face: "puzzled", say: `Twins again, ${nRight} of 4. Tap a line or a helper and change one of its numbers before you train.` };
+    return { face: "puzzled", say: `Twins again, ${nRight} of 4. Press “Back to twins”, then tap a line or a helper and change one of its numbers before you train.` };
   }
   if (state.steps >= 4 * BATCH && diff && diff.length === 1 && nRight < 4) {
-    return { face: "puzzled", say: `${state.steps.toLocaleString("en-US")} steps and not there yet. Tiny nudges can take a very long time to grow. Try a bigger one, or a different number.` };
+    return { face: "puzzled", say: `${state.steps.toLocaleString("en-US")} steps and not there yet. Tiny nudges can take a very long time to grow. Press “Back to twins” and try a bigger one, or a different number.` };
   }
   if (solved) return { face: "blep", say: "All three parts done. In free play, try a tiny nudge of 0.01 and see how long it takes, or a giant one." };
   if (mode === "free") return { face: "happy", say: "Everything's on the bench: every kind of start, training, the fingerprints and the blame. Tap any line or helper to change it." };
@@ -327,6 +332,14 @@ function apply(st) {
 need("#train").addEventListener("click", () => train(BATCH));
 need("#one-step").addEventListener("click", () => { if (!state.running) { state.event = null; stepOnce(); tour.draw(); } });
 need("#restart").addEventListener("click", () => { state.event = null; restart(state.origin); tour.draw(); });
+// Back to twins: the challenge's fresh start, whatever was edited or trained before.
+need("#to-twins").addEventListener("click", () => {
+  if (state.running) return;
+  state.mode = "twins"; state.event = null;
+  restart();
+  need("#announce").textContent = `Back to twins: every pull ${state.value.toFixed(1)}, every mood 0, no steps yet.`;
+  tour.draw();
+});
 need("#copy-ab").addEventListener("click", () => {
   if (state.running) return;
   const n = clone(state.net), [h, o] = n;

@@ -1,5 +1,7 @@
 # tests/e2e/play_init.py · play Toy 2.7 end to end in Chromium, the way a learner would.
-# v0.1 · 23DEC2026 · Flame Johnson
+# v0.2 · 24DEC2026 · Flame Johnson
+#   v0.2 (reviews/init-gemini/): the challenge's fresh starts come from the "Back to twins" button,
+#   and the whisper part is played after a big first nudge (the trap Gemini found).
 # Run: pnpm build, serve dist/ (python -m http.server 4414 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_init.py 4414
 # The lines to read: the eight tour titles; twins stuck at 3 of 4 with a twin gap of 0; equal
@@ -57,13 +59,22 @@ with sync_playwright() as p:
     pg.click("#tour-next"); pg.wait_for_timeout(300)
     print("challenge:", txt(pg, "#tour-title"), "|", txt(pg, "#tracker-count"), "|", txt(pg, "#changed-line"))
     train(pg); print("untouched twins trained:", txt(pg, "#right-count"), "|", txt(pg, "#tracker-count"), "| card:", txt(pg, "#tour-say")[:80])
-    pg.click("#tour-back"); pg.click("#tour-next"); pg.wait_for_timeout(200)  # back to a fresh twin start
+    pg.click("#to-twins"); pg.wait_for_timeout(150)  # back to a fresh twin start, by the button
+    print("back to twins:", txt(pg, "#changed-line"), "| steps", txt(pg, "#step-count"))
     pg.click('#net [data-knob="e0:0:0"] .knob-hit'); pg.wait_for_timeout(100)
     print("picked:", txt(pg, "#edit-what"))
-    pg.click('[data-nudge="0.05"]'); pg.wait_for_timeout(100)
+    for _ in range(4): pg.click('[data-nudge="0.05"]'); pg.wait_for_timeout(60)  # a big first nudge, +0.20
     print("nudged:", txt(pg, "#changed-line"))
     train(pg)
     print("after one press:", txt(pg, "#right-count"), "| tracker", txt(pg, "#tracker-count"), "| card:", txt(pg, "#tour-say")[:90])
+    pg.click("#restart"); pg.wait_for_timeout(100)
+    print("rewind keeps the edit:", txt(pg, "#changed-line"), "| steps", txt(pg, "#step-count"))
+    pg.click("#to-twins"); pg.wait_for_timeout(100); pg.click('[data-nudge="-0.05"]'); pg.wait_for_timeout(100)
+    print("whisper:", txt(pg, "#changed-line"))
+    train(pg)
+    print("after one press:", txt(pg, "#right-count"), "| tracker", txt(pg, "#tracker-count"))
+    blames = [txt(pg, f'[data-blame="{j}:{i}"]') for j in range(2) for i in range(4)]
+    print("blames now:", blames, "| no '-under':", not any("under 0.0001" in x for x in blames))
     pg.click("#copy-ab"); pg.wait_for_timeout(100); print("copied: gap", txt(pg, "#twin-gap"), "|", txt(pg, "#right-count"))
     train(pg)
     print("after copy + 500:", txt(pg, "#right-count"), "| gap", txt(pg, "#twin-gap"), "| tracker", txt(pg, "#tracker-count"))
@@ -71,7 +82,7 @@ with sync_playwright() as p:
     print("stored:", pg.evaluate("localStorage.getItem('trcl-toys:init')"))
 
     # a tap on Siggy's mood: still twins
-    pg.click("#tour-back"); pg.click("#tour-next"); pg.wait_for_timeout(200)
+    pg.click("#to-twins"); pg.wait_for_timeout(200)
     pg.click('#net [data-key="n2:0"]'); pg.wait_for_timeout(80); pg.click('[data-nudge="0.05"]'); pg.wait_for_timeout(80); train(pg)
     print("Siggy's mood nudged:", txt(pg, "#right-count"), "| gap", txt(pg, "#twin-gap"), "| card:", txt(pg, "#tour-say")[:80])
 

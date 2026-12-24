@@ -1,5 +1,7 @@
 // tests/init.test.js · Toy 2.7, "Don't Start as Twins": every promise the page and its guide make.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 24DEC2026 · Flame Johnson
+//   v0.2 (reviews/init-gemini/): why three things land on 0.67 (pooled, 2/3), the flat-end comparison
+//   group, the Glorot slope argument's direction, the two-player clue, and the plateau grid.
 // Philosophical: the page says "twins stay twins, forever" and "one nudge is enough". Forever can't
 // be tested, but its reason can (identical numbers in, identical numbers out, exactly), and "one
 // nudge" is tested for every number it could be.
@@ -7,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { twins, random, glorot, twinGap, trainStep, dice } from "../src/toys/init/init.js";
 import { THINGS, RATE, BATCH, PATIENCE, TOUR, GLOROT, judge, rightCount, flatAnswers, changes, clone, numbers } from "../src/toys/init/world.js";
-import { spreadStats, solveWithin, flat, unflat, fastStep } from "../src/toys/init/stats.js";
+import { spreadStats, solveWithin, flat, unflat, fastStep, trainOn } from "../src/toys/init/stats.js";
 import { STEPS, SAID } from "../src/toys/init/steps.js";
 import STATS from "../src/toys/init/stats.json";
 import { backward, step } from "../src/widgets/net/backprop.js";
@@ -234,5 +236,77 @@ describe("the counts the page prints", () => {
     expect(by[0.5]).toBeGreaterThan(STATS.seeds * 0.8);
     expect(by[8]).toBeLessThan(by[0.5] / 2);
     expect(STATS.spreads.find((r) => r.spread === 8).median).toBeLessThan(STATS.spreads.find((r) => r.spread === 0.5).median);
+  });
+});
+
+describe("Gemini's review, answered (24 Dec)", () => {
+  const fastN = (net, n) => { const f = flat(net); for (let i = 0; i < n; i++) fastStep(f); return unflat(f); };
+  it("three things land on 0.67 because the twins can't tell them apart: helpers near 1, Siggy's score their average, 2/3", () => {
+    const rows = judge(fastN(twins(TOUR.twins), PATIENCE));
+    const three = rows.filter((r) => r.key !== "sock");
+    for (const r of three) {
+      expect(r.helpers.every((h) => h > 0.99), r.key).toBe(true);
+      expect(Math.abs(r.score - 2 / 3), r.key).toBeLessThan(0.002);
+      expect(r.score.toFixed(2)).toBe(SAID.vacuum);
+    }
+    // the mean of the three targets (1, 1, 0) is the single score with the smallest squared misses
+    const sq = (o) => three.reduce((s, r) => s + (o - r.want) ** 2, 0);
+    for (const o of [0.6, 0.65, 0.66, 0.67, 0.7]) expect(sq(2 / 3)).toBeLessThanOrEqual(sq(o));
+  });
+  it("twins with unequal positive clue pulls find the same cut (0.67 on three); mixed signs find a 1/3 cut; none gets four", () => {
+    const tw = (p, q) => [{ pull: [[p, q], [p, q]], mood: [0, 0], bend: "sigmoid" }, { pull: [[0.5, 0.5]], mood: [0], bend: "sigmoid" }];
+    for (const [p, q] of [[0.4, 0.6], [0.3, 0.9], [1, 0.2]]) {
+      const rows = judge(fastN(tw(p, q), PATIENCE));
+      for (const r of rows.filter((x) => x.key !== "sock")) expect(r.score.toFixed(2), `${p},${q} ${r.key}`).toBe("0.67");
+    }
+    const mixed = judge(fastN(tw(-0.5, 0.8), PATIENCE));
+    expect(mixed.filter((r) => r.score.toFixed(2) === "0.33")).toHaveLength(3);
+    expect(mixed.filter((r) => r.right)).toHaveLength(3);
+  });
+  it("the comparison group: of the spread-8 starts that finished, trained on to 2,000 steps, under half ended with half their answers flat", () => {
+    const r8 = STATS.spreads.find((r) => r.spread === 8);
+    expect(SAID.bigDone).toBe(r8.solved);
+    expect(SAID.bigDoneFlat).toBe(r8.doneFlat);
+    expect(r8.doneFlat * 2).toBeLessThan(r8.solved);
+    expect(r8.doneFlat).toBe(6);
+    // trainOn really lands on step 2,000: same numbers as training the shown code straight through
+    const n = random(8, 1), r = solveWithin(n);
+    expect(r.at).not.toBe(null);
+    expect(numbers(trainOn(r.net, r.at))).toEqual(numbers(fastN(n, PATIENCE)));
+  });
+  it("Glorot: a gentler slope asks for a WIDER spread (×4, from the variance sum), and wider did worse here", () => {
+    // in the S's straight middle a change in the total comes out × σ′(0) = 1/4; keeping the size of a
+    // signal through n inputs needs n · Var(w) · σ′(0)² = 1, so the spread grows by 1/σ′(0) = 4
+    const slope = 0.25;
+    expect(1 / slope).toBe(4);
+    expect((4 * GLOROT[0]).toFixed(1)).toBe("4.9");
+    expect((4 * GLOROT[1]).toFixed(1)).toBe("5.7");
+    const by = Object.fromEntries(STATS.spreads.map((r) => [r.spread, r.solved]));
+    expect(by[4]).toBe(SAID.wideSolved);
+    expect(by[4]).toBeLessThan(STATS.glorot.solved);
+    expect(by[8]).toBeLessThan(STATS.glorot.solved);
+    expect(by[0.5]).toBeGreaterThan(STATS.glorot.solved);
+  });
+  it("the two-player clue: big starts with four or more flat answers finished far less often than those with none or one", () => {
+    const c = STATS.clue;
+    expect(c.many + c.few).toBeLessThanOrEqual(STATS.seeds);
+    expect(c.manyDone / c.many).toBeLessThan(c.fewDone / c.few / 2);
+  });
+  it("after the twin plateau, no single change to any helper number (±0.05, and ±0.5 to ±8 by 0.5) gets out within 2,000 steps", () => {
+    const plateau = fastN(twins(TOUR.twins), PATIENCE);
+    const sizes = [-0.05, 0.05];
+    for (let k = 1; k <= 16; k++) sizes.push(k / 2, -k / 2);
+    for (const key of HELPER_NUMBERS) for (const by of sizes) {
+      expect(solveWithin(nudged(plateau, key, by), PATIENCE).at, `${key} ${by}`).toBe(null);
+    }
+  });
+  it("the guide's caveat: only a cut of 5.5 or more to a helper's pull out to Siggy gets out within 20,000 steps, after 3,900 or more", () => {
+    const plateau = fastN(twins(TOUR.twins), PATIENCE);
+    for (const key of ["va", "vb"]) {
+      const out = solveWithin(nudged(plateau, key, -5.5), 20000).at, far = solveWithin(nudged(plateau, key, -8), 20000).at;
+      expect(out).not.toBe(null); expect(far).not.toBe(null);
+      expect(Math.min(out, far)).toBeGreaterThan(3900);
+      expect(solveWithin(nudged(plateau, key, -5), 20000).at).toBe(null);
+    }
   });
 });

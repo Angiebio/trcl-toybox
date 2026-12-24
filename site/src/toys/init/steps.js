@@ -1,5 +1,11 @@
 // steps.js · the guided tour of Toy 2.7, "Don't Start as Twins", as data.
-// v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md, B1–B8)
+// v0.3 · 24DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md, B1–B8)
+//   v0.3 (reviews/init-gemini/): the Glorot note no longer implies a gentler slope wants a smaller
+//   spread (it wants a wider one, and wider did worse here); the pulls into Siggy are called that
+//   everywhere, never "mine" in one step and "a helper's" in the next; backpropagation and ReLU get
+//   plain glosses; step 6 points at the flat-end counter and says how often the starts that did
+//   finish ended flat too (the comparison group); the challenge step says "0.05 or less" and names
+//   the "Back to twins" button.
 //   v0.2 (reviews/init-v1/): the 0.5 rule and "a score, not a promise" in step 1; twins are judged by
 //   the twin gap, not the fingerprints (a different pull into Siggy hides there); spread is defined;
 //   every comparison gets four presses (2,000 steps); "stuck" became "not finished", with what the
@@ -38,8 +44,10 @@ export const SAID = {
   bigSolved: row(8).solved, bigMedian: row(8).median, glorotA: f2(GLOROT[0]), glorotB: f2(GLOROT[1]),
   glorotSolved: STATS.glorot.solved, seeds: STATS.seeds, patience: PATIENCE.toLocaleString("en-US"),
   midSolved: row(0.5).solved, bigStuck: 200 - row(8).solved, bigStuckFlat: row(8).stuckFlat,
+  bigDone: row(8).solved, bigDoneFlat: row(8).doneFlat, wideSolved: row(4).solved,
 };
-if (twinRun.at !== null || rnd.at === null || smallRun.at !== null || bigRun.at !== null || SAID.bigStuckFlat !== SAID.bigStuck) {
+if (twinRun.at !== null || rnd.at === null || smallRun.at !== null || bigRun.at !== null || SAID.bigStuckFlat !== SAID.bigStuck
+  || SAID.bigDoneFlat * 2 >= SAID.bigDone || SAID.wideSolved >= SAID.glorotSolved) {
   throw new Error("WIRING FAILURE: the tour's starts no longer do what the tour says they do");
 }
 
@@ -68,7 +76,7 @@ export const STEPS = [
     id: "same",
     title: "Same blame, same change",
     face: "puzzled",
-    say: "Why don't they drift apart? Same pulls in, same mood, same pull out to me: backpropagation hands them exactly the same blame, so every step changes them by exactly the same amount. Same start, same lessons, same change, forever. My own mood and my two pulls still learn, so my score does change. What can't change is my helpers becoming different.",
+    say: "Why don't they drift apart? Same pulls in, same mood, same pull out to me: working back from each miss (that's backpropagation) hands them exactly the same blame, so every step changes them by exactly the same amount. Same start, same lessons, same change, forever. My own mood and the two pulls into me still learn, so my score does change. What can't change is my helpers becoming different.",
     task: "Take one step and compare the blame on A's numbers with B's. Then pick a different shared value with the slider and train again. Still twins?",
     show: ["train", "prints", "blame", "value"],
     set: { start: "twins", value: tv },
@@ -98,8 +106,8 @@ export const STEPS = [
     title: "Too big",
     face: "amazed",
     say: `And huge numbers? Then some of my helpers' totals start far from zero, out on the flat ends of their S, where a nudge barely moves the answer (Toy 1.4's flat spots). For that thing, the blame on the helper's own pulls and mood has to come back through the S's slope, so on a flat end almost none gets through. (Its pull out to me can still change.) The start I set up here has ${SAID.bigFlat} of my helpers' 8 answers on a flat end.`,
-    task: "Train it for 2,000 steps (four presses), then count the flat ends again. Roll a few more big starts too.",
-    note: `${SAID.bigSolved} of ${SAID.seeds} starts with spread 8 got all four right within ${SAID.patience} steps, against ${SAID.midSolved} with spread 0.5. All ${SAID.bigStuck} that didn't finish ended with at least half their helper answers on a flat end. The big ones that did finish were quick (half of them within ${SAID.bigMedian} steps), so a big start is a gamble, not a sure loss.`,
+    task: "Train it for 2,000 steps (four presses), then read the flat-end count under the fingerprints again. Roll a few more big starts too.",
+    note: `${SAID.bigSolved} of ${SAID.seeds} starts with spread 8 got all four right within ${SAID.patience} steps, against ${SAID.midSolved} with spread 0.5. All ${SAID.bigStuck} that didn't finish ended with at least half their helper answers on a flat end. Of the ${SAID.bigDone} that did, trained on to the same ${SAID.patience} steps, only ${SAID.bigDoneFlat} did. The big ones that finished were quick (half of them within ${SAID.bigMedian} steps), so a big start is a gamble, not a sure loss.`,
     show: ["train", "prints", "blame", "random"],
     set: { start: "random", spread: TOUR.big.spread, seed: TOUR.big.seed },
   },
@@ -107,9 +115,9 @@ export const STEPS = [
     id: "recipes",
     title: "A recipe for the spread",
     face: "blep",
-    say: `So the spread matters. In 2010 Xavier Glorot and Yoshua Bengio worked out a recipe that picks it from how many neurons sit on each side of a layer of pulls: for me that's ${SAID.glorotA} for my helpers' pulls and ${SAID.glorotB} for mine. In 2015 Kaiming He and colleagues worked one out for ReLU neurons. A recipe is a good first guess, not a promise: the textbooks say to tune the spread.`,
+    say: `So the spread matters. In 2010 Xavier Glorot and Yoshua Bengio worked out a recipe that picks it from how many neurons sit on each side of a layer of pulls: for me that's ${SAID.glorotA} for the pulls into my helpers and ${SAID.glorotB} for the pulls into me. In 2015 Kaiming He and colleagues worked one out for ramp-shaped neurons (ReLUs). A recipe is a good first guess, not a promise: the textbooks say to tune the spread.`,
     task: "Press “Glorot's spreads”, then roll a few starts and give each four presses of Train.",
-    note: `${SAID.glorotSolved} of ${SAID.seeds} Glorot starts got all four right within ${SAID.patience} steps. On this tiny network spread 0.5 did better (${SAID.midSolved}). The recipe was worked out for neurons with a slope of 1 in the middle; my S's is 0.25.`,
+    note: `${SAID.glorotSolved} of ${SAID.seeds} Glorot starts got all four right within ${SAID.patience} steps. On this tiny network spread 0.5 did better (${SAID.midSolved}). The recipe was worked out for deep stacks of neurons centered on zero with a slope of 1 there. My S is centered on 0.5 with a slope of 0.25, and redoing their sum for that gentler slope asks for a wider spread, not a narrower one; wider did worse here (spread 4: ${SAID.wideSolved}). On one small layer the recipe is a first guess to tune.`,
     show: ["train", "prints", "blame", "random", "glorot"],
     set: { start: "glorot", seed: 1 },
   },
@@ -117,8 +125,8 @@ export const STEPS = [
     id: "challenge",
     title: "Your turn: one nudge",
     face: "happy",
-    say: `Back to twins, every pull ${SAID.twinValue}. Before you train, change just one of my helpers' numbers (a helper's numbers are its two pulls in, its mood and its pull out to me). Can training pull my helpers apart from there and get all four? How small a nudge will do? When you've solved it, look at what each helper learned, then copy helper A into helper B and train again.`,
-    task: "Tap a line or a helper on the network, change that one number (the nudge buttons help), then train. The tracker under the network ticks each part.",
+    say: `Back to twins, every pull ${SAID.twinValue}. Before you train, change just one of the four numbers tied to one of my helpers: its two pulls in, its mood, or the pull from it to me. Can training pull my helpers apart from there and get all four? Then try it with a nudge of 0.05 or less. When you've solved it, look at what each helper learned, then press “Copy helper A into helper B” and train again.`,
+    task: "Tap a line or a helper on the network, change that one number (the nudge buttons help), then train. Between tries, press “Back to twins” for a fresh twin start. The tracker under the network ticks each part.",
     show: SHOW_ALL,
     set: { start: "twins", value: tv },
   },
