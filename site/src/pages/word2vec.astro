@@ -1,6 +1,8 @@
 ---
 // word2vec.astro · Toy 3.5, "Words Near Words": word2vec's skip-gram with negative sampling, trained
 // on Siggy's diary, with two numbers per word so every word can sit on a map.
+// v0.3 · 24DEC2026 · Flame Johnson (v0.3: #challenge-status, so every run gets a verdict in the stage
+//   and the win banner quotes a real line; the rule says one kind of company, judged where a run ends)
 // v0.2 · 24DEC2026 · Flame Johnson (attention builder; fact desk: research/toy-3.5-12.1-12.2-facts.md)
 //   v0.2 (reviews/word2vec-v1/, GPT and Gemini, Flame's verdicts): "company", not "meaning", in the
 //   goal and challenge; the company arrows are part of the model; the score is diary pair versus
@@ -156,7 +158,7 @@ const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Move blorp <em>into every group.</em></h2>
-        <p class="lead">Blorp is a made-up word with no meaning at all: the only thing the map can know about it is the company you give it. Add lines for it (the buttons just under Siggy's card), train, and land it among the meal words, then the play words, then the nap words, clearing its lines between groups. A group counts when blorp's three nearest neighbors all come from it and blorp has a line of that kind. The tour is practice; groups count from its last step on, or in free play, and stay ticked.</p>
+        <p class="lead">Blorp is a made-up word with no meaning at all: the only thing the map can know about it is the company you give it. Add lines for it (the buttons just under Siggy's card), train, and land it among the meal words, then the play words, then the nap words, clearing its lines between groups. A group counts when a run ends with blorp's three nearest neighbors all from that group and every line blorp has of that kind: one kind of company at a time. The tour is practice; groups count from its last step on, or in free play, and stay ticked.</p>
         <div class="challenge" role="list">
           {JOBS.map((j) => (
             <div class="trow w2v-row" role="listitem" data-job-row={j.key}>
@@ -170,7 +172,7 @@ const kindsLine = KINDS.map((k) => GROUPS[k].label).join(", ");
             </div>
           ))}
         </div>
-        <p class="status" id="job-status" aria-live="polite"></p>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Give blorp one meal line and one nap line. Where does it land? With only two numbers per word there isn't much room between groups, so a word with two kinds of company can end up somewhere surprising.</li>
