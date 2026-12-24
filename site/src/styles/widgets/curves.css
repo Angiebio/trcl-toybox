@@ -248,3 +248,31 @@ html.instructor .relu-nums { font-size: 18px; max-width: 620px; }
 .relu-back { flex-basis: 100%; font: 650 14px/1.4 var(--sans); color: var(--green-ink); }
 .relu-back:empty { display: none; }
 #rate-note:empty { display: none; }
+
+/* ---------- Toy 5.5: Practice with Missing Whiskers (the plot half; the whiskers are in net.css) ---------- */
+.drop-goal { max-width: 330px; }
+.drop-goal__words { font: 650 14.5px/1.4 var(--sans); color: var(--purple); margin-top: 4px; max-width: 16rem; }
+.drop-table { border-collapse: collapse; margin-top: 6px; width: 100%; font: 400 14px var(--mono); }
+.drop-table th, .drop-table td { padding: 4px 8px; border-bottom: 1px solid var(--hair); text-align: right; }
+.drop-table thead th { font: 700 12px var(--mono); color: var(--purple); letter-spacing: .02em; }
+.drop-table tbody th { text-align: left; font: 650 14px var(--sans); color: var(--purple); white-space: nowrap; }
+.drop-table tbody th .k { font-size: 12px; font-weight: 400; }
+.drop-table td { color: var(--purple); font-weight: 700; }
+.drop-table td[data-new] { box-shadow: inset 0 -3px 0 var(--warm); }
+.drop-table .sw { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--purple); margin-right: 6px; vertical-align: middle; }
+.drop-table .sw.plain { border-top-style: dashed; }
+.drop-table .sw.drop { border-top-color: var(--orange-lg); }
+.drop-verdict { font: 650 14px/1.4 var(--sans); color: var(--green-ink); margin-top: 4px; }
+.drop-verdict:empty { display: none; }
+.drop-stage .curves__pt.is-test { stroke-width: 1.4; }
+@media (max-width: 960px) {
+  .drop-table { font-size: 12.5px; }
+  .drop-table tbody th { font-size: 12.5px; }
+  .drop-table th, .drop-table td { padding: 2px 4px; }
+  .drop-verdict { font-size: 13px; }
+}
+@media (max-width: 560px) {
+  .drop-table tbody th .k { display: none; }
+  .drop-table .sw { width: 14px; margin-right: 4px; }
+}
+html.instructor .drop-table { font-size: 18px; }

@@ -103,7 +103,7 @@ export function createCurves(svg, options) {
   for (const t of o.x.ticks || []) {
     el("line", { class: t === 0 ? "curves__zero" : "curves__grid", x1: px(t), x2: px(t), y1: Y0, y2: Y1 }, gAxes);
     // a still plot has no rail under it, so its tick labels sit right under the frame
-    el("text", { class: "curves__tick", x: px(t), y: Y1 + (canDrag ? 34 : 14), "text-anchor": "middle" }, gAxes).textContent = fmt(t, 0);
+    el("text", { class: "curves__tick", x: px(t), y: Y1 + (canDrag ? 34 : 14), "text-anchor": "middle" }, gAxes).textContent = fmt(t, Number.isInteger(t) ? 0 : 1);
   }
   for (const t of o.y.ticks || []) {
     el("line", { class: t === 0 ? "curves__zero" : "curves__grid", x1: X0, x2: X1, y1: py(t), y2: py(t) }, gAxes);

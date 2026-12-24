@@ -1,0 +1,240 @@
+---
+// dropout.astro · Toy 5.5, "Practice with Missing Whiskers": dropout, on two networks side by side.
+// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md D1–D8)
+//
+// Practical: the nine-part anatomy from BUILDING-A-TOY.md, on both widgets: the curves widget for
+// the two guesses against the practice and new slides, the net widget for the eight whiskers (off
+// for switched-off ones, at last). Two networks practice the same slides from the same start; one
+// switches whiskers off at random. The challenge: a keep where dropout helps, one where it hurts,
+// and the whisker the memorizer leans on most. Every count comes from stats.json, which
+// tests/dropout.test.js recomputes from the shown code; the 256-team average is computed live.
+//
+// Philosophical: dropout is usually sold as a trick that works. Here it has to earn its keep on
+// slides neither network has seen, forty runs over, and the page prints the runs where it lost.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import "../styles/widgets/curves.css";
+import "../styles/widgets/net.css";
+import { STEPS, SAID } from "../toys/dropout/steps.js";
+import { KEEP, MODES, ROUNDS, RATE, WORLDS, NEW, NOISE, trainRun, averageThinned, guess } from "../toys/dropout/world.js";
+import STATS from "../toys/dropout/stats.json";
+import dropoutSrc from "../toys/dropout/dropout.js?raw";
+
+// The crowd view is exact here: check it at build time on the tour's own run.
+const tourRun = trainRun(17, { keep: KEEP.start });
+const worstGap = Math.max(...[0, 0.25, 0.5, 0.75, 1].map((x) => Math.abs(averageThinned(tourRun.net, x, KEEP.start) - guess(tourRun.net, x).y)));
+if (!(worstGap < 1e-12)) throw new Error(`WIRING FAILURE: the page says the 256-team average equals the full network exactly here; the gap is ${worstGap}`);
+const codeLines = dropoutSrc.trimEnd().split("\n").length;
+const few = STATS.worlds.few, many = STATS.worlds.many;
+const n = (v: number) => v.toLocaleString("en-US");
+---
+<ToyShell slug="dropout"
+  goal="help Siggy guess well on slides she's never seen, not just on her practice ones, by switching her whiskers off at random while she practices."
+  lead="Her whiskers are the helper neurons in a small network. Switching them off at random during practice is called dropout. You'll see it make her worse at practice and, often, better on new slides; you'll see why; and you'll find where it doesn't help."
+  together="Playing together? One of you picks a keep probability and predicts whether dropout will win on the new slides; the other presses Practice."
+  description="A free toy about dropout: switch a small network's helper neurons off at random while it practices, and compare it with one that didn't, on examples neither has seen. With Siggy the lab kitten.">
+  <div slot="goal" class="goal-card label drop-goal" aria-label="The goal: a low ouch on forty new slides, not just on the eight practice slides.">
+    <div class="goal-group"><b>PRACTICE: 8 SLIDES</b>
+      <div class="goal-pics"><figure><img src="/art/thing-mouse.webp" width="220" height="220" alt="" /><figcaption>batted mouse</figcaption></figure></div>
+    </div>
+    <div class="goal-group"><b>TEST: 40 NEW SLIDES</b>
+      <p class="drop-goal__words">Guess them well too, by practicing with whiskers missing.</p>
+    </div>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig cv-stage drop-stage">
+          <p class="cv-head"><span class="k">On the bench</span> <b>How far the mouse slides</b></p>
+          <svg id="fit" class="cv-plot" aria-describedby="fit-cap"></svg>
+          <table class="drop-table" aria-live="off">
+            <thead><tr><th scope="col"><span class="sr">Network</span></th><th scope="col">practice ouch</th><th scope="col">new-slide ouch</th></tr></thead>
+            <tbody>
+              <tr id="row-plain"><th scope="row"><i class="sw plain" aria-hidden="true"></i>no dropout</th><td data-practice>…</td><td data-new>…</td></tr>
+              <tr id="row-drop" data-group="drop"><th scope="row"><i class="sw drop" aria-hidden="true"></i>with dropout <span class="k" id="keep-label"></span></th><td data-practice>…</td><td data-new>…</td></tr>
+            </tbody>
+          </table>
+          <p class="drop-verdict" id="verdict" data-group="drop"></p>
+          <div class="cv-tracker relu-tracker" data-group="scaling" role="group" aria-label="The challenge, part by part">
+            <span class="k">Challenge</span>
+            <span class="tk" data-part="helps" data-name="A keep where dropout helps" aria-label="A keep where dropout helps: not yet"><span>helps</span><i aria-hidden="true"></i></span>
+            <span class="tk" data-part="hurts" data-name="A keep where it hurts" aria-label="A keep where it hurts: not yet"><span>hurts</span><i aria-hidden="true"></i></span>
+            <span class="tk" data-part="fragile" data-name="The whisker the memorizer leans on most" aria-label="The whisker the memorizer leans on most: not yet"><span>fragile whisker</span><i aria-hidden="true"></i></span>
+            <b id="tracker-count">0 of 3</b>
+          </div>
+          <figcaption id="fit-cap"><b>Fig. 1.</b> Across: how hard Siggy bats the toy mouse. Up: how far it slides. Purple dots are her eight practice slides; small hollow dots are forty new slides she never practices on. The dashed purple line is the guess of the network that practiced without dropout; the orange line, the one that practiced with it. Drag along the graph to read both guesses. The ouch is half each squared miss, averaged.</figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+        <div class="controls">
+          <fieldset class="group">
+            <legend>Practice <span>· both networks, the same slides, the same start</span></legend>
+            <div class="row" data-group="keep">
+              <label for="keep">Keep</label>
+              <input id="keep" type="range" min={KEEP.min} max={KEEP.max} step={KEEP.step} value={KEEP.start} />
+              <output id="keep-out" for="keep">{KEEP.start.toFixed(2)}</output>
+            </div>
+            <p class="relu-note" data-group="keep">The chance each whisker stays in for a practice slide. 1 means no dropout.</p>
+            <p class="relu-btns"><button class="btn orange" id="practice" type="button">Practice ({n(ROUNDS)} rounds)</button> <button class="link-btn" id="restart" type="button">Start over</button> <span class="k" id="rounds"></span></p>
+          </fieldset>
+
+          <fieldset class="group" data-group="crowd">
+            <legend>A crowd of teams <span>· every way to leave whiskers out</span></legend>
+            <label class="cv-check"><input type="checkbox" id="show-avg" /> <span>Show the 256-team average</span></label>
+            <label class="cv-check"><input type="checkbox" id="show-teams" /> <span>Show five single teams, faintly</span></label>
+            <p class="relu-note" id="avg-words" aria-live="polite"></p>
+          </fieldset>
+
+          <fieldset class="group" data-group="whiskers">
+            <legend>Siggy's whiskers <span>· the dropout network's eight helpers; tap one to switch it off in both</span></legend>
+            <figure class="fig drop-net">
+              <svg id="net" role="group" aria-label="The dropout network: the strength of the bat feeds eight whiskers, which feed Siggy's guess. Each whisker is a button that switches it off."></svg>
+            </figure>
+            <p class="relu-probe" id="whisker-note" aria-live="polite"></p>
+            <p class="relu-btns"><button class="link-btn" id="all-on" type="button" hidden>Switch every whisker back on</button></p>
+          </fieldset>
+
+
+          <fieldset class="group" data-group="world">
+            <legend>Practice slides <span>· how much she gets to practice on</span></legend>
+            <div class="acts">
+              {Object.entries(WORLDS).map(([k, v]) => <label><input type="radio" name="world" value={k} /><span>{v} slides</span></label>)}
+            </div>
+          </fieldset>
+
+          <fieldset class="group" data-group="scaling">
+            <legend>Where the scaling goes <span>· so practice and test match on average</span></legend>
+            <div class="acts">
+              {MODES.map((m) => <label><input type="radio" name="mode" value={m.key} /><span>{m.name}</span></label>)}
+            </div>
+            <p class="relu-note">Libraries scale up during practice (inverted dropout). The 2014 paper scaled down at test time instead. Both keep Siggy's total the same on average.</p>
+          </fieldset>
+
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">When does dropout <em>earn its keep?</em></h2>
+        <p class="lead">The tour's last step gives Siggy new practice slides and a new start, with dropout off. Find a keep probability where dropout beats no dropout on the new slides, then one where it does worse. Then, with both networks practiced, find the single whisker whose loss hurts the no-dropout guess the most. The tracker under the graph ticks each part.</p>
+        <p style="margin-top:12px"><button class="btn" type="button" data-goto-challenge>Take me to the challenge</button></p>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:28px;font-size:21px;font-weight:850">More to try</h3>
+        <ul class="more">
+          <li>Switch off two or three whiskers at once. How many can the dropout network lose before its guess goes wrong?</li>
+          <li>In free play, switch the scaling to the 2014 paper's way and practice again. Does the new-slide ouch change much?</li>
+          <li>With 24 practice slides, try every keep from 0.5 to 0.95. Is there any keep where dropout wins?</li>
+          <li>Set the keep to 0.3. What does the dropout guess look like? Why might too little practice per whisker do that?</li>
+          <li>Playing together? One of you hides the new-slide column with a hand; the other guesses from the curves alone which network will win.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">Missing whiskers made a better guesser, this time.</h2>
+        <p style="margin-top:14px">Without dropout, Siggy's network bent its guess to catch every practice slide, bumps and all, and did worse on slides it hadn't seen: it memorized. Inside, its whiskers propped each other up, big pushes up cancelling big pulls down, so losing any one of them wrecked the guess.</p>
+        <p>With dropout, every practice slide used a random team of whiskers, so none could rely on the others being there. Practice got harder, the guess got smoother, and on the new slides it usually did better. At test time every whisker takes part, which here is exactly the average of all 256 teams. And it isn't magic: drop too much, or give the network plenty of practice slides, and dropout can make things worse.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a whisker</td><td>hⱼ</td><td>a hidden unit</td></tr>
+            <tr><td>switching whiskers off at random in practice</td><td>rⱼ ~ Bernoulli(p)</td><td>dropout</td></tr>
+            <tr><td>keep</td><td>p</td><td>the retention probability (libraries often set the drop rate, 1 − p)</td></tr>
+            <tr><td>sending 1/keep as much</td><td>hⱼ · rⱼ / p</td><td>inverted dropout</td></tr>
+            <tr><td>practice slides / new slides</td><td></td><td>training set / test set</td></tr>
+            <tr><td>memorizing the bumps</td><td></td><td>overfitting</td></tr>
+            <tr><td>whiskers propping each other up</td><td></td><td>co-adaptation</td></tr>
+            <tr><td>a team</td><td></td><td>a thinned network</td></tr>
+            <tr><td>the 256-team average</td><td></td><td>model averaging (the weight scaling inference rule)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.</p>
+        <details class="deep">
+          <summary>Exactly what the scaling does</summary>
+          <p>In practice, each whisker j gets a coin flip rⱼ that comes up 1 with probability p (the keep) and 0 otherwise, fresh for every slide. Siggy's guess is then c + Σ vⱼ · rⱼ · hⱼ / p. On average rⱼ / p is 1, so on average her total is c + Σ vⱼhⱼ: exactly what she computes at test time with every whisker in and no scaling. That's inverted dropout, the way libraries do it.</p>
+          <p>The 2014 paper by Nitish Srivastava, Geoffrey Hinton, Alex Krizhevsky, Ilya Sutskever and Ruslan Salakhutdinov did it the other way round: “If a unit is retained with probability p during training, the outgoing weights of that unit are multiplied by p at test time.” Both make practice and test match on average. Watch the names: in that paper p is the chance a unit stays; PyTorch's dropout layer takes p as “probability of an element to be zeroed” and Keras takes a “rate” of units to drop, and both scale the survivors up by 1/(1 − that number) during training.</p>
+        </details>
+        <details class="deep">
+          <summary>The crowd view: 256 teams in one</summary>
+          <p>With n whiskers there are 2ⁿ ways to leave some out. The 2014 paper describes training with dropout as “training a collection of 2^n thinned networks with extensive weight sharing, where each thinned network gets trained very rarely, if at all.” At test time, using every unit with scaled weights stands in for averaging them all.</p>
+          <p>How good is that stand-in? Here it's exact: Siggy's guess is a plain sum of what her whiskers send, and only that one layer is dropped, so the probability-weighted average of all 256 teams equals the full network (Pierre Baldi and Peter Sadowski showed this kind of linear case in 2014; the page checks it when it's built, and the tests check it by listing all 256 teams). With one hidden layer and a softmax output, Hinton and colleagues noted in 2012 that it equals a geometric mean of the teams' answers instead. In deeper networks with bends it's an approximation; Ian Goodfellow, Yoshua Bengio and Aaron Courville wrote that “there is not yet any theoretical argument for the accuracy of this approximate inference rule in deep nonlinear networks, but empirically it performs very well.”</p>
+        </details>
+        <details class="deep">
+          <summary>Why it can help: whiskers that can't lean on each other</summary>
+          <p>The 2012 paper's own explanation: dropout “prevents complex co-adaptations in which a feature detector is only helpful in the context of several other specific feature detectors. Instead, each neuron learns to detect a feature that is generally helpful for producing the correct answer given the combinatorially large variety of internal contexts in which it must operate.”</p>
+          <p>We measured that in the toy. Over {few.cancel.less === STATS.seeds ? `all ${STATS.seeds}` : `${few.cancel.less} of ${STATS.seeds}`} runs, the no-dropout network's whiskers sent signals about {few.cancel.plain.toFixed(1)} times bigger than what they added up to (big pushes cancelling); with dropout, about {few.cancel.dropout.toFixed(1)} times. Switching off the worst whisker raised the new-slide ouch by {few.worst.plain.toFixed(3)} on average without dropout and {few.worst.dropout.toFixed(3)} with it, and the dropout network was the sturdier one in {few.worst.sturdier} of {STATS.seeds} runs.</p>
+        </details>
+        <details class="deep">
+          <summary>When it doesn't help</summary>
+          <p>Over {STATS.seeds} runs with 8 practice slides, dropout lowered the new-slide ouch in {few.keep[0.8].helped} at keep 0.8, {few.keep[0.65].helped} at 0.65 and {few.keep[0.5].helped} at 0.5. With 24 practice slides: {many.keep[0.8].helped}, {many.keep[0.65].helped} and {many.keep[0.5].helped}. More dropout isn't more help, and more data leaves less to fix.</p>
+          <p>The papers say the same. Srivastava and colleagues found that “for extremely small data sets (100, 500) dropout does not give any improvements”, that a dropout network “typically takes 2-3 times longer to train”, and that Bayesian neural networks did better than dropout on a small genetics dataset. Goodfellow and colleagues add that dropout “reduces the effective capacity of a model”, so it usually needs a bigger one, and that “for very large datasets, regularization confers little reduction in generalization error.”</p>
+        </details>
+        <details class="deep">
+          <summary>What we measured, and its limits</summary>
+          <p>Each run: a fresh network (one clue, eight tanh whiskers, a plain sum for the guess) from its own seed; its own 8 or 24 practice slides; {n(ROUNDS)} rounds of practice at a learning rate of {RATE} on all the slides at once; dropout on the whiskers only, with inverted scaling; the same {NEW.length} new slides for every run. The slides are made up: a smooth curve, bumped up or down by up to {NOISE}. This is one tiny network doing curve-fitting, not a picture-recognizer with millions of numbers, and the keep that works best here says nothing about the keep that works best anywhere else.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. Dropout is §5.5.4 (p. 185), inside §5.5, ensemble methods; randomized connection dropping is §5.5.3. (The 1st edition numbers these differently.)</li>
+            <li>Geoffrey E. Hinton, Nitish Srivastava, Alex Krizhevsky, Ilya Sutskever and Ruslan R. Salakhutdinov, “Improving neural networks by preventing co-adaptation of feature detectors” (2012), <a href="https://arxiv.org/abs/1207.0580">arXiv:1207.0580</a>.</li>
+            <li>Nitish Srivastava, Geoffrey Hinton, Alex Krizhevsky, Ilya Sutskever and Ruslan Salakhutdinov, “Dropout: a simple way to prevent neural networks from overfitting,” <i>Journal of Machine Learning Research</i> 15 (2014): 1929–1958, <a href="https://jmlr.org/papers/v15/srivastava14a.html">JMLR</a>.</li>
+            <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), <a href="https://www.deeplearningbook.org/contents/regularization.html">§7.12, dropout</a>.</li>
+            <li>Pierre Baldi and Peter Sadowski, “The dropout learning algorithm,” <i>Artificial Intelligence</i> 210 (2014): 78–122, <a href="https://doi.org/10.1016/j.artint.2014.02.004">doi:10.1016/j.artint.2014.02.004</a>.</li>
+            <li>Li Wan, Matthew Zeiler, Sixin Zhang, Yann Le Cun and Rob Fergus, “Regularization of neural networks using DropConnect,” ICML 2013, <a href="https://proceedings.mlr.press/v28/wan13.html">PMLR 28(3):1058–1066</a>. Dropping weights instead of units.</li>
+            <li>Yarin Gal and Zoubin Ghahramani, “Dropout as a Bayesian approximation,” ICML 2016, <a href="https://proceedings.mlr.press/v48/gal16.html">PMLR 48:1050–1059</a>. Keeping dropout on at prediction time, on purpose, to measure uncertainty: a different use.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">Practice with missing whiskers, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: <code>guess</code> adds up what the whiskers send, <code>practice</code> runs one round with whiskers sitting out at random (and the 1/keep), and <code>averageThinned</code> averages all 256 teams. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="dropout.js, the code the toy runs"><code>{dropoutSrc}</code></pre>
+            <figcaption><b>Fig. 2.</b> <code>dropout.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 2004 to 2016</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">Three sparks, and one false start.</h2>
+          <p style="margin-top:8px">In 2016 someone asked Geoffrey Hinton, online, how dropout was conceived. He answered that there were “three aha moments.” Around 2004, Radford Neal suggested the brain might be big because it learns a large ensemble of models. Then a trip to his bank: “The tellers kept changing and I asked one of them why. He said he didn't know but they got moved around a lot. I figured it must be because it would require cooperation between employees to successfully defraud the bank. This made me realize that randomly removing a different subset of neurons on each example would prevent conspiracies and thus reduce overfitting.”</p>
+          <p>And then the honest part: “I tried this out rather sloppily (I didn't have an adviser) in 2004 and it didn't seem to work any better than keeping the squared weights small so I forgot about it.” In 2011 a talk by Christos Papadimitriou sent him back to it. What Hinton heard was “that the whole point of sexual reproduction was to break up complex co-adaptations. He may not have said it quite like that, but that's what I heard.” And: “So I went back and tried harder and in collaboration with my grad students we showed that it worked really well.” The 2014 paper still opens its motivation with evolution, and with conspiracies: “Ten conspiracies each involving five people is probably a better way to create havoc than one big conspiracy that requires fifty people to all play their parts correctly.”</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/dropout/toy.js";
+</script>

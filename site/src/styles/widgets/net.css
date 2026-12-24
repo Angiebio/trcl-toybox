@@ -319,3 +319,13 @@ html.instructor .prints, html.instructor .blames { font-size: 17px; max-width: 5
   .init-map { grid-template-columns: minmax(0, 1fr); }
   .init-map svg { width: 180px; height: 180px; }
 }
+
+/* ---------- Toy 5.5: the eight whiskers ---------- */
+.drop-net { max-width: 340px; margin: 4px auto 0; }
+.drop-net svg.net { max-height: 300px; }
+.drop-net .node.hidden .name { display: none; }   /* eight names won't fit between the circles; screen readers still hear them */
+.drop-net .node.hidden .body { stroke: none; }
+.drop-net .node.off .body { fill: var(--sand); }
+.drop-net .node.off .rim { stroke: var(--ink-soft); stroke-dasharray: 3 2; }
+@media (max-width: 960px) { .drop-net svg.net { max-height: 260px; } }
+.drop-net .edge-label { display: none; }  /* no pull labels or knobs here: the lines aren't buttons, the whiskers are */
