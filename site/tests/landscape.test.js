@@ -5,9 +5,9 @@
 // analytic slope answers to a numerical one, and every shape fact answers to the data.
 
 import { describe, expect, it } from "vitest";
-import { guess, ouch, slope, step, shrink } from "../src/widgets/landscape/hill.js";
+import { guess, ouch, slope, step } from "../src/widgets/landscape/hill.js";
 import { ruler, rewrite, unwrite } from "../src/widgets/landscape/measure.js";
-import { seeded, shuffle, dealer, batchSlope } from "../src/widgets/landscape/batch.js";
+import { seeded, shuffle, dealer, batchSlope, shrink } from "../src/widgets/landscape/batch.js";
 import { eig2, numGrad, numHess, shape, ellipse, sample, marchingSquares, levels, lineSurface } from "../src/widgets/landscape/surface.js";
 import { createWalker, gd } from "../src/widgets/landscape/walker.js";
 import { AGES, KITTENS, WEIGH_INS, VIEWS, hill, FIRST_LINE, CUSHION } from "../src/toys/litter.js";
@@ -24,7 +24,7 @@ describe("the litter (synthetic)", () => {
   });
   it("stays inside the ranges vets give: each kitten gains 50–100 g a week, and her line meets birth at 90–110 g", () => {
     for (const k of KITTENS) {
-      const pts = k.grams.map((g, i) => ({ age: AGES[i], grams: g }));
+      const pts = k.grams.map((g, i) => ({ x: AGES[i], grams: g }));
       const s = lineSurface(pts, { window: { x: [0, 1], y: [0, 1] } });
       expect(s.best[1], k.name).toBeGreaterThanOrEqual(50);
       expect(s.best[1], k.name).toBeLessThanOrEqual(100);
@@ -59,8 +59,8 @@ describe("the hill's slope is right (analytic vs numerical)", () => {
   });
   it("hill.js does what its comments say", () => {
     expect(guess([100, 80], 4)).toBe(420);
-    expect(ouch([0, 0], [{ age: 1, grams: 3 }, { age: 2, grams: -1 }])).toBe(5);
-    expect(slope([0, 0], [{ age: 2, grams: 1 }])).toEqual([-2, -4]);
+    expect(ouch([0, 0], [{ x: 1, grams: 3 }, { x: 2, grams: -1 }])).toBe(5);
+    expect(slope([0, 0], [{ x: 2, grams: 1 }])).toEqual([-2, -4]);
     expect(step([1, 1], [2, -4], 0.5)).toEqual([0, 3]);
     expect(shrink(0.2, 0)).toBe(0.2);
     expect(shrink(0.2, 10)).toBeCloseTo(0.1, 12); // "half size by step 10"
@@ -84,7 +84,7 @@ describe("one litter, four rulers, four hills", () => {
   it("rewriting a line for a new ruler changes no guess about any kitten", () => {
     for (const h of Object.values(HILLS)) {
       const w = rewrite([300, 55], h.ruler);
-      for (const p of h.points) close(guess(w, p.age), guess([300, 55], p.weeks), 1e-9);
+      for (const p of h.points) close(guess(w, p.x), guess([300, 55], p.age), 1e-9);
       const back = unwrite(w, h.ruler);
       close(back[0], 300, 1e-9); close(back[1], 55, 1e-9);
     }

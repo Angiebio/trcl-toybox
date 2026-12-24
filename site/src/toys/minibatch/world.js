@@ -53,7 +53,7 @@ export function settleCheck(walk, batch) {
   return { small, reached, stay, finished, solved: small && finished && reached === true && stay === true };
 }
 
-/** The full batch has no noise, so one walk per step size says everything: the fewest steps to the
+/** The full batch has no noise, so one walk per learning rate says everything: the fewest steps to the
  *  cushion, and so the fewest weigh-ins (36 a step). Cheap (20 walks), so the page can say it live. */
 export function fullBatch() {
   const arrived = STEP_SIZES.map((size) => createWalker({ surface: HILL, start: PAW, optimizer: gd({ size }), ring: CUSHION, maxSteps: 300, margin: 0.02 }).run())

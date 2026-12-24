@@ -148,3 +148,19 @@ describe("the guide for AI helpers", () => {
     expect(md).not.toContain("NaN");
   }, SLOW);
 });
+
+describe("v0.2: the fairness claim, exactly as the page now states it", () => {
+  it("at a fixed spot, one handful's slope averaged over many shuffles is the whole litter's slope", async () => {
+    const { seeded, dealer, batchSlope } = await import("../src/widgets/landscape/batch.js");
+    const w = [500, 20], full = HILL.grad(w), N = 20000;
+    const mean = [0, 0];
+    for (let seed = 1; seed <= N; seed++) {
+      const g = batchSlope(w, HILL.points, dealer(36, 4, seeded(seed))());
+      mean[0] += g[0] / N; mean[1] += g[1] / N;
+    }
+    expect(Math.hypot(mean[0] - full[0], mean[1] - full[1]) / Math.hypot(...full)).toBeLessThan(0.02);
+  });
+  it("the tour never says the learning rate is a distance", () => {
+    for (const st of STEPS) expect(`${st.say} ${st.task}`).not.toMatch(/step size|how far each step/i);
+  });
+});

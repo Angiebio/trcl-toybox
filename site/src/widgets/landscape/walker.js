@@ -4,8 +4,9 @@
 // Practical: createWalker() takes a surface (surface.js), a start, and an OPTIMIZER, and gives back
 // a walk you can step one stride at a time. An optimizer is a small object:
 //   { name, init(w) -> state, next(w, g, state, t) -> { w, state, size } }
-// `g` is the slope the walker felt this step, `t` counts steps from 0, `size` is the step size it
-// used (so a page can show a shrinking step). gd() below is plain gradient descent, with or without
+// `g` is the slope the walker felt this step, `t` counts steps from 0, `size` is the learning rate it
+// used (so a page can show it turning down). The stride itself is size × g, so its length depends on
+// the slope too. gd() below is plain gradient descent, with or without
 // shrinking steps. Later toys add their own beside it without touching the walker: momentum and
 // Adam keep a velocity in `state` (Toy 4.6), Newton's method reads the surface's curvature (4.7),
 // and gradient clipping wraps another optimizer and trims `g` first (4.3). Several walkers can
@@ -17,11 +18,13 @@
 // Philosophical: a walk is a record, not just a position. Every stride is kept (where, how wrong,
 // which way, how big), because the lesson is often in the path: the crawl, the zigzag, the leap.
 
-import { step, shrink } from "./hill.js";
+import { step } from "./hill.js";
+import { shrink } from "./batch.js";
 
-/** Plain gradient descent: w <- w − size × g, optionally with steps that shrink as 1/(1 + k·t). */
+/** Plain gradient descent: w <- w − size × g, where `size` is the learning rate (a multiplier on the
+ *  slope, not a distance), optionally turned down as 1/(1 + k·t). */
 export function gd({ size, decay = 0 }) {
-  if (!(size > 0)) throw new Error(`gd: step size must be above zero, got ${size}`);
+  if (!(size > 0)) throw new Error(`gd: the learning rate must be above zero, got ${size}`);
   return {
     name: decay ? "gd-decay" : "gd",
     init: () => ({}),

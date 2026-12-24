@@ -79,7 +79,7 @@ export function hill(view) {
   const v = VIEWS[view];
   if (!v) throw new Error(`litter.js: no view called "${view}"`);
   const r = ruler(WEIGH_INS.map((p) => p.age), v); // the data's own average age and spread
-  const points = WEIGH_INS.map((p) => ({ ...p, weeks: p.age, age: r.measure(p.age) }));
+  const points = WEIGH_INS.map((p) => ({ ...p, x: r.measure(p.age) })); // age: weeks old; x: age by this ruler
   const surface = lineSurface(points, { labels: v.labels, window: v.window, ruler: r });
   return { ...surface, view, name: v.name, first: rewrite(FIRST_LINE, r) };
 }

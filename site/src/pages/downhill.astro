@@ -1,6 +1,9 @@
 ---
 // downhill.astro · Toy 2.3, "Downhill in the Fog": gradient descent, and its one big knob.
-// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-2.3-2.4-2.6-facts.md)
+// v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-2.3-2.4-2.6-facts.md)
+//   v0.2, from the outside reviews (reviews/downhill-v1/): the knob is the learning rate, a
+//   multiplier; the three kinds of overshoot get their own thresholds; the misses get a sign; a line
+//   fit is placed honestly beside neural networks; the field notes sit in the goal.
 //
 // Practical: the anatomy of every toy (BUILDING-A-TOY.md): the goal first, Siggy's tour beside the
 // bench, try this (four field notes that tick themselves), what just happened, the science below,
@@ -43,12 +46,13 @@ const kitMark = (k: number) => {
 };
 ---
 <ToyShell slug="downhill"
-  goal={`get Siggy from the paw print to her cushion in ${RULES.steps} steps or fewer, by choosing how big each step is.`}
-  lead="She's lost in the fog and can only feel the slope under her paws. On the way you'll meet gradient descent, the way neural networks learn, and its one big knob: the step size."
-  description="A free toy about gradient descent: help Siggy the lab kitten walk down a foggy hill, and find out why a step can be too small, too big, or just right.">
+  goal={`get Siggy from the paw print to her cushion in ${RULES.steps} steps or fewer by choosing one number: how strongly she follows the slope.`}
+  lead="She's lost in the fog and can only feel the slope under her paws. On the way you'll meet gradient descent, the downhill idea neural networks use to learn, and its one big knob: the learning rate."
+  together="Playing together? One of you picks the learning rate; the other guesses how many steps she'll need before you press Walk."
+  description="A free toy about gradient descent: help Siggy the lab kitten walk down a foggy hill, and find out why a learning rate can be too small, too big, or just right.">
   <div slot="goal" class="goal-hill label" aria-label={`The goal: from the paw print to the cushion ring in ${RULES.steps} steps or fewer`}>
     <HillThumb surface={HILL} ring={CUSHION} label="The hill: oval contour lines around a dashed orange cushion ring, with a paw print to its left where Siggy starts." />
-    <p><b>THE GOAL</b>Paw print → cushion in <span class="v">{RULES.steps}</span> steps or fewer.<br />You choose one thing: how big her steps are.</p>
+    <p><b>THE GOAL</b>Paw print → cushion in <span class="v">{RULES.steps}</span> steps or fewer.<br />You choose one thing: her learning rate.<br />Then collect four field notes: tiny steps, zigzag, flew off, just right.</p>
   </div>
 
   <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
@@ -57,16 +61,17 @@ const kitMark = (k: number) => {
         <figure class="stage ls-stage fig">
           <Landscape id="map" surface={HILL} label="The hill of guesses. Tap a spot, or use the arrow keys, to choose where Siggy starts." />
           <figcaption class="ls-foot">
-            <span class="read"><span class="k">Step</span><b id="r-step">0</b></span>
+            <span class="read"><span class="k">Steps walked</span><b id="r-step">0</b></span>
             <span class="read"><span class="k">Typical miss</span><b id="r-miss">… g</b></span>
-            <span class="read wide-only"><span class="k">Step size</span><b id="r-size">{STEPS[0].set.size}</b></span>
+            <span class="read wide-only"><span class="k">Learning rate</span><b id="r-size">{STEPS[0].set.size}</b></span>
             <strong class="walk-status" id="walk-status" data-state="ready">Ready</strong>
             <span class="notes" aria-label="Siggy's field notes">
               <span class="k">Field notes</span>
               {NOTES.map((n) => <span class="note" data-note={n.key} data-done="" role="img" aria-label={`${n.name}: not yet`}><i aria-hidden="true"></i><span class="nl" aria-hidden="true">{n.name}</span><span class="ns" aria-hidden="true">{n.short}</span></span>)}
               <b class="count" id="notes-count">0 of {NOTES.length}</b>
+              <span class="notes-rule">They count for walks from the paw print with a learning rate you picked.</span>
             </span>
-            <span class="ls-legend"><b>Fig. 1.</b> The hill of guesses: each spot is one line, and lower ground misses less. <span class="sw ring"></span>her cushion (typical miss {CUSHION_MISS} g or less) · <span class="sw"></span>her path · <span class="sw ghost"></span>the walk before · green arrow: her next step.</span>
+            <span class="ls-legend"><b>Fig. 1.</b> The hill of guesses, seen from above: each spot is one line, and purple rings join lines that miss equally. <span class="sw ring"></span>her cushion (typical miss {CUSHION_MISS} g or less) · <span class="sw"></span>her path · <span class="sw ghost"></span>the walk before · green arrow: her next step.</span>
           </figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
@@ -85,27 +90,27 @@ const kitMark = (k: number) => {
             </div>
           </fieldset>
           <fieldset class="group" data-group="size">
-            <legend>Step size <span>· how far each step goes (the learning rate, η)</span></legend>
+            <legend>Learning rate <span>· how strongly she follows the slope (η, the Greek letter eta)</span></legend>
             <div class="row">
-              <label for="size">Step size</label>
+              <label for="size">Learning rate</label>
               <input id="size" type="range" min="0" max={STEP_SIZES.length - 1} step="1" value={startIdx} aria-valuetext={String(STEPS[0].set.size)} />
               <output id="size-out" for="size">{STEPS[0].set.size}</output>
             </div>
-            <p class="ends" aria-hidden="true"><span>tiny steps</span><span>giant leaps</span></p>
-            <p class="size-note">Each step is <b>step size × slope</b>, so steep ground makes long strides even when the step size stays the same.</p>
+            <p class="ends" aria-hidden="true"><span>timid</span><span>bold</span></p>
+            <p class="size-note">Each step goes straight downhill. Its length is <b>learning rate × steepness</b>, so steep ground makes long strides even when the learning rate stays the same.</p>
           </fieldset>
           <fieldset class="group" data-group="fog">
             <legend>Fog <span>· what Siggy can see</span></legend>
-            <label class="toggle"><input type="checkbox" id="fog" checked /> Fog on (she only knows where she's been)</label>
+            <label class="toggle"><input type="checkbox" id="fog" checked /> Fog (she only knows where she's been)</label>
           </fieldset>
           <figure class="group fig mini-fig" data-group="fit">
             <svg id="fit" viewBox="0 0 320 200" role="img" aria-labelledby="fit-cap"></svg>
             <div class="kit-key" aria-hidden="true">{KITTENS.map((k, i) => <span><svg viewBox="0 0 12 12" class={`fit-dots`}><g class={`k${i}`} set:html={kitMark(i)} /></svg>{k.name}</span>)}</div>
-            <figcaption id="fit-cap"><b>Fig. 2.</b> The growth chart. The orange line is the guess where Siggy stands: <span class="v" id="fit-line"></span>. The grey ticks are its misses, one per weigh-in.</figcaption>
+            <figcaption id="fit-cap"><b>Fig. 2.</b> The growth chart: every mark is one weekly weigh-in. The orange line is the guess where Siggy stands: <span class="v" id="fit-line"></span>. The grey ticks are its misses. {GROUNDING}</figcaption>
           </figure>
           <figure class="group fig mini-fig" data-group="section">
             <svg id="section" viewBox="0 0 320 200" role="img" aria-labelledby="section-cap"></svg>
-            <figcaption id="section-cap"><b>Fig. 3.</b> The hill under her paws, sliced the way she's about to step. The orange dot is Siggy; the ring is where this step lands: <span class="v" id="section-read"></span>.</figcaption>
+            <figcaption id="section-cap"><b>Fig. 3.</b> The hill under her paws, sliced along her next step's arrow; its height is the ouch, the average squared miss. The orange dot is Siggy; the ring is where this step lands: <span class="v" id="section-read"></span>. The lowest point of this slice isn't the bottom of the whole hill.</figcaption>
           </figure>
           <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
         </div>
@@ -118,7 +123,7 @@ const kitMark = (k: number) => {
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Paw print to cushion in {RULES.steps} steps, <em>and four field notes.</em></h2>
-        <p class="lead">Start each walk from the paw print and pick the step size yourself with the slider beside Siggy. Her notes tick themselves under the map, and here.</p>
+        <p class="lead">Beat ten steps first. Then collect the four notes over different walks. Each walk starts at the paw print; pick the learning rate yourself with the slider beside Siggy, and the notes tick themselves, under the map and here.</p>
         <div class="challenge" role="list">
           {NOTES.map((n) => (
             <div class="trow note-row" role="listitem" data-note-row={n.key} data-right="false">
@@ -135,12 +140,12 @@ const kitMark = (k: number) => {
           <img src="/art/siggy-face-blep.webp" width="240" height="240" alt="" />
           <div>
             <p class="k"><b>What we found</b></p>
-            <h3>There's no perfect step size. There's a window.</h3>
-            <p>We walked every step size on the slider from the paw print. {found.right.length} of the {STEP_SIZES.length} get her to the cushion in {RULES.steps} steps or fewer: {found.right.join(", ")}. The fewest steps any of them needs is {found.fewest}. The smallest, {STEP_SIZES[0]}, is still walking after {found.slowest.steps} steps. Above {r2(found.flyOff)}, every one flies off.</p>
+            <h3>There's no perfect learning rate. There's a window.</h3>
+            <p>We walked every learning rate on the slider from the paw print. {found.right.length} of the {STEP_SIZES.length} get her to the cushion in {RULES.steps} steps or fewer: {found.right.join(", ")}. The fewest steps any of them needs is {found.fewest}. The smallest, {STEP_SIZES[0]}, is still walking after {found.slowest.steps} steps. From the paw print, every rate above {r2(found.flyOff)} flies off.</p>
             <details class="deep">
-              <summary>Every step size, walked</summary>
+              <summary>Every learning rate, walked</summary>
               <table class="map">
-                <thead><tr><th>Step size</th><th>From the paw print</th></tr></thead>
+                <thead><tr><th>Learning rate</th><th>From the paw print</th></tr></thead>
                 <tbody>
                   {found.walks.map((w) => <tr><td>{w.size}</td><td>{w.status === "arrived" ? `cushion in ${w.arrivedAt} steps${w.turns ? ` (turned back ${w.turns} time${w.turns > 1 ? "s" : ""})` : ""}` : w.status === "flew" ? `flew off after ${w.steps} steps` : `still walking after ${w.steps} steps${w.turns ? ", bouncing across the valley" : ""}`}</td></tr>)}
                 </tbody>
@@ -150,11 +155,11 @@ const kitMark = (k: number) => {
         </div>
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
-          <li>Set the step size to exactly {r2(found.flyOff)} and press Walk. What does she do, and for how long?</li>
-          <li>Lift the fog and tap the map to start her far along the valley, then far across it. Which start is slower with the same step size? Why?</li>
-          <li>Find a step size that zigzags but still reaches the cushion in {RULES.steps} steps. Is a little zigzag always bad?</li>
+          <li>Set the learning rate to exactly {r2(found.flyOff)} and press Walk. What does she do, and for how long?</li>
+          <li>In free play, untick the fog and tap the map to start her far along the valley (left or right), then far across it (up or down). Which start is slower with the same learning rate? Why?</li>
+          <li>Find a learning rate that zigzags but still reaches the cushion in {RULES.steps} steps. Is a little zigzag always bad?</li>
+          <li>Above {r2(found.flyOff)}, tap a start just to the left or right of the cushion. Can she touch it on her way out? Would she stay?</li>
           <li>Watch the growth chart during a fly-off. What is the line doing as the typical miss climbs?</li>
-          <li>Playing together? One of you picks a step size; the other guesses how many steps she'll need before pressing Walk.</li>
         </ul>
       </div>
     </section>
@@ -163,16 +168,19 @@ const kitMark = (k: number) => {
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You tuned gradient descent.</h2>
-        <p style="margin-top:14px">Siggy wanted the line that fits her litter's weights best. Every possible line is a spot on the map, and how badly it misses is how high the ground is there. She couldn't see the whole hill, so she did what training does: felt the slope where she stood, stepped downhill, and repeated.</p>
-        <p>The only thing you chose was how big each step was. Too small and she crawls. Too big and she overshoots the valley floor, zigzags, or flies off for good. In between there's a window of good step sizes, and finding it is a real part of training neural networks. People call this setting the learning rate, and they tune it on every model.</p>
+        <p style="margin-top:14px">Siggy wanted the line that fits her litter's weigh-ins best. Every possible line is a spot on the map, and how badly it misses is how high the ground is there. She couldn't see the whole hill, so she felt the slope where she stood, stepped straight downhill, and repeated. That's gradient descent.</p>
+        <p>The only thing you chose was her learning rate: how strongly she follows the slope. Too small and she crawls. Bigger, and she crosses the valley floor and bounces, but settles. Too big and every bounce grows until she flies off. In between there's a window of good learning rates.</p>
+        <p>A straight line has just two settings, so we could draw its whole hill (and statisticians can solve for the best line directly). A neural network has far more settings than anyone could map, so training does exactly what Siggy did: feel the local slope, step, repeat. Working out those slopes for a big network is backpropagation, the subject of the rest of Chapter 2, and picking the learning rate is a choice people make for nearly every model they train.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
-            <tr><td>a guess (a line)</td><td>w = (base, gain)</td><td>the weights (parameters)</td></tr>
+            <tr><td>a guess (a line)</td><td>w = (base, gain)</td><td>the parameters</td></tr>
+            <tr><td>base</td><td>b</td><td>the intercept (like a neuron's bias)</td></tr>
+            <tr><td>gain</td><td>w</td><td>the slope of the line (like a neuron's weight)</td></tr>
             <tr><td>the ouch</td><td>L(w)</td><td>the loss (here, mean squared error)</td></tr>
             <tr><td>typical miss</td><td>√L</td><td>root mean squared error</td></tr>
             <tr><td>the slope under her paws</td><td>∇L</td><td>the gradient</td></tr>
-            <tr><td>step size</td><td>η</td><td>the learning rate</td></tr>
+            <tr><td>how strongly she follows the slope</td><td>η</td><td>the learning rate</td></tr>
             <tr><td>one step downhill</td><td>w ← w − η∇L</td><td>a gradient descent update</td></tr>
             <tr><td>the hill</td><td></td><td>the loss surface (loss landscape)</td></tr>
           </tbody>
@@ -184,27 +192,33 @@ const kitMark = (k: number) => {
       <div class="wrap prose">
         <p class="k"><b>The science below</b> · optional</p>
         <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>the math and the sources.</em></h2>
-        <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the formulas, or the reason the fly-off line is exactly {r2(found.flyOff)}.</p>
+        <p style="margin-top:12px">You don't need any of this to play. Open a section if you want the formulas, or the reason the limit is exactly {r2(found.flyOff)}.</p>
         <details class="deep">
           <summary>The rule she follows</summary>
-          <p>A guess is a line, grams = base + gain × (weeks − 8). Its ouch is the average squared miss over all 36 weigh-ins. The slope has one number per weight: how fast the ouch grows when you nudge that weight.</p>
+          <p>A guess is a line, grams = base + gain × (weeks − 8). Here each weigh-in's miss is the line's guess minus the actual weight: positive when the line guesses too high. The ouch is the average squared miss over all 36 weigh-ins, and the typical miss is its square root, back in grams. The slope has one number per setting: how fast the ouch grows when you nudge that setting.</p>
           <p class="math">∂L/∂base = 2 × average(miss)<br />∂L/∂gain = 2 × average(miss × (weeks − 8))<br />w ← w − η ∇L</p>
+          <p>So each step goes straight downhill, and its length is η times the steepness. η itself is just a multiplier.</p>
           <p>Goodfellow, Bengio and Courville put the key fact plainly: “the gradient points directly uphill, and the negative gradient points directly downhill.” Stepping against it is called the method of steepest descent, or gradient descent.</p>
         </details>
         <details class="deep">
           <summary>Why {r2(found.flyOff)}? The shape of the hill</summary>
           <p>For a straight-line fit scored by squared error, the hill is a perfect bowl with the same curvature everywhere. This one curves {found.stretch.toFixed(2)} times more sharply across the valley (the gain direction) than along it (the base direction). Its curvatures are 2 and {HILL.hess[1][1].toFixed(2)}.</p>
-          <p>LeCun and colleagues worked out what a fixed step does on a bowl. In one direction, the ideal step is 1 ÷ curvature, which lands on the bottom in one go. Between 1× and 2× that, the walk “will oscillate around” the bottom “but will eventually converge.” Above 2×, it ends up “farther … than before. Divergence results.” With one step size for every direction, the sharpest curve sets the limit: η must stay below 2 ÷ {HILL.hess[1][1].toFixed(2)} = {r2(found.flyOff)}. Siggy starts overshooting the valley floor above 1 ÷ {HILL.hess[1][1].toFixed(2)} ≈ {found.zigzag.toFixed(3)}.</p>
-          <p>At exactly {r2(found.flyOff)}, each step across the valley lands exactly as far out on the other side, and she bounces back and forth for as long as you let her.</p>
-          <p>Which single step is best depends on what you mean. 1 ÷ the sharpest curve kills the zigzag fastest. Over many steps, the fastest fixed step balances the gentle and sharp directions, 2 ÷ (sum of the two curvatures), here about {(2 / (2 + HILL.hess[1][1])).toFixed(2)}.</p>
+          <p>LeCun and colleagues worked out what a fixed learning rate does on a bowl. In one direction, the ideal rate is 1 ÷ curvature, which lands on the bottom in one go. Between 1× and 2× that, the walk “will oscillate around” the bottom “but will eventually converge.” Above 2×, it ends up “farther … than before. Divergence results.” With one rate for every direction, the sharpest curve decides. On this hill that gives three thresholds:</p>
+          <ul class="refs">
+            <li><b>Below {found.zigzag.toFixed(3)}</b> (1 ÷ {HILL.hess[1][1].toFixed(2)}), she never crosses the valley floor: she slides down one side.</li>
+            <li><b>From {found.zigzag.toFixed(3)} up to {r2(found.flyOff)}</b>, every step crosses the valley floor, but each crossing is smaller than the last, so she bounces and still settles. At exactly {r2(found.flyOff)}, each crossing is exactly as big as the last, and she bounces for as long as you let her.</li>
+            <li><b>Above {r2(found.flyOff)}</b> (2 ÷ {HILL.hess[1][1].toFixed(2)}), each crossing is bigger than the last. Her first step or two can still help, because they carry her along the valley, but the bounces grow and she flies off. From some starts she can pass over the cushion on her way out; what fails is settling.</li>
+          </ul>
+          <p>Put another way, for any rate between 0 and {r2(found.flyOff)} she settles at the bottom from every start; for any larger rate there are starts from which she never settles, and the paw print is one. Fig. 3 asks a different question: whether one step goes past the lowest point along its own arrow. That can happen without crossing the valley floor, and without the ouch going up.</p>
+          <p>Which single rate is best depends on what you mean. 1 ÷ the sharpest curve kills the zigzag fastest. Over many steps, the fastest fixed rate balances the gentle and sharp directions, 2 ÷ (sum of the two curvatures), here about {(2 / (2 + HILL.hess[1][1])).toFixed(2)}.</p>
         </details>
         <details class="deep">
           <summary>One bowl here, many dips in real networks</summary>
-          <p>Our hill has exactly one bottom, so a good step size always finds it. The hills of real neural networks are not like that. They can have many dips, flat plateaus and saddle-shaped passes, and in practice training settles for “a value of f that is very low but not necessarily minimal” (Goodfellow et al.). Later toys in Chapter 4 walk on stranger ground.</p>
+          <p>Our hill has exactly one bottom, so a good learning rate always finds it. The hills of real neural networks are not like that. They can have many dips, flat plateaus and saddle-shaped passes, and in practice training settles for “a value of f that is very low but not necessarily minimal” (Goodfellow et al.). Later toys in Chapter 4 walk on stranger ground.</p>
         </details>
         <details class="deep">
           <summary>The data, and why age counts from 8 weeks</summary>
-          <p>{GROUNDING} The best line is {HILL.best[0].toFixed(0)} g at 8 weeks, gaining {HILL.best[1].toFixed(1)} g a week, with a typical miss of {typical.toFixed(1)} g. Run backward to birth it gives {best[0].toFixed(0)} g, a stand-in for birth weight rather than a measurement, since nobody weighed these kittens before 4 weeks.</p>
+          <p>The kittens are synthetic (see Fig. 2). The best line is {HILL.best[0].toFixed(0)} g at 8 weeks, gaining {HILL.best[1].toFixed(1)} g a week, with a typical miss of {typical.toFixed(1)} g. Run backward to birth it gives {best[0].toFixed(0)} g, a stand-in for birth weight rather than a measurement, since nobody weighed these kittens before 4 weeks.</p>
           <p>We count age from 8 weeks, the litter's average age, rather than from birth. That choice changes the shape of the hill a great deal without changing the best line at all. Toy 2.6, Squash the Valley, is all about it.</p>
         </details>
         <details class="deep">
@@ -225,7 +239,7 @@ const kitMark = (k: number) => {
       <div class="wrap prose">
         <p class="k"><b>Peek at the code</b></p>
         <h2 class="h2" id="code-h" style="margin-top:6px">The whole hill, <em>in {codeLines} lines.</em></h2>
-        <p style="margin-top:14px">This is the exact code the toy runs to score a guess, feel the slope and take a step, with no machine-learning library. You don't need it to play.</p>
+        <p style="margin-top:14px">This is the exact code the toy runs to score a guess, feel the slope and take a step, with no machine-learning library. Here <code>x</code> is age counted from 8 weeks. You don't need it to play.</p>
         <details class="deep">
           <summary>Show the code</summary>
           <figure class="fig">
@@ -243,7 +257,7 @@ const kitMark = (k: number) => {
           <p class="k"><b>From Rummage's history drawer</b> · 1847</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">It started with the orbit of a heavenly body.</h2>
           <p style="margin-top:8px">In October 1847 the French mathematician Augustin Cauchy published a three-page note in the Paris Academy's weekly reports. Astronomers had to solve many equations at once, with six unknowns describing an orbit, and the usual algebra often couldn't be done at all. His idea, in his words: to find the values that make a function zero, “it will suffice to make the function decrease indefinitely, until it vanishes.” Change each unknown against its slope, take a step, and repeat.</p>
-          <p>He didn't use a fixed step size like Siggy's slider. He suggested searching along the line for the lowest point, or just taking a step small enough that the function went down. He also promised a fuller paper. Lemaréchal, reading the note in 2012, found that it “does not seem to exist,” and that Cauchy mentioned convergence only “sloppily.” Nearly 180 years later, the same idea trains neural networks.</p>
+          <p>He didn't use a fixed learning rate like Siggy's slider. He suggested searching along the line for the lowest point, or just taking a step small enough that the function went down. He also promised a fuller paper. Lemaréchal, reading the note in 2012, found that it “does not seem to exist,” and that Cauchy mentioned convergence only “sloppily.” Cauchy hoped every error could vanish at once; our kittens differ, so even the best line keeps some. Nearly 180 years later, the same downhill idea trains neural networks.</p>
         </div>
       </div>
     </section>

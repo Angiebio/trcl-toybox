@@ -7,7 +7,7 @@
 //     quadratic?: true, hess?: [[a, b], [b, c]], best?: [x, y], floor?: number }
 // `loss` and `grad` are all a walker needs. A quadratic surface (a bowl, like a straight-line fit
 // scored by squared error) also carries its exact curvature (hess), its bottom (best) and the ouch
-// there (floor), so maps can draw exact ellipses and pages can state exact speed limits.
+// there (floor), so maps can draw exact ellipses and pages can state exact settling limits.
 // Later toys bring other surfaces through the same door: cliffs (Toy 4.3) and saddles (Toy 4.7)
 // are non-quadratic, so they leave `quadratic` off and the map traces contours numerically
 // (marching squares, below); Newton's method (4.7) reads `hess(w)` if the surface offers one.
@@ -54,7 +54,7 @@ export function numHess(grad, [x, y], h = 1e-4) {
 
 // ---------- the straight-line hill ----------
 /**
- * The hill for fitting `grams = base + gain × age` to weigh-ins, where `age` is already measured
+ * The hill for fitting `grams = base + gain × x` to weigh-ins, where `x` is the age already measured
  * with whatever ruler the toy uses (measure.js). Loss and slope are hill.js's own functions, the
  * code the page shows; the curvature and the bottom are exact (the normal equations).
  */
@@ -62,9 +62,9 @@ export function lineSurface(points, { labels, window, ruler = null } = {}) {
   if (!points.length) throw new Error("lineSurface: no weigh-ins");
   const n = points.length;
   let sx = 0, sxx = 0, sy = 0, sxy = 0;
-  for (const p of points) { sx += p.age; sxx += p.age * p.age; sy += p.grams; sxy += p.age * p.grams; }
+  for (const p of points) { sx += p.x; sxx += p.x * p.x; sy += p.grams; sxy += p.x * p.grams; }
   const det = n * sxx - sx * sx;
-  if (Math.abs(det) < 1e-12) throw new Error("lineSurface: every weigh-in has the same age; no slope to find");
+  if (Math.abs(det) < 1e-12) throw new Error("lineSurface: every weigh-in has the same x; no slope to find");
   const best = [(sxx * sy - sx * sxy) / det, (n * sxy - sx * sy) / det];
   // ouch(w) = (1/n) Σ (base + gain·x − y)², so its curvature is (2/n) [[n, Σx], [Σx, Σx²]]
   const hess = [[2, (2 * sx) / n], [(2 * sx) / n, (2 * sxx) / n]];
@@ -78,16 +78,16 @@ export function lineSurface(points, { labels, window, ruler = null } = {}) {
   return surface;
 }
 
-/** Shape facts a page can state: the speed limit 2/λmax, the best fixed step, the stretch κ. */
+/** Shape facts a page can state: the settling limit 2/λmax, the best fixed learning rate, the stretch κ. */
 export function shape(surface) {
   if (!surface.quadratic) throw new Error("shape: only a bowl has one fixed shape");
   const e = eig2(surface.hess);
   return {
     ...e,
-    flyOff: 2 / e.lmax, // any constant step above this grows the error along the steep direction
+    flyOff: 2 / e.lmax, // a fixed learning rate settles from every start only below this (0 < η < 2/λmax)
     zigzag: 1 / e.lmax, // above this she overshoots the valley floor (and turns back)
-    bestFixed: 2 / (e.lmin + e.lmax), // the single step that is fastest over many steps
-    shrinkPerStep: (e.kappa - 1) / (e.kappa + 1), // how much the error shrinks per step at bestFixed
+    bestFixed: 2 / (e.lmin + e.lmax), // the single fixed learning rate that is fastest over many steps
+    leftPerStep: (e.kappa - 1) / (e.kappa + 1), // at bestFixed, each step multiplies the slowest error by this
   };
 }
 

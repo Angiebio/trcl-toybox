@@ -1,5 +1,8 @@
-// toy.js · the bench for "Downhill in the Fog": a step size in, a walk down a foggy hill out.
-// v0.1 · 23DEC2026 · Flame Johnson
+// toy.js · the bench for "Downhill in the Fog": a learning rate in, a walk down a foggy hill out.
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (outside reviews): status words that tell the truth (passing over the cushion above the
+//   limit; off the edge and coming back below it); a decimal near the 60 g line; the reset scroll
+//   now lives in lib/tour.js.
 //
 // Practical: one state object, one render(). A walk (widgets/landscape/walker.js) starts at the
 // paw print, or wherever the learner taps; Step takes one stride, Walk plays them. Changing the step
@@ -8,11 +11,11 @@
 // fills the readouts, and ticks Siggy's field notes: only for walks from the paw print with a step
 // size the learner chose (no tour preset can earn one; tests/downhill.test.js checks the presets).
 //
-// Philosophical: the learner holds one knob, the step size, and Siggy does the rest blind. Every
+// Philosophical: the learner holds one knob, the learning rate, and Siggy does the rest blind. Every
 // number on screen is read from the walk itself, so when she flies off, the page can say exactly
 // how far and why.
 
-import { HILL, PAW, STEP_SIZES, RULES, NOTES, walkFrom, notesFor, sizeIndex } from "./world.js";
+import { HILL, PAW, STEP_SIZES, RULES, NOTES, LIMIT, walkFrom, notesFor, sizeIndex } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { CUSHION, WEIGH_INS } from "../litter.js";
 import { createLandscape } from "../../widgets/landscape/view.js";
@@ -29,6 +32,8 @@ const need = (sel) => {
   return el;
 };
 const fmt = (n, d = 0) => (n < 0 ? "\u2212" : "") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+// near the cushion's 60 g line a rounded 60 could be 60.1 (off) or 59.9 (on), so show a decimal there
+const grams = (m) => (m < 100 ? fmt(m, 1) : fmt(m));
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const GREEN = "#47993a";
 
@@ -38,7 +43,7 @@ const state = {
   fog: true,
   walk: null,
   ghost: null,
-  touched: false, // has the learner picked this step size herself since the last tour preset?
+  touched: false, // has the learner picked this learning rate herself since the last tour preset?
   notes: { timid: false, zigzag: false, flew: false, right: false },
   playing: false,
 };
@@ -98,15 +103,24 @@ function render() {
   // readouts
   const miss = Math.sqrt(walk.loss);
   need("#r-step").textContent = String(walk.t);
-  need("#r-miss").textContent = Number.isFinite(miss) && miss < 1e6 ? `${fmt(miss)} g` : "huge";
+  need("#r-miss").textContent = Number.isFinite(miss) && miss < 1e6 ? `${grams(miss)} g` : "huge";
   need("#r-size").textContent = String(state.size);
-  const words = { ready: "Ready", walking: "Walking\u2026", arrived: "On her cushion!", flew: "Flew off the map!", tired: `Still walking at step ${RULES.maxSteps}` };
+  const { x: [x0, x1], y: [y0, y1] } = HILL.window;
+  const offEdge = !(w[0] >= x0 && w[0] <= x1 && w[1] >= y0 && w[1] <= y1);
+  const words = {
+    ready: "Ready",
+    walking: offEdge ? "Past the edge, coming back\u2026" : "Walking\u2026",
+    // above the limit she can touch the cushion on her way out, but she'd never stay
+    arrived: state.size > LIMIT ? "Passing over her cushion" : "On her cushion!",
+    flew: "Flew off the map!",
+    tired: `Still walking at step ${RULES.maxSteps}`,
+  };
   const st = need("#walk-status");
   st.textContent = words[walk.status];
   st.dataset.state = walk.status;
   if (walk.status !== lastStatus && walk.done) {
     need("#announce").textContent =
-      walk.status === "arrived" ? `Siggy reached her cushion in ${walk.t} steps.`
+      walk.status === "arrived" ? (state.size > LIMIT ? `Siggy passed over her cushion at step ${walk.t}, but at this learning rate she wouldn't stay.` : `Siggy reached her cushion in ${walk.t} steps.`)
       : walk.status === "flew" ? `Siggy flew off the map after ${walk.t} steps.`
       : `Siggy is still walking after ${walk.t} steps.`;
   }
@@ -139,14 +153,14 @@ function render() {
       const H = HILL.hess, curv = H[0][0] * dir[0] ** 2 + 2 * H[0][1] * dir[0] * dir[1] + H[1][1] * dir[1] ** 2;
       const bottom = gl / curv; // where this slice of the hill is lowest
       drawSection(section, { loss: HILL.loss, w, dir, land, span: Math.max(land, bottom) * 1.3 + 4 });
-      need("#section-read").textContent = land > bottom * 1.02 ? `lands ${fmt(((land - bottom) / bottom) * 100)}% past the bottom` : land < bottom * 0.98 ? "lands short of the bottom" : "lands right at the bottom";
+      need("#section-read").textContent = land > bottom * 1.02 ? `past this slice's lowest point (${fmt(((land - bottom) / bottom) * 100)}% further)` : land < bottom * 0.98 ? "short of this slice's lowest point" : "right at this slice's lowest point";
     } else {
       section.replaceChildren();
       need("#section-read").textContent = "flat: she's at the very bottom";
     }
   }
 
-  // field notes: from the paw print, with a step size the learner chose
+  // field notes: from the paw print, with a learning rate the learner chose
   if (state.touched && atPaw()) {
     const earned = notesFor(walk);
     for (const n of NOTES) if (earned[n.key]) state.notes[n.key] = true;
@@ -184,8 +198,8 @@ function card({ mode, step }) {
   return {
     face,
     say: state.notes.right
-      ? "My cushion, in ten steps or fewer! Lift the fog and tap somewhere new: does the same step size work from everywhere?"
-      : "Everything's yours: the step size, the fog, and where I start. Tap the map to put me somewhere new.",
+      ? "My cushion, in ten steps or fewer! Untick the fog and tap somewhere new: does the same learning rate work from everywhere?"
+      : "Everything's yours: the learning rate, the fog, and where I start. Tap the map to put me somewhere new.",
   };
 }
 
@@ -214,12 +228,6 @@ need("#step-btn").addEventListener("click", () => {
 });
 need("#walk-btn").addEventListener("click", () => { if (state.playing) { stop(); tour.draw(); } else play(); });
 need("#paw-btn").addEventListener("click", () => { state.start = [...PAW]; fresh(); tour.draw(); });
-// "Start the tour again" sits at the foot of a tall panel. On a wide screen, bring the bench back
-// into view with it (on phones the tour's own reveal does this).
-need("#reset").addEventListener("click", () => {
-  if (matchMedia("(max-width: 960px)").matches || bench.getBoundingClientRect().top >= 0) return;
-  bench.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
-});
 
 state.walk = walkFrom(state.start, state.size);
 const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });

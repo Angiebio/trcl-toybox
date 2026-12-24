@@ -58,6 +58,9 @@
 .note[data-done="false"] i::after { content: "\2717"; }
 .notes .count { margin-left: auto; font: 700 15px var(--mono); color: var(--purple); }
 .note .ns { display: none; }
+.read .ks { display: none; }
+.notes-rule { flex-basis: 100%; font: 400 12px/1.4 var(--mono); color: var(--ink-soft); }   /* the rule, said where the ticks are */
+.practice { flex-basis: 100%; font: 400 12.5px/1.4 var(--mono); color: var(--ink-soft); border-top: 1px dashed var(--hair); padding-top: 8px; }
 .challenge .note-row { grid-template-columns: minmax(0, 1fr) 44px; }
 .ls-legend { flex-basis: 100%; font: 400 12px/1.45 var(--mono); color: var(--ink-soft); }
 .ls-legend .sw { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin: 0 4px 0 2px; border-top: 2.5px solid var(--purple); }
@@ -146,7 +149,10 @@
   .notes > .k { display: none; }
   .note { font-size: 11px; padding: 2px 5px 2px 4px; }
   .notes .count { margin-left: 0; font-size: 13px; }
-  .ls-legend, .read.wide-only { display: none; }
+  .ls-legend, .read.wide-only, .notes-rule { display: none; }
+  .practice { display: none !important; }   /* phones: the tour card says it; the pinned column stays short */
+  .read .kl { display: none; }
+  .read .ks { display: inline; }
   .goal-hill { max-width: none; }
 }
 @media (max-width: 560px) {

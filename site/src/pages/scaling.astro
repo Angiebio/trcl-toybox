@@ -1,10 +1,14 @@
 ---
 // scaling.astro · Toy 2.6, "Squash the Valley": feature preprocessing, as a change of ruler.
-// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-2.3-2.4-2.6-facts.md)
+// v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-2.3-2.4-2.6-facts.md)
+//   v0.2, from the outside reviews (reviews/scaling-v1/): the knob is the learning rate; the limit is
+//   exact and is about settling, not staying on screen; LeCun's quote keeps "for a given input
+//   pattern"; (κ − 1)/(κ + 1) is what's LEFT each step; the takeaway is scoped to this fit; one goal
+//   above the scorecard instead of an impossible goal on every row; no λ in the plain-words table.
 //
 // Practical: the same litter and map as Toys 2.3 and 2.4, but two switches choose how age is
 // measured (from birth or from 8 weeks; in weeks or in spreads), and the hill changes shape. Every
-// number in the prose comes from search.js (every step size on every hill) or surface.js shape().
+// number in the prose comes from search.js (every learning rate on every hill) or surface.js shape().
 // No history drawer on this page: the fact packet has no true story for it, and we don't invent one.
 //
 // Philosophical: the kittens never change, and neither does the best line; only the ruler does.
@@ -15,7 +19,7 @@ import Landscape from "../widgets/landscape/Landscape.astro";
 import HillThumb from "../widgets/landscape/HillThumb.astro";
 import "../styles/widgets/landscape.css";
 import { STEPS } from "../toys/scaling/steps.js";
-import { HILLS, HILL_ORDER, NAMES, STEP_SIZES, RULES, touchiness } from "../toys/scaling/world.js";
+import { HILLS, HILL_ORDER, NAMES, STEP_SIZES, RULES, touchiness, typicalTouch } from "../toys/scaling/world.js";
 import { search } from "../toys/scaling/search.js";
 import { CUSHION, CUSHION_MISS, GROUNDING, KITTENS, WEIGH_INS } from "../toys/litter.js";
 import { MARKS } from "../widgets/landscape/charts.js";
@@ -30,7 +34,7 @@ if (f.both.fewest > RULES.steps || HILL_ORDER.some((v) => v !== "both" && f[v].f
 }
 const k = (v: string) => (f[v].stretch < 10 ? f[v].stretch.toFixed(1) : Math.round(f[v].stretch).toLocaleString("en-US"));
 // the same litter measured from birth in days, for the science section (computed, not quoted)
-const days = shape(lineSurface(WEIGH_INS.map((p) => ({ age: p.age * 7, grams: p.grams })), { window: { x: [0, 1], y: [0, 1] } })).kappa;
+const days = shape(lineSurface(WEIGH_INS.map((p) => ({ x: p.age * 7, grams: p.grams })), { window: { x: [0, 1], y: [0, 1] } })).kappa;
 const line = unwrite(HILLS.birth.best, HILLS.birth.ruler);
 const spread = HILLS.both.ruler.unit;
 const first = STEPS[0].set;
@@ -51,7 +55,8 @@ const DESC: Record<string, string> = {
 ---
 <ToyShell slug="scaling"
   goal={`get Siggy from the paw print to her cushion in ${RULES.steps} steps or fewer. On the hill as it comes, that's impossible, so first change how you measure age.`}
-  lead="Same kittens, same best line, but the hill's shape depends on the ruler you measure age with. On the way you'll meet feature scaling, the reason data scientists standardize their inputs before training."
+  lead="We're fitting a straight line to four kittens' weekly weigh-ins, and every spot on the map is one possible line. Same kittens, same best line, but the hill's shape depends on the ruler you measure age with. On the way you'll meet feature scaling: why data scientists often standardize their inputs before training."
+  together="Playing together? One of you flips a ruler switch; the other predicts the hill's new shape before looking."
   description="A free toy about feature scaling: change how age is measured and watch a long thin valley become a round bowl that Siggy the lab kitten can walk down in one step.">
   <div slot="goal" class="goal-hill goal-squash label" aria-label={`The goal: reach the cushion in ${RULES.steps} steps or fewer, by squashing the long thin valley into a round bowl`}>
     <div class="pair">
@@ -59,7 +64,7 @@ const DESC: Record<string, string> = {
       <span aria-hidden="true">→</span>
       <HillThumb surface={HILLS.both} ring={CUSHION} size={96} label="The squashed hill: round contour lines around a round cushion." />
     </div>
-    <p><b>THE GOAL</b>Cushion in {RULES.steps} steps or fewer.<br />Left: impossible. Right: squashed.</p>
+    <p><b>THE GOAL</b>Paw print → cushion in {RULES.steps} steps or fewer.<br />On the hill as it comes (left): impossible. Squashed (right): possible.</p>
   </div>
 
   <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
@@ -68,16 +73,17 @@ const DESC: Record<string, string> = {
         <figure class="stage ls-stage fig">
           <Landscape id="map" surface={HILLS.birth} label="The hill of guesses. Tap a spot, or use the arrow keys, to choose where Siggy starts." />
           <figcaption class="ls-foot">
-            <span class="read"><span class="k">Step</span><b id="r-step">0</b></span>
+            <span class="read"><span class="k">Steps walked</span><b id="r-step">0</b></span>
             <span class="read"><span class="k">Typical miss</span><b id="r-miss">… g</b></span>
             <span class="read"><span class="k">Stretch</span><b id="r-stretch">{k("birth")} to 1</b></span>
-            <span class="read wide-only"><span class="k">Speed limit</span><b id="r-limit">{f.birth.flyOff.toFixed(3)}</b></span>
+            <span class="read wide-only"><span class="k">Settles if the rate is below</span><b id="r-limit">{f.birth.flyOff.toFixed(5)}</b></span>
             <strong class="walk-status" id="walk-status" data-state="ready">Ready</strong>
             <span class="notes" aria-label="Fewest steps on each hill">
               <span class="k">Fewest steps</span>
               {HILL_ORDER.map((v) => <span class="note hill-note" data-hill={v} data-done="" data-here={String(v === "birth")} role="img" aria-label={`${NAMES[v].name}: no walk yet`}><i aria-hidden="true"></i><span aria-hidden="true">{NAMES[v].short}</span> <b data-hill-best={v} aria-hidden="true">—</b></span>)}
+              <span class="notes-rule">Records count walks from the paw print.</span>
             </span>
-            <span class="ls-legend"><b>Fig. 1.</b> The hill for the ruler you've picked. <span class="sw ring"></span>her cushion (typical miss {CUSHION_MISS} g or less, the same lines on every hill) · <span class="sw"></span>her path · green arrow: her next step. Stretch: how much more sharply the hill curves one way than the other.</span>
+            <span class="ls-legend"><b>Fig. 1.</b> The hill for the ruler you've picked, seen from above: each spot is one growth line, and purple rings join lines that miss equally. <span class="sw ring"></span>her cushion (typical miss {CUSHION_MISS} g or less, the same lines on every hill) · <span class="sw"></span>her path · green arrow: her next step. Stretch: how much more sharply the hill curves one way than the other.</span>
           </figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
@@ -106,18 +112,19 @@ const DESC: Record<string, string> = {
             <p class="size-note">Gain is counted in grams per <span id="gain-unit">week</span>.</p>
           </fieldset>
           <fieldset class="group" data-group="size">
-            <legend>Step size <span>· how far each step goes (the learning rate, η)</span></legend>
+            <legend>Learning rate <span>· how strongly she follows the slope (η, the Greek letter eta)</span></legend>
             <div class="row">
-              <label for="size">Step size</label>
+              <label for="size">Learning rate</label>
               <input id="size" type="range" min="0" max={STEP_SIZES.length - 1} step="1" value={STEP_SIZES.indexOf(first.size)} aria-valuetext={String(first.size)} />
               <output id="size-out" for="size">{first.size}</output>
             </div>
-            <p class="ends" aria-hidden="true"><span>tiny steps</span><span>giant leaps</span></p>
+            <p class="ends" aria-hidden="true"><span>timid</span><span>bold</span></p>
+            <p class="size-note">Each step goes straight downhill, and its length is <b>learning rate × steepness</b>.</p>
           </fieldset>
           <figure class="group fig mini-fig" data-group="fit">
             <svg id="fit" viewBox="0 0 320 200" role="img" aria-labelledby="fit-cap"></svg>
             <div class="kit-key" aria-hidden="true">{KITTENS.map((kt, i) => <span><svg viewBox="0 0 12 12" class="fit-dots"><g class={`k${i}`} set:html={kitMark(i)} /></svg>{kt.name}</span>)}</div>
-            <figcaption id="fit-cap"><b>Fig. 2.</b> The growth chart, always in weeks from birth. The orange line is the guess where Siggy stands: <span class="v" id="fit-line"></span>. Change the ruler and watch: the line doesn't move.</figcaption>
+            <figcaption id="fit-cap"><b>Fig. 2.</b> The growth chart, always in weeks from birth: every mark is one weekly weigh-in. The orange line is the guess where Siggy stands: <span class="v" id="fit-line"></span>. Change the ruler and watch: the line doesn't move. {GROUNDING}</figcaption>
           </figure>
           <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
         </div>
@@ -130,7 +137,7 @@ const DESC: Record<string, string> = {
       <div class="wrap">
         <p class="k"><b>Try this</b></p>
         <h2 class="h2" id="try-h" style="margin-top:6px">Paw print to cushion <em>in {RULES.steps} steps.</em></h2>
-        <p class="lead">Pick a ruler with the two switches beside Siggy, pick a step size, and walk from the paw print. Your fewest steps on each hill are kept here and under the map.</p>
+        <p class="lead">Find the one ruler where {RULES.steps} steps is possible. Pick it with the two switches beside Siggy, pick a learning rate, and walk from the paw print. The other hills just keep your records, here and under the map.</p>
         <div class="challenge hill-rows" role="list">
           {HILL_ORDER.map((v) => (
             <div class="trow" role="listitem">
@@ -139,8 +146,8 @@ const DESC: Record<string, string> = {
                 <p class="name">{NAMES[v].name}</p>
                 <p class="clues">{DESC[v]} Stretch {k(v)} to 1.</p>
               </div>
-              <p class="verdict">your fewest <b data-hill-best={v}>—</b><small>goal: {RULES.steps} or fewer</small></p>
-              <span class="note hill-note" data-hill={v} data-done="" role="img" aria-label={`${NAMES[v].name}: no walk yet`}><i aria-hidden="true"></i></span>
+              <p class="verdict">your fewest <b data-hill-best={v}>—</b><small>steps from the paw print</small></p>
+              <p class="check" data-hill-check={v} aria-label="not solved here">·</p>
             </div>
           ))}
         </div>
@@ -150,13 +157,13 @@ const DESC: Record<string, string> = {
           <div>
             <p class="k"><b>What we found</b></p>
             <h3>From {f.birth.fewest} steps to {f.both.fewest}.</h3>
-            <p>We walked every step size on the slider from the paw print, on every hill. Measured from birth, the fewest steps any of them needs is {f.birth.fewest}. Standardized, it's {f.both.fewest}: at a step size of {f.both.fewestAt}, she lands on her cushion in a single step, because on a perfectly round bowl downhill points straight at the bottom.</p>
+            <p>We walked all {STEP_SIZES.length} learning rates on the slider from the paw print, on every hill. Measured from birth, the fewest steps any of them needs is {f.birth.fewest}. Standardized, it's {f.both.fewest}: at a learning rate of {f.both.fewestAt}, she lands on her cushion in a single step, because on a perfectly round bowl downhill points straight at the bottom and that rate is exactly 1 ÷ its curvature.</p>
             <details class="deep">
               <summary>Every hill, in numbers</summary>
               <table class="map">
-                <thead><tr><th>Hill</th><th>Stretch</th><th>Speed limit</th><th>Fewest steps</th></tr></thead>
+                <thead><tr><th>Hill</th><th>Stretch</th><th>Settles below</th><th>Fewest steps</th></tr></thead>
                 <tbody>
-                  {HILL_ORDER.map((v) => <tr><td>{NAMES[v].name}</td><td>{k(v)} to 1</td><td>{f[v].flyOff.toFixed(3)}</td><td>{f[v].fewest} (at {f[v].fewestAt})</td></tr>)}
+                  {HILL_ORDER.map((v) => <tr><td>{NAMES[v].name}</td><td>{k(v)} to 1</td><td>{f[v].flyOff < 0.1 ? f[v].flyOff.toFixed(5) : f[v].flyOff.toFixed(3)}</td><td>{f[v].fewest} (at {f[v].fewestAt})</td></tr>)}
                 </tbody>
               </table>
             </details>
@@ -165,10 +172,10 @@ const DESC: Record<string, string> = {
         <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
         <ul class="more">
           <li>Center without scaling. That's the hill Toy 2.3 walked on. How few steps can you manage?</li>
-          <li>On the round bowl, set the step size to 0.5 and tap anywhere on the map. Does it still take one step?</li>
-          <li>Find the speed limit on each hill: the biggest step size that doesn't fly off. Compare it with the stretch.</li>
-          <li>Flip the switches while watching the growth chart. What changes, and what never does?</li>
-          <li>Playing together? One of you flips a switch; the other predicts the new shape of the hill before looking.</li>
+          <li>On the round bowl, set the learning rate to 0.5 and tap anywhere on the map. Does it still take one step?</li>
+          <li>On each hill, find the biggest learning rate on the slider that still settles. Compare it with the limit under the map, and with the stretch.</li>
+          <li>On the round bowl, try 0.8 from a far corner. She may sail past the edge of the map and come back. Is that the same as flying off?</li>
+          <li>Walk partway, then flip a switch. What happens to the growth chart? What happens to her path?</li>
         </ul>
       </div>
     </section>
@@ -177,17 +184,19 @@ const DESC: Record<string, string> = {
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">You standardized a feature.</h2>
-        <p style="margin-top:14px">The kittens' weights never changed, and neither did the best line through them. What changed was the ruler for age. Counted from birth in weeks, one knob was far touchier than the other and the two knobs tangled, so the hill was a long, thin, tilted valley, and a single step size had to be tiny to cross it safely. Counted from the middle of the data, in spreads, both knobs became equally touchy and stopped tangling, and the hill became a round bowl.</p>
-        <p>That's feature preprocessing. Before training, people usually shift each input to average zero and divide by its spread. It doesn't change what the best answer is; it changes how easy the walk to it is.</p>
+        <p style="margin-top:14px">The kittens' weigh-ins never changed, and neither did the best line through them. What changed was the ruler for age. Counted from birth in weeks, one knob was far touchier than the other and the two knobs tangled, so the hill was a long, thin, tilted valley, and one learning rate had to be tiny to cross it without flying off. Here, centering removed the tilt and scaling balanced the curves; together they made this bowl perfectly round.</p>
+        <p>That's feature preprocessing. Before training, people often shift each input to average zero and divide by its spread. For this plain straight-line fit, it doesn't change the best answer, only how easy the walk to it is. (With penalties on big settings, as in ridge regression, or in neural networks, scaling can change the answer too, and hills with many inputs rarely become perfectly round.)</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
             <tr><td>count age from 8 weeks</td><td>x − x̄</td><td>mean-centering</td></tr>
-            <tr><td>count it in spreads</td><td>x / σ</td><td>scaling (feature normalization)</td></tr>
+            <tr><td>count it in spreads</td><td>x / σ</td><td>scaling to unit variance</td></tr>
             <tr><td>both switches on</td><td>(x − x̄) / σ</td><td>standardization (a z-score)</td></tr>
             <tr><td>a spread</td><td>σ</td><td>the standard deviation</td></tr>
-            <tr><td>stretch</td><td>κ = λ<sub>max</sub> / λ<sub>min</sub></td><td>the condition number</td></tr>
-            <tr><td>the speed limit</td><td>2 / λ<sub>max</sub></td><td>the largest stable learning rate</td></tr>
+            <tr><td>stretch</td><td>κ</td><td>the condition number</td></tr>
+            <tr><td>the rate she settles below</td><td></td><td>the largest stable learning rate</td></tr>
+            <tr><td>base</td><td>b</td><td>the intercept (like a neuron's bias)</td></tr>
+            <tr><td>gain</td><td>w</td><td>the slope of the line (like a neuron's weight)</td></tr>
           </tbody>
         </table>
       </div>
@@ -201,26 +210,26 @@ const DESC: Record<string, string> = {
         <details class="deep">
           <summary>Why the valley was thin, and why it tilted</summary>
           <p>Thin: a step in gain moves the guess for a 12-week-old twelve times as far as the same step in base, so the hill curves far more sharply in the gain direction. Tilted: counted from birth, every age is positive, so base and gain push every guess the same way and can trade off against each other. Raise one and lower the other, and the guesses in the middle of the data barely change.</p>
-          <p>LeCun and colleagues describe exactly this case. When all the inputs are positive, the weights “can only all decrease or all increase together,” and “if a weight vector must change direction it can only do so by zigzagging which is inefficient and thus very slow.” And: “a nonzero mean in the input variables creates a very large eigenvalue.” Their advice is to shift each input to average zero and scale them to similar spreads.</p>
+          <p>LeCun and colleagues point out that when all the inputs are positive, the weights “can only all decrease or all increase together for a given input pattern”: that's about learning from one example at a time. Siggy averages over all 36 weigh-ins every step, so her two knobs can move in opposite directions within a step. But positive ages still tie the knobs together across the whole litter, and that shows up in the hill's shape: “a nonzero mean in the input variables creates a very large eigenvalue,” steep one way and nearly flat the other. Their advice is to shift each input to average zero and scale them to similar spreads.</p>
         </details>
         <details class="deep">
           <summary>The four hills in numbers</summary>
-          <p>A hill's stretch is its condition number: how many times more sharply it curves in its steepest direction than in its gentlest. The speed limit for a fixed step size is 2 ÷ the steepest curvature, and below it, the gentle direction shrinks by at best (κ − 1) ÷ (κ + 1) per step.</p>
+          <p>A hill's stretch is its condition number, κ: how many times more sharply it curves in its steepest direction than in its gentlest (in the textbooks, λ<sub>max</sub> ÷ λ<sub>min</sub>, the biggest and smallest curvatures of the ouch). A fixed learning rate settles from every start only if it's below 2 ÷ the steepest curvature. Even at the best single fixed rate, each step leaves the slowest part of the error multiplied by (κ − 1) ÷ (κ + 1): about {f.birth.leftPerStep.toFixed(4)} from birth, so 99.7% of it is still there after every step, and 0 on the round bowl, where one step can finish the job.</p>
           <table class="map">
-            <thead><tr><th>Hill</th><th>Stretch κ</th><th>Gain touchiness</th><th>Fewest steps</th></tr></thead>
+            <thead><tr><th>Hill</th><th>Stretch κ</th><th>Guesses move, per 1 of gain</th><th>Fewest steps</th></tr></thead>
             <tbody>
-              {HILL_ORDER.map((v) => <tr><td>{NAMES[v].name}</td><td>{k(v)}</td><td>up to {touchiness(v).toFixed(touchiness(v) % 1 ? 2 : 0)} g per {v === "scaled" || v === "both" ? "spread" : "week"}</td><td>{f[v].fewest}</td></tr>)}
+              {HILL_ORDER.map((v) => <tr><td>{NAMES[v].name}</td><td>{k(v)}</td><td>about {typicalTouch(v).toFixed(2)} g typically, up to {touchiness(v).toFixed(touchiness(v) % 1 ? 2 : 0)} g</td><td>{f[v].fewest}</td></tr>)}
             </tbody>
           </table>
           <p>Measured from birth in days instead of weeks, the stretch would be about {Math.round(days).toLocaleString("en-US")}. Counted from 8 weeks and in spreads, the stretch is exactly 1 whichever unit you started from: standardized numbers don't care about units.</p>
         </details>
         <details class="deep">
           <summary>The same best line on every hill</summary>
-          <p>Changing the ruler rewrites the knobs, not the answer: the best line is {line[0].toFixed(0)} g at birth plus {line[1].toFixed(1)} g a week on all four hills, and the cushion is the same set of lines too. Statisticians call plain least squares “scale equivariant”: rescale an input and the fitted predictions “remain the same” (James and colleagues). That stops being true once a fit adds a penalty for big weights, as ridge regression does, so scaling matters even more there.</p>
+          <p>Changing the ruler rewrites the knobs, not the answer: the best line is {line[0].toFixed(0)} g at birth plus {line[1].toFixed(1)} g a week on all four hills, and the cushion is the same set of lines too. Statisticians call plain least squares “scale equivariant”: rescale an input and the fitted predictions “remain the same” (James and colleagues). That stops being true once a fit adds a penalty for big settings (big model weights), as ridge regression does, so scaling matters even more there.</p>
         </details>
         <details class="deep">
           <summary>With more inputs</summary>
-          <p>Here there's one input plus the base, so centering and scaling make the bowl perfectly round. With several inputs that move together (say, a kitten's age and her length), scaling evens out the curves but leaves a tilt. LeCun and colleagues: it “will not make the error surface spherical, but it will possibly reduce its eccentricity.” Removing the correlations too is called whitening. {GROUNDING}</p>
+          <p>Here there's one input plus the base, so centering and scaling make the bowl perfectly round. With several inputs that move together (say, a kitten's age and her length), scaling evens out the curves but leaves a tilt. LeCun and colleagues: it “will not make the error surface spherical, but it will possibly reduce its eccentricity.” Removing the correlations too is called whitening.</p>
         </details>
         <details class="deep">
           <summary>Read more</summary>
@@ -239,7 +248,7 @@ const DESC: Record<string, string> = {
       <div class="wrap prose">
         <p class="k"><b>Peek at the code</b></p>
         <h2 class="h2" id="code-h" style="margin-top:6px">The ruler, <em>in {codeLines} lines.</em></h2>
-        <p style="margin-top:14px">This is the exact code the toy runs to measure age with each ruler, and to rewrite a line for a new ruler without changing a single guess. The hill itself is hill.js, the same file Toy 2.3 shows. You don't need either to play.</p>
+        <p style="margin-top:14px">This is the exact code the toy runs to measure age with each ruler, and to rewrite a line for a new ruler without changing a single guess. The hill itself is hill.js, the same file Toy 2.3 shows, where <code>x</code> is age as the current ruler measures it. You don't need either to play.</p>
         <details class="deep">
           <summary>Show the code</summary>
           <figure class="fig">

@@ -4,7 +4,7 @@
 // it tilted", "standardized, one step": each is a sentence on the page, and each gets a test.
 
 import { describe, expect, it } from "vitest";
-import { HILLS, HILL_ORDER, NAMES, STEP_SIZES, RULES, hillFor, walkOn, touchiness } from "../src/toys/scaling/world.js";
+import { HILLS, HILL_ORDER, NAMES, STEP_SIZES, RULES, hillFor, walkOn, touchiness, typicalTouch } from "../src/toys/scaling/world.js";
 import { STEPS, SHOW_ALL } from "../src/toys/scaling/steps.js";
 import { search } from "../src/toys/scaling/search.js";
 import { scalingGuide } from "../src/toys/scaling/guide.js";
@@ -130,5 +130,48 @@ describe("the guide for AI helpers", () => {
     expect(md).toContain("768");
     expect(md).not.toContain("undefined");
     expect(md).not.toContain("NaN");
+  });
+});
+
+describe("v0.2: what the reviews asked us to make true", () => {
+  it("the limit step: at 0.02 from birth every bounce is bigger, and 0.014 is already over the 0.01397 limit", () => {
+    const w = walkOn("birth", 0.02).run();
+    expect(w.status).toBe("flew");
+    for (let k = 1; k < w.losses.length; k++) expect(w.losses[k]).toBeGreaterThan(w.losses[k - 1]);
+    expect(f.birth.flyOff).toBeLessThan(0.014);
+    expect(walkOn("birth", 0.014).run().status).toBe("flew");
+    expect(STEPS.find((s) => s.id === "limit").say).toContain("0.01397");
+  });
+  it("on the round bowl a rate above 0.5 still crosses the bottom every step, and settles below 1 (the 'Straight downhill' step)", () => {
+    const b = HILLS.both;
+    const w = walkOn("both", 0.8).run();
+    expect(w.status).toBe("arrived");
+    for (let k = 1; k < w.path.length; k++) {
+      const before = [w.path[k - 1][0] - b.best[0], w.path[k - 1][1] - b.best[1]];
+      const after = [w.path[k][0] - b.best[0], w.path[k][1] - b.best[1]];
+      expect(before[0] * after[0] + before[1] * after[1]).toBeLessThan(0); // the other side of the bottom
+    }
+    expect(STEPS.find((s) => s.id === "round").say).toContain("above 0.5");
+  });
+  it("from a far corner at 0.8 she sails past the map's edge and comes back: that's not flying off", () => {
+    const w = walkOn("both", 0.8, [300, 210]).run();
+    expect(w.status).toBe("arrived");
+    const { x: [x0, x1], y: [y0, y1] } = HILLS.both.window;
+    expect(w.path.some(([x, y]) => x < x0 || x > x1 || y < y0 || y > y1)).toBe(true);
+  });
+  it("on the round bowl the typical move of gain matches base's exactly (both 1 g), though the biggest is 1.55 g", () => {
+    expect(typicalTouch("both")).toBeCloseTo(1, 12);
+    expect(touchiness("both")).toBeCloseTo(1.549, 3);
+  });
+  it("switching rulers mid-walk keeps every point of her path the same line", () => {
+    const w = walkOn("birth", 0.01).run(30);
+    for (const p of w.path) {
+      const line = unwrite(p, HILLS.birth.ruler);
+      const there = rewrite(line, HILLS.both.ruler);
+      expect(HILLS.both.loss(there)).toBeCloseTo(HILLS.birth.loss(p), 6);
+    }
+  });
+  it("the tour never says the learning rate is a distance", () => {
+    for (const st of STEPS) expect(`${st.say} ${st.task}`).not.toMatch(/step size|how far each step/i);
   });
 });

@@ -1,17 +1,22 @@
 // toy.js · the bench for "Squash the Valley": two switches change how age is measured, and the hill
 // changes shape under Siggy's paws.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (outside reviews): switching rulers carries Siggy's CURRENT line across, and her path as a
+//   ghost, so the growth chart never jumps back to the start and contradicts the lesson (GPT); the
+//   tracker counts every walk from the paw print, no hidden rule (no preset can reach 3 steps, tests
+//   check); the limit is shown exactly; "off the edge" and "passing over" statuses; the touchiness
+//   readout gives the typical move and the biggest; the reset scroll lives in lib/tour.js.
 //
 // Practical: one state object, one render(), like Toys 2.3 and 2.4. The switches pick one of four
-// hills (world.js); the map swaps surfaces and redraws. A start the learner tapped is a line, so it
-// is carried across rulers (measure.js unwrite, then rewrite): the same guess, on a new hill. The
-// tracker keeps the fewest steps the learner has managed on each hill, from the paw print, with
-// step sizes she picked; the challenge is solved at 3 or fewer (only the round bowl allows it).
+// hills (world.js); the map swaps surfaces and redraws. A spot is a line, so it is carried across
+// rulers (measure.js unwrite, then rewrite): the same guess, on a new hill. The tracker keeps the
+// fewest steps on each hill from the paw print; the challenge is solved at 3 or fewer (only the
+// round bowl allows it).
 //
 // Philosophical: the growth chart never changes when the ruler does. Same kittens, same line, a
 // different hill. That one fixed picture is the whole argument for preprocessing.
 
-import { HILLS, HILL_ORDER, NAMES, STEP_SIZES, RULES, hillFor, walkOn, touchiness } from "./world.js";
+import { HILLS, HILL_ORDER, NAMES, STEP_SIZES, RULES, hillFor, walkOn, touchiness, typicalTouch } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { CUSHION, WEIGH_INS } from "../litter.js";
 import { createLandscape } from "../../widgets/landscape/view.js";
@@ -29,6 +34,7 @@ const need = (sel) => {
   return el;
 };
 const fmt = (n) => (n < 0 ? "\u2212" : "") + Math.round(Math.abs(n)).toLocaleString("en-US");
+const grams = (m) => (m < 100 ? m.toFixed(1) : fmt(m)); // a decimal near the 60 g line
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const GREEN = "#47993a";
 const viewOf = () => hillFor(state).view;
@@ -36,7 +42,6 @@ const viewOf = () => hillFor(state).view;
 const state = {
   center: false, scale: false, size: 0.01,
   start: [...HILLS.birth.first], walk: null, ghost: null,
-  touched: false,
   best: { birth: null, scaled: null, centered: null, both: null }, // fewest steps the learner managed
   solved: false, playing: false,
 };
@@ -47,7 +52,9 @@ const map = createLandscape(need("#map"), {
   onPick: (w) => { state.start = w; fresh(); tour.draw(); },
 });
 const fit = need("#fit");
-const atPaw = () => { const p = HILLS[viewOf()].first; return Math.hypot(state.start[0] - p[0], state.start[1] - p[1]) < 1e-9; };
+// a record needs this WALK to have begun at the paw print (a walk carried across a ruler switch
+// continues from wherever she was, so it doesn't count; the next walk starts at the paw again)
+const atPaw = () => { const p = HILLS[viewOf()].first, s = state.walk.start; return Math.hypot(s[0] - p[0], s[1] - p[1]) < 1e-9; };
 
 // ---------- walks ----------
 function fresh({ keepGhost = false } = {}) {
@@ -55,13 +62,19 @@ function fresh({ keepGhost = false } = {}) {
   state.ghost = keepGhost && state.walk && state.walk.path.length > 1 ? state.walk.path : null;
   state.walk = walkOn(viewOf(), state.size, state.start);
 }
-/** Switch rulers, carrying the current start across as the same line. */
+/** Switch rulers. Every spot is a line, so everything is carried across as the same line: the
+ *  start (the paw print stays the paw print), Siggy's current spot (she carries on from there, so the
+ *  growth chart doesn't jump), and the path behind her (as a ghost on the new hill). */
 function reruler(next) {
-  const from = HILLS[viewOf()];
-  const line = unwrite(state.start, from.ruler);
+  const from = HILLS[viewOf()].ruler;
+  const carry = (w) => unwrite(w, from);
+  const here = carry(state.walk.at), startLine = carry(state.start), trail = state.walk.path.map(carry);
   Object.assign(state, next);
-  state.start = rewrite(line, HILLS[viewOf()].ruler);
-  fresh(); // a ghost from another hill would sit in the wrong coordinates, so it goes
+  const to = HILLS[viewOf()].ruler;
+  state.start = rewrite(startLine, to);
+  stop();
+  state.walk = walkOn(viewOf(), state.size, rewrite(here, to));
+  state.ghost = trail.length > 1 ? trail.map((line) => rewrite(line, to)) : null;
 }
 let timer = 0;
 function stop() { state.playing = false; clearTimeout(timer); }
@@ -99,10 +112,19 @@ function render() {
   // readouts
   const miss = Math.sqrt(walk.loss);
   need("#r-step").textContent = String(walk.t);
-  need("#r-miss").textContent = Number.isFinite(miss) && miss < 1e6 ? `${fmt(miss)} g` : "huge";
+  need("#r-miss").textContent = Number.isFinite(miss) && miss < 1e6 ? `${grams(miss)} g` : "huge";
   need("#r-stretch").textContent = `${sh.kappa < 10 ? sh.kappa.toFixed(1) : fmt(sh.kappa)} to 1`;
-  need("#r-limit").textContent = sh.flyOff.toFixed(3);
-  const words = { ready: "Ready", walking: "Walking\u2026", arrived: "On her cushion!", flew: "Flew off the map!", tired: `Still walking at step ${RULES.maxSteps}` };
+  // the limit exactly: on the first hill it's 0.01397, so the slider's 0.014 is already over it
+  need("#r-limit").textContent = sh.flyOff < 0.1 ? sh.flyOff.toFixed(5) : sh.flyOff.toFixed(3);
+  const { x: [x0, x1], y: [y0, y1] } = hill.window;
+  const offEdge = !(w[0] >= x0 && w[0] <= x1 && w[1] >= y0 && w[1] <= y1);
+  const words = {
+    ready: "Ready",
+    walking: offEdge ? "Past the edge, coming back\u2026" : "Walking\u2026",
+    arrived: state.size >= sh.flyOff ? "Passing over her cushion" : "On her cushion!",
+    flew: "Flew off the map!",
+    tired: `Still walking at step ${RULES.maxSteps}`,
+  };
   const st = need("#walk-status");
   st.textContent = words[walk.status];
   st.dataset.state = walk.status;
@@ -120,7 +142,10 @@ function render() {
   need("#size-out").textContent = String(state.size);
   need("#ruler-name").textContent = NAMES[view].name;
   const unit = state.scale ? "spread" : "week";
-  need("#touchy").innerHTML = `Nudge <b>gain</b> by 1 and a guess moves up to <b>${touchiness(view).toFixed(touchiness(view) % 1 ? 2 : 0)} g</b>. Nudge <b>base</b> by 1 and every guess moves <b>1 g</b>.`;
+  // typical (root-mean-square) and biggest: the typical move is what shapes the hill, so on the round
+  // bowl it's exactly 1, like base's (GPT and Gemini caught the apparent 1.55-vs-1 contradiction)
+  const n2 = (v) => (Math.abs(v - Math.round(v)) < 0.005 ? String(Math.round(v)) : v.toFixed(2));
+  need("#touchy").innerHTML = `Nudge <b>gain</b> by 1 and the guesses move about <b>${n2(typicalTouch(view))} g</b> typically, up to <b>${n2(touchiness(view))} g</b>. Nudge <b>base</b> by 1 and every guess moves <b>1 g</b>.`;
   need("#gain-unit").textContent = unit;
   const wb = need("#walk-btn");
   wb.textContent = state.playing ? "Pause" : walk.done ? "Walk again" : "Walk";
@@ -133,8 +158,8 @@ function render() {
     need("#fit-line").textContent = `${fmt(line[0])} g at birth, ${line[1] >= 0 ? "gaining" : "losing"} ${fmt(Math.abs(line[1]))} g a week`;
   }
 
-  // the tracker: fewest steps on each hill, from the paw print, with a step size she picked
-  if (state.touched && atPaw() && walk.status === "arrived") {
+  // the tracker: fewest steps on each hill, from the paw print (arrivals above the limit are only passing over)
+  if (atPaw() && walk.status === "arrived" && state.size < shape(hill).flyOff) {
     const prev = state.best[view];
     if (prev === null || walk.arrivedAt < prev) { state.best[view] = walk.arrivedAt; tour.save({ best: state.best }); }
     if (walk.arrivedAt <= RULES.steps && !state.solved) { state.solved = true; tour.save({ solved: true, best: state.best }); }
@@ -150,7 +175,7 @@ function render() {
   }
   need("#challenge-status").textContent = state.solved
     ? `Squashed! Paw print to cushion in ${RULES.steps} steps or fewer.`
-    : !atPaw() ? "The tracker counts walks from the paw print."
+    : !atPaw() ? "The tracker counts walks that begin at the paw print. Press Walk again or Back to the paw print."
     : "Fewest steps so far on each hill, from the paw print.";
   bench.dataset.solved = String(state.solved);
   need("#found").hidden = !state.solved;
@@ -165,13 +190,13 @@ function card({ mode, step }) {
     face,
     say: state.solved
       ? "Squashed! Now try centering without scaling. How round does it get? (Toy 2.3 walked that hill.)"
-      : "Both switches and the step size are yours. Tap the map to start me anywhere.",
+      : "Both switches and the learning rate are yours. Tap the map to start me anywhere.",
   };
 }
 
 function apply(step) {
   const s = step.set || {};
-  Object.assign(state, { center: s.center, scale: s.scale, size: s.size, touched: false });
+  Object.assign(state, { center: s.center, scale: s.scale, size: s.size });
   state.start = [...HILLS[viewOf()].first];
   fresh();
 }
@@ -179,7 +204,7 @@ function apply(step) {
 // ---------- wiring ----------
 need("#center").addEventListener("change", (e) => { reruler({ center: e.target.checked }); tour.draw(); });
 need("#scale").addEventListener("change", (e) => { reruler({ scale: e.target.checked }); tour.draw(); });
-need("#size").addEventListener("input", (e) => { state.size = STEP_SIZES[+e.target.value]; state.touched = true; fresh({ keepGhost: true }); tour.draw(); });
+need("#size").addEventListener("input", (e) => { state.size = STEP_SIZES[+e.target.value]; fresh({ keepGhost: true }); tour.draw(); });
 need("#step-btn").addEventListener("click", () => {
   stop();
   if (state.walk.done) fresh({ keepGhost: true });
@@ -188,10 +213,6 @@ need("#step-btn").addEventListener("click", () => {
 });
 need("#walk-btn").addEventListener("click", () => { if (state.playing) { stop(); tour.draw(); } else play(); });
 need("#paw-btn").addEventListener("click", () => { state.start = [...HILLS[viewOf()].first]; fresh(); tour.draw(); });
-need("#reset").addEventListener("click", () => {
-  if (matchMedia("(max-width: 960px)").matches || bench.getBoundingClientRect().top >= 0) return;
-  bench.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
-});
 
 state.walk = walkOn(viewOf(), state.size, state.start);
 const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });

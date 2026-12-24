@@ -1,9 +1,9 @@
 // search.js · every slider setting, many shuffles each. The page's claims about settling come from here.
 // v0.1 · 23DEC2026 · Flame Johnson
 //
-// Practical: for every step size and every batch of 4 or fewer, with and without shrinking steps,
+// Practical: for every learning rate and every batch of 4 or fewer, with and without decay,
 // it walks SHUFFLES seeded shuffles (1 to 200) and counts how often the challenge is met. The page
-// prints the best a constant step can do against the best with shrinking steps, and how many
+// prints the best a constant rate can do against the best with decay, and how many
 // weigh-ins a full-batch walk needs to reach the cushion. Runs at build time and in the tests.
 // Philosophical: a noisy walk can get lucky. So the honest claim is a rate over many shuffles, not
 // a promise about one; and the rate is computed, not remembered.
@@ -36,7 +36,7 @@ export function search(shuffles = SHUFFLES) {
   }
   const best = (d) => rows.filter((r) => r.decay === d).reduce((a, r) => (r.rate > a.rate ? r : a), { rate: -1 });
 
-  // a typical thrifty walk: 4 at a time with shrinking steps, at the best such step size
+  // a typical thrifty walk: 4 at a time with decay, at the best such learning rate
   const b4 = rows.filter((r) => r.decay && r.batch === 4).reduce((a, r) => (r.rate > a.rate ? r : a));
   const looks = [];
   for (let seed = 1; seed <= shuffles; seed++) {

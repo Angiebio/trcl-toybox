@@ -70,8 +70,13 @@ with sync_playwright() as p:
     print("from birth at 0.013:", st, n)
     check(int(n) >= 40 and not st.startswith("On her"), "from birth, still walking after 40 steps at the best step size")
 
-    # standardized: one step at 0.5
-    pg.set_checked("#center", True); pg.set_checked("#scale", True); pg.wait_for_timeout(80)
+    # mid-walk, flipping the rulers carries her line across: the growth chart must not jump (GPT's P1)
+    mid = pg.inner_text("#fit-line")
+    pg.set_checked("#center", True); pg.set_checked("#scale", True); pg.wait_for_timeout(120)
+    check(pg.inner_text("#fit-line") == mid, f"mid-walk ruler switch keeps her line ({mid})")
+    check(pg.is_visible(".ls__paw"), "the paw print stays on the map after a switch")
+
+    # standardized: one step at 0.5 (a new walk starts at the paw print)
     size(pg, 0.5)
     pg.click("#step-btn"); pg.wait_for_timeout(200)
     print("standardized at 0.5, one step:", pg.inner_text("#walk-status"), pg.inner_text("#r-step"))

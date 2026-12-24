@@ -10,6 +10,7 @@ import { search } from "../src/toys/downhill/search.js";
 import { downhillGuide } from "../src/toys/downhill/guide.js";
 import { agentsMd } from "../src/lib/agents.js";
 import { shape, numGrad } from "../src/widgets/landscape/surface.js";
+import { createWalker, gd } from "../src/widgets/landscape/walker.js";
 
 const found = search();
 
@@ -113,5 +114,45 @@ describe("the guide for AI helpers", () => {
     expect(md).toContain("0.1, 0.11, 0.12, 0.13");
     expect(md).toContain("// code");
     expect(md).not.toContain("undefined");
+  });
+});
+
+describe("v0.2: what the reviews asked us to make true", () => {
+  it("at 0.18 her first leap lowers the miss, then the bounces push it up past where she started (the 'Too big' step)", () => {
+    const w = walkFrom(PAW, 0.18);
+    w.run(3);
+    const miss = w.losses.map(Math.sqrt);
+    expect(miss[1]).toBeLessThan(miss[0]);
+    expect(miss[3]).toBeGreaterThan(miss[0]);
+    expect(STEPS.find((s) => s.id === "fly").say).toContain("first leap actually helps");
+  });
+  it("three thresholds: below 0.075 she never crosses the valley floor; up to 0.15 she crosses every step but settles", () => {
+    const crossings = (size) => {
+      const w = walkFrom(PAW, size).run();
+      let n = 0;
+      for (let k = 1; k < w.path.length; k++) if (Math.sign(w.path[k][1] - HILL.best[1]) !== Math.sign(w.path[k - 1][1] - HILL.best[1])) n++;
+      return { n, status: w.status, t: w.t };
+    };
+    for (const s of [0.05, 0.07]) expect(crossings(s).n, `rate ${s}`).toBe(0);
+    for (const s of [0.1, 0.13, 0.14]) { const c = crossings(s); expect(c.n, `rate ${s}`).toBe(c.t); expect(c.status).toBe("arrived"); }
+  });
+  it("above the limit she can pass over the cushion from some starts (the status says 'passing over'), but never settles", () => {
+    const start = [650, 80];
+    const w = walkFrom(start, 0.18).run();
+    expect(w.status).toBe("arrived");
+    // keep going past the cushion: the toy's walker stops at arrival, so walk a copy with no cushion
+    const free = createWalker({ surface: HILL, start, optimizer: gd({ size: 0.18 }), ring: -Infinity, maxSteps: 60, margin: 0.02 }).run();
+    expect(free.status).toBe("flew");
+  });
+  it("below the limit a walk may leave the map and come back (it never counts as flying off)", () => {
+    const w = walkFrom([890, 390], 0.14).run(); // a far corner, a bouncy rate below 0.15
+    expect(w.status).not.toBe("flew");
+    expect(w.arrivedAt).not.toBeNull();
+  });
+});
+
+describe("v0.2: the knob's name", () => {
+  it("the tour never says the learning rate is a distance", () => {
+    for (const st of STEPS) expect(`${st.say} ${st.task}`).not.toMatch(/step size|how far each step/i);
   });
 });

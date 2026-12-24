@@ -1,6 +1,9 @@
-// toy.js · the bench for "A Few at a Time": a batch size, a step size and shrinking steps in; a
-// wobbly walk, two arrows and a settling (or jittering) miss out.
-// v0.1 · 23DEC2026 · Flame Johnson
+// toy.js · the bench for "A Few at a Time": a batch size, a learning rate and whether it turns down
+// in; a wobbly walk, two arrows and a settling (or jittering) miss out.
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (outside reviews): the checklist only shows when it can score (the challenge and free
+//   play), so a tour demo never looks like a failed attempt (GPT); "first reached the cushion" is
+//   its own readout (Gemini); a decimal near the 60 g line; the reset scroll lives in lib/tour.js.
 //
 // Practical: one state object, one render(), like Toy 2.3. Each walk is seeded ("shuffle no. N"),
 // so the same settings and shuffle always walk the same path; New shuffle deals a new deck. The map
@@ -10,7 +13,7 @@
 // tests/minibatch.test.js walks every preset).
 //
 // Philosophical: noise is not a bug here, it's the price of cheap steps. The page lets a learner see
-// the price (the jitters) and the fix (shrinking steps) in the same picture.
+// the price (the jitters) and the fix (turning the learning rate down) in the same picture.
 
 import { HILL, PAW, STEP_SIZES, BATCH_SIZES, RULES, walkFrom, settleCheck, lookedAt } from "./world.js";
 import { STEPS, SHOW_ALL } from "./steps.js";
@@ -29,6 +32,7 @@ const need = (sel) => {
   return el;
 };
 const fmt = (n) => (n < 0 ? "\u2212" : "") + Math.round(Math.abs(n)).toLocaleString("en-US");
+const grams = (m) => (m < 100 ? m.toFixed(1) : fmt(m)); // a decimal near the 60 g line
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ORANGE = "#f5841f", PURPLE = "rgba(74, 8, 115, 0.9)";
 
@@ -96,8 +100,9 @@ function render() {
   // readouts
   const miss = Math.sqrt(walk.loss);
   need("#r-step").textContent = `${walk.t} of ${RULES.through}`;
-  need("#r-miss").textContent = Number.isFinite(miss) && miss < 1e6 ? `${fmt(miss)} g` : "huge";
+  need("#r-miss").textContent = Number.isFinite(miss) && miss < 1e6 ? `${grams(miss)} g` : "huge";
   need("#r-looked").textContent = fmt(lookedAt(walk));
+  need("#r-first").textContent = walk.arrivedAt === null ? "not yet" : `${fmt(lookedAt({ strides: walk.strides.slice(0, walk.arrivedAt) }))} by step ${walk.arrivedAt}`;
   const sizeNow = last ? last.size : state.size;
   need("#r-size").textContent = sizeNow.toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
   const st = need("#walk-status");
@@ -137,12 +142,24 @@ function render() {
     drawTrace(trace, { values: walk.losses.map((L) => Math.sqrt(L)), steps: RULES.through, max: 400, line: CUSHION_MISS, band: [RULES.by, RULES.through] });
   }
 
-  // the challenge checklist (only for settings the learner chose, from the paw print)
+  // the challenge checklist: shown only where it can score, so a tour demo never looks like a failure
+  const scoring = tour.mode === "free" || tour.step.id === "challenge";
+  need(".ls-foot .notes").hidden = !scoring;
+  need("#practice").hidden = scoring;
+  // (only for settings the learner chose, from the paw print)
   const counts = state.touched && atPaw();
   const chip = (key, value) => {
     for (const c of $$(`[data-check-item="${key}"]`)) {
       c.dataset.done = value === null ? "" : String(value);
       c.setAttribute("aria-label", `${c.dataset.name}: ${value === null ? "not yet" : value ? "yes" : "no"}`);
+    }
+    // the Try this rows: a plain mark, not a switch-shaped pill (Gemini's review)
+    const row = $(`[data-check-row="${key}"]`);
+    if (row) {
+      row.dataset.right = value === null ? "" : String(value);
+      const g = $("[data-check]", row);
+      g.textContent = value === null ? "\u00b7" : value ? "\u2713" : "\u2717";
+      g.setAttribute("aria-label", value === null ? "not yet" : value ? "yes" : "no");
     }
   };
   chip("small", check.small);
@@ -152,7 +169,7 @@ function render() {
   need("#check-count").textContent = `${n} of 3`;
   if (settled && counts && !state.solved) { state.solved = true; tour.save({ solved: true }); }
   need("#challenge-status").textContent = state.solved
-    ? "Settled! On her cushion by step 20 and every step through 80, a few weigh-ins at a time."
+    ? "Settled! On her cushion at every step from 20 through 80, a few weigh-ins at a time."
     : !atPaw() ? "The checklist counts walks from the paw print."
     : settled && !state.touched ? "That one was a tour preset. Choose the settings yourself to count it."
     : check.stay === false ? `She hopped off her cushion after step ${RULES.by}. Try again, or try a new shuffle.`
@@ -169,8 +186,8 @@ function card({ mode, step }) {
   return {
     face,
     say: state.solved
-      ? "Settled, a few at a time! Try a batch of 1 with shrinking steps. Can you still keep me on my cushion?"
-      : "All the knobs are yours: batch size, step size, shrinking steps, and the shuffle.",
+      ? "Settled, a few at a time! Try a batch of 1 with the rate turning down. Can you still keep me on my cushion?"
+      : "All the knobs are yours: batch size, learning rate, turning it down, and the shuffle.",
   };
 }
 
@@ -194,10 +211,6 @@ need("#step-btn").addEventListener("click", () => {
 });
 need("#walk-btn").addEventListener("click", () => { if (state.playing) { stop(); tour.draw(); } else play(); });
 need("#paw-btn").addEventListener("click", () => { state.start = [...PAW]; fresh(); tour.draw(); });
-need("#reset").addEventListener("click", () => {
-  if (matchMedia("(max-width: 960px)").matches || bench.getBoundingClientRect().top >= 0) return;
-  bench.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
-});
 
 state.walk = walkFrom({ start: state.start, size: state.size, batch: state.batch, decay: state.decay, seed: state.seed });
 const tour = createTour({ steps: STEPS, storageKey: KEY, apply, render, card });

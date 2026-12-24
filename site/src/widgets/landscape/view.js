@@ -87,7 +87,7 @@ export function createLandscape(root, opts = {}) {
     const lv = levelsOf(floor, gap, K);
     const grid = surf.quadratic ? null : sample(surf, 110);
     lv.forEach((level, k) => {
-      ctx.strokeStyle = INK + (k % 2 ? "0.2)" : "0.34)");
+      ctx.strokeStyle = INK + (k % 2 ? "0.32)" : "0.55)"); // dark enough for a projector and tired eyes
       ctx.lineWidth = 1;
       ctx.beginPath();
       if (surf.quadratic) ellipse(surf, level, 180).forEach((w, n) => { const [px, py] = toPx(w); n ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
@@ -114,7 +114,8 @@ export function createLandscape(root, opts = {}) {
     if (s.fogFor !== path[0] || s.fogCount > path.length) {
       ctx.globalCompositeOperation = "source-over";
       ctx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
-      ctx.fillStyle = "rgba(250, 250, 245, 0.93)";
+      // thin enough that the hill shows faintly (a naive reader saw "a flat-looking white square")
+      ctx.fillStyle = "rgba(250, 250, 245, 0.8)";
       ctx.fillRect(0, 0, fogCanvas.width, fogCanvas.height);
       s.fogFor = path[0]; s.fogCount = 0;
     }

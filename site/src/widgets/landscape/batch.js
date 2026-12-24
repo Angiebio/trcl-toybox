@@ -41,9 +41,14 @@ export function dealer(n, size, rand) {
   };
 }
 
-// The slope from just this handful of weigh-ins. It's a guess at
-// the whole litter's slope: noisy, but right on average. Then she
-// steps against it with step() from hill.js, as before.
+// Turn the learning rate down as she walks: half by step 10, a
+// third by step 20. (Learning-rate decay, the 1/(1 + kt) kind.)
+export const shrink = (rate, t, k = 0.1) => rate / (1 + k * t);
+
+// The slope from just this handful of weigh-ins: a noisy guess at
+// the whole litter's slope. At any one spot, averaged over every way
+// the deck could be shuffled, it comes out exactly right. Then she
+// steps with step() from hill.js, as in Toy 2.3.
 export function batchSlope(w, points, hand) {
   return slope(w, hand.map((i) => points[i]));
 }
