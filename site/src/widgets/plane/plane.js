@@ -284,7 +284,14 @@ export function createPlane({ root, points = [], model, hand = false, marker = t
     const show = S.hand && S.model.setLine && line;
     if (bar.flip) bar.flip.hidden = !show;
     if (!show) { if (bar.recenter) bar.recenter.hidden = true; S.knobs = null; return; }
-    if (!S.drag || S.drag.kind !== "knob") S.knobs = knobsFor(line);
+    if (!S.drag || S.drag.kind !== "knob") {
+      // a knob stays where the learner dropped it, as long as the line still runs through it;
+      // when training (or a flip of mood) moves the line, the knobs follow it
+      const n = Math.hypot(line.w[0], line.w[1]) || 1;
+      const onIt = (k) => Math.abs(line.w[0] * k[0] + line.w[1] * k[1] + line.b) / n < 1e-6;
+      const keep = S.knobs && S.knobs.length === (S.model.pinned ? 1 : 2) && S.knobs.every(onIt);
+      if (!keep) S.knobs = knobsFor(line);
+    }
     if (bar.recenter) bar.recenter.hidden = Boolean(S.knobs);
     if (!S.knobs) return;
     if (S.model.pinned) {
