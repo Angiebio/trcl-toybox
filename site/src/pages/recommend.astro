@@ -36,7 +36,8 @@ const codeLines = mfSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="recommend"
   goal="press Train to guess which toys each cat will like from the ratings it already gave, then check the guesses against ratings we hid."
-  lead="Six cats rated six toys, with gaps. Press Start, then Train, and a recommender fills them in. It's matrix factorization, a method the Netflix Prize made famous: two hidden numbers for every cat and toy, multiplied and added. Later you'll check it against a sealed envelope, turn its hidden numbers, and meet a kitten it knows nothing about."
+  lead="Six cats rated six toys, with gaps. Press Start, then Train, and a recommender fills them in: two hidden numbers for every cat and every toy, multiplied and added. Later you'll check it against a sealed envelope, turn its hidden numbers, and meet a kitten it knows nothing about."
+  bookWords="recommender systems · collaborative filtering · matrix factorization (latent factors) · held-out test set · the cold start problem"
   together="Playing together? Each of you guesses Siggy's bag rating before pressing Train, and writes it down. Train, open the envelope, and see who came closest: you, your partner or the arithmetic."
   description="A free toy about recommender systems: six cats, six toys, a ratings grid with gaps. Train a matrix factorization to fill them in, check it against sealed ratings, turn its hidden numbers without changing a guess, and meet the cold start problem.">
   <div slot="goal" class="goal-card label mx-goal" aria-label="The goal: a corner of the grid. Siggy gave the feather 4 paws and the laser 5; her bag rating is sealed in an envelope, to guess and then check. Two other squares were never tried: they can be guessed but never checked.">
