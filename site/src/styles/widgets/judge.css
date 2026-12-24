@@ -1,0 +1,172 @@
+/* styles/widgets/judge.css · the judge widget: a crowd of dots, a cutoff, the four boxes, the measures,
+   an ROC curve and a calibration chart.
+   v0.1 · 23DEC2026 · Flame Johnson
+
+   Practical: colours by box, the same on the dots, in the matrix and in the key. Mistakes are the orange
+   family, right answers the purple family; sick cats are dark, healthy cats light. A dot's truth is also
+   its side of the line, so the picture reads without colour. On phones the stage stays pinned (global.css),
+   so it is kept compact: the measures list gives way to the matrix's margins.
+
+   Philosophical: four colours are four questions. A learner who can say "the light orange ones are the
+   false alarms" can already read a confusion matrix, whatever a textbook calls it. */
+
+.jd-stage, .jd-stage * { --caught: #4a0873; --missed: #b4530a; --falsealarm: #f5a04e; --cleared: #c3afd3; }
+.jd-stage { padding: 14px 16px 12px; }
+.jd-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 12.5px/1.35 var(--mono); color: var(--ink-soft); }
+.jd-key > span { display: inline-block; white-space: nowrap; }  /* only the items: inner spans stay inline, so .wide-only can hide them */
+.jd-sw { display: inline-block; width: 11px; height: 11px; margin-right: 5px; vertical-align: -1px; }
+.jd-sw--flag { border-radius: 0; background: rgba(245, 132, 31, 0.18); border: 1px solid rgba(207, 105, 15, 0.55); }
+
+/* the crowd */
+.jd-plot { margin-top: 8px; }
+.jd-plot svg { display: block; width: 100%; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+.jd-plot [data-sick="false"][data-flag="false"] { fill: var(--cleared); }
+.jd-plot [data-sick="false"][data-flag="true"] { fill: var(--falsealarm); }
+.jd-plot [data-sick="true"][data-flag="true"] { fill: var(--caught); }
+.jd-plot [data-sick="true"][data-flag="false"] { fill: var(--missed); }
+.jd-plot .jd-flagged { fill: rgba(245, 132, 31, 0.1); }
+.jd-plot .jd-axis { stroke: var(--purple); stroke-width: 1; opacity: .55; }
+.jd-plot .jd-cutline { stroke: var(--purple); stroke-width: 2.5; }
+.jd-plot .jd-collabels text { font-family: var(--mono); fill: var(--ink-soft); }
+.jd-cut { display: block; margin-top: -2px; }
+.jd-ends { display: flex; justify-content: space-between; font: 400 12px var(--mono); color: var(--ink-soft); margin-top: -6px; }
+.jd-read { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin-top: 6px; font: 400 13.5px/1.4 var(--mono); color: var(--ink); }
+.jd-read b { color: var(--purple); }
+
+/* the four boxes and the measures */
+.jd-tables { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; align-items: flex-start; border-top: 1px dashed var(--hair); padding-top: 10px; }
+.jd-matrix-wrap { flex: 1 1 250px; max-width: 420px; min-width: 0; }
+.jd-nums { flex: 1 1 210px; min-width: 0; }
+.jd-tables:has(.jd-num:not([hidden])) .jd-matrix-wrap { max-width: 290px; }
+.jd-nums:not(:has(> .jd-num:not([hidden]))) { display: none; }  /* nothing to show yet: the matrix takes the room */
+.jd-matrix { border-collapse: collapse; width: 100%; font-size: 13.5px; background: #fff; }
+.jd-matrix th, .jd-matrix td { border: 1px solid var(--hair); padding: 4px 6px; text-align: center; vertical-align: middle; }
+.jd-matrix thead th, .jd-matrix tbody th { font: 700 11.5px var(--mono); color: var(--purple); letter-spacing: .02em; background: var(--paper); }
+.jd-matrix .jd-corner { font: 400 10.5px/1.25 var(--mono); color: var(--ink-soft); background: var(--paper); }
+.jd-matrix .jd-corner span { display: block; white-space: nowrap; }
+.jd-matrix.jd-nocol .jd-margin { display: none !important; }
+.jd-narrow { display: none; }
+.jd-matrix [data-cell] b { display: block; font: 800 17px/1.1 var(--sans); color: var(--purple); }
+.jd-matrix [data-cell] span { font: 400 11px var(--mono); color: var(--ink); }
+.jd-matrix [data-cell] { position: relative; padding-left: 14px; }
+.jd-matrix [data-cell]::before { content: ""; position: absolute; left: 4px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; }
+.jd-matrix [data-cell="caught"]::before { background: var(--caught); }
+.jd-matrix [data-cell="missed"]::before { background: var(--missed); }
+.jd-matrix [data-cell="falseAlarm"]::before { background: var(--falsealarm); }
+.jd-matrix [data-cell="cleared"]::before { background: var(--cleared); }
+.jd-matrix .jd-tot, .jd-matrix tr.jd-tot td { font: 700 13px var(--mono); color: var(--ink-soft); background: var(--paper); }
+.jd-matrix .jd-margin { display: none; }
+.jd-matrix [data-margin] { font: 400 10.5px/1.2 var(--mono); color: var(--ink); }
+.jd-matrix [data-margin] b { display: block; font: 800 13px var(--sans); color: var(--green-ink); }
+.jd-matrix .jd-off { visibility: hidden; }
+
+.jd-nums { margin: 0; display: grid; gap: 3px; }
+.jd-num { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: center; border-bottom: 1px dotted var(--hair); padding-bottom: 3px; }
+.jd-num dt { font-weight: 650; font-size: 13.5px; color: var(--purple); line-height: 1.2; }
+.jd-num dt small { display: block; font: 400 10.5px/1.25 var(--mono); color: var(--ink-soft); }
+.jd-num dd { margin: 0; text-align: right; line-height: 1.15; }
+.jd-num dd b { display: block; font: 850 18px/1.15 var(--sans); color: var(--green-ink); letter-spacing: -0.01em; }
+.jd-num dd span { font: 400 11px var(--mono); color: var(--ink-soft); white-space: nowrap; }
+
+/* the cases tracker under the stage */
+.jd-tracker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.jd-tracker .k { font-weight: 700; color: var(--purple); margin-right: 2px; }
+.jd-badge { position: relative; font: 600 12px var(--sans); color: var(--purple); border: 1.5px solid var(--hair); padding: 2px 20px 2px 7px; background: #fff; }
+.jd-badge i { position: absolute; right: 5px; top: 50%; width: 11px; height: 11px; margin-top: -5.5px; border-radius: 50%; border: 1.5px solid var(--ink-soft); }
+.jd-badge[data-found="true"] { border-color: var(--green-lg); }
+.jd-badge[data-found="true"] i { border-color: var(--green-lg); background: var(--green-lg); }
+#case-count { margin-left: auto; font: 700 14px var(--mono); color: var(--purple); }
+
+/* the controls */
+.jd-row { grid-template-columns: 104px minmax(0, 1fr) 52px; }
+.jd-ends--common { margin: -4px 64px 0 116px; }
+.jd-ends--common span:nth-child(2) { transform: translateX(-12%); }
+.jd-place { font: 400 13.5px var(--mono); color: var(--ink-soft); margin-top: 2px; }
+.jd-place b { color: var(--purple); }
+
+/* the two small figures */
+.jd-figs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.jd-figs:not(:has(> :not([hidden]))) { display: none; }
+.jd-fig svg { display: block; width: 100%; height: auto; background: var(--paper); border: 1px solid var(--hair); }
+.jd-fig figcaption { font-size: 13.5px; }
+.jd-fig figcaption span { display: block; margin-top: 4px; font: 700 12.5px/1.4 var(--mono); color: var(--green-ink); }
+.jd-frame rect { fill: none; stroke: var(--lilac); stroke-width: 1; }
+.jd-frame text { font: 400 10px var(--mono); fill: var(--ink-soft); }
+.jd-frame .jd-axislabel { font-size: 10.5px; fill: var(--purple); }
+.jd-diag { stroke: var(--lilac); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.jd-diaglabel { font: italic 650 11px var(--sans); fill: var(--green-ink); }
+.jd-area { fill: var(--lilac-pale); opacity: .8; }
+.jd-roc { fill: none; stroke: var(--purple); stroke-width: 2.5; stroke-linejoin: round; }
+.jd-rocstop { fill: var(--purple); }
+.jd-here { fill: var(--orange); stroke: #fff; stroke-width: 2.5; }
+.jd-chartnote { font: 700 12px var(--mono); fill: var(--purple); }
+.jd-calline { fill: none; stroke: var(--purple); stroke-width: 1.5; opacity: .6; }
+.jd-calbin { fill: var(--orange); fill-opacity: .85; stroke: var(--purple); stroke-width: 1.2; }
+
+/* the goal card */
+.jd-goal { max-width: 360px; }
+.jd-places { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.jd-places li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; align-items: center; font: 400 12.5px/1.35 var(--mono); color: var(--ink-soft); }
+.jd-places img { width: 58px; height: 58px; }
+.jd-places b { display: block; font: 750 14.5px var(--sans); color: var(--purple); letter-spacing: 0; }
+.jd-goal-cases { margin: 4px 0 0; padding-left: 1.4em; font: 600 14px/1.5 var(--sans); color: var(--purple); }
+.jd-how { margin-top: 4px; font: 400 12.5px/1.4 var(--mono); color: var(--ink-soft); }
+.jd-synth { font: 400 12px/1.4 var(--mono); color: var(--ink-soft); border-top: 1px dashed var(--hair); padding-top: 8px; }
+.jd-synth b { color: var(--purple); letter-spacing: 0; }
+
+/* below the bench */
+.jd-casen { font: 900 34px/1 var(--sans); color: var(--lilac); text-align: center; }
+.jd-row-case[data-right="true"] .jd-casen { color: var(--green-lg); }
+.jd-map td:nth-child(2) { font-family: var(--sans); font-weight: 400; color: var(--ink); }
+
+/* ---------- phones and tablets: the stage is pinned, so it stays compact ---------- */
+@media (max-width: 960px) {
+  .jd-stage { display: block; padding: 8px 10px; }
+  .jd-stage figcaption { display: none; }
+  .jd-key { font-size: 11px; gap: 2px 10px; }
+  .jd-read { font-size: 12px; margin-top: 2px; }
+  .jd-figs { margin-top: 4px; }
+}
+@media (max-width: 560px) { .jd-narrow { display: inline; } }
+@media (max-width: 640px) {
+  .jd-tables { gap: 0; padding-top: 6px; margin-top: 4px; }
+  .jd-matrix-wrap { max-width: none; flex-basis: 100%; }
+  .jd-stage > .jd-ends { display: none; }          /* step 1 says low is left, high is right */
+  .jd-key { font-size: 10px; gap: 2px 8px; }
+  .jd-sw { width: 9px; height: 9px; margin-right: 4px; }
+  .jd-matrix .jd-corner { font-size: 8.5px; }
+  .jd-matrix [data-cell] span { white-space: nowrap; }
+  .jd-read { font-size: 11.5px; gap: 0 10px; }
+  .jd-plot { margin-top: 4px; }
+  .jd-nums { display: none; }                      /* the matrix's margins carry the measures here */
+  .jd-matrix .jd-margin { display: table-cell; }
+  .jd-matrix tr.jd-margin { display: table-row; }
+  .jd-matrix { font-size: 12px; }
+  .jd-matrix th, .jd-matrix td { padding: 2px 3px; }
+  .jd-matrix [data-cell] { padding-left: 11px; }
+  .jd-matrix [data-cell]::before { left: 2px; width: 6px; height: 6px; margin-top: -3px; }
+  .jd-matrix [data-cell] b { font-size: 14px; }
+  .jd-matrix [data-cell] span { display: block; font-size: 9.5px; line-height: 1.1; }
+  .jd-matrix [data-margin] b { display: inline; font-size: 12px; }
+  .jd-matrix thead th, .jd-matrix tbody th { font-size: 10px; }
+  .jd-matrix .jd-corner { font-size: 9px; }
+  .jd-matrix .jd-tot, .jd-matrix tr.jd-tot td { font-size: 11px; }
+  .jd-ends { font-size: 10.5px; }
+  .jd-tracker { margin-top: 6px; padding-top: 6px; gap: 4px; }
+  .jd-badge { font-size: 11px; padding: 2px 18px 2px 6px; }
+  .jd-bname { display: none; }                     /* the names are on Siggy's card and below the bench */
+  .jd-figs { grid-template-columns: minmax(0, 1fr); }
+  .jd-row { grid-template-columns: 88px minmax(0, 1fr) 46px; }
+  .jd-ends--common { margin: -4px 54px 0 96px; }
+  .jd-places li { grid-template-columns: 48px minmax(0, 1fr); }
+  .jd-places img { width: 48px; height: 48px; }
+}
+@media (min-width: 420px) and (max-width: 640px) {
+  .jd-figs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .jd-fig figcaption { font-size: 12.5px; }
+}
+
+html.instructor .jd-num dt { font-size: 17px; }
+html.instructor .jd-num dd b { font-size: 24px; }
+html.instructor .jd-matrix { font-size: 16px; }
+html.instructor .jd-matrix [data-cell] b { font-size: 22px; }

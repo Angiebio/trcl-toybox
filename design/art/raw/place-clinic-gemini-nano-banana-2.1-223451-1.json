@@ -1,0 +1,16 @@
+{
+  "job": "place-clinic",
+  "model": "google/gemini-nano-banana-2.1",
+  "prompt": "A small group vignette: a short wooden waiting-room bench at a friendly vet clinic, with three cartoon cats waiting on it and one cat peeking out of a small open travel carrier on the floor beside it: a ginger tabby, a grey tabby, a white cat with grey patches and a calico. Their whiskers droop down limply and they look a little poorly and patient, but sweet, not sad or scary. A small potted plant at one end. No signs, no posters, no writing on anything. None of the cats is black (no black cats at all). The figure stands alone on a plain pure white background with no scenery, no floor, no frame, no border, no drop shadow. Match the drawing style of the reference images exactly: a hand-drawn cartoon illustration in ink and coloured pencil, loose confident pen outlines, light cross-hatching for shadow, warm muted colours, friendly faces, a small amount of pencil texture. No text, no letters, no numbers, no logos anywhere in the image.",
+  "references": [
+    "child1-card.png",
+    "potato-card.png",
+    "governance-card.png"
+  ],
+  "style": "cast",
+  "aspect": "1:1",
+  "made": "2026-12-24T03:34:51+00:00",
+  "cost_usd": 0.038955,
+  "seconds": 10.3,
+  "made_by": "Flame Johnson, via OpenRouter"
+}

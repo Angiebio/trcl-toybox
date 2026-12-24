@@ -1,0 +1,49 @@
+---
+// widgets/judge/Matrix.astro · the confusion matrix as a real table: the truth across the top,
+// what the test said down the side, whole cats in every box, totals at the edges, and (on narrow
+// screens) each measure in the margin it comes from.
+// v0.1 · 23DEC2026 · Flame Johnson
+// Practical: tables.js fillMatrix() writes the numbers; `box` prints true ones before scripts
+// run (the page passes its starting clinic). The four boxes wear the same colours as the dots.
+// Margin cells ([data-margin], [data-mgroup]) hold sensitivity and specificity under their
+// columns, the predictive values beside their rows, accuracy in the corner; judge.css shows them
+// on phones, where the measures list would push the matrix out of view.
+// Philosophical: rows are what the test said, columns are the truth. A clinician reads across a
+// row (this cat tested positive: how many like her are sick?); a test maker reads down a column
+// (of the sick cats, how many did it catch?). Same four numbers, two questions.
+import { measures } from "./judge.js";
+import { pct } from "./display.js";
+interface Props { id: string; box: { caught: number; falseAlarm: number; missed: number; cleared: number } }
+const { id, box } = Astro.props;
+const f = (n: number) => n.toLocaleString("en-US");
+const m = measures(box);
+const p = (k: keyof typeof m) => pct(m[k].n, m[k].d);
+const sick = box.caught + box.missed, healthy = box.falseAlarm + box.cleared;
+---
+<table class="jd-matrix" id={id} aria-label={`Out of ${f(sick + healthy)} cats: ${f(box.caught)} caught, ${f(box.falseAlarm)} false alarms, ${f(box.missed)} missed, ${f(box.cleared)} cleared.`}>
+  <thead>
+    <tr><td class="jd-corner"><span>test says ↓</span> <span>truth →</span></td><th scope="col">has it</th><th scope="col">healthy</th><th scope="col" class="jd-tot">total</th><td class="jd-margin"></td></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">“has it”</th>
+      <td data-cell="caught"><b data-n>{f(box.caught)}</b> <span>caught</span></td>
+      <td data-cell="falseAlarm"><b data-n>{f(box.falseAlarm)}</b> <span>false alarms</span></td>
+      <td class="jd-tot" data-total="flagged">{f(box.caught + box.falseAlarm)}</td>
+      <td class="jd-margin" data-margin="ppv" data-mgroup="predictive"><b>{p("ppv")}</b> truly sick</td></tr>
+    <tr><th scope="row">“fine”</th>
+      <td data-cell="missed"><b data-n>{f(box.missed)}</b> <span>missed</span></td>
+      <td data-cell="cleared"><b data-n>{f(box.cleared)}</b> <span>cleared</span></td>
+      <td class="jd-tot" data-total="clear">{f(box.missed + box.cleared)}</td>
+      <td class="jd-margin" data-margin="npv" data-mgroup="predictive"><b>{p("npv")}</b> truly healthy</td></tr>
+    <tr class="jd-tot"><th scope="row">total</th>
+      <td data-total="sick">{f(sick)}</td>
+      <td data-total="healthy">{f(healthy)}</td>
+      <td data-total="all">{f(sick + healthy)}</td>
+      <td class="jd-margin"></td></tr>
+    <tr class="jd-margin"><th scope="row">share</th>
+      <td data-margin="sensitivity" data-mgroup="rates"><b>{p("sensitivity")}</b> caught</td>
+      <td data-margin="specificity" data-mgroup="rates"><b>{p("specificity")}</b> cleared</td>
+      <td data-margin="accuracy" data-mgroup="accuracy"><b>{p("accuracy")}</b> right</td>
+      <td></td></tr>
+  </tbody>
+</table>
