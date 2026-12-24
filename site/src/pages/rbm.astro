@@ -1,0 +1,279 @@
+---
+// rbm.astro · Toy 7.2, "Dream a Little Dream": a restricted Boltzmann machine learns handwriting
+// and dreams new digits.
+// v0.1 · 24DEC2026 · Flame Johnson
+//
+// Practical: the nine-part page from BUILDING-A-TOY.md around the pixel widget: the goal (with real
+// lessons and real dreams, computed at build time by the toy's own code), Siggy's tour, the pile
+// and the dream side by side, the challenge (new dreams for three digits), what just happened, the
+// science below, the code, and Rummage's 1986 story. Every number here comes from claims.js or
+// world.js, and tests/rbm.test.js checks the sentences.
+//
+// Philosophical: the most honest thing this toy shows is its own limit. With a handful of lessons
+// the machine copies; with dozens it dreams. That's not a bug in a small model; it's the difference
+// between remembering and learning, and the page lets the learner find it by hand.
+import ToyShell from "../components/ToyShell.astro";
+import TourCard from "../components/TourCard.astro";
+import { STEPS } from "../toys/rbm/steps.js";
+import { pileOf, study, dreamOf, judgeDream, studySeed, HIDDEN, TURNS, LOOKS, COUNTS, DIGITS, NEW_MIN, COPY_MAX, GOAL } from "../toys/rbm/world.js";
+import { dreamTally, allDigits, parameters } from "../toys/rbm/claims.js";
+import rbmSrc from "../toys/rbm/rbm.js?raw";
+import "../styles/widgets/pixels.css";
+import "../styles/widgets/pixels-memory.css";
+
+// The claims, from the toy's own code with fixed seeds.
+const t3 = dreamTally(7, 3), t10 = dreamTally(7, 10), t30 = dreamTally(7, 30), t100 = dreamTally(7, 100);
+const every = allDigits(), nine3 = dreamTally(9, 3);
+const others = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => !every.mostlyCopies.includes(d));
+if (t3.new !== 0 || t30.copy !== 0 || t30.newRead !== t30.new || t100.copy !== 0 || every.mostlyCopies.length !== 8 || !every.allNewReadRight || every.maxCopiesMany > 2) {
+  throw new Error(`WIRING FAILURE: the page's dream claims no longer hold: ${JSON.stringify({ t3, t30, t100 })}`);
+}
+const n = (x: number) => x.toLocaleString("en-US");
+
+// The goal card: four real lessons, and three dreams from study no. 1 of thirty 7s.
+const pile = pileOf(7, 30);
+const machine = study(pile, studySeed(7, 30, 1));
+const goalDreams = [1, 2, 3].map((k) => { const f = dreamOf(machine, k); return { k, p: f[f.length - 1], j: judgeDream(f[f.length - 1], pile) }; });
+const rects = (v: number[]) => v.map((x, i) => (x > 0.04 ? `<rect x="${i % 16}" y="${Math.floor(i / 16)}" width="1" height="1" fill-opacity="${Math.min(1, x).toFixed(2)}"/>` : "")).join("");
+const codeLines = rbmSrc.trimEnd().split("\n").length;
+---
+<ToyShell slug="rbm"
+  goal="teach Siggy some handwritten digits, then catch her dreaming new ones."
+  lead="Her dreaming machine is a restricted Boltzmann machine: picture squares on one side, hidden units on the other, learning from real handwriting by dreaming a little and comparing. Press Start, then Study and Dream. Later you'll find out why a handful of lessons usually isn't enough."
+  together="Playing together? One of you picks a digit and how many lessons; the other guesses whether her dream will be new or a copy before pressing Dream."
+  description="A free toy about a restricted Boltzmann machine: teach Siggy real handwritten digits, watch contrastive divergence at work, and catch her dreaming new digits, or copying when she has too few lessons.">
+  <div slot="goal" class="goal-card label mm-goal" aria-label="The goal: teach Siggy real handwritten digits and catch her dreaming new ones. Pictured: four of the real 7s she learns from, and three of her dreams after studying thirty of them.">
+    <div class="goal-group"><b>SHE LEARNS FROM REAL 7s</b>
+      <div class="mm-goal-pics rb-goal-pics">
+        {pile.slice(0, 4).map((v) => <figure><svg viewBox="0 0 16 16" aria-hidden="true" set:html={rects(v)} /></figure>)}
+      </div>
+    </div>
+    <div class="goal-group"><b>AND DREAMS NEW ONES</b>
+      <div class="mm-goal-pics rb-goal-pics">
+        {goalDreams.map((g) => <figure><svg viewBox="0 0 16 16" aria-hidden="true" set:html={rects(g.p)} /><figcaption>{g.j.dist} off</figcaption></figure>)}
+      </div>
+    </div>
+    <p class="mm-goal-note">Her dreams, after studying 30. The numbers say how many squares each differs from the closest lesson.</p>
+  </div>
+
+  <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">
+    <div class="bench__in">
+      <div class="stage-col">
+        <figure class="stage paper fig mm-stage">
+          <div class="mm-grids">
+            <div class="mm-gridbox">
+              <span class="k mm-gridlab"><b>Her lessons</b><span class="wide-label"> · <span id="pile-lab">30 real 7s</span></span></span>
+              <canvas id="pile" class="px-view rb-pile" width="120" height="120" tabindex="0" role="img" aria-label="The lesson pile"></canvas>
+            </div>
+            <span class="mm-arrow" aria-hidden="true">→</span>
+            <div class="mm-gridbox">
+              <span class="k mm-gridlab"><b>Her dream</b><span class="wide-label"> · <span id="dream-lab">no dream yet</span></span></span>
+              <canvas id="dream" class="px-view mm-view" width="241" height="241" role="img" aria-label="No dream yet."></canvas>
+            </div>
+          </div>
+          <div class="mm-actions">
+            <button class="btn mm-go" type="button" id="study">Study</button>
+            <button class="btn orange mm-go" type="button" id="dream-btn">Dream</button>
+            <button class="btn mm-btn" type="button" id="again" disabled>Dream it again</button>
+          </div>
+          <figcaption class="mm-foot">
+            <p class="mm-status" id="status" aria-live="off"></p>
+            <span class="mm-track rb-track" role="list" aria-label="Digits caught dreaming something new">
+              <span class="k"><span class="wide-label">New dreams:</span><span class="short-label">New:</span></span>
+              {DIGITS.map((d) => <span class="rb-tick" role="listitem" data-tick={d}>{d}</span>)}
+              <b id="goal-count">0 of {GOAL}</b>
+            </span>
+          </figcaption>
+        </figure>
+        <p class="sr" id="announce" aria-live="polite"></p>
+      </div>
+
+      <div class="panel">
+        <TourCard steps={STEPS} />
+
+        <div class="controls">
+          <fieldset class="group" data-group="lessons">
+            <legend>Lessons <span>· which digit, and how many (the training data)</span></legend>
+            <div class="rb-digits" role="group" aria-label="Which digit she learns from">
+              {DIGITS.map((d) => <button type="button" class="rb-digit" data-digit={d} aria-pressed={String(d === 7)}>{d}</button>)}
+            </div>
+            <div class="acts rb-counts" role="radiogroup" aria-label="How many lessons">
+              {COUNTS.map((c) => <label><input type="radio" name="count" value={c} checked={c === 30} /><span>{c} lessons</span></label>)}
+            </div>
+            <p class="rule">Real digits by 30 people, shrunk to 16 by 16 squares. Changing either choice starts a fresh machine; however many lessons, a Study is {n(LOOKS)} looks.</p>
+          </fieldset>
+          <fieldset class="group" data-group="inside">
+            <legend>Hidden units <span>· {HIDDEN} of them, for one lesson (h)</span></legend>
+            <div class="rb-lights" aria-label="Hidden units" role="group">
+              {Array.from({ length: HIDDEN }, (_, j) => <span class="rb-light" data-light={j} role="img" aria-label={`Hidden unit ${j + 1}`}></span>)}
+            </div>
+            <p class="rule" id="lights-cap"></p>
+          </fieldset>
+          <fieldset class="group" data-group="compare">
+            <legend>Dream and compare <span>· one lesson, slowly (contrastive divergence)</span></legend>
+            <figure class="fig rb-cmp">
+              <div class="rb-cmp-row">
+                <div><canvas id="cmp-real" class="px-view" aria-hidden="true"></canvas><span class="k">real</span></div>
+                <div><canvas id="cmp-dream" class="px-view" aria-hidden="true"></canvas><span class="k">quick dream</span></div>
+                <div><canvas id="cmp-diff" class="px-view" aria-hidden="true"></canvas><span class="k">difference</span></div>
+              </div>
+              <figcaption><b>Fig. 1.</b> <span id="cmp-cap"></span></figcaption>
+            </figure>
+            <p><button class="btn mm-btn" type="button" id="show-one">Show me one</button></p>
+          </fieldset>
+          <fieldset class="group" data-group="tiles">
+            <legend>What the hidden units learned <span>· each one's 256 links (W)</span></legend>
+            <figure class="fig">
+              <div class="rb-tiles">
+                {Array.from({ length: HIDDEN }, (_, j) => <span class="rb-tile" data-tile={j} role="img" aria-label={`Hidden unit ${j + 1}'s links`}><canvas aria-hidden="true"></canvas></span>)}
+              </div>
+              <figcaption><b>Fig. 2.</b> Each tile is one hidden unit's links to the 256 squares, laid out like the picture: orange where ink makes it more likely to switch on, lilac where ink makes it less likely. <span id="tiles-cap"></span></figcaption>
+            </figure>
+          </fieldset>
+          <fieldset class="group" data-group="dreams">
+            <legend>Her dreams <span>· the latest eight, judged</span></legend>
+            <ol class="rb-gallery" id="gallery"></ol>
+            <p class="rule">Each dream is rounded to ink or paper and checked against every lesson: within {COPY_MAX} squares of one is a copy, {NEW_MIN} or more from all of them is new, in between is nearly a copy. Then the digit reader from Toy 1.9, which never saw her dreams, says what it reads.</p>
+          </fieldset>
+          <p><button class="link-btn" id="reset" type="button">Start the tour again</button></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="below">
+    <section class="band alt" id="try" aria-labelledby="try-h">
+      <div class="wrap">
+        <p class="k"><b>Try this</b></p>
+        <h2 class="h2" id="try-h" style="margin-top:6px">Three digits, <em>dreamed anew.</em></h2>
+        <p class="lead">Catch Siggy dreaming new handwriting for any three digits. A dream counts when it's {NEW_MIN} or more squares different from every lesson, and the digit reader reads it as the digit she studied. Only a Study you pressed counts.</p>
+        <div class="rb-rows" role="list">
+          {DIGITS.map((d) => (
+            <div class="rb-row" role="listitem" data-row={d}>
+              <span class="mm-num" aria-hidden="true">{d}</span>
+              <p class="name">A new {d}</p>
+              <p class="check" data-check aria-label="not yet">·</p>
+            </div>
+          ))}
+        </div>
+        <p class="status" id="challenge-status" aria-live="polite"></p>
+        <h3 style="margin-top:34px;font-size:21px;font-weight:800">More to try</h3>
+        <ul class="more">
+          <li>Teach her 10 lessons. Are her dreams copies, new, or somewhere in between?</li>
+          <li>Press Dream before Study. What does a machine that has only counted inky squares dream?</li>
+          <li>Study the same pile twice (Study again). Is the second machine the same as the first? Do its dreams match?</li>
+          <li>Watch the first ten turns of a dream closely. How fast does the static turn into a digit?</li>
+          <li>Teach her 1s. Why might a 1 be harder to dream “new” than an 8?</li>
+          <li>Teach her just 3 nines, and dream. Copies again? (Not quite: 9s surprised us.)</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="happened-h">
+      <div class="wrap prose">
+        <p class="k"><b>What just happened</b></p>
+        <h2 class="h2" id="happened-h" style="margin-top:6px">A machine that learned what handwriting looks like.</h2>
+        <p style="margin-top:14px">Nobody showed Siggy's machine a rule for a 7. It studied real ones by dreaming one quick step away from each and nudging its links, so the real pictures got more likely and its own quick dreams less. Afterwards, rolling dice back and forth between the picture and the hidden units turns static into something 7-shaped, with nothing looked up and nothing copied, when there were enough lessons.</p>
+        <p>With a handful there usually aren't enough. After studying 3 sevens, {t3.copy} of {t3.dreams} dreams were copies of a lesson and none were new; after 30, none of {t30.dreams} were copies and {t30.new} were new, every one of them read as a 7 by the digit reader. Learning what a 7 looks like, rather than remembering three 7s, takes variety.</p>
+        <table class="map">
+          <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
+          <tbody>
+            <tr><td>a picture square, ink or paper</td><td>vᵢ = 1 or 0</td><td>a visible unit</td></tr>
+            <tr><td>a hidden unit, on or off</td><td>hⱼ = 1 or 0</td><td>a hidden unit (a feature detector)</td></tr>
+            <tr><td>a link</td><td>wᵢⱼ</td><td>a weight (only between the layers: “restricted”)</td></tr>
+            <tr><td>a hidden unit's chance of switching on</td><td>σ(cⱼ + Σᵢ vᵢ wᵢⱼ)</td><td>the conditional probability P(hⱼ = 1 | v)</td></tr>
+            <tr><td>dream and compare</td><td>Δw ∝ ⟨vh⟩real − ⟨vh⟩dream</td><td>contrastive divergence (CD-1)</td></tr>
+            <tr><td>dreaming</td><td>v → h → v → …</td><td>alternating Gibbs sampling</td></tr>
+            <tr><td>a copy, and a new dream</td><td></td><td>memorizing, and generalizing</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="science-h">
+      <div class="wrap prose">
+        <p class="k"><b>The science below</b> · optional</p>
+        <h2 class="h2" id="science-h" style="margin-top:6px">For the curious: <em>energy, dice and a shortcut.</em></h2>
+        <p style="margin-top:12px">You don't need any of this to play. The toy above is the whole lesson; open a section if you want the details behind it.</p>
+        <details class="deep">
+          <summary>The machine, in symbols</summary>
+          <p>The 256 picture squares vᵢ and {HIDDEN} hidden units hⱼ are each 0 or 1. With links wᵢⱼ, square biases bᵢ and hidden biases cⱼ, every way of setting all the units has an energy</p>
+          <p class="math">E(v, h) = − Σ bᵢ vᵢ − Σ cⱼ hⱼ − Σ vᵢ wᵢⱼ hⱼ</p>
+          <p>and the machine gives low-energy settings more probability, in proportion to e<sup>−E</sup>. That's the Boltzmann distribution from physics, which is where the machine's name comes from. Because no unit links to another in its own layer, each layer's units decide independently given the other layer: a hidden unit switches on with chance σ(cⱼ + Σᵢ vᵢ wᵢⱼ), and a square is inked with chance σ(bᵢ + Σⱼ hⱼ wᵢⱼ), where σ is the sigmoid from Toy 1.1. That's what makes taking turns, layer by layer, possible. This machine learns {n(parameters())} numbers.</p>
+        </details>
+        <details class="deep">
+          <summary>Dream and compare: contrastive divergence</summary>
+          <p>The exact rule for making the lessons more likely needs the machine's average over everything it could dream, which means running its dice to the end, a very long time. Geoffrey Hinton's 2002 shortcut, contrastive divergence, runs them one step: look at a real picture (v), let the hidden units roll (h), redraw the picture (v′), look again (h′), and change each link by a little times vᵢhⱼ − v′ᵢh′ⱼ. Siggy's version follows Hinton's practical guide: the hidden units roll real dice when driven by a lesson, and the quick dream uses ink chances rather than dice.</p>
+          <p>It's a shortcut, and its inventor says so. Hinton wrote that it works well “even though it is only crudely approximating” the slope of the lessons' likelihood, and that it “is not even following” the slope of the quantity it's named after. Miguel Carreira-Perpiñán and Hinton found its answers are biased, though the bias is “typically very small”; Ilya Sutskever and Tijmen Tieleman showed the one-step update “is not the gradient of any function.” And how well the quick dreams match the lessons is a poor way to watch it learn; Hinton's advice on that number: “Use it but don't trust it.”</p>
+        </details>
+        <details class="deep">
+          <summary>Copies or new: what we measured</summary>
+          <p>We studied each pile three times (study numbers 1 to 3) and dreamed 20 dreams from each machine, {TURNS} turns each, for the 7s:</p>
+          <ul class="refs">
+            <li>3 lessons: {t3.copy} copies, {t3.close} nearly copies, {t3.new} new.</li>
+            <li>10 lessons: {t10.copy} copies, {t10.close} nearly copies, {t10.new} new ({t10.newRead} read as 7).</li>
+            <li>30 lessons: {t30.copy} copies, {t30.close} nearly copies, {t30.new} new ({t30.newRead} read as 7).</li>
+            <li>100 lessons: {t100.copy} copies, {t100.close} nearly copies, {t100.new} new ({t100.newRead} read as 7).</li>
+          </ul>
+          <p>Every pile was studied for the same {n(LOOKS)} looks, so the small piles weren't studied less; each of their lessons was seen far more often. Our reading of why: three pictures are few enough for 16 hidden units to simply remember; thirty are not, so the units have to learn pieces that many 7s share, and pieces can be put together in ways no lesson was.</p>
+          <p>It isn't the same for every digit. Doing the same for all ten (60 dreams each): with 3 lessons, most dreams were copies for {every.mostlyCopies.length} of the ten digits, but not for {others.join(" or ")}; with just 3 nines, {nine3.new} of {nine3.dreams} dreams were new. With 30 lessons, no digit had more than {every.maxCopiesMany} copies in 60, and the digit reader read every new dream as the digit studied.</p>
+          <p>Before building this, we tried teaching the machine a handful of tidy cat faces drawn from three swappable parts. With so few exact pictures it learned the faces, not the parts: nearly all its dreams were faces we had taught it. That's the same lesson the choice of pile size teaches, found the hard way.</p>
+        </details>
+        <details class="deep">
+          <summary>Is it really dreaming?</summary>
+          <p>No: it's dice, rolled layer by layer. “Dreaming” is our word for running the machine with no picture to look at. The word has a history, though. In 1983 Francis Crick and Graeme Mitchison proposed that dream sleep might weaken unwanted memories by “reverse learning”, and John Hopfield, David Feinstein and Richard Palmer showed that an “unlearning” step helped a Hopfield network (Toy 7.1) avoid its ghosts. In 1986 Hinton and Terrence Sejnowski pointed out that the two halves of Boltzmann machine learning resemble learning and that unlearning. A 2016 textbook by Ian Goodfellow, Yoshua Bengio and Aaron Courville sums up where that stands: “This idea is more speculative though.”</p>
+        </details>
+        <details class="deep">
+          <summary>Small and slow, compared to real use</summary>
+          <p>This machine has {HIDDEN} hidden units and learns from at most 100 pictures. In 2002 Hinton trained one with 500 hidden units on 8,000 handwritten digits of 16 by 16; in 2007 Ruslan Salakhutdinov, Andriy Mnih and Hinton used restricted Boltzmann machines on the Netflix film ratings, “over 100 million user/movie ratings”. Around 2006, stacks of them were used to start off deep networks one layer at a time, a milestone on the way to deep learning. Since then, as the Nobel committee put it in 2024, “it became possible to replace RBM-based pre-training by other methods,” and by 2016 Goodfellow and colleagues wrote that deep belief networks “have mostly fallen out of favor and are rarely used.” They're here because they show, small enough to watch, how a network can learn what its data looks like and make more of it.</p>
+        </details>
+        <details class="deep">
+          <summary>Read more</summary>
+          <ul class="refs">
+            <li>Charu C. Aggarwal, <i>Neural Networks and Deep Learning: A Textbook</i>, 2nd ed. (Springer, 2023), <a href="https://doi.org/10.1007/978-3-031-29642-0">doi:10.1007/978-3-031-29642-0</a>. The Boltzmann machine is §7.3, restricted Boltzmann machines §7.4, and contrastive divergence §7.4.2. (The 1st edition numbers these 6.3 and 6.4.)</li>
+            <li>P. Smolensky, “Information processing in dynamical systems: Foundations of harmony theory,” in D. E. Rumelhart, J. L. McClelland and the PDP Research Group, <i>Parallel Distributed Processing</i>, vol. 1 (MIT Press, 1986), ch. 6, pp. 194–281.</li>
+            <li>D. H. Ackley, G. E. Hinton and T. J. Sejnowski, “A learning algorithm for Boltzmann machines,” <i>Cognitive Science</i> 9 (1985): 147–169, <a href="https://doi.org/10.1207/s15516709cog0901_7">doi:10.1207/s15516709cog0901_7</a>.</li>
+            <li>G. E. Hinton, “Training products of experts by minimizing contrastive divergence,” <i>Neural Computation</i> 14, no. 8 (2002): 1771–1800, <a href="https://doi.org/10.1162/089976602760128018">doi:10.1162/089976602760128018</a>.</li>
+            <li>G. Hinton, <i>A Practical Guide to Training Restricted Boltzmann Machines</i>, UTML TR 2010-003 (University of Toronto, 2010), <a href="https://www.cs.toronto.edu/~hinton/absps/guideTR.pdf">cs.toronto.edu</a>.</li>
+            <li>M. Á. Carreira-Perpiñán and G. E. Hinton, “On contrastive divergence learning,” AISTATS 2005, <a href="https://proceedings.mlr.press/r5/carreira-perpinan05a.html">PMLR R5:33–40</a>; I. Sutskever and T. Tieleman, “On the convergence properties of contrastive divergence,” AISTATS 2010, <a href="https://proceedings.mlr.press/v9/sutskever10a.html">PMLR 9:789–795</a>.</li>
+            <li>R. Salakhutdinov, A. Mnih and G. Hinton, “Restricted Boltzmann machines for collaborative filtering,” ICML 2007, <a href="https://doi.org/10.1145/1273496.1273596">doi:10.1145/1273496.1273596</a>.</li>
+            <li>I. Goodfellow, Y. Bengio and A. Courville, <i>Deep Learning</i> (MIT Press, 2016), <a href="https://www.deeplearningbook.org">deeplearningbook.org</a>, ch. 20.</li>
+            <li>E. Alpaydin and C. Kaynak, “Optical Recognition of Handwritten Digits” [dataset], UCI (1998), <a href="https://doi.org/10.24432/C50P49">doi:10.24432/C50P49</a>, CC BY 4.0. The lessons.</li>
+            <li>The fact packet behind this page: <a href="https://github.com/Angiebio/trcl-toybox/blob/main/research/toy-7.1-7.2-5.8-facts.md">research/toy-7.1-7.2-5.8-facts.md</a>.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="code-h">
+      <div class="wrap prose">
+        <p class="k"><b>Peek at the code</b></p>
+        <h2 class="h2" id="code-h" style="margin-top:6px">The whole dreaming machine, <em>in {codeLines} lines.</em></h2>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: plain JavaScript you can read top to bottom. The bench shuffles the lessons and hands them to <code>learn</code> ten at a time. You don't need it to play.</p>
+        <details class="deep">
+          <summary>Show the code</summary>
+          <figure class="fig">
+            <pre class="code" tabindex="0" aria-label="rbm.js, the code the toy runs"><code>{rbmSrc}</code></pre>
+            <figcaption><b>Fig. 3.</b> <code>rbm.js</code>, imported into this page from the same file the bench uses.</figcaption>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="drawer-h">
+      <div class="wrap drawer">
+        <img src="/art/rummage-read.webp" width="979" height="777" alt="Rummage, the lab's salvage gremlin, sitting by his old motorcycle and sidecar, reading a thick old book." />
+        <div class="label">
+          <p class="k"><b>From Rummage's history drawer</b> · 1986</p>
+          <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">It was first called a harmonium.</h2>
+          <p style="margin-top:8px">In 1986 Paul Smolensky described a machine with two layers, links only between them, that worked by taking turns: “all the atom processors update in parallel, and then all the feature processors update in parallel.” He named it after an earlier pattern-recognition system: “I call this machine <i>harmonium</i> because, like the Selfridge and Neisser (1960) pattern recognition system <i>pandemonium</i>, it is a parallel distributed processing system in which many atoms of knowledge are simultaneously ‘shouting’ out their little contributions.” His machine searched for “maximal harmony”, which, Hinton and Sejnowski noted, is the same as their energy with the sign reversed.</p>
+          <p>In a footnote he noted that, in one sense, it was a Boltzmann machine, the kind Hinton, Sejnowski and their colleagues were building, “in which the connections are restricted to go only between two layers.” Yoav Freund and David Haussler studied it as a harmonium in 1992; by 2002 Hinton was calling it a restricted Boltzmann machine, crediting both, and giving it the quick dream-and-compare rule Siggy uses.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</ToyShell>
+
+<script>
+  import "../toys/rbm/toy.js";
+</script>

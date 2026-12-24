@@ -1,0 +1,167 @@
+// tests/rbm.test.js · the dreaming machine and every promise the "Dream a Little Dream" page makes.
+// v0.1 · 24DEC2026 · Flame Johnson
+// Practical: rbm.js's math (the CD-1 update, checked by hand on a tiny machine; dreams repeat by
+// number); the lessons and the judges (the reader reads the lessons themselves, so it can judge
+// dreams); every number the page states (claims.js); the same copy-or-new pattern for all ten
+// digits; the challenge rules; and the tour's words against the bench.
+// Philosophical: "a handful and she copies, dozens and she dreams" is the toy's whole argument, so
+// it's tested for every digit, not just the 7 the page shows.
+
+import { describe, expect, it } from "vitest";
+import { create, hiddenGiven, pictureGiven, learn, dream } from "../src/toys/rbm/rbm.js";
+import {
+  LESSONS, DIGITS, COUNTS, HIDDEN, TURNS, LOOKS, NEW_MIN, COPY_MAX, GOAL, N, pileOf, roundsFor, studier, study, dreamOf,
+  judgeDream, countsOf, round01, differ, studySeed, newProgress, judgeChallenge, solvedCount,
+} from "../src/toys/rbm/world.js";
+import { dreamTally, allDigits, parameters } from "../src/toys/rbm/claims.js";
+import { STEPS, SHOW_ALL } from "../src/toys/rbm/steps.js";
+import { rbmGuide } from "../src/toys/rbm/guide.js";
+import { agentsMd } from "../src/lib/agents.js";
+import { read } from "../src/toys/digits/reader.js";
+import { seeded } from "../src/widgets/fit/rng.js";
+
+describe("the machine (rbm.js)", () => {
+  it("is 256 squares by 16 hidden units, links tiny, square biases from the lessons' ink", () => {
+    const pile = pileOf(7, 30);
+    const m = create(pile, HIDDEN, seeded(1));
+    expect([m.W.length, m.W[0].length, m.b.length, m.c.length]).toEqual([256, 16, 256, 16]);
+    expect(Math.max(...m.W.flat().map(Math.abs))).toBeLessThan(0.06);
+    const sq = 40, on = pile.reduce((s, v) => s + v[sq], 0) / pile.length;
+    const p = Math.min(0.99, Math.max(0.01, on));
+    expect(m.b[sq]).toBeCloseTo(Math.log(p / (1 - p)), 12);
+    expect(parameters()).toBe(256 * 16 + 256 + 16);
+  });
+  it("one CD-1 lesson changes each link by rate × (v·h on the real picture − v′·h′ on the quick dream)", () => {
+    const v0 = [1, 0, 1];
+    const m = { W: [[0.2, -0.1], [0.05, 0.3], [-0.4, 0.1]], b: [0.1, -0.2, 0], c: [0, 0.1] };
+    const before = JSON.parse(JSON.stringify(m));
+    // replay the dice the update will roll, to compute the expected change by hand
+    const rand = seeded(5), check = seeded(5);
+    const h0 = hiddenGiven(before, v0), hs = h0.map((p) => (check() < p ? 1 : 0));
+    const v1 = pictureGiven(before, hs), h1 = hiddenGiven(before, v1);
+    learn(m, [v0], 0.1, rand);
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 2; j++) expect(m.W[i][j] - before.W[i][j]).toBeCloseTo(0.1 * (v0[i] * h0[j] - v1[i] * h1[j]), 12);
+      expect(m.b[i] - before.b[i]).toBeCloseTo(0.1 * (v0[i] - v1[i]), 12);
+    }
+    for (let j = 0; j < 2; j++) expect(m.c[j] - before.c[j]).toBeCloseTo(0.1 * (h0[j] - h1[j]), 12);
+  });
+  it("chances are between 0 and 1, and a dream is TURNS pictures of chances", () => {
+    const m = study(pileOf(3, 30), 3);
+    const f = dreamOf(m, 1);
+    expect(f).toHaveLength(TURNS);
+    for (const p of f) for (const x of p) { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(1); }
+  });
+  it("the same machine and dream number dream the same dream; another number, another dream", () => {
+    const m = study(pileOf(7, 30), studySeed(7, 30, 1));
+    expect(dreamOf(m, 4)).toEqual(dreamOf(m, 4));
+    expect(differ(round01(dreamOf(m, 4).at(-1)), round01(dreamOf(m, 5).at(-1)))).toBeGreaterThan(0);
+  });
+  it("studying is 3,000 looks whatever the pile size, and the stepper ends where study() does", () => {
+    for (const c of COUNTS) expect(roundsFor(c) * c).toBeGreaterThanOrEqual(LOOKS);
+    for (const c of COUNTS) expect((roundsFor(c) - 1) * c).toBeLessThan(LOOKS);
+    const pile = pileOf(5, 10), s = studier(pile, 9);
+    while (s.done < s.total) s.next(7);
+    expect(s.machine).toEqual(study(pile, 9));
+  });
+  it("after studying, the quick dream from a lesson is closer to it than before (not a measure of learning, just a sanity check)", () => {
+    const pile = pileOf(2, 30);
+    const off = (m) => pile.reduce((s, v) => s + differ(v, round01(pictureGiven(m, hiddenGiven(m, v).map((p) => (p > 0.5 ? 1 : 0))))), 0) / pile.length;
+    expect(off(study(pile, 2))).toBeLessThan(off(create(pile, HIDDEN, seeded(2))));
+  });
+});
+
+describe("the lessons and the two judges", () => {
+  it("are real 16-by-16 digits, 100 of each kind", () => {
+    for (const d of DIGITS) { expect(LESSONS[d]).toHaveLength(100); for (const v of LESSONS[d]) expect(v).toHaveLength(N); }
+  });
+  it("the digit reader reads the lessons themselves right, so it's a fair judge of dreams", () => {
+    let right = 0, all = 0;
+    for (const d of DIGITS) for (const v of LESSONS[d]) { all++; if (read(countsOf(v)).guess === d) right++; }
+    expect(right / all).toBeGreaterThan(0.95);
+  });
+  it("copies, near copies and new dreams are told apart by the closest lesson", () => {
+    const pile = pileOf(7, 3);
+    const p = pile[1].map((x) => (x ? 0.9 : 0.1));
+    expect(judgeDream(p, pile)).toMatchObject({ kind: "copy", closest: 1, dist: 0, reads: 7 });
+    const near = [...pile[1]]; for (let i = 0; i < 5; i++) near[i] = 1 - near[i];
+    expect(judgeDream(near, pile).kind).toBe("close");
+    const far = [...pile[1]]; for (let i = 0; i < NEW_MIN + 40; i++) far[i] = 1 - far[i];
+    expect(judgeDream(far, pile).kind).toBe("new");
+    expect([COPY_MAX, NEW_MIN]).toEqual([3, 8]);
+  });
+});
+
+describe("the numbers on the page (claims.js)", () => {
+  it("the 7s: a handful gives copies, dozens give new 7s the reader reads as 7", () => {
+    expect(dreamTally(7, 3)).toMatchObject({ dreams: 60, copy: 57, close: 3, new: 0, newRead: 0 });
+    expect(dreamTally(7, 10)).toMatchObject({ dreams: 60, copy: 38, close: 19, new: 3, newRead: 3 });
+    expect(dreamTally(7, 30)).toMatchObject({ dreams: 60, copy: 0, close: 3, new: 57, newRead: 57 });
+    expect(dreamTally(7, 100)).toMatchObject({ dreams: 60, copy: 0, close: 3, new: 57, newRead: 57 });
+  });
+  it("every digit, as the page says: mostly copies from 3 lessons for eight digits (not 8 or 9), copies rare from 30", () => {
+    const a = allDigits();
+    expect(a.few.map((t) => [t.copy, t.close, t.new])).toEqual([
+      [60, 0, 0], [60, 0, 0], [60, 0, 0], [60, 0, 0], [60, 0, 0], [60, 0, 0], [55, 0, 5], [57, 3, 0], [24, 36, 0], [20, 0, 40]]);
+    expect(a.mostlyCopies).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(a.many.map((t) => t.copy)).toEqual([0, 0, 0, 1, 0, 0, 2, 0, 0, 0]);
+    expect(a.maxCopiesMany).toBe(2);
+    expect(a.allNewReadRight).toBe(true);
+    expect(dreamTally(9, 3)).toMatchObject({ new: 40, dreams: 60 });
+  }, 120000);
+});
+
+describe("the challenge (world.js)", () => {
+  it("a tick needs the learner's own study, a new dream, and the reader agreeing", () => {
+    const p = newProgress();
+    const judged = { kind: "new", reads: 4 };
+    expect(judgeChallenge(p, { judged, digit: 4, own: false })).toBe(false);
+    expect(judgeChallenge(p, { judged: { kind: "copy", reads: 4 }, digit: 4, own: true })).toBe(false);
+    expect(judgeChallenge(p, { judged: { kind: "new", reads: 9 }, digit: 4, own: true })).toBe(false);
+    expect(judgeChallenge(p, { judged, digit: 4, own: true })).toBe(true);
+    expect(judgeChallenge(p, { judged, digit: 4, own: true })).toBe(false);
+    expect(solvedCount(p)).toBe(1);
+    expect(GOAL).toBe(3);
+  });
+  it("no tour preset studies or dreams: presets only choose a digit and a pile size", () => {
+    for (const s of STEPS) for (const k of Object.keys(s.set || {})) expect(["digit", "count"]).toContain(k);
+  });
+  it("the challenge can be met with any digit: 30 lessons, first study, a new dream read right within 10 dreams", () => {
+    for (const d of DIGITS) {
+      const pile = pileOf(d, 30), m = study(pile, studySeed(d, 30, 1));
+      let ok = false;
+      for (let k = 1; k <= 10 && !ok; k++) { const j = judgeDream(dreamOf(m, k).at(-1), pile); ok = j.kind === "new" && j.reads === d; }
+      expect(ok, `digit ${d}`).toBe(true);
+    }
+  }, 60000);
+});
+
+describe("the tour's words match the bench", () => {
+  it("has seven steps with words, tasks and only real parts of the bench", () => {
+    expect(STEPS).toHaveLength(7);
+    for (const s of STEPS) { expect(s.say.length).toBeGreaterThan(40); for (const part of s.show) expect(SHOW_ALL).toContain(part); }
+  });
+  it("its numbers are the bench's numbers", () => {
+    const all = STEPS.map((s) => s.say + " " + s.task).join(" ");
+    expect(STEPS[0].set).toEqual({ digit: 7, count: 30 });
+    expect(STEPS[0].say).toContain("30 real handwritten 7s");
+    expect(all).toContain("256 squares of a picture, and 16 hidden units");
+    expect(all).toContain(`${TURNS} times`);
+    expect(all).toContain("3,000 looks");
+    expect(all).toContain(`${NEW_MIN} or more squares`);
+    expect(STEPS[5].set).toEqual({ count: 3 });
+  });
+});
+
+describe("the AI-helper guide", () => {
+  it("describes this page: goal, tour, code, numbers, and no undefined minutes", () => {
+    const md = agentsMd(rbmGuide("export function learn() {}"));
+    expect(md).toContain("Dream a Little Dream");
+    expect(md).toContain("catch her dreaming new ones");
+    expect(md).toContain("Dream and compare");
+    expect(md).toContain("export function learn");
+    expect(md).toContain("57 of 60 dreams were copies");
+    expect(md).not.toContain("undefined");
+    expect(md).not.toMatch(/slider/i);
+  });
+});
