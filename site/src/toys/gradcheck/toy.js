@@ -160,7 +160,7 @@ function render() {
   if (show.includes("chart")) {
     const id = CHECKABLE.includes(state.picked) ? state.picked : null;
     need("#gc-chart-cap").innerHTML = id
-      ? `<b>Fig. 2.</b> How far the measured slope lands from Siggy's answer for the <b>${name(id)}</b>, at every nudge size: <span class="one">one way</span> and <span class="both">both ways</span>. The big dot is the check you're running.`
+      ? `<b>Fig. 2.</b> How far the measured slope lands from Siggy's answer for the <span class="nm">${name(id)}</span>, at every nudge size: <span class="one">one way</span> and <span class="both">both ways</span>. The big dot is the check you're running.`
       : "<b>Fig. 2.</b> Pick a green step to draw its chart.";
     if (id) chart.draw({ ...valley(state.inputs, id), k: state.k, way: state.way });
     need("#gc-chart").style.visibility = id ? "" : "hidden";

@@ -32,7 +32,7 @@ const codeLines = checkSrc.trimEnd().split("\n").length;
 const LABEL: Record<string, string> = { a: "answer", b: "mood", x: "clue", w: "pull" };
 ---
 <ToyShell slug="gradcheck"
-  goal="check Siggy's homework. Nudge a number a tiny bit, see how far her ouch moves, and decide whether the slope she worked out by hand is right."
+  goal="check Siggy's homework. She worked out by hand how far her ouch moves when each number is nudged. Nudge them yourself, compare, and decide which of her four answers are right."
   lead="On the way you'll meet gradient checking, the test programmers run on their own backpropagation code, and find out why the nudge can't be too big or too small. A seven-step tour with Siggy, then four missions."
   together="Playing together? One of you picks a nudge size and predicts what the check will say; the other runs it."
   description="A free toy about gradient checking: Siggy the lab kitten worked out four slopes by hand. Check her homework with tiny nudges, and find out why a nudge can be too big or too small.">

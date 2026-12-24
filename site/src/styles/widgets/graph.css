@@ -180,6 +180,7 @@ svg.ec text { font-family: var(--mono); fill: var(--ink-soft); }
 .ec-series.both .ec-path { stroke: var(--purple); }
 .ec-series.both .ec-dot { fill: var(--purple); }
 .ec-dot.now { stroke: #fff; stroke-width: 2; }
+#gc-chart-cap .nm { font-weight: 700; color: var(--purple); }
 #gc-chart-cap .one { color: var(--orange-lg); font-weight: 700; }
 #gc-chart-cap .both { color: var(--purple); font-weight: 700; }
 
