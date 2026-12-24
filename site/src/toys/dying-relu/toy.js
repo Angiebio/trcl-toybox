@@ -1,5 +1,8 @@
 // toy.js · the bench for Toy 4.4, "Dying ReLUs": train a helper, knock it out, wake it up.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (reviews/dying-relu-v1/, GPT): after a single step above 2 the rate goes back to 0.5 (a rescue
+//   at a giant rate runs away to infinity); runaway numbers stop training with a message; the bench
+//   counts the steps from dead to a practice lap back on the ramp; a leak's dots get their own words.
 //
 // Practical: one state object, one render(). Two curves widgets: the ramp (the helper's shape,
 // with every lap riding it at its total: filled on the ramp, hollow on the flat side) and the purr
@@ -36,7 +39,10 @@ const state = {
   p: { ...PRESETS.start }, origin: { ...PRESETS.start }, shape: "relu", rate: RATE.start,
   laps: [...LAPS], steps: 0, probe: 0.6, running: false,
   done: new Set(), event: null, deadLap: false, deadLeak: false, wasDead: false,
+  deadAt: null, backAfter: null, runaway: false, rateNote: "", sinceAdd: 0,
 };
+const GIANT = 2; // above this, one step is a "giant" one: the rate goes back to 0.5 afterwards
+const finite = (p) => [p.w, p.b, p.v, p.c].every((v) => Number.isFinite(v) && Math.abs(v) < 1e6);
 const leak = () => leakOf(state.shape);
 const added = () => state.laps.slice(LAPS.length);
 const practiceOnRamp = () => onRamp(state.p, LAPS);
@@ -73,10 +79,16 @@ function probeWords(x) {
 // ---------- learning ----------
 function oneStep() {
   const before = practiceOnRamp();
-  state.p = step(state.p, state.laps, leak(), state.rate);
+  const next = step(state.p, state.laps, leak(), state.rate);
+  // runaway guard: a step that size overshoots further every time; stop before the numbers blow up
+  if (!finite(next)) { state.runaway = true; return false; }
+  state.p = next;
   state.steps++;
+  state.sinceAdd++;
   const after = practiceOnRamp();
-  if (!crediting()) return;
+  if (after === 0 && before > 0) { state.deadAt = state.steps; state.backAfter = null; }
+  if (after > 0 && before === 0 && state.deadAt !== null) { state.backAfter = state.steps - state.deadAt; state.deadAt = null; }
+  if (!crediting()) return true;
   if (state.shape === "relu" && before > 0 && after === 0 && !state.done.has("knock")) { state.done.add("knock"); state.event = "knock"; }
   if (after === 0) { state.wasDead = true; if (state.shape !== "relu") state.deadLeak = true; }
   if (after > 0 && state.wasDead) {
@@ -84,6 +96,7 @@ function oneStep() {
     if (state.deadLeak && state.shape !== "relu" && !added().some((l) => state.p.w * l.warmth + state.p.b > 0) && !state.done.has("leak")) { state.done.add("leak"); state.event = "leak"; }
     if (state.event === "lap" || state.event === "leak") { state.wasDead = false; state.deadLap = false; state.deadLeak = false; }
   }
+  return true;
 }
 function train(n) {
   if (state.running) return;
@@ -93,7 +106,7 @@ function train(n) {
   let left = n;
   const tick = () => {
     const k = Math.min(chunk, left);
-    for (let i = 0; i < k; i++) oneStep();
+    for (let i = 0; i < k; i++) if (!oneStep()) { left = k; break; }
     left -= k;
     tour.draw();
     if (left > 0) requestAnimationFrame(tick);
@@ -106,8 +119,9 @@ function restart(p = state.origin) {
   state.origin = { ...p };
   state.laps = [...LAPS];
   state.steps = 0;
-  state.event = null; state.deadLap = false; state.deadLeak = false;
+  state.event = null; state.deadLap = false; state.deadLeak = false; state.runaway = false;
   state.wasDead = practiceOnRamp() === 0;
+  state.deadAt = state.wasDead ? 0 : null; state.backAfter = null;
 }
 
 // ---------- render ----------
@@ -144,9 +158,13 @@ function render() {
   need("#new-on-ramp").textContent = nAdded ? ` · new laps on the ramp: ${added().filter((l) => state.p.w * l.warmth + state.p.b > 0).length} of ${nAdded}` : "";
   need("#ouch").textContent = fmtOuch(ouch);
   need("#steps").textContent = state.steps.toLocaleString("en-US");
-  need("#dead-line").textContent = pr === 0 && nAdded === 0
-    ? (state.shape === "relu" ? "Every lap is on the flat side: no blame reaches the helper." : "Every lap is below zero, but the leak still lets a little blame through.")
-    : "";
+  need("#dead-line").textContent = state.runaway
+    ? "That learning rate made the numbers run away toward infinity, so training stopped. Press Start over, and use a gentler rate."
+    : pr === 0 && nAdded === 0
+      ? (state.shape === "relu" ? "Every lap is on the flat side: no blame reaches the helper." : "Every lap is still below zero, but with the leak blame gets through: watch the numbers move before a dot crosses zero.")
+      : "";
+  need("#back-line").textContent = state.backAfter !== null ? `A practice lap came back onto the ramp ${state.backAfter} step${state.backAfter === 1 ? "" : "s"} after the helper went quiet.` : "";
+  need("#rate-note").textContent = state.rateNote;
   const nums = { w: state.p.w, b: state.p.b, v: state.p.v, c: state.p.c };
   for (const k of ["w", "b", "v", "c"]) {
     need(`[data-num="${k}"]`).textContent = fmt(nums[k], 3);
@@ -201,6 +219,9 @@ function card({ mode, step: st }) {
   if (pr === 0 && state.shape === "relu" && nAdded > 0 && !added().some((l) => state.p.w * l.warmth + state.p.b > 0)) {
     return { face: "puzzled", say: "That new lap's total is below zero too, so it can't send blame back. Try a warmer one, inside the orange band." };
   }
+  if (pr === 0 && state.shape === "relu" && nAdded > 0 && state.sinceAdd >= TRAIN) {
+    return { face: "puzzled", say: "That lap does land on the ramp, but it isn't pulling my helper back this time: my pull from the helper is about zero or below, so the lap's blame points the other way. Try a leak, or Start over with a smaller giant step." };
+  }
   if (pr === 0 && state.shape === "relu" && state.steps >= TRAIN && nAdded === 0) {
     return { face: "puzzled", say: "Still quiet. More training won't wake it: its blame is exactly 0, every step. Add a lap in the orange band, or switch on a leak." };
   }
@@ -213,15 +234,24 @@ function apply(st) {
   const set = st.set || {};
   state.shape = set.shape || "relu";
   state.rate = set.rate ?? RATE.start;
+  state.rateNote = "";
   if (set.probe !== undefined) state.probe = set.probe;
   restart(PRESETS[set.from || "start"]);
 }
 
 // ---------- wiring ----------
-need("#one-step").addEventListener("click", () => { if (state.running) return; state.event = null; oneStep(); tour.draw(); });
+need("#one-step").addEventListener("click", () => {
+  if (state.running) return;
+  state.event = null;
+  const giant = state.rate > GIANT;
+  oneStep();
+  // after one giant step, the rate goes back to the usual 0.5: a rescue at a giant rate runs away
+  if (giant) { state.rate = RATE.start; state.rateNote = `That was one giant step. The learning rate is back to ${RATE.start} for what comes next.`; }
+  tour.draw();
+});
 need("#train").addEventListener("click", () => train(TRAIN));
 need("#restart").addEventListener("click", () => { restart(); tour.draw(); });
-need("#rate").addEventListener("input", (e) => { state.rate = +e.target.value; need("#rate-out").textContent = state.rate.toFixed(1); });
+need("#rate").addEventListener("input", (e) => { state.rate = +e.target.value; state.rateNote = ""; need("#rate-out").textContent = state.rate.toFixed(1); });
 $$('input[name="shape"]').forEach((i) => i.addEventListener("change", () => {
   state.shape = i.value;
   state.event = null;
@@ -234,6 +264,7 @@ need("#add-lap").addEventListener("click", () => {
   if (state.laps.some((l) => Math.abs(l.warmth - x) < 1e-9)) return;
   state.laps = [...state.laps, lap(x)];
   state.event = null;
+  state.sinceAdd = 0;
   if (crediting() && state.shape === "relu" && practiceOnRamp() === 0 && state.p.w * x + state.p.b > 0) state.deadLap = true;
   need("#announce").textContent = `Added a lap at warmth ${x.toFixed(2)}; its total is ${fmt(state.p.w * x + state.p.b)}.`;
   tour.draw();

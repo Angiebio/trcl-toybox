@@ -102,24 +102,34 @@ describe("the challenge", () => {
     expect(onRamp(CHALLENGE, LAPS)).toBe(4);
     for (const st of STEPS) expect(onRamp(PRESETS[st.set.from], LAPS) > 0 || st.id !== "challenge").toBe(true);
   });
-  it("one step at any learning rate from 6.5 to 10 knocks the challenge's helper out", () => {
-    for (const r of rates(6.5, 10)) expect(onRamp(step(CHALLENGE, LAPS, 0, r), LAPS), `rate ${r}`).toBe(0);
+  it("one step at any learning rate from 6.0 to 10 knocks the challenge's helper out, and 5.9 doesn't", () => {
+    expect(onRamp(step(CHALLENGE, LAPS, 0, 5.9), LAPS)).toBeGreaterThan(0);
+    for (const r of rates(6, 10)) expect(onRamp(step(CHALLENGE, LAPS, 0, r), LAPS), `rate ${r}`).toBe(0);
   });
-  it("up to 9.0 a wake zone is left on the graph, and a lap in its middle wakes the helper within one Train press", () => {
-    for (const r of rates(6.5, 9)) {
+  it("up to 9.1, any lap in the orange band (its start, middle or end) wakes the helper within one Train press", () => {
+    for (const r of rates(6, 9.1)) {
       const d = step(CHALLENGE, LAPS, 0, r), wz = wakeZone(d);
       expect(wz.empty, `rate ${r}`).toBe(false);
-      const x = Math.round(((wz.from + wz.to) / 2) * 100) / 100, L = [...LAPS, lap(x)];
-      let p = d, t = 0;
-      while (onRamp(p, LAPS) === 0 && t < TRAIN) { p = step(p, L, 0, RATE.start); t++; }
-      expect(onRamp(p, LAPS), `rate ${r}, lap ${x}`).toBeGreaterThan(0);
+      for (const x of [Math.ceil((wz.from + 0.005) * 100) / 100, Math.round(((wz.from + wz.to) / 2) * 100) / 100, wz.to]) {
+        const L = [...LAPS, lap(x)];
+        let p = d, t = 0;
+        while (onRamp(p, LAPS) === 0 && t < TRAIN) { p = step(p, L, 0, RATE.start); t++; }
+        expect(onRamp(p, LAPS), `rate ${r}, lap ${x}`).toBeGreaterThan(0);
+      }
     }
   });
-  it("from 9.5 up, no lap on the graph would land on the ramp (the toy says so)", () => {
-    for (const r of rates(9.5, 10)) expect(wakeZone(step(CHALLENGE, LAPS, 0, r)).empty, `rate ${r}`).toBe(true);
+  it("at 9.2 the band is a sliver and Siggy's pull from the helper has turned negative: a lap inside it can fail (the hint says so)", () => {
+    const d = step(CHALLENGE, LAPS, 0, 9.2);
+    expect(d.v).toBeLessThan(0);
+    const L = [...LAPS, lap(1.59)];
+    expect(d.w * 1.59 + d.b).toBeGreaterThan(0);
+    expect(onRamp(train(d, L, 0, RATE.start, 2000), LAPS)).toBe(0);
+  });
+  it("from 9.3 up, no lap on the graph would land on the ramp (the toy says so)", () => {
+    for (const r of rates(9.3, 10)) expect(wakeZone(step(CHALLENGE, LAPS, 0, r)).empty, `rate ${r}`).toBe(true);
   });
   it("from every knock-out rate up to 10, a leak of 0.1 brings a practice lap back within four Train presses", () => {
-    for (const r of rates(6.5, 10)) {
+    for (const r of rates(6, 10)) {
       let p = step(CHALLENGE, LAPS, 0, r), t = 0;
       while (onRamp(p, LAPS) === 0 && t < 4 * TRAIN) { p = step(p, LAPS, 0.1, RATE.start); t++; }
       expect(onRamp(p, LAPS), `rate ${r}`).toBeGreaterThan(0);
@@ -132,6 +142,22 @@ describe("the challenge", () => {
     expect(wakeZone({ w: 0, b: 0.3 }).empty).toBe(false);
     expect(leakOf("leaky01")).toBe(0.01);
     expect(() => leakOf("softplus")).toThrow(/softplus/);
+  });
+});
+
+describe("why the rate goes back to 0.5 after a giant step", () => {
+  it("rescuing at the giant rate runs away: the numbers pass a million within 30 steps", () => {
+    let p = step(CHALLENGE, LAPS, 0, 6.5), t = 0;
+    while (t < 30 && [p.w, p.b, p.v, p.c].every((v) => Number.isFinite(v) && Math.abs(v) < 1e6)) { p = step(p, LAPS, 0.1, 6.5); t++; }
+    expect(t).toBeLessThan(30);
+  });
+  it("while dead, at rate 0.5 each step closes half the gap between Siggy's mood and the average purr", () => {
+    let p = DEAD;
+    for (let i = 0; i < 5; i++) {
+      const q = step(p, LAPS, 0, 0.5);
+      expect(q.c - 0.36).toBeCloseTo(0.5 * (p.c - 0.36), 12);
+      p = q;
+    }
   });
 });
 

@@ -42,7 +42,8 @@ export function blame(p, laps, leak) {
   return { ouch, g };
 }
 
-// One step downhill: every number moves against its blame.
+// One step: every number moves a little against its blame,
+// which is downhill from here. A giant step can overshoot.
 export function step(p, laps, leak, rate) {
   const { g } = blame(p, laps, leak);
   return {

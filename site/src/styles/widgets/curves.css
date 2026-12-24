@@ -245,3 +245,6 @@ html.instructor .cv-spec { font-size: 17px; }
 }
 html.instructor .relu-probe, html.instructor .relu-note { font-size: 18px; }
 html.instructor .relu-nums { font-size: 18px; max-width: 620px; }
+.relu-back { flex-basis: 100%; font: 650 14px/1.4 var(--sans); color: var(--green-ink); }
+.relu-back:empty { display: none; }
+#rate-note:empty { display: none; }

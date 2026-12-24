@@ -5,6 +5,7 @@
 # The lines to read: the seven tour titles; 3 of 5 laps on the ramp after training; 0 of 5 after
 # the giant step; "0 exactly" blame while dead; a warm lap waking it; the leak waking it; the
 # challenge done by hand (knock out, wake with a lap, wake with a leak); "3 of 3"; "errors: []".
+# v0.2: the rate goes back to 0.5 after a giant step; the back-on-the-ramp counter; a runaway stop.
 import sys
 from playwright.sync_api import sync_playwright
 PORT = sys.argv[1] if len(sys.argv) > 1 else "4414"
@@ -45,7 +46,7 @@ with sync_playwright() as p:
     pg.click("#tour-next"); pg.wait_for_timeout(150)
     print("step 3 rate:", txt(pg, "#rate-out"), "| on ramp", txt(pg, "#on-ramp"))
     pg.click("#one-step"); pg.wait_for_timeout(80)
-    print("step 3 after one giant step:", txt(pg, "#on-ramp"), "|", txt(pg, "#dead-line"))
+    print("step 3 after one giant step:", txt(pg, "#on-ramp"), "|", txt(pg, "#dead-line"), "| rate now", txt(pg, "#rate-out"), "|", txt(pg, "#rate-note"))
     pg.click("#tour-next"); pg.wait_for_timeout(150); train(pg, 3)
     print("step 4 after 300 more:", txt(pg, "#on-ramp"), "| ouch", txt(pg, "#ouch"), "|", blames(pg))
     pg.click("#tour-next"); pg.wait_for_timeout(150)
@@ -55,14 +56,14 @@ with sync_playwright() as p:
     print("step 5 after a warm lap + 100:", txt(pg, "#on-ramp"), txt(pg, "#new-on-ramp"), "| ouch", txt(pg, "#ouch"))
     pg.click("#tour-next"); pg.wait_for_timeout(150)
     pg.check('input[name="shape"][value="leaky"]'); pg.wait_for_timeout(60); train(pg)
-    print("step 6 leak 0.1 + 100:", txt(pg, "#on-ramp"), "| ouch", txt(pg, "#ouch"))
+    print("step 6 leak 0.1 + 100:", txt(pg, "#on-ramp"), "| ouch", txt(pg, "#ouch"), "|", txt(pg, "#back-line"))
 
     # the challenge, by hand
     pg.click("#tour-next"); pg.wait_for_timeout(200)
     print("challenge:", txt(pg, "#tour-title"), "|", txt(pg, "#on-ramp"), "|", txt(pg, "#tracker-count"))
     rate(pg, 7); pg.click("#one-step"); pg.wait_for_timeout(80)
-    print("knocked:", txt(pg, "#on-ramp"), "|", txt(pg, "#tracker-count"), "| card:", txt(pg, "#tour-say")[:70])
-    rate(pg, 0.5); train(pg)
+    print("knocked:", txt(pg, "#on-ramp"), "|", txt(pg, "#tracker-count"), "| rate now", txt(pg, "#rate-out"), "| card:", txt(pg, "#tour-say")[:70])
+    train(pg)
     print("still dead after 100:", txt(pg, "#on-ramp"), "| card:", txt(pg, "#tour-say")[:70])
     probe_end(pg); pg.click("#add-lap"); pg.wait_for_timeout(60); train(pg)
     print("woken by a lap:", txt(pg, "#on-ramp"), "|", txt(pg, "#tracker-count"), "| card:", txt(pg, "#tour-say")[:60])
@@ -71,6 +72,10 @@ with sync_playwright() as p:
     print("woken by a leak:", txt(pg, "#on-ramp"), "|", txt(pg, "#tracker-count"), "| card:", txt(pg, "#tour-say")[:60])
     print("status:", txt(pg, "#challenge-status"), "| face:", pg.get_attribute("#tour-face", "src"))
     print("stored:", pg.evaluate("localStorage.getItem('trcl-toys:dying-relu')"))
+
+    # a runaway: train at a giant rate on a live helper; training stops with a message, no NaN
+    pg.click("#restart"); pg.wait_for_timeout(60); pg.check('input[name="shape"][value="relu"]'); rate(pg, 9.9); train(pg)
+    print("runaway:", txt(pg, "#dead-line")[:70], "| numbers:", txt(pg, '[data-num="w"]'), txt(pg, '[data-num="c"]'))
 
     r = pg.goto(U + "/dying-relu/agents.md")
     print("agents.md:", r.status, r.headers.get("content-type"), "| has code:", "export function blame" in pg.content())

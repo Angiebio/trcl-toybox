@@ -1,0 +1,288 @@
+All toys › Chapter 4: Why deep is hard, and the fixes
+
+Toy 4.4 · Aggarwal §4.4.1–4.4.2
+
+Dying ReLUs
+
+Your goal: keep Siggy's purr helper learning, and when one giant step knocks it quiet, find two ways to wake it up.
+
+Her helper is a ReLU, a neuron that answers 0 for any total below zero and passes no learning signal back from there. If every example lands below zero, the helper stops learning: a “dying ReLU”. You'll see how that happens, why more training doesn't fix it, and what does.
+
+Start
+Playing together? One of you picks the giant learning rate; the other predicts how many laps it will knock off the ramp.
+
+KEEP IT ON THE RAMP
+
+Laps on the ramp teach it. Laps on the flat side don't.
+
+IF ALL FALL OFF
+
+Wake it two ways.
+
+On the bench
+The helper's ramp
+
+−1
+0
+1
+2
+0
+1
+2
+the helper's total →
+its answer
+
+practice laps on the ramp 0 of 5
+·
+ouch 0.0752
+·
+steps 0
+Every lap is on the flat side: no blame reaches the helper.
+
+Fig. 1. The helper's shape. Across: its total for a lap (pull × warmth + mood). Up: its answer. Each dot is one lap at its total: filled orange on the ramp, where blame gets through; hollow on the flat side, where the slope is 0 and nothing gets back. The green shading marks the flat side.
+
+Step 6 of 7 · Siggy says
+
+Leave the door ajar
+
+There's another way back. A leaky ReLU lets a little through below zero: a slope of 0.1 here (the 2013 paper that named it used 0.01). Then every lap on the flat side still sends back a trickle of blame, and my helper can learn its way back to the ramp.
+
+Switch to Leaky 0.1 and train. Then press “Start over”, switch to Leaky 0.01 and train again. Which one gets a lap back on the ramp sooner?
+
+From here, a leak of 0.1 got a lap back on the ramp in 51 steps, and 0.01 took 492. A leak isn't a guaranteed fix, either: when it was introduced it did about as well as plain ReLU, not better (Toy 1.4 has that story).
+
+Back
+Skip to free play
+Next
+LEARN · every number steps against its blame
+Learning rate
+0.5
+
+Take one step
+Train 100 steps
+Start over
+
+0
+0
+1
+1
+2
+0
+1
+2
+warmth of the lap →
+purr
+her guess
+Fig. 2. Siggy's purr. Across: how warm the lap is. Up: how loudly she purrs. Purple dots are the five practice laps; orange dots are laps you've added. The orange line is her guess. The orange band is where a new lap would land on the helper's ramp. Drag along the graph to move the marker: it's a lap you could add.
+THE HELPER'S SHAPE · below zero
+ReLU
+Leaky 0.1
+Leaky 0.01
+
+ReLU answers 0 below zero. Leaky lets a little through: its total times 0.1, or times 0.01.
+
+THE NUMBERS · and their blame right now, averaged over the laps
+number	now	blame
+helper's pull (w)	0.724	0 exactly
+helper's mood (b)	−0.840	0 exactly
+Siggy's pull from it (v)	0.724	0 exactly
+Siggy's own mood (c)	0.360	0 exactly
+
+Start the tour again
+
+Try this
+
+Knock it out, then wake it twice.
+
+The tour's last step gives you a fresh helper with different numbers. Find a learning rate big enough to push every practice lap off the ramp in a single step. Then wake it up two ways: with the plain ramp, by adding a lap whose total lands on the ramp and training; and with a leak, by switching the shape and training. The tracker under the ramp ticks each part.
+
+Take me to the challenge
+
+0 of 3 parts done so far.
+
+More to try
+What's the smallest learning rate that knocks the fresh helper out in one step? Is there a rate that knocks it out with no orange band left on the graph?
+Knock it out, then add a lap that's warm but just outside the orange band. What does the helper do?
+Train a live helper at a learning rate of 2, then 3. Does it ever knock itself out over many steps, not just one?
+With Leaky 0.1, push the learning rate up and take a giant step. Is the helper “dead”? What does its blame say?
+Playing together? One of you adds a lap; the other has to say, before training, whether it will wake the helper.
+
+What just happened
+
+A helper went quiet, and woke up.
+
+A ReLU helper passes its total on when it's above zero and answers 0 below. Learning works backward through its slope, which is 1 on the ramp and 0 on the flat side, so only the laps whose totals land on the ramp can teach it. Some laps on the flat side is normal: that's how this helper says “no purr” for the cold laps.
+
+One giant step pushed every practice lap onto the flat side. Then the blame on the helper's pull, its mood and Siggy's pull from it was exactly 0, every step, so more training changed nothing but Siggy's own mood. That's a dead ReLU. It came back when something moved its totals onto the ramp (a warmer lap), or when the flat side stopped being flat (a leak). Gentle learning rates avoid the problem in the first place.
+
+ON THE BENCH	SYMBOL	IN THE TEXTBOOKS
+the helper's shape	max(0, z)	ReLU, the rectified linear unit
+the ramp / the flat side	z > 0 / z ≤ 0	the active / inactive region
+blame through the helper	δ · f′(z)	the gradient through the activation
+every lap on the flat side	z ≤ 0 for all examples	a dead (dying) ReLU
+a leak	f(z) = αz for z < 0	leaky ReLU (slope α)
+the giant step	a large η	too high a learning rate
+the orange band	wx + b > 0	(where a new input would make the unit active)
+
+The science below · optional
+
+For the curious: the math and the sources.
+
+You don't need any of this to play. The toy above is the whole lesson; open a section if you want the formulas or the history behind it.
+
+Why the blame is exactly zero
+
+For each lap, the helper's total is z = w·warmth + b and its answer is a = max(0, z); Siggy's purr is v·a + c. With the ouch averaged over the laps, the blames are averages of each lap's share:
+
+∂L/∂w = avg( miss · v · f′(z) · warmth )
+∂L/∂b = avg( miss · v · f′(z) )
+∂L/∂v = avg( miss · a )    ∂L/∂c = avg( miss )
+
+On ReLU's flat side f′(z) = 0 and a = 0. When every lap is there, every term in the first three averages is 0: not small, zero. Only Siggy's own mood, c, still learns, which is why the guess slides to the average purr, 0.36, and stops. Ian Goodfellow, Yoshua Bengio and Aaron Courville put the general point this way: rectified linear units “cannot learn via gradient-based methods on examples for which their activation is zero.” (Exactly at zero the slope isn't defined; this toy calls it 0 there, as most code does.)
+
+“Dead” means zero for every training example. Zero for some is normal and useful: Xavier Glorot, Antoine Bordes and Yoshua Bengio reported that right after a uniform random start, “around 50% of hidden units continuous output values are real zeros.”
+
+Can a dead ReLU come back?
+
+It depends on whether anything can move its totals. Here, plain gradient descent on the same five laps leaves it dead for good: its own numbers get no blame, and its input, the warmth, never changes. Course notes often say a dead unit dies “irreversibly” or “permanently”, and that's the case they mean.
+
+But a unit's totals depend on its inputs too. One preprint puts the condition plainly: “Once dead, gradients are zero making recovery possible only if inputs change distribution” (Arnekvist and colleagues, 2020). A new kind of example can do that, as the warm lap did. In a deeper network a unit's inputs are other units' answers, which keep changing while those units learn through other paths; our tests include a two-layer example where a dead unit comes back that way. We didn't find a published measurement of how often that happens in practice, and in one study of reinforcement-learning agents, units that went quiet mostly stayed quiet.
+
+When a whole layer is dead, nothing can come back: no blame gets past it to the layers below, and the network's answer is stuck as a constant. Lu Lu and colleagues proved that a deep enough, narrow ReLU network started at random is likely to be born that way.
+
+Causes, and the usual fixes
+
+The usual cause named in course notes is a learning rate that's too high, or one large update knocking a unit's numbers into a place where it never turns on; unlucky starts and great depth can do it too. Gentler steps are the first fix.
+
+Leaky ReLU keeps a small slope below zero, so a unit on the flat side still gets a trickle of blame. Andrew Maas, Awni Hannun and Andrew Ng named it in 2013 with a slope of 0.01; libraries differ on the default; and in their speech recognizer it performed about the same as plain ReLU, though it trained slightly faster. In 2015 Kaiming He and colleagues let the network learn the slope itself (PReLU). Some people start ReLU units with a small positive mood so they begin on the ramp; the evidence that this helps is mixed.
+
+Our leak of 0.1 is bigger than most, so you can see it. With 0.01 the trickle is ten times smaller, and getting a lap back onto the ramp took 492 steps here instead of 51.
+
+Read more
+Charu C. Aggarwal, Neural Networks and Deep Learning: A Textbook, 2nd ed. (Springer, 2023), doi:10.1007/978-3-031-29642-0. Activation choice for deep networks is §4.4.1; “Dying Neurons and ‘Brain Damage’” is §4.4.2, with leaky ReLU at §4.4.2.1. (The 1st edition numbers these differently.)
+Andrew L. Maas, Awni Y. Hannun and Andrew Y. Ng, “Rectifier nonlinearities improve neural network acoustic models” (2013), PDF.
+Xavier Glorot, Antoine Bordes and Yoshua Bengio, “Deep sparse rectifier neural networks,” AISTATS 2011, PMLR 15:315–323.
+Lu Lu, Yeonjong Shin, Yanhui Su and George Em Karniadakis, “Dying ReLU and initialization: theory and numerical examples,” Communications in Computational Physics 28 (2020): 1671–1706, doi:10.4208/cicp.OA-2020-0165.
+Oskar Arnekvist, Fernando Carvalho, Danica Kragic and Johannes A. Stork, “The effect of target normalization and momentum on dying ReLU” (2020), arXiv:2005.06195, a preprint.
+Ghada Sokar, Rishabh Agarwal, Pablo Samuel Castro and Utku Evci, “The dormant neuron phenomenon in deep reinforcement learning,” ICML 2023, arXiv:2302.12902.
+Ian Goodfellow, Yoshua Bengio and Aaron Courville, Deep Learning (MIT Press, 2016), §6.3.1, rectified linear units.
+Stanford CS231n course notes, “Commonly used activation functions”.
+
+Peek at the code
+
+The helper, its blame and its steps, in 57 lines.
+
+This is the exact code the toy runs, with no machine-learning library: shape and slope are ReLU and its leaky cousins, blame walks each lap's miss back through the helper's slope, and step moves every number downhill. You don't need it to play.
+
+Show the code
+// purr.js: one helper with a ramp, learning how loudly Siggy
+// purrs on a lap. This is the real code the toy runs, shown
+// as it is. No libraries.
+
+// The helper's shape. ReLU: below zero it answers 0. Leaky:
+// below zero a little leaks through (leak = 0.1 or 0.01).
+export const shape = (leak) => (z) => (z > 0 ? z : leak * z);
+// The slope: how much the answer moves per nudge of the
+// total. 0 on ReLU's flat side, so no blame gets through.
+export const slope = (leak) => (z) => (z > 0 ? 1 : leak);
+
+// The network: warmth → helper → Siggy's purr.
+//   total = pull × warmth + mood         (the helper, w and b)
+//   purr  = Siggy's pull × answer + her mood    (v and c)
+export function run(p, laps, leak) {
+  const f = shape(leak);
+  return laps.map(({ warmth }) => {
+    const total = p.w * warmth + p.b;
+    const answer = f(total);
+    return { total, answer, purr: p.v * answer + p.c };
+  });
+}
+
+// The ouch: half each lap's squared miss, averaged over the
+// laps. Blame: how far the ouch moves per nudge of each
+// number (backprop, as in Toy 2.2).
+export function blame(p, laps, leak) {
+  const m = slope(leak), n = laps.length;
+  const g = { w: 0, b: 0, v: 0, c: 0 };
+  let ouch = 0;
+  run(p, laps, leak).forEach((r, k) => {
+    const miss = r.purr - laps[k].purr;
+    ouch += (0.5 * miss * miss) / n;
+    g.c += miss / n;
+    g.v += (miss * r.answer) / n;
+    // back through the helper: times its slope there.
+    // On the flat side that's 0, and this lap sends nothing.
+    const atTotal = (miss * p.v * m(r.total)) / n;
+    g.w += atTotal * laps[k].warmth;
+    g.b += atTotal;
+  });
+  return { ouch, g };
+}
+
+// One step downhill: every number moves against its blame.
+export function step(p, laps, leak, rate) {
+  const { g } = blame(p, laps, leak);
+  return {
+    w: p.w - rate * g.w, b: p.b - rate * g.b,
+    v: p.v - rate * g.v, c: p.c - rate * g.c,
+  };
+}
+
+// Laps whose totals land on the ramp (above zero). If none
+// do, a ReLU helper gets no blame at all: it's "dead".
+export const onRamp = (p, laps) =>
+  laps.filter(({ warmth }) => p.w * warmth + p.b > 0).length;
+
+Fig. 3. purr.js, imported into this page from the same file the bench uses.
+
+From Rummage's history drawer · 2011
+
+The worry that mostly didn't come true.
+
+When Xavier Glorot, Antoine Bordes and Yoshua Bengio tested rectifiers in deep networks in 2011, they had exactly this toy's worry: “One may hypothesize that the hard saturation at 0 may hurt optimization by blocking gradient back-propagation.” So they also tried a smooth version with no flat side, called softplus, expecting it might train more easily.
+
+It didn't. Their results, they wrote, “tend to contradict that hypothesis, suggesting that hard zeros can actually help supervised training.” And they added the condition that this whole toy is about: the hard zeros don't hurt “so long as the gradient can propagate along some paths, i.e., that some of the hidden units in each layer are non-zero.” Some laps on the flat side, fine. All of them, and you've met a dying ReLU.
+
+Using an AI helper?
+
+Give it this toy's guide.
+
+Lots of people learn with an AI assistant beside them. This guide tells it what you're trying to do, the exact code and the science, and asks it to help you find the answer rather than hand it over.
+
+Paste this link into your assistant
+https://toybox.therealcat.ai/dying-relu/agents.md
+
+Copy the link
+Read the guide
+·
+Source on GitHub
+
+That's the newest toy
+Back to all toys
+
+Chapter 4 · Deep Learning: Principles and Training Algorithms
+
+4.1
+Why Go Deep?
+coming
+4.2
+The Fading Signal
+coming
+4.3
+Cliffs and Valleys
+coming
+4.4
+Dying ReLUs
+you're here
+4.5
+Skip the Queue
+coming
+4.6
+The Optimizer Race
+coming
+4.7
+Newton's Shortcut
+coming
+4.8
+Keep It Steady
+coming

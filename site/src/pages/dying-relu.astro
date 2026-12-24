@@ -1,7 +1,10 @@
 ---
 // dying-relu.astro · Toy 4.4, "Dying ReLUs": a helper that goes quiet, and two ways to wake it.
-// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md C1–C7; Toy 1.4's
+// v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md C1–C7; Toy 1.4's
 //   leaky ReLU facts in toy-1.4-1.5-1.6-facts.md F8.1–F8.4)
+//   v0.2 (reviews/dying-relu-v1/, GPT): a goal with a finish line; the rate returns to 0.5 after a
+//   giant step and runaway numbers stop; the helper's answer kept apart from Siggy's guess; a leak's
+//   dots explained; "downhill from here"; the whole-layer claim bounded; two authors' names fixed.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the curves widget. One ReLU helper
 // learns Siggy's purr from five practice laps; the ramp plot shows every lap's total riding the
@@ -23,7 +26,7 @@ if (deadBlame.w !== 0 || deadBlame.b !== 0 || deadBlame.v !== 0) throw new Error
 const codeLines = purrSrc.trimEnd().split("\n").length;
 ---
 <ToyShell slug="dying-relu"
-  goal="keep Siggy's purr helper learning, and when one giant step knocks it quiet, find two ways to wake it up."
+  goal="knock Siggy's purr helper off its ramp with one giant step, see why more practice can't bring it back, then get it back on the ramp two different ways."
   lead="Her helper is a ReLU, a neuron that answers 0 for any total below zero and passes no learning signal back from there. If every example lands below zero, the helper stops learning: a “dying ReLU”. You'll see how that happens, why more training doesn't fix it, and what does."
   together="Playing together? One of you picks the giant learning rate; the other predicts how many laps it will knock off the ramp."
   description="A free toy about dying ReLUs: knock a ReLU neuron off its ramp with one giant step, see why its learning stops, and wake it with a new example or a leaky ReLU. With Siggy the lab kitten.">
@@ -50,6 +53,7 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
             <span class="sep" aria-hidden="true">·</span><span>ouch <b id="ouch">…</b></span>
             <span class="sep" aria-hidden="true">·</span><span>steps <b id="steps">0</b></span>
             <span class="relu-dead" id="dead-line"></span>
+            <span class="relu-back" id="back-line"></span>
           </p>
           <div class="cv-tracker relu-tracker" data-group="shape newlap" role="group" aria-label="The challenge, part by part">
             <span class="k">Challenge</span>
@@ -58,7 +62,7 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
             <span class="tk" data-part="leak" data-name="Wake it with a leak" aria-label="Wake it with a leak: not yet"><span>leak</span><i aria-hidden="true"></i></span>
             <b id="tracker-count">0 of 3</b>
           </div>
-          <figcaption id="ramp-cap"><b>Fig. 1.</b> The helper's shape. Across: its total for a lap (pull × warmth + mood). Up: its answer. Each dot is one lap at its total: filled orange on the ramp, where blame gets through; hollow on the flat side, where the slope is 0 and nothing gets back. The green shading marks the flat side.</figcaption>
+          <figcaption id="ramp-cap"><b>Fig. 1.</b> The helper's shape. Across: its total for a lap (pull × warmth + mood). Up: its answer. Each dot is one lap at its total: filled orange where blame gets through, hollow where the slope is exactly 0 and nothing gets back to the helper. With plain ReLU that's the flat side, shaded green. With a leak the left side slopes a little, so its dots stay filled even below zero.</figcaption>
         </figure>
         <p class="sr" id="announce" aria-live="polite"></p>
       </div>
@@ -73,6 +77,7 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
               <input id="rate" type="range" min={RATE.min} max={RATE.max} step={RATE.step} value={RATE.start} />
               <output id="rate-out" for="rate">{RATE.start.toFixed(1)}</output>
             </div>
+            <p class="relu-note" id="rate-note" aria-live="polite"></p>
             <p class="relu-btns">
               <button class="btn" id="one-step" type="button">Take one step</button>
               <button class="btn orange" id="train" type="button">Train {TRAIN} steps</button>
@@ -142,8 +147,8 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
       <div class="wrap prose">
         <p class="k"><b>What just happened</b></p>
         <h2 class="h2" id="happened-h" style="margin-top:6px">A helper went quiet, and woke up.</h2>
-        <p style="margin-top:14px">A ReLU helper passes its total on when it's above zero and answers 0 below. Learning works backward through its slope, which is 1 on the ramp and 0 on the flat side, so only the laps whose totals land on the ramp can teach it. Some laps on the flat side is normal: that's how this helper says “no purr” for the cold laps.</p>
-        <p>One giant step pushed every practice lap onto the flat side. Then the blame on the helper's pull, its mood and Siggy's pull from it was exactly 0, every step, so more training changed nothing but Siggy's own mood. That's a dead ReLU. It came back when something moved its totals onto the ramp (a warmer lap), or when the flat side stopped being flat (a leak). Gentle learning rates avoid the problem in the first place.</p>
+        <p style="margin-top:14px">A ReLU helper passes its total on when it's above zero and answers 0 below. Learning works backward through its slope, which is 1 on the ramp and 0 on the flat side, so only the laps whose totals land on the ramp can teach it. Some laps on the flat side is normal: for the cold laps the helper adds nothing, and Siggy's guess is then just her own mood, which training brings to about 0.</p>
+        <p>One giant step pushed every practice lap onto the flat side. Then the blame on the helper's pull, its mood and Siggy's pull from it was exactly 0, every step, so more training changed nothing but Siggy's own mood. That's a dead ReLU. It came back when something moved its totals onto the ramp (a warmer lap), or when the flat side stopped being flat (a leak). Smaller steps make it less likely to happen in the first place, though they can't wake a helper that's already dead.</p>
         <table class="map">
           <thead><tr><th>On the bench</th><th>Symbol</th><th>In the textbooks</th></tr></thead>
           <tbody>
@@ -168,14 +173,14 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
           <summary>Why the blame is exactly zero</summary>
           <p>For each lap, the helper's total is z = w·warmth + b and its answer is a = max(0, z); Siggy's purr is v·a + c. With the ouch averaged over the laps, the blames are averages of each lap's share:</p>
           <p class="math">∂L/∂w = avg( miss · v · f′(z) · warmth )<br />∂L/∂b = avg( miss · v · f′(z) )<br />∂L/∂v = avg( miss · a ) &nbsp;&nbsp; ∂L/∂c = avg( miss )</p>
-          <p>On ReLU's flat side f′(z) = 0 and a = 0. When every lap is there, every term in the first three averages is 0: not small, zero. Only Siggy's own mood, c, still learns, which is why the guess slides to the average purr, {SAID.mean}, and stops. Ian Goodfellow, Yoshua Bengio and Aaron Courville put the general point this way: rectified linear units “cannot learn via gradient-based methods on examples for which their activation is zero.” (Exactly at zero the slope isn't defined; this toy calls it 0 there, as most code does.)</p>
+          <p>On ReLU's flat side f′(z) = 0 and a = 0. When every lap is there, every term in the first three averages is 0: not small, zero. Only Siggy's own mood, c, still learns; at the usual rate of 0.5 each step closes half the gap to the average purr, {SAID.mean}, and then it stops. (Near a rate of 2 that update swings back and forth, and above 2 it runs away.) Ian Goodfellow, Yoshua Bengio and Aaron Courville put the general point this way: rectified linear units “cannot learn via gradient-based methods on examples for which their activation is zero.” (Exactly at zero the slope isn't defined; this toy calls it 0 there, as most code does.)</p>
           <p>“Dead” means zero for every training example. Zero for some is normal and useful: Xavier Glorot, Antoine Bordes and Yoshua Bengio reported that right after a uniform random start, “around 50% of hidden units continuous output values are real zeros.”</p>
         </details>
         <details class="deep">
           <summary>Can a dead ReLU come back?</summary>
           <p>It depends on whether anything can move its totals. Here, plain gradient descent on the same five laps leaves it dead for good: its own numbers get no blame, and its input, the warmth, never changes. Course notes often say a dead unit dies “irreversibly” or “permanently”, and that's the case they mean.</p>
           <p>But a unit's totals depend on its inputs too. One preprint puts the condition plainly: “Once dead, gradients are zero making recovery possible only if inputs change distribution” (Arnekvist and colleagues, 2020). A new kind of example can do that, as the warm lap did. In a deeper network a unit's inputs are other units' answers, which keep changing while those units learn through other paths; our tests include a two-layer example where a dead unit comes back that way. We didn't find a published measurement of how often that happens in practice, and in one study of reinforcement-learning agents, units that went quiet mostly stayed quiet.</p>
-          <p>When a whole layer is dead, nothing can come back: no blame gets past it to the layers below, and the network's answer is stuck as a constant. Lu Lu and colleagues proved that a deep enough, narrow ReLU network started at random is likely to be born that way.</p>
+          <p>In a simple chain of layers, a layer that's silent for every example blocks the blame for everything below it, and the network's answer is stuck as a constant. Lu Lu and colleagues proved that a deep enough, narrow ReLU network started at random is likely to be born that way. Designs that give the signal another way around don't work the same way.</p>
         </details>
         <details class="deep">
           <summary>Causes, and the usual fixes</summary>
@@ -190,7 +195,7 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
             <li>Andrew L. Maas, Awni Y. Hannun and Andrew Y. Ng, “Rectifier nonlinearities improve neural network acoustic models” (2013), <a href="https://ai.stanford.edu/~amaas/papers/relu_hybrid_icml2013_final.pdf">PDF</a>.</li>
             <li>Xavier Glorot, Antoine Bordes and Yoshua Bengio, “Deep sparse rectifier neural networks,” AISTATS 2011, <a href="https://proceedings.mlr.press/v15/glorot11a.html">PMLR 15:315–323</a>.</li>
             <li>Lu Lu, Yeonjong Shin, Yanhui Su and George Em Karniadakis, “Dying ReLU and initialization: theory and numerical examples,” <i>Communications in Computational Physics</i> 28 (2020): 1671–1706, <a href="https://doi.org/10.4208/cicp.OA-2020-0165">doi:10.4208/cicp.OA-2020-0165</a>.</li>
-            <li>Oskar Arnekvist, Fernando Carvalho, Danica Kragic and Johannes A. Stork, “The effect of target normalization and momentum on dying ReLU” (2020), <a href="https://arxiv.org/abs/2005.06195">arXiv:2005.06195</a>, a preprint.</li>
+            <li>Isac Arnekvist, J. Frederico Carvalho, Danica Kragic and Johannes A. Stork, “The effect of target normalization and momentum on dying ReLU” (2020), <a href="https://arxiv.org/abs/2005.06195">arXiv:2005.06195</a>, a preprint.</li>
             <li>Ghada Sokar, Rishabh Agarwal, Pablo Samuel Castro and Utku Evci, “The dormant neuron phenomenon in deep reinforcement learning,” ICML 2023, <a href="https://arxiv.org/abs/2302.12902">arXiv:2302.12902</a>.</li>
             <li>Ian Goodfellow, Yoshua Bengio and Aaron Courville, <i>Deep Learning</i> (MIT Press, 2016), <a href="https://www.deeplearningbook.org/contents/mlp.html">§6.3.1, rectified linear units</a>.</li>
             <li>Stanford CS231n course notes, <a href="https://cs231n.github.io/neural-networks-1/">“Commonly used activation functions”</a>.</li>
@@ -203,7 +208,7 @@ const codeLines = purrSrc.trimEnd().split("\n").length;
       <div class="wrap prose">
         <p class="k"><b>Peek at the code</b></p>
         <h2 class="h2" id="code-h" style="margin-top:6px">The helper, its blame and its steps, <em>in {codeLines} lines.</em></h2>
-        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: <code>shape</code> and <code>slope</code> are ReLU and its leaky cousins, <code>blame</code> walks each lap's miss back through the helper's slope, and <code>step</code> moves every number downhill. You don't need it to play.</p>
+        <p style="margin-top:14px">This is the exact code the toy runs, with no machine-learning library: <code>shape</code> and <code>slope</code> are ReLU and its leaky cousins, <code>blame</code> walks each lap's miss back through the helper's slope, and <code>step</code> moves every number a little against its blame. You don't need it to play.</p>
         <details class="deep">
           <summary>Show the code</summary>
           <figure class="fig">
