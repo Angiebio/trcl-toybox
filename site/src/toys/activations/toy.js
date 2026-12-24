@@ -36,6 +36,7 @@ const state = {
   flat: false,
   found: new Set(),
   event: null, // what the learner just did, for Siggy's face: "found", "never-right", "never-wrong", "again"
+  eventAct: null, // the shape the last "found" was on
 };
 const name = (key) => (key === "line" ? LINE.name : act(key).name);
 
@@ -56,10 +57,13 @@ const plot = createCurves(need("#plot"), {
 // ---------- the hunt ----------
 const hunting = () => tour.mode === "free" || tour.step.id === "hunt";
 function learnerMoved() {
-  state.event = null;
+  // Siggy's "flat!" line stays while the marker is still on a flat spot of the same shape.
+  const stillFlat = state.act !== "line" && judgeDot(state.act, state.z);
+  if (!(state.event === "found" && stillFlat && state.eventAct === state.act)) state.event = null;
   if (hunting() && state.act !== "line" && judgeDot(state.act, state.z) && !state.found.has(state.act)) {
     state.found.add(state.act);
     state.event = "found";
+    state.eventAct = state.act;
     need("#announce").textContent = `Found a flat spot on ${name(state.act)}. ${state.found.size} of ${KEYS.length}.`;
     tour.save({ found: [...state.found] });
   }

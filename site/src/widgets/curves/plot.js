@@ -47,7 +47,7 @@ const decimals = (step) => Math.max(0, Math.min(4, Math.ceil(-Math.log10(step) -
 export function createCurves(svg, options) {
   if (!svg || svg.namespaceURI !== NS) throw new Error("curves: createCurves needs an <svg> element");
   const o = {
-    width: 360, height: 246, pad: { l: 34, r: 12, t: 14, b: 52 },
+    width: 360, height: 250, pad: { l: 34, r: 12, t: 18, b: 52 },
     flatEps: 0.01, tangent: true, showFlat: false, riders: "active", faint: [],
     name: "input", valueText: null, onInput: null,
     ...options,
@@ -100,7 +100,8 @@ export function createCurves(svg, options) {
   const RAIL = Y1 + 15;
   el("line", { class: "curves__rail", x1: X0, x2: X1, y1: RAIL, y2: RAIL }, gAxes);
   if (o.x.label) el("text", { class: "curves__axis-label", x: X1, y: H - 4, "text-anchor": "end" }, gAxes).textContent = o.x.label;
-  if (o.y.label) el("text", { class: "curves__axis-label", x: X0 + 4, y: Y0 + 11 }, gAxes).textContent = o.y.label;
+  // the y label sits above the frame's corner, where no curve can run into it
+  if (o.y.label) el("text", { class: "curves__axis-label", x: X0, y: Y0 - 6 }, gAxes).textContent = o.y.label;
 
   // ---------- layers, back to front ----------
   const gFlat = el("g", { class: "curves__flat", "clip-path": clipUrl, "aria-hidden": "true" }, svg);

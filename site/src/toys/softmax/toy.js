@@ -52,9 +52,11 @@ const bars = createBars(need("#bars"), {
 // ---------- the moods ----------
 const hunting = () => tour.mode === "free" || tour.step.id === "moods";
 function learnerMoved() {
-  state.event = null;
+  // Siggy's "found it" line stays while that mood is still showing.
+  const now = state.box ? [] : moodsOf(four(), state.temperature);
+  if (!now.includes(state.event)) state.event = null;
   if (hunting() && !state.box) {
-    for (const m of moodsOf(four(), state.temperature)) {
+    for (const m of now) {
       if (state.found.has(m)) continue;
       state.found.add(m);
       state.event = m;

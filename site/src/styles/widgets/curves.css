@@ -12,11 +12,12 @@
 /* ---------- the widget ---------- */
 .curves { display: block; width: 100%; height: auto; overflow: visible; cursor: ew-resize; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .curves:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
-.curves .tone-purple { --tone: var(--purple); }
-.curves .tone-orange { --tone: var(--orange-lg); }
-.curves .tone-green { --tone: var(--green-lg); }
-.curves .tone-lilac { --tone: #7a5c8e; }   /* the brand lilac, darkened to 3:1 on paper for a thin line */
-.curves .tone-gold { --tone: var(--gold); }
+.tone-purple { --tone: var(--purple); }
+.tone-orange { --tone: var(--orange-lg); }
+.tone-green { --tone: var(--green-lg); }
+.tone-lilac { --tone: #7a5c8e; }   /* the brand lilac, darkened to 3:1 on paper for a thin line */
+/* (tones are page-wide on pages that import this file, so the meters and legend match the plot) */
+.tone-gold { --tone: var(--gold); }
 .curves__frame { fill: none; stroke: var(--hair); stroke-width: 1; }
 .curves__grid { stroke: rgba(155, 125, 173, 0.22); stroke-width: 1; }
 .curves__zero { stroke: var(--lilac); stroke-width: 1.2; }
@@ -110,6 +111,72 @@
   .spark-grid svg { width: 48px; height: 29px; }
   .cv-badge { width: 28px; height: 19px; }
 }
+/* ---------- Toy 1.6: the ouch meters ---------- */
+.ouch-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-bottom: 8px; }
+.ouch-thing { display: flex; align-items: center; gap: 10px; }
+.ouch-thing img { width: 56px; height: 56px; flex: none; }
+.ouch-thing > span, .ouch-guess { display: grid; }
+.ouch-thing .k, .ouch-guess .k { font-size: 12.5px; }
+.ouch-thing b, .ouch-guess b { font: 800 17px/1.25 var(--sans); color: var(--purple); }
+.ouch-thing small { font: 400 12.5px var(--mono); color: var(--ink-soft); }
+.ouch-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px 10px; margin-bottom: 6px; }
+.ouch-meter { margin: 0; text-align: center; }
+.ouch-meter svg { display: block; width: 100%; max-width: 132px; height: auto; margin: 0 auto; overflow: visible; }
+.ouch-meter .dial { fill: none; stroke: var(--purple); stroke-width: 2; }
+.ouch-meter .tick { stroke: var(--purple); stroke-width: 1.5; }
+.ouch-meter .num { font: 400 9px var(--mono); fill: var(--ink-soft); }
+.ouch-meter .needle-line, .ouch-mini .needle-line { stroke: var(--tone); stroke-width: 3.2; stroke-linecap: round; }
+.ouch-meter.is-dashed .needle-line { stroke-dasharray: 7 3; }
+.ouch-meter .needle circle { fill: var(--tone); }
+.ouch-meter .over { font: 700 9.5px var(--mono); fill: var(--orange-lg); visibility: hidden; }
+.ouch-meter[data-over="true"] .over { visibility: visible; }
+@media (prefers-reduced-motion: no-preference) { .ouch-meter .needle { transition: transform 0.18s ease-out; } }
+.ouch-meter figcaption { margin-top: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 6px; font-size: 13px; line-height: 1.3; }
+.ouch-meter__name { font: 700 12.5px var(--sans); color: var(--tone); }
+.ouch-meter figcaption b { font: 800 18px var(--mono); color: var(--purple); margin: 0; }
+.ouch-meter[data-over="true"] figcaption b { color: var(--orange-lg); }
+.ouch-slope { flex-basis: 100%; font: 400 13.5px var(--mono); color: var(--ink-soft); }
+.ouch-slope b { color: var(--green-ink); }
+#r-m[data-sign="neg"] { color: var(--orange-lg); }
+#r-m[data-sign="pos"] { color: var(--green-ink); }
+.ouch-badge { position: relative; font: 700 12px/1.2 var(--sans); color: var(--ink-soft); background: #fff; border: 1.5px solid var(--hair); padding: 4px 13px 4px 8px; }
+.ouch-badge i { position: absolute; right: -7px; bottom: -7px; width: 17px; height: 17px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink-soft); font: 900 11px/14px var(--sans); text-align: center; font-style: normal; }
+.ouch-badge[data-now="true"] { border-color: var(--orange); }
+.ouch-badge[data-found="true"] { border-color: var(--green-lg); color: var(--green-ink); }
+.ouch-badge[data-found="true"] i { border-color: var(--green-lg); color: var(--green-ink); }
+.ouch-badge[data-found="true"] i::after { content: "\2713"; }
+.ouch-swatch { width: 34px; height: 10px; flex: none; }
+.ouch-swatch line { stroke: var(--tone); stroke-width: 3; stroke-linecap: round; }
+.ouch-swatch.is-dashed line { stroke-dasharray: 6 4; }
+.cv-check small { font-weight: 400; color: var(--ink-soft); }
+.ouch-goal { max-width: 360px; }
+.ouch-goal__meters { display: flex; gap: 6px; margin-top: 4px; }
+.ouch-mini .dial { fill: none; stroke: var(--purple); stroke-width: 2.4; }
+.ouch-goal__list { font: 650 14.5px/1.45 var(--sans); color: var(--purple); margin-top: 4px; max-width: 19rem; }
+.ouch-row__n { font: 700 26px var(--mono); color: var(--purple); text-align: center; }
+
+@media (max-width: 960px) {
+  /* the pinned stage: the meters fold into a row of numbers, the graph keeps its room */
+  .ouch-top { gap: 4px 14px; margin-bottom: 4px; }
+  .ouch-thing img { width: 36px; height: 36px; }
+  .ouch-thing b, .ouch-guess b { font-size: 14.5px; }
+  .ouch-thing small, .ouch-thing .k, .ouch-guess .k { display: none; }
+  .ouch-meters { grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 4px; margin-bottom: 2px; }
+  .ouch-meter svg { max-width: 84px; }
+  .ouch-meter .num { display: none; }
+  .ouch-meter figcaption b { font-size: 15px; }
+  .ouch-meter__name { font-size: 11.5px; }
+  .ouch-slope { font-size: 12.5px; }
+  .ouch-badge { font-size: 11px; padding: 3px 11px 3px 6px; }
+  .ouch-badge i { width: 14px; height: 14px; font-size: 9.5px; line-height: 11px; right: -6px; bottom: -6px; }
+}
+@media (max-width: 560px) {
+  .ouch-meter svg { max-width: 64px; }
+  .ouch-meter .over { font-size: 13px; }
+  .ouch-row__n { font-size: 20px; }
+}
+html.instructor .ouch-meter figcaption b { font-size: 24px; }
+
 html.instructor .cv-readout { font-size: 19px; }
 html.instructor .cv-flat { font-size: 18px; }
 html.instructor .cv-spec { font-size: 17px; }
