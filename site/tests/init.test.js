@@ -213,6 +213,21 @@ describe("the counts the page prints", () => {
   it("stats.json is exactly what stats.js computes", () => {
     expect(spreadStats()).toEqual(STATS);
   });
+  it("every unfinished spread-8 start ended with at least 4 of 8 helper answers on a flat end (step 6's note)", () => {
+    const r8 = STATS.spreads.find((r) => r.spread === 8);
+    expect(r8.stuckFlat).toBe(STATS.seeds - r8.solved);
+    expect(SAID.bigStuckFlat).toBe(SAID.bigStuck);
+  });
+  it("no unfinished tiny start (spread 0.1) had a single helper answer on a flat end (the science section)", () => {
+    let unfinished = 0;
+    for (let seed = 1; seed <= STATS.seeds; seed++) {
+      const r = solveWithin(random(0.1, seed));
+      if (r.at) continue;
+      unfinished++;
+      expect(flatAnswers(r.net), `seed ${seed}`).toBe(0);
+    }
+    expect(unfinished).toBe(STATS.seeds - STATS.spreads.find((r) => r.spread === 0.1).solved);
+  });
   it("the shape of the story holds: twins never, tiny rarely, middling usually, big less often", () => {
     const by = Object.fromEntries(STATS.spreads.map((r) => [r.spread, r.solved]));
     expect(by[0.1]).toBeLessThan(by[0.5] / 4);

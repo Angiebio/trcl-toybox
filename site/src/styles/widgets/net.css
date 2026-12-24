@@ -303,3 +303,19 @@ html.instructor .net-editor .row { grid-template-columns: 170px minmax(0, 1fr) 7
 }
 html.instructor .init-gap, html.instructor .init-what { font-size: 18px; }
 html.instructor .prints, html.instructor .blames { font-size: 17px; max-width: 560px; }
+/* v0.2 (reviews/init-v1/): the key on the stage, Siggy's map, the helpers' jobs */
+.init-key { font: 400 12.5px/1.4 var(--mono); color: var(--ink-soft); margin-top: 2px; text-align: center; }
+.init-note { font-size: 13.5px; color: var(--ink-soft); margin-top: 4px; }
+.init-map { margin-top: 10px; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: center; }
+.init-map svg { width: 200px; height: 200px; display: block; background: #fff; }
+.init-map svg rect.fun { fill: color-mix(in srgb, var(--warm) calc(var(--d) * 85%), #fff); }
+.init-map svg rect.dull { fill: color-mix(in srgb, var(--cool) calc(var(--d) * 45%), #fff); }
+.init-map svg rect.frame { fill: none; stroke: var(--purple); stroke-width: 1.5; }
+.init-map svg text { font: 400 10px var(--mono); fill: var(--ink-soft); }
+.init-map figcaption { margin-top: 0; }
+#map-words { font-weight: 700; color: var(--purple); }
+@media (max-width: 960px) { .init-key { text-align: left; font-size: 11.5px; } }
+@media (max-width: 560px) {
+  .init-map { grid-template-columns: minmax(0, 1fr); }
+  .init-map svg { width: 180px; height: 180px; }
+}

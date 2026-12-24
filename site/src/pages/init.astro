@@ -1,6 +1,10 @@
 ---
 // init.astro · Toy 2.7, "Don't Start as Twins": how a network starts decides what training can do.
-// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md)
+// v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md)
+//   v0.2 (reviews/init-v1/: GPT, and stand-ins for the Gemini and naive reads): a plainer goal and
+//   lead; the 0.5 rule and a line key on the stage; Siggy's map of the four things, live; the
+//   helpers' jobs spelled out; the twin gap, not the fingerprints, as the proof of twins; what the
+//   unfinished big starts looked like, measured; spread as a range; the RHW gloss corrected.
 //
 // Practical: the nine-part anatomy from BUILDING-A-TOY.md, on the net widget. Toy 1.8's puzzle
 // (fun is wiggling or noise, but not both) on a 2-2-1 network that learns from all four things at
@@ -31,8 +35,8 @@ const n = (v: number) => v.toLocaleString("en-US");
 const row = (s: number) => STATS.spreads.find((r: { spread: number }) => r.spread === s)!;
 ---
 <ToyShell slug="init"
-  goal="choose how Siggy's little network starts, so that training can teach her two helpers different jobs and she gets all four things right."
-  lead="Start every number the same and the helpers stay identical twins, however long they train. Start them at random and they can grow apart. Start them too big, and they often get stuck. Choosing those first numbers is called weight initialization, and the puzzle is Toy 1.8's: a thing is fun if it wiggles or makes noise, but not both."
+  goal="give Siggy's two helpers starting numbers that let training teach them different jobs, so she sorts all four things into fun and not fun."
+  lead="A network learns by nudging its numbers, step by step, but they have to start somewhere. Give both helpers exactly the same starting numbers and they stay identical twins, however long they train; roll dice for them and they can grow apart. Choosing those first numbers is called weight initialization. No math needed: press Start, then Train."
   together="Playing together? One of you picks a start and predicts how many of the four it will get; the other presses Train."
   description="A free toy about weight initialization: start a small network's numbers as twins and its helpers never learn different jobs; start them at random and they can. With Siggy the lab kitten and Toy 1.8's puzzle.">
   <div slot="goal" class="goal-card label init-goal" aria-label="The goal: Siggy should call the feather wand and the paper bag fun, and the sock and the robot vacuum not fun. The catch: every pull starts at the same number.">
@@ -53,6 +57,7 @@ const row = (s: number) => STATS.spreads.find((r: { spread: number }) => r.sprea
         <figure class="stage paper fig net-stage init-stage">
           <svg id="net" role="group" aria-label="The network: two clues, wiggle and noise, feed two helpers, which feed Siggy. Each line and circle is a button."></svg>
           <p class="init-on k" aria-live="off">On the network: <b id="thing-now">the feather wand</b></p>
+          <p class="init-key">Siggy says fun when her score is above 0.5. Orange lines pull up, lilac lines pull down; thicker pulls harder.</p>
           <figcaption class="net-foot init-foot">
             <span class="init-things" role="group" aria-label="Siggy's answers for the four things">
               {THINGS.map((t) => (
@@ -102,7 +107,7 @@ const row = (s: number) => STATS.spreads.find((r: { spread: number }) => r.sprea
             <p class="init-btns">
               <button class="btn orange" id="train" type="button">Train {n(BATCH)} steps</button>
               <button class="btn" id="one-step" type="button">One step</button>
-              <button class="link-btn" id="restart" type="button">Start over from this start</button>
+              <button class="link-btn" id="restart" type="button">Reset to this start</button>
             </p>
           </fieldset>
 
@@ -116,7 +121,13 @@ const row = (s: number) => STATS.spreads.find((r: { spread: number }) => r.sprea
                 ))}
               </tbody>
             </table>
+            <p class="init-gap" id="jobs-line"></p>
             <p class="init-gap">Twin gap <b id="twin-gap" data-twins="false">…</b> <span class="sep" aria-hidden="true">·</span> Helper answers on a flat end of the S (slope under 0.01): <b id="flat-count">…</b> of 8</p>
+            <p class="init-note">Matching fingerprints are a clue. The twin gap checks every number, including each helper's pull out to Siggy, and only 0 means twins.</p>
+            <figure class="fig init-map">
+              <svg id="map" viewBox="0 0 200 200" role="img" aria-labelledby="map-cap"></svg>
+              <figcaption id="map-cap"><b>Fig. 1.</b> Siggy's map: her score for every mix of wiggle (across) and noise (up), orange where she'd say fun. The four things sit at the corners. <span id="map-words"></span></figcaption>
+            </figure>
           </fieldset>
 
           <fieldset class="group" data-group="blame">
@@ -127,7 +138,7 @@ const row = (s: number) => STATS.spreads.find((r: { spread: number }) => r.sprea
                 {["A", "B"].map((h, j) => <tr><th scope="row">helper {h}</th>{[0, 1, 2, 3].map((i) => <td data-blame={`${j}:${i}`}>…</td>)}</tr>)}
               </tbody>
             </table>
-            <p class="init-gap">Siggy's own mood: <b id="blame-siggy">…</b> (it belongs to neither helper)</p>
+            <p class="init-gap">Blame on Siggy's own mood: <b id="blame-siggy">…</b> (her mood belongs to neither helper)</p>
           </fieldset>
 
 
@@ -148,7 +159,7 @@ const row = (s: number) => STATS.spreads.find((r: { spread: number }) => r.sprea
             <legend>Progress <span>· the ouch, step by step</span></legend>
             <figure class="fig bp-hist init-hist">
               <svg id="hist" viewBox="0 0 320 110" role="img" aria-labelledby="hist-cap"></svg>
-              <figcaption id="hist-cap"><b>Fig. 1.</b> Siggy's ouch (half each squared miss, added up over the four things) as she trains: <span id="hist-text">no steps yet</span>.</figcaption>
+              <figcaption id="hist-cap"><b>Fig. 2.</b> Siggy's ouch (half each squared miss, added up over the four things) as she trains: <span id="hist-text">no steps yet</span>. Training shrinks the size of her misses; the count of right answers only checks which side of 0.5 she lands, so the two don't always move together.</figcaption>
             </figure>
           </fieldset>
 
@@ -169,9 +180,10 @@ const row = (s: number) => STATS.spreads.find((r: { spread: number }) => r.sprea
         <h3 style="margin-top:28px;font-size:21px;font-weight:850">More to try</h3>
         <ul class="more">
           <li>Change Siggy's own mood (tap her) instead of a helper's number. Do the helpers come apart? Why not?</li>
-          <li>From twins, try a nudge of 0.01 on a pull. How many steps does it take? Now try 0.01 on a helper's mood.</li>
+          <li>Start fresh from twins and try a nudge of +0.01 on a pull into a helper, then (fresh again) on a helper's mood. Give each four presses of Train. Did the helpers come apart? Did she get all four?</li>
           <li>Train twins until they're stuck at three of four, then nudge one number. Does training get out of that? (Look at how many helper answers are on a flat end.)</li>
-          <li>Roll ten big starts (spread 8) and ten with spread 0.5. Count how many of each get all four within {n(PATIENCE)} steps. Does your count look like ours?</li>
+          <li>Roll five big starts (spread 8) and five with spread 0.5, giving each four presses of Train. How many of each get all four? Does your count look like ours?</li>
+          <li>After a solve, read the line under the fingerprints. What job did each helper learn? Why does that pair of jobs solve the puzzle?</li>
           <li>Playing together? One of you rolls a random start; the other guesses from the fingerprints alone whether it will get all four.</li>
         </ul>
       </div>
@@ -206,12 +218,13 @@ const row = (s: number) => STATS.spreads.find((r: { spread: number }) => r.sprea
         <details class="deep">
           <summary>Why twins stay twins</summary>
           <p>Backprop gives helper j the blame δⱼ = δ<sub>out</sub> · vⱼ · hⱼ(1 − hⱼ) for each thing, where vⱼ is its pull into Siggy and hⱼ its answer. If helper A's numbers equal helper B's, then h<sub>A</sub> = h<sub>B</sub> and v<sub>A</sub> = v<sub>B</sub> for every thing, so δ<sub>A</sub> = δ<sub>B</sub>, and every pull's blame (δ times what came in) matches too. One step changes both helpers by the same amounts, so they're still equal after it, and after the next, forever. The toy checks this in floating point: the twin gap stays exactly 0.</p>
-          <p>Ian Goodfellow, Yoshua Bengio and Aaron Courville put it this way: “If two hidden units with the same activation function are connected to the same inputs, then these units must have different initial parameters. If they have the same initial parameters, then a deterministic learning algorithm applied to a deterministic cost and model will constantly update both of these units in the same way.” Learning from a few examples at a time (mini-batches) doesn't break the tie, because both twins see the same examples; randomness that differs from helper to helper does, and dropout (Toy 5.5) is their example of that. Our tests check both.</p>
+          <p>Ian Goodfellow, Yoshua Bengio and Aaron Courville put it this way: “If two hidden units with the same activation function are connected to the same inputs, then these units must have different initial parameters. If they have the same initial parameters, then a deterministic learning algorithm applied to a deterministic cost and model will constantly update both of these units in the same way.” Learning from a few examples at a time (mini-batches) doesn't break the tie, because both twins see the same examples; randomness that differs from helper to helper does, and dropout (Toy 5.5) is their example of that, though they add that even then “it is usually best to initialize each unit to compute a different function.” Our tests check both.</p>
+          <p>The twin start here has a second tie too: inside each helper, the pull from wiggle equals the pull from noise. That's why the twins' scores land on the same 0.67 for three things. But helper twins fail even without it: our tests try thousands of twin pairs with unequal clue pulls, and none gets all four.</p>
           <p>A twin start doesn't stop all learning. Siggy's own pulls and mood still move (with sigmoid helpers, her two pulls move in lockstep), so here the twins reach three of four. What can't happen is the helpers becoming different from each other. All zeros is the extreme: every helper says 0.5 to everything, so does Siggy, and for these four things the misses cancel, so nothing moves at all. (The toy's slider stops at 0.1.)</p>
         </details>
         <details class="deep">
           <summary>Why one helper can't do this puzzle</summary>
-          <p>With twin helpers, Siggy's total is c + (v<sub>A</sub> + v<sub>B</sub>) · σ(w₁·wiggle + w₂·noise + b), so her answer only ever rises or falls with one number, w₁·wiggle + w₂·noise + b. Every “fun” region she can draw is one side of a straight line on Toy 1.8's map. No straight line puts the feather and the bag on one side and the sock and the vacuum on the other, so twins can get at most three of the four.</p>
+          <p>Fig. 1 on the bench shows it live: with twins, the orange region is always one side of a straight line. With twin helpers, Siggy's total is c + (v<sub>A</sub> + v<sub>B</sub>) · σ(w₁·wiggle + w₂·noise + b), so her answer only ever rises or falls with one number, w₁·wiggle + w₂·noise + b. Every “fun” region she can draw is one side of a straight line on Toy 1.8's map. No straight line puts the feather and the bag on one side and the sock and the vacuum on the other, so twins can get at most three of the four.</p>
         </details>
         <details class="deep">
           <summary>What we measured, and its limits</summary>
@@ -220,13 +233,13 @@ const row = (s: number) => STATS.spreads.find((r: { spread: number }) => r.sprea
             {STATS.spreads.map((r: { spread: number; solved: number; median: number | null }) => <li>Spread {r.spread}: {r.solved} of {STATS.seeds} solved{r.median ? `; half of those within ${n(r.median)} steps` : ""}.</li>)}
             <li>Glorot's spreads ({GLOROT[0].toFixed(2)} and {GLOROT[1].toFixed(2)}): {STATS.glorot.solved} of {STATS.seeds}{STATS.glorot.median ? `; half of those within ${n(STATS.glorot.median)} steps` : ""}.</li>
           </ul>
-          <p>Too small and too big both hurt, in different ways. Tiny starts are nearly twins, and they separate slowly. Big starts break the tie hard (Goodfellow and colleagues: “Larger initial weights will yield a stronger symmetry-breaking effect”), and the big starts that got there were fast, but more of them got stuck with helpers saturated: “Large weights may also result in extreme values that cause the activation function to saturate, causing complete loss of gradient through saturated units.”</p>
+          <p>Too small and too big both hurt, in different ways. Tiny starts are nearly twins, and they separate slowly. Big starts break the tie hard (Goodfellow and colleagues: “Larger initial weights will yield a stronger symmetry-breaking effect”), and the big starts that got there were fast, but fewer of them finished: “Large weights may also result in extreme values that cause the activation function to saturate, causing complete loss of gradient through saturated units.” In our runs, {row(8).stuckFlat === 200 - row(8).solved ? `all ${200 - row(8).solved}` : `${row(8).stuckFlat} of the ${200 - row(8).solved}`} spread-8 starts that didn't finish ended with half or more of their helper answers on a flat end. The tiny starts that didn't finish ended differently: none of them had a flat end; they were still nearly twins.</p>
           <p>This is one tiny network, four examples, sigmoid helpers and one learning rate. The best spread for it isn't the best spread for anything else, and a run that isn't solved within {n(PATIENCE)} steps might be solved later.</p>
         </details>
         <details class="deep">
           <summary>The recipes: Glorot, He, LeCun</summary>
           <p>Yann LeCun, Léon Bottou, Genevieve Orr and Klaus-Robert Müller (1998) put the goal plainly: “If weights are all very large then the sigmoid will saturate resulting in small gradients that make learning slow. If weights are very small then gradients will also be very small.” They suggested drawing each weight with a standard deviation of 1/√m, where m is the number of inputs to the neuron.</p>
-          <p>Xavier Glorot and Yoshua Bengio (2010) balanced the signal going forward against the blame coming back, and suggested a variance of 2 / (n<sub>in</sub> + n<sub>out</sub>) for each layer: their “normalized initialization”, drawn evenly from −√6/√(n<sub>in</sub> + n<sub>out</sub>) to +√6/√(n<sub>in</sub> + n<sub>out</sub>). That's the toy's “Glorot's spreads”. It's often called Xavier initialization, after his first name. They derived it assuming neurons work in their straight middle stretch, studying sigmoid, tanh and softsign, so for sigmoid helpers like Siggy's it's a starting point, not an exact fit.</p>
+          <p>Xavier Glorot and Yoshua Bengio (2010) balanced the signal going forward against the blame coming back, and suggested a variance of 2 / (n<sub>in</sub> + n<sub>out</sub>) for each layer: their “normalized initialization”, drawn evenly from −√6/√(n<sub>in</sub> + n<sub>out</sub>) to +√6/√(n<sub>in</sub> + n<sub>out</sub>). That's the toy's “Glorot's spreads”. (The toy's spread s means a draw from −s to +s; as a standard deviation that's s/√3, so 1.22 is about 0.71.) It's often called Xavier initialization, after his first name. They derived it assuming neurons work in their straight middle stretch, studying sigmoid, tanh and softsign, so for sigmoid helpers like Siggy's it's a starting point, not an exact fit.</p>
           <p>Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun (2015) redid the calculation for ReLU neurons, which pass nothing below zero, and got a standard deviation of √(2/n) with biases at 0. On a 30-layer network their start trained while the “Xavier” start they compared against stalled; the 30-layer network still did worse than their 14-layer one.</p>
           <p>And the honest caveat, again from Goodfellow and colleagues: “these optimal criteria for initial weights often do not lead to optimal performance,” so in practice the scale is treated as something to tune.</p>
         </details>
@@ -253,7 +266,7 @@ const row = (s: number) => STATS.spreads.find((r: { spread: number }) => r.sprea
           <summary>Show the code</summary>
           <figure class="fig">
             <pre class="code" tabindex="0" aria-label="init.js, the code the toy runs"><code>{initSrc}</code></pre>
-            <figcaption><b>Fig. 2.</b> <code>init.js</code>, imported into this page from the same file the bench uses.</figcaption>
+            <figcaption><b>Fig. 3.</b> <code>init.js</code>, imported into this page from the same file the bench uses.</figcaption>
           </figure>
         </details>
       </div>
@@ -266,7 +279,7 @@ const row = (s: number) => STATS.spreads.find((r: { spread: number }) => r.sprea
           <p class="k"><b>From Rummage's history drawer</b> · 1986</p>
           <h2 id="drawer-h" style="font-size:24px;font-weight:850;letter-spacing:-0.02em">One more problem, readily overcome.</h2>
           <p style="margin-top:8px">The long version of the 1986 backpropagation work is a chapter by David Rumelhart, Geoffrey Hinton and Ronald Williams in a two-volume book called <i>Parallel Distributed Processing</i>. On page 330 there's a short paragraph with an italic heading, <i>Symmetry breaking</i>. It begins: “Our learning procedure has one more problem that can be readily overcome and this is the problem of symmetry breaking. If all weights start out with equal values and if the solution requires that unequal weights be developed, the system can never learn.”</p>
-          <p>They explained it the way you just saw it: the helpers get identical blame, so they change identically. They described the equal start as “a kind of local maximum,” a place the system can leave and never come back to. And their fix was one sentence long: “We counteract this problem by starting the system with small random weights.” Forty years later, how small and how random are still research questions.</p>
+          <p>They explained it the way you just saw it: the helpers get identical blame, so they change identically. They called the equal start “a kind of local maximum.” In this toy the twins do travel downhill together; what training can't do is pull them apart. And their fix was one sentence long: “We counteract this problem by starting the system with small random weights.” Forty years later, how small and how random are still research questions.</p>
         </div>
       </div>
     </section>

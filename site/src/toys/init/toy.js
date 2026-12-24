@@ -1,5 +1,8 @@
 // toy.js · the bench for Toy 2.7, "Don't Start as Twins": pick a start, train, watch the helpers.
-// v0.1 · 23DEC2026 · Flame Johnson
+// v0.2 · 23DEC2026 · Flame Johnson
+//   v0.2 (reviews/init-v1/): Siggy's map (her score over every mix of the two clues), each helper's
+//   job in words, scores to three decimals, tiny blames as "under 0.0001" (never "0.0000"), the
+//   helpers' jobs named when the challenge is solved.
 //
 // Practical: one state object, one render(). The net widget draws the 2-2-1 network for the thing
 // that's selected; "Train" runs init.js's trainStep (the code the page shows) 500 times, a few at
@@ -20,6 +23,7 @@ import { THINGS, NAMES, RATE, BATCH, TOUR, PULL, MOOD, GLOROT, twins, random, tw
 import { STEPS, SHOW_ALL } from "./steps.js";
 import { createTour } from "../../lib/tour.js";
 import { createNet, createEditor, fmt, fmtScore, fmtSigned, key } from "../../widgets/net/view.js";
+import { forward } from "../../widgets/net/forward.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -129,6 +133,30 @@ function openEditor(focus = false) {
 
 // ---------- drawing helpers ----------
 const f2 = (v) => fmt(v, 2), f3 = (v) => fmt(v, 3);
+// A blame that's tiny but not zero says so, rather than printing as 0.0000.
+const fmtBlame = (g) => (g === 0 ? "0" : Math.abs(g) < 0.00005 ? `${g < 0 ? "\u2212" : "+"}under 0.0001` : fmtSigned(g, 4));
+// Siggy's map: her score over every mix of wiggle and noise, on a 16 × 16 grid.
+const MAP_N = 16;
+function drawMap(net) {
+  const svg = need("#map"), cell = 160 / MAP_N;
+  let rects = "";
+  for (let i = 0; i < MAP_N; i++) for (let k = 0; k < MAP_N; k++) {
+    const x1 = (i + 0.5) / MAP_N, x2 = (k + 0.5) / MAP_N;
+    const s = forward(net, [x1, x2]).out[0];
+    const fun = s > 0.5, depth = Math.min(1, Math.abs(s - 0.5) * 2.4);
+    rects += `<rect x="${(20 + i * cell).toFixed(1)}" y="${(20 + (MAP_N - 1 - k) * cell).toFixed(1)}" width="${(cell + 0.3).toFixed(1)}" height="${(cell + 0.3).toFixed(1)}" class="${fun ? "fun" : "dull"}" style="--d:${depth.toFixed(2)}"/>`;
+  }
+  const pic = (t) => { const x = 20 + t.clues[0] * 160, y = 180 - t.clues[1] * 160; return `<image href="/art/thing-${t.key}.webp" x="${x - 15}" y="${y - 15}" width="30" height="30"/>`; };
+  svg.innerHTML = `${rects}<rect class="frame" x="20" y="20" width="160" height="160"/>${THINGS.map(pic).join("")}` +
+    `<text x="100" y="197" text-anchor="middle">wiggle →</text><text x="8" y="100" text-anchor="middle" transform="rotate(-90 8 100)">noise →</text>`;
+}
+// What each helper is high for (its answer above 0.5): its job, in words.
+function jobs(rows) {
+  return [0, 1].map((j) => {
+    const hi = rows.filter((r) => r.helpers[j] > 0.5).map((r) => r.key);
+    return `helper ${HELPER[j]}: ${hi.length === 0 ? "high for nothing" : hi.length === 4 ? "high for everything" : `high for the ${hi.join(", ")}`}`;
+  });
+}
 // The twin gap: three decimals, unless that would print a non-zero gap as 0.000.
 function fmtGap(g) {
   if (g === 0) return "0 (twins)";
@@ -148,7 +176,7 @@ function drawHistory() {
   svg.innerHTML = `<line class="axis" x1="${P}" y1="${H - 18}" x2="${W - 8}" y2="${H - 18}"/><line class="axis" x1="${P}" y1="8" x2="${P}" y2="${H - 18}"/>` +
     `<text x="${W - 8}" y="${H - 5}" text-anchor="end">steps →</text><text x="${P + 4}" y="16">ouch</text>` +
     `<polyline class="line" points="${pts}"/><circle class="dot" cx="${X(hs.length - 1).toFixed(1)}" cy="${Y(hs.at(-1)).toFixed(1)}" r="4.5"/>`;
-  need("#hist-text").textContent = `${f3(hs[0])} at the start, ${f3(hs.at(-1))} after ${state.steps.toLocaleString("en-US")} step${state.steps === 1 ? "" : "s"}`;
+  need("#hist-text").textContent = state.steps === 0 ? `${f3(hs[0])} at the start, no steps yet` : `${f3(hs[0])} at the start, ${f3(hs.at(-1))} after ${state.steps.toLocaleString("en-US")} step${state.steps === 1 ? "" : "s"}`;
 }
 
 const showNow = () => (tour.mode === "free" ? SHOW_ALL : tour.step.show);
@@ -172,7 +200,7 @@ function render() {
   for (const r of rows) {
     const b = need(`[data-thing="${r.key}"]`);
     b.setAttribute("aria-pressed", String(r.key === state.thing));
-    $("[data-score]", b).textContent = fmtScore(r.score, 2);
+    $("[data-score]", b).textContent = fmtScore(r.score, 3);
     b.dataset.right = String(r.right);
     b.setAttribute("aria-label", `${r.name}: Siggy's score ${fmtScore(r.score, 2)}, ${r.score > 0.5 ? "fun" : "not fun"}, ${r.right ? "right" : "wrong"}. Put it through the network.`);
   }
@@ -196,9 +224,13 @@ function render() {
   const bl = trainStep(state.net, THINGS, RATE).blame;
   [0, 1].forEach((j) => {
     const vals = [bl.blamePull[0][j][0], bl.blamePull[0][j][1], bl.blameMood[0][j], bl.blamePull[1][0][j]];
-    vals.forEach((v, i) => { need(`[data-blame="${j}:${i}"]`).textContent = fmtSigned(v, 4); });
+    vals.forEach((v, i) => { need(`[data-blame="${j}:${i}"]`).textContent = fmtBlame(v); });
   });
-  need("#blame-siggy").textContent = fmtSigned(bl.blameMood[1][0], 4);
+  need("#blame-siggy").textContent = fmtBlame(bl.blameMood[1][0]);
+  const jb = jobs(rows);
+  need("#jobs-line").textContent = `Jobs right now · ${jb[0]} · ${jb[1]}`;
+  drawMap(state.net);
+  need("#map-words").textContent = nRight === 4 ? "Right now she has all four corners right." : `Right now she has ${nRight} of the four corners right.`;
 
   // the start controls mirror state
   $$('input[name="start"]').forEach((i) => { i.checked = i.value === state.mode; });
@@ -258,7 +290,7 @@ function card({ mode, step }) {
   if (mode !== "free" && step.id !== "challenge") return {};
   const { solved, nRight, gap, diff } = cardNow;
   const lines = {
-    one: { face: "amazed", say: "One number, and my helpers came apart and learned two different jobs. All four right! Can you do it with a smaller nudge?" },
+    one: { face: "amazed", say: `One number, and my helpers came apart and learned two different jobs (${jobs(judge(state.net)).join("; ")}). All four right! Can you do it with a smaller nudge?` },
     whisper: { face: "blep", say: "A nudge of 0.05 or less, and it still worked. Once twins stop being exactly equal, training pulls them further apart. Now try copying helper A into helper B." },
     again: { face: "puzzled", say: "Copied, trained, and twins again: the twin gap stayed at 0 and I'm back to three of four or fewer. Two copies of one helper are one helper." },
   };

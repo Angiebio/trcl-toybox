@@ -10,7 +10,7 @@
 // many times out of how many, and this is where it counted.
 
 import { random, twins, dice } from "./init.js";
-import { RATE, PATIENCE, GLOROT, THINGS } from "./world.js";
+import { RATE, PATIENCE, GLOROT, THINGS, flatAnswers } from "./world.js";
 
 const tidy = (v) => Math.round(v * 1e12) / 1e12; // forward.js's own rounding
 const S = (z) => 1 / (1 + Math.exp(-z));
@@ -66,18 +66,21 @@ export function solveWithin(net, patience = PATIENCE) {
 export const SEEDS = 200;
 export const SPREADS = [0.1, 0.5, 1, 2, 4, 8];
 let memo = null;
-/** For each spread (and for Glorot's per-layer spreads), how many of seeds 1–200 solve within 2,000 steps. */
+/** For each spread (and for Glorot's per-layer spreads), how many of seeds 1–200 solve within 2,000 steps,
+ *  and of the rest, how many ended with at least 4 of the helpers' 8 answers on a flat end. */
 export function spreadStats() {
   if (memo) return memo;
   const row = (spreads) => {
-    let solved = 0;
+    let solved = 0, stuckFlat = 0;
     const at = [];
     for (let seed = 1; seed <= SEEDS; seed++) {
       const r = solveWithin(random(spreads, seed));
       if (r.at) { solved++; at.push(r.at); }
+      // the ones not solved: how many ended with at least half their helper answers flat?
+      else if (flatAnswers(r.net) >= 4) stuckFlat++;
     }
     at.sort((a, b) => a - b);
-    return { solved, median: at.length ? at[at.length >> 1] : null };
+    return { solved, median: at.length ? at[at.length >> 1] : null, stuckFlat };
   };
   memo = { seeds: SEEDS, patience: PATIENCE, spreads: SPREADS.map((s) => ({ spread: s, ...row(s) })), glorot: { spreads: GLOROT, ...row(GLOROT) } };
   return memo;

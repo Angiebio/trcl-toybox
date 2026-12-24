@@ -62,6 +62,8 @@ export function twinGap([h, o]) {
 // thing's blame comes from backprop (Toy 2.2); the blames
 // for each pull and mood are added up over the four, then
 // every number moves a little against its total blame.
+// It returns the new network, with the old network's ouch
+// and blame: the ones that made this step.
 export function trainStep(net, things, rate) {
   let ouch = 0, sum = null;
   for (const t of things) {

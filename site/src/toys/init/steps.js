@@ -1,5 +1,9 @@
 // steps.js · the guided tour of Toy 2.7, "Don't Start as Twins", as data.
-// v0.1 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md, B1–B8)
+// v0.2 · 23DEC2026 · Flame Johnson (facts: research/toy-2.7-4.4-5.5-facts.md, B1–B8)
+//   v0.2 (reviews/init-v1/): the 0.5 rule and "a score, not a promise" in step 1; twins are judged by
+//   the twin gap, not the fingerprints (a different pull into Siggy hides there); spread is defined;
+//   every comparison gets four presses (2,000 steps); "stuck" became "not finished", with what the
+//   unfinished runs looked like; Glorot's recipe loses here and the step says so.
 //
 // Practical: { id, title, face, say, task, note?, show, set }. `set` holds the start to load:
 //   { start: "twins", value } | { start: "random", spread, seed } | { start: "glorot", seed }
@@ -33,9 +37,9 @@ export const SAID = {
   smallRight: rightCount(smallRun.net), bigFlat: flatAnswers(big), bigFlatAfter: flatAnswers(bigRun.net),
   bigSolved: row(8).solved, bigMedian: row(8).median, glorotA: f2(GLOROT[0]), glorotB: f2(GLOROT[1]),
   glorotSolved: STATS.glorot.solved, seeds: STATS.seeds, patience: PATIENCE.toLocaleString("en-US"),
-  midSolved: row(0.5).solved,
+  midSolved: row(0.5).solved, bigStuck: 200 - row(8).solved, bigStuckFlat: row(8).stuckFlat,
 };
-if (twinRun.at !== null || rnd.at === null || smallRun.at !== null || bigRun.at !== null) {
+if (twinRun.at !== null || rnd.at === null || smallRun.at !== null || bigRun.at !== null || SAID.bigStuckFlat !== SAID.bigStuck) {
   throw new Error("WIRING FAILURE: the tour's starts no longer do what the tour says they do");
 }
 
@@ -46,7 +50,7 @@ export const STEPS = [
     id: "puzzle",
     title: "Fun, but not too much",
     face: "puzzled",
-    say: `Toy 1.8's puzzle again. A thing is fun if it wiggles or makes noise, but not both: the feather and the paper bag are fun, the sock is boring, the robot vacuum is too much. My two helpers can solve it if training teaches them two different jobs. This time, before training, every pull starts at the same number: ${SAID.twinValue}.`,
+    say: `A thing is fun if it wiggles or makes noise, but not both: the feather and the paper bag are fun, the sock is boring, the robot vacuum is too much. Each helper multiplies each clue by a pull, adds its mood and squeezes the total through an S; I do the same with my helpers' answers. My score runs from 0 to 1, and above 0.5 I say fun (a score, not a promise). Training can teach my two helpers two different jobs. But this time every pull starts at the same number: ${SAID.twinValue}.`,
     task: "Press “Train 500 steps” a few times. How many of the four do I get right?",
     show: ["train"],
     set: { start: "twins", value: tv },
@@ -55,8 +59,8 @@ export const STEPS = [
     id: "twins",
     title: "Twins",
     face: "amazed",
-    say: `Stuck at ${SAID.twinRight} of 4: I call the vacuum fun (${SAID.vacuum}). Look at my helpers. Same pulls, same mood, same answer for every thing. They're twins! And two copies of one helper are really just one helper. One helper can only split the map with one straight line, and Toy 1.8 showed one line can't do this puzzle.`,
-    task: "Compare helper A's fingerprint with helper B's. Then read the twin gap under them: the biggest difference between their numbers.",
+    say: `Stuck at ${SAID.twinRight} of 4: the vacuum scores ${SAID.vacuum}, above 0.5, so I call it fun. Look at my helpers: the same pulls in, the same mood, the same pull out to me, so the same answer for every thing. They're twins! Two copies of one helper are really just one helper, and one helper can only cut my map of the four things with one straight line. On the map the feather and the bag sit in opposite corners, and no straight cut keeps those two together with the other two outside.`,
+    task: "Compare helper A's fingerprint with helper B's, and look at my map. Then read the twin gap: the biggest difference between any of their numbers. Matching fingerprints are a clue; a twin gap of 0 is the proof.",
     show: ["train", "prints"],
     set: { start: "twins", value: tv, trained: PATIENCE },
   },
@@ -64,7 +68,7 @@ export const STEPS = [
     id: "same",
     title: "Same blame, same change",
     face: "puzzled",
-    say: "Why don't they drift apart? They get the same clues and give the same answers, so backpropagation hands them exactly the same blame, so every step changes them by exactly the same amount. Same start, same lessons, same change, forever. (My own mood changes too, but it belongs to neither helper.)",
+    say: "Why don't they drift apart? Same pulls in, same mood, same pull out to me: backpropagation hands them exactly the same blame, so every step changes them by exactly the same amount. Same start, same lessons, same change, forever. My own mood and my two pulls still learn, so my score does change. What can't change is my helpers becoming different.",
     task: "Take one step and compare the blame on A's numbers with B's. Then pick a different shared value with the slider and train again. Still twins?",
     show: ["train", "prints", "blame", "value"],
     set: { start: "twins", value: tv },
@@ -73,8 +77,8 @@ export const STEPS = [
     id: "dice",
     title: "Roll the dice",
     face: "happy",
-    say: "The fix, used since the 1980s: start every pull at a different random number. Now my helpers differ from the very first step, so their blame differs too, and training can pull them into two different jobs.",
-    task: "Press Train. Then roll a few new random starts with the same spread, and train each one. Do they all get there?",
+    say: "The fix, used since the 1980s: roll dice for every pull. The spread sets the range: at spread 1, each pull gets its own random number between −1 and +1. Now my helpers differ from the very first step, so their blame differs too, and training can pull them into two different jobs.",
+    task: "Press Train. Then roll a few new random starts with the same spread and give each four presses of Train (2,000 steps). Do they all get there?",
     note: `We rolled ${SAID.seeds} random starts with this spread (1): ${SAID.rndSolved} got all four right within ${SAID.patience} steps. The others weren't solved within ${SAID.patience} steps, so random isn't a guarantee, only a much better bet.`,
     show: ["train", "prints", "blame", "random"],
     set: { start: "random", spread: TOUR.random.spread, seed: TOUR.random.seed },
@@ -83,7 +87,7 @@ export const STEPS = [
     id: "small",
     title: "Too small",
     face: "puzzled",
-    say: `What if the random numbers are tiny? Then my helpers start almost as twins: here they differ by ${SAID.smallGap} at most. Training does pull them apart in the end, but slowly.`,
+    say: `What if the random numbers are tiny? Then my helpers start almost as twins: the start I set up here has them within ${SAID.smallGap} of each other. Training can pull them apart, but slowly.`,
     task: "Train this start (spread 0.1) for 2,000 steps: press Train four times. How many does it get?",
     note: `Only ${SAID.smallSolved} of ${SAID.seeds} starts this small got all four right within ${SAID.patience} steps.`,
     show: ["train", "prints", "blame", "random"],
@@ -93,9 +97,9 @@ export const STEPS = [
     id: "big",
     title: "Too big",
     face: "amazed",
-    say: `And huge numbers? Then some of my helpers' totals start far from zero, out on the flat ends of their S, where a nudge barely moves the answer (Toy 1.4's flat spots). Blame comes back through the S's slope, so on a flat end almost none gets through. This start has ${SAID.bigFlat} of my helpers' 8 answers on a flat end.`,
-    task: "Train it for 2,000 steps, then count the flat ends again. Roll a few more big starts too.",
-    note: `${SAID.bigSolved} of ${SAID.seeds} starts with spread 8 got all four right within ${SAID.patience} steps, against ${SAID.midSolved} with spread 0.5. The big ones that did get there were quick (half of them within ${SAID.bigMedian} steps), so a big start is a gamble, not a sure loss.`,
+    say: `And huge numbers? Then some of my helpers' totals start far from zero, out on the flat ends of their S, where a nudge barely moves the answer (Toy 1.4's flat spots). For that thing, the blame on the helper's own pulls and mood has to come back through the S's slope, so on a flat end almost none gets through. (Its pull out to me can still change.) The start I set up here has ${SAID.bigFlat} of my helpers' 8 answers on a flat end.`,
+    task: "Train it for 2,000 steps (four presses), then count the flat ends again. Roll a few more big starts too.",
+    note: `${SAID.bigSolved} of ${SAID.seeds} starts with spread 8 got all four right within ${SAID.patience} steps, against ${SAID.midSolved} with spread 0.5. All ${SAID.bigStuck} that didn't finish ended with at least half their helper answers on a flat end. The big ones that did finish were quick (half of them within ${SAID.bigMedian} steps), so a big start is a gamble, not a sure loss.`,
     show: ["train", "prints", "blame", "random"],
     set: { start: "random", spread: TOUR.big.spread, seed: TOUR.big.seed },
   },
@@ -103,9 +107,9 @@ export const STEPS = [
     id: "recipes",
     title: "A recipe for the spread",
     face: "blep",
-    say: `So the spread matters. In 2010 Xavier Glorot and Yoshua Bengio worked out a recipe for it: spread a layer's pulls by the square root of 6 ÷ (neurons before + neurons after). For me that's ${SAID.glorotA} for my helpers' pulls and ${SAID.glorotB} for mine. In 2015 Kaiming He and colleagues worked out one for ReLU neurons. Neither is a promise: the textbooks say to treat the spread as something to tune.`,
-    task: "Press “Glorot's spreads”, then roll a few starts and train each.",
-    note: `${SAID.glorotSolved} of ${SAID.seeds} Glorot starts got all four right within ${SAID.patience} steps.`,
+    say: `So the spread matters. In 2010 Xavier Glorot and Yoshua Bengio worked out a recipe that picks it from how many neurons sit on each side of a layer of pulls: for me that's ${SAID.glorotA} for my helpers' pulls and ${SAID.glorotB} for mine. In 2015 Kaiming He and colleagues worked one out for ReLU neurons. A recipe is a good first guess, not a promise: the textbooks say to tune the spread.`,
+    task: "Press “Glorot's spreads”, then roll a few starts and give each four presses of Train.",
+    note: `${SAID.glorotSolved} of ${SAID.seeds} Glorot starts got all four right within ${SAID.patience} steps. On this tiny network spread 0.5 did better (${SAID.midSolved}). The recipe was worked out for neurons with a slope of 1 in the middle; my S's is 0.25.`,
     show: ["train", "prints", "blame", "random", "glorot"],
     set: { start: "glorot", seed: 1 },
   },
@@ -113,7 +117,7 @@ export const STEPS = [
     id: "challenge",
     title: "Your turn: one nudge",
     face: "happy",
-    say: `Back to twins, every pull ${SAID.twinValue}. Before you train, change just one of my helpers' numbers. Can training pull my helpers apart from there and get all four? How small a nudge will do? When you've solved it, copy helper A into helper B and train again.`,
+    say: `Back to twins, every pull ${SAID.twinValue}. Before you train, change just one of my helpers' numbers (a helper's numbers are its two pulls in, its mood and its pull out to me). Can training pull my helpers apart from there and get all four? How small a nudge will do? When you've solved it, look at what each helper learned, then copy helper A into helper B and train again.`,
     task: "Tap a line or a helper on the network, change that one number (the nudge buttons help), then train. The tracker under the network ticks each part.",
     show: SHOW_ALL,
     set: { start: "twins", value: tv },
