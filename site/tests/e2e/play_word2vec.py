@@ -84,6 +84,7 @@ with sync_playwright() as p:
                     train(pg)
                     print("  mixed company:", status_has(pg, "Mixed company"), "|", pg.inner_text("#job-count"))
                     assert pg.inner_text("#job-count") == "1 of 3", "mixed company ticks nothing"
+            pg.wait_for_selector("#win-banner", state="visible", timeout=3000)  # it shows a beat after the last find
             print("status:", pg.inner_text("#challenge-status"), "| banner:", pg.is_visible("#win-banner"))
             assert pg.is_visible("#win-banner") and "All three" in pg.inner_text("#win-banner")
             print("stored:", pg.evaluate("localStorage.getItem('trcl-toys:word2vec')"))
