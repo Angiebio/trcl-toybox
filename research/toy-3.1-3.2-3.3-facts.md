@@ -1,6 +1,7 @@
 # Facts packet: Toys 3.1, 3.2 and 3.3 ("Four Ways to Draw a Line", "More Than Two Kinds", "Squeeze and Rebuild")
 
-*v1.0 · 23 Dec 2026 · Flame Johnson (plane builder). This file holds sources, not copy. Every fact
+*v1.1 · 24 Dec 2026 · Flame Johnson (plane builder) (v1.1: MC9, one-versus-the-rest, for Gemini's
+review of Toy 3.2). This file holds sources, not copy. Every fact
 below was checked against the source named, on 23 Dec 2026, unless its confidence line says
 otherwise. Facts that earlier packets already verified are cited there and not redone:
 `toy-1.2-1.3-1.8-facts.md` (perceptron rule and convergence, P1–P3), `toy-1.4-1.5-1.6-facts.md`
@@ -565,6 +566,18 @@ Support vector machines for multi-class pattern recognition. *ESANN 1999 Proceed
 https://www.esann.org/sites/default/files/proceedings/legacy/es1999-461.pdf (read). Abstract: "We
 propose a formulation of the SVM that enables a multi-class pattern recognition problem to be solved
 in a single optimisation." Confidence: high (abstract).
+
+**MC9. One-versus-the-rest, said fairly (added 24 Dec 2026, Gemini's review).** Ryan Rifkin and
+Aldebaro Klautau, "In defense of one-vs-all classification", *JMLR* 5 (2004): 101–141,
+https://www.jmlr.org/papers/v5/rifkin04a.html (abstract read on the JMLR page). Their thesis: a
+simple one-vs-all scheme is "as accurate as any other approach", on the condition that the binary
+classifiers underneath are well-tuned, regularized ones such as support vector machines.
+- What the page adds itself, from geometry rather than a source: three separately trained
+  "X or not-X" lines share no scale, and when one kind's things sit inside the rubber band of the
+  others (chase between nap and run away), no straight line splits "chase" from "not chase"
+  (tests/multiclass.test.js checks a three-strip arrangement with the exact line checker, and that
+  softmax sorts it).
+- Confidence: high for the quoted phrase and its condition.
 
 ---
 

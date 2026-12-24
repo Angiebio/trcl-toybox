@@ -1,5 +1,5 @@
 // tests/multiclass.test.js · the promises Toy 3.2's page and tour make, checked against its code.
-// v0.1 · 23DEC2026 · Flame Johnson (plane builder)
+// v0.2 · 24DEC2026 · Flame Johnson (plane builder) (v0.2: Gemini's review; the last block)
 // Philosophical: "a third each where the borders meet", "no island inside a rubber band": small
 // sentences, each a theorem about this code or a measurement of it. Both kinds get a test.
 
@@ -11,6 +11,7 @@ import { agentsMd } from "../src/lib/agents.js";
 import { makeClassifier, scores, shares, step, mistakes } from "../src/widgets/plane/softmax.js";
 import { territories, borders, softmaxModel, deadHeat } from "../src/widgets/plane/models.js";
 import { hull, insideHull } from "../src/widgets/plane/geometry.js";
+import { bestLine } from "../src/widgets/plane/lines.js";
 
 const key = (k) => POINTS.find((p) => p.key === k);
 const HIDE = [0.2, 0.2]; // where the tour and the play script hide a chase toy among the nap things
@@ -200,5 +201,52 @@ describe("Toy 3.2's guide for AI helpers", () => {
     expect(GOAL).toContain("three ways");
     expect(md).toContain(`${facts().soft.steps} steps`);
     expect(md).toContain(`${Math.round(TIE * 100)}%`);
+  });
+});
+
+describe("v0.3: what Gemini's review asked us to make true", () => {
+  const trainUntilDone = (c, pts, cap = 20000) => {
+    let t = 0;
+    const avg = () => pts.reduce((a, p) => a - Math.log(shares(scores(c, p.x))[p.c]), 0) / pts.length;
+    while (!(mistakes(c, pts) === 0 && avg() < SOLVED_LOSS) && t < cap) { step(c, pts, NET.rate, NET.lambda); t++; }
+    return t;
+  };
+  it("erasing the run-away things from a fresh start: a whisper of share everywhere, and no territory", () => {
+    const eight = POINTS.filter((p) => p.c !== 2);
+    const r = trainSoftmax(eight);
+    expect(r.solved).toBe(true);
+    expect(territories(r.c).map((t) => t.c)).not.toContain(2);
+    let lo = 1, hi = 0;
+    for (let i = 0; i <= 50; i++) for (let j = 0; j <= 50; j++) { const q = shares(scores(r.c, [i / 50, j / 50]))[2]; lo = Math.min(lo, q); hi = Math.max(hi, q); }
+    expect(lo).toBeGreaterThan(0);
+    expect(hi).toBeLessThan(0.01);
+  });
+  it("…but without Reset, a brain trained on all twelve keeps the run-away territory (so the page says press Reset)", () => {
+    const c = trainSoftmax(POINTS).c;
+    const eight = POINTS.filter((p) => p.c !== 2);
+    expect(trainUntilDone(c, eight)).toBeLessThan(100);
+    expect(territories(c).map((t) => t.c)).toContain(2);
+  });
+  it("every brain starts at an average ouch of ln 3, which the page prints as 1.10", () => {
+    const m = softmaxModel({ kinds: 3, rate: NET.rate, lambda: NET.lambda, solvedLoss: SOLVED_LOSS });
+    expect(m.avgOuch(POINTS)).toBeCloseTo(Math.log(3), 12);
+    expect(Math.log(3).toFixed(2)).toBe("1.10");
+    expect(Math.round(100 * Math.exp(-SOLVED_LOSS))).toBe(86);
+  });
+  it("three strips, chase between nap and run away: no straight line splits chase from the rest, and softmax sorts all nine", () => {
+    const pts = [];
+    for (const [c, x] of [[0, 0.15], [1, 0.5], [2, 0.85]]) for (const y of [0.2, 0.5, 0.8]) pts.push({ x: [x + (y - 0.5) * 0.1, y], c });
+    expect(bestLine(pts.map((p) => ({ x: p.x, c: p.c === 1 ? 1 : 0 }))).mistakes).toBeGreaterThanOrEqual(1);
+    const r = trainSoftmax(pts);
+    expect(mistakes(r.c, pts)).toBe(0); // every thing sorted (the strips need big numbers to get sure, so "solved" takes longer)
+  });
+  it("the tour: shares are estimates, not scores; the hidden thing can't be reached by an island or a bay; step 7 restores the points", () => {
+    expect(STEPS.find((s) => s.id === "shares").say).toMatch(/an estimate, not a promise/);
+    expect(STEPS.find((s) => s.id === "shares").say).not.toMatch(/a score, not a promise/);
+    expect(STEPS.find((s) => s.id === "island").say).toMatch(/bay/);
+    const p = STEPS.find((s) => s.id === "perceptron");
+    expect(p.set).toMatchObject({ points: "start", brain: "perceptron", fresh: true });
+    expect(p.task).toMatch(/starting points back/);
+    expect(STEPS.find((s) => s.id === "challenge").set).toMatchObject({ brain: "softmax", fresh: true });
   });
 });
