@@ -1,5 +1,9 @@
 // widgets/fit/charts.js · the small figures beside the fit plot: misses against wiggle (or leash),
 // bias and variance stacked up, a curve's weights as bars, and the two-weight leash picture.
+// v0.3 · 29DEC2026 · Flame Johnson (polish)
+//   v0.3: drawErrors' off-the-chart marker sits just above the frame, pointing up, with the value beside
+//   it ("12.3"). It used to sit inside the top edge, where it read as a point at the top value (Toy 5.1 at
+//   a wiggle of 11). The other charts are unchanged.
 // v0.2 · 24DEC2026 · Flame Johnson (bumps builder)
 //   v0.2: drawGauge (how shaky a fit is, on a scale of powers of ten: Toy 6.2) and drawTraining
 //   (misses against training steps on a scale of powers of ten, drawn only as far as training has
@@ -50,6 +54,17 @@ function frame(svg, pad, { yMax, yTicks, yTitle, xTitle }) {
  * [{ values, cls }] drawn as lines with dots; at: the current position (a band); best: a position to
  * ring; floor: a dashed line (the lowest miss any curve could expect).
  */
+// A value past the top: an arrowhead just above the frame (its base on the top line, so the line runs into
+// it), and the value beside it, on the side toward the middle. Cut, never rounded, and with enough decimals
+// that it never prints as the top value or under it (4.04 above a top of 4 says "4.04", not "4.0").
+function overTag(svg, x, top, v, yMax, cls, left) {
+  el("path", { class: `fc-over ${cls}`, d: `M${x - 4} ${top - 1}L${x} ${top - 8}L${x + 4} ${top - 1}Z` }, svg);
+  let d = v >= 100 ? 0 : 1;
+  const cut = (k) => (Math.floor(v * 10 ** k) / 10 ** k).toFixed(k);
+  while (Number(cut(d)) <= yMax && d < 4) d++;
+  el("text", { class: `fc-overv ${cls}`, x: left ? x - 7 : x + 7, y: top - 2, "text-anchor": left ? "end" : "start" }, svg, cut(d));
+}
+
 export function drawErrors(svg, { ticks, series, at = null, best = null, yMax, yStep = 1, floor = null, xTitle, yTitle = "typical miss" }) {
   const pad = { l: 30, r: 10, t: 16, b: 30 };
   const n = ticks.length;
@@ -68,7 +83,7 @@ export function drawErrors(svg, { ticks, series, at = null, best = null, yMax, y
     el("path", { class: `fc-line ${s.cls}`, d }, svg);
     s.values.forEach((v, i) => {
       if (!Number.isFinite(v)) return;
-      if (v > yMax) el("path", { class: `fc-over ${s.cls}`, d: `M${X(i) - 4} ${pad.t + 7}L${X(i)} ${pad.t}L${X(i) + 4} ${pad.t + 7}Z` }, svg);
+      if (v > yMax) overTag(svg, X(i), pad.t, v, yMax, s.cls, i > (n - 1) / 2);
       else el("circle", { class: `fc-dot ${s.cls}${i === at ? " is-at" : ""}`, cx: X(i), cy: Y(v), r: i === at ? 4.2 : 2.6 }, svg);
     });
   }

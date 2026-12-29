@@ -1,4 +1,6 @@
 /* toybox.therealcat.ai · src/styles/widgets/fit.css
+   v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the off-the-chart value tag; the goal card's calm curve
+     solid purple, no longer the real rhythm's green dashes)
    v0.3 · 24DEC2026 · Flame Johnson (v0.3, verdict fixer vC: .notes--named, the field notes by their
      full names on phones; v0.2: Toy 6.2's bumps and Toy 5.7's training chart; v0.1 · 23DEC2026)
 
@@ -126,6 +128,12 @@
 .fc-over.hid, .fc-over.cv, .fc-over.var { fill: var(--orange-lg); }
 .fc-over.fold { display: none; }
 .fc-over.env { fill: var(--gold); }
+/* the off-the-chart value beside its arrowhead, in the line's own color (v0.3 of charts.js) */
+.mini-fig svg text.fc-overv { font: 700 10px var(--mono); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+.mini-fig svg text.fc-overv.prac { fill: var(--purple); }
+.mini-fig svg text.fc-overv.hid, .mini-fig svg text.fc-overv.cv, .mini-fig svg text.fc-overv.var { fill: var(--orange-ink, #a65208); }
+.mini-fig svg text.fc-overv.env { fill: var(--gold); }
+.mini-fig svg text.fc-overv.fold { display: none; }
 .fc-best { fill: none; stroke: var(--green-lg); stroke-width: 2.2; }
 .fc-noise { fill: rgba(155, 125, 173, 0.35); }
 .fc-bias { fill: var(--purple); }
@@ -168,7 +176,9 @@
 .gf-dot { fill: var(--purple); stroke: #fff; stroke-width: 1.5; }
 .gf-hid { fill: #fff; stroke: var(--purple); stroke-width: 1.8; }
 .gf-curve { fill: none; stroke: var(--orange); stroke-width: 2.4; }
-.gf-good { fill: none; stroke: var(--green-lg); stroke-width: 2; stroke-dasharray: 5 4; }
+/* the goal card's calm curve: solid purple, its own look. It was green dashes, the same as her real rhythm
+   on the bench, and read as the truth rather than as a well-chosen fit (polish, 29DEC2026) */
+.gf-good { fill: none; stroke: var(--purple); stroke-width: 2; }
 
 /* ---------- below the bench ---------- */
 .kv { font: 400 14px var(--mono); color: var(--ink-soft); }
