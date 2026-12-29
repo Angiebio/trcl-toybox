@@ -1,6 +1,7 @@
 // lib/agents.js · the guide each toy publishes for a learner's AI helper (Angie, 23 Dec 2026:
 // "each page has a git-link and an agents-friendly readme built into the page since most
 // students would look at it with agent assistance").
+// v0.2 · 29DEC2026 · Flame Johnson (v0.2: /llms.txt points instructors to /teach/)
 // v0.1 · 23DEC2026 · Flame Johnson
 //
 // Practical: builds /<slug>/agents.md from the toy's own data (its registry entry, tour, world,
@@ -70,6 +71,10 @@ export function llmsTxt(toys) {
 
 Each toy has a guide written for AI helpers: what the learner is trying to do, the exact code,
 the science with sources, and how to tutor without giving the answers away.
+
+For instructors: ${SITE}/teach/ has suggested 50-minute sessions,
+discussion questions for every toy, and the misconceptions students bring to each chapter,
+each linked to its source.
 
 ## Toys
 
