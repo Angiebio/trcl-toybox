@@ -1,6 +1,9 @@
 // toy.js · the bench for "Newton's Shortcut": a hill and a start in, two walks out (Newton's, which
 // reads the curve, and plain gradient descent's, which feels only the slope), plus the dial for what
 // the curve costs.
+// v0.5 · 29DEC2026 · Flame Johnson (polish)
+//   v0.5: GD's waiting spot beside Siggy moved into the map (view.js `lineUp`, shared with Toy 4.6);
+//   this file no longer works it out. Display only, as before.
 // v0.4 · 24DEC2026 · Flame Johnson
 //   v0.4 (a 14-year-old's "I can't tell when I've won"): every walk and every turn of the dial on "Your
 //   turn" and in free play gets a verdict in #challenge-status, which lib/tour.js shows in the pinned
@@ -68,6 +71,7 @@ const bench = need("[data-bench]");
 const hill = () => hillOf(state.hill);
 const map = createLandscape(need("#map"), {
   surface: hill(), ring: hill().ring, gap: hill().gap, start: state.start,
+  lineUp: true, // before a walk, GD's token waits beside Siggy, not on her face
   onPick: (w) => { state.start = w; state.tapped = true; fresh(); tour.draw(); },
 });
 const guessFig = need("#guess");
@@ -134,20 +138,8 @@ function sketchWords(gq) {
     : "her sketch here is a pass, though along this leap it curves up; the leap lands on the pass's flat point";
 }
 
-// Before a walk, GD's token waits beside Siggy, on the side facing the middle of the map, instead of
-// sitting on her face (Gemini's review). Display only: both walks start on the paw print, GD's trail
-// is drawn from there, and its first step moves the token to its real first stride.
-function besideSiggy() {
-  const plot = $("#map .ls__plot"), size = plot ? plot.clientWidth : 0;
-  if (!size) return state.start;
-  const { x: [x0, x1], y: [y0, y1] } = hill().window;
-  const px = ((state.start[0] - x0) / (x1 - x0)) * size, py = (1 - (state.start[1] - y0) / (y1 - y0)) * size;
-  const face = Math.min(62, Math.max(34, 0.13 * size)); // Siggy's width on the map (landscape.css)
-  const R = face / 2 + 16, edge = 14, a = Math.atan2(size / 2 - py, size / 2 - px);
-  const cx = Math.max(edge, Math.min(size - edge, px + R * Math.cos(a)));
-  const cy = Math.max(edge, Math.min(size - edge, py + R * Math.sin(a)));
-  return [x0 + (cx / size) * (x1 - x0), y1 - (cy / size) * (y1 - y0)];
-}
+// Before a walk, GD's token waits beside Siggy instead of sitting on her face (Gemini's review); the map
+// places it (createLandscape's lineUp, view.js startingGrid()). Display only.
 
 // ---------- render ----------
 let lastDone = false;
@@ -161,7 +153,7 @@ function render() {
     surface: h, ring: h.ring, gap: h.gap, start: state.start,
     tint: h.key === "dip" && show.includes("band") ? DOME : null,
     walkers: [
-      { path: gd.t === 0 ? [besideSiggy()] : gd.path, token: "GD", color: PURPLE, dash: [5, 3], status: gd.status === "arrived" ? "home" : gd.status },
+      { path: gd.path, token: "GD", color: PURPLE, dash: [5, 3], status: gd.status === "arrived" ? "home" : gd.status },
       { path: nw.path, face: `/art/siggy-face-${nFace}.webp`, status: nw.status },
     ],
   });

@@ -1,4 +1,8 @@
 // toy.js · the bench for "The Optimizer Race": a hill and a start in, six racers and a winner out.
+// v0.5 · 29DEC2026 · Flame Johnson (polish)
+//   v0.5: the starting grid moved into the map (view.js `lineUp`), shared with Toy 4.7; this file no
+//   longer lays the tokens out itself. Same grid, same rule: beside the paw print, on the map, far from
+//   the cushion.
 // v0.4 · 24DEC2026 · Flame Johnson
 //   v0.4 (a 14-year-old's "I can't tell when I've won"): every race on "Your turn" and in free play ends
 //   with a verdict in #challenge-status, which lib/tour.js shows in the pinned stage: "Plain wins, but
@@ -59,6 +63,7 @@ const state = {
 const bench = need("[data-bench]");
 const map = createLandscape(need("#map"), {
   surface: hillOf(state.hill), ring: hillOf(state.hill).ring, gap: hillOf(state.hill).gap, start: state.start,
+  lineUp: true, // before a race, the six tokens wait beside the paw print, not stacked on it
   onPick: (w) => { state.start = w; state.tappedStart = true; fresh(); tour.draw(); },
 });
 const chart = need("#race-chart");
@@ -103,34 +108,8 @@ function statusAt(r, t) {
   }
   return { word: endWords(r), kind: "out" };
 }
-// Before a race the six tokens wait on a little starting grid beside the paw print (three by two, or
-// two by three), so the paw print and every racer show; stacked, only the top token did. Of sixteen
-// ways to lay the grid out from the paw print (off a corner of it, or beside it), it takes one that
-// stays on the map and keeps farthest from the cushion (on a phone's small map a grid can reach it). Display only: every walk still starts
-// on the paw print itself, its trail is drawn from there, and the first replayed step moves each token
-// to its real first stride.
-// Philosophical: runners line up on a grid behind the start line, not on top of each other.
-function waitingSpots(n) {
-  const plot = $("#map .ls__plot"), size = plot ? plot.clientWidth : 0;
-  if (!size) return Array.from({ length: n }, () => state.start);
-  const h = hill(), { x: [x0, x1], y: [y0, y1] } = h.window;
-  const toPx = ([x, y]) => [((x - x0) / (x1 - x0)) * size, (1 - (y - y0) / (y1 - y0)) * size];
-  const [px, py] = toPx(state.start), [gx, gy] = toPx(h.goal ?? h.best ?? [0, 0]);
-  // a token is 28 px; on a phone's small map the grid packs a little tighter (they may just touch)
-  const cell = Math.min(30, size / 8), first = 12 + 14, edge = 14; // half the paw, half a token
-  // each layout: which way the columns and rows run from the paw print (+1 or −1), or 0 for "centered
-  // on the paw print" (the grid sits beside it rather than off its corner)
-  const along = (side, i, count) => (side ? side * (first + cell * i) : (i - (count - 1) / 2) * cell);
-  let best = null;
-  for (const [cols, rows] of [[3, 2], [2, 3]]) for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const spots = Array.from({ length: n }, (_, k) => [px + along(sx, k % cols, cols), py + along(sy, Math.floor(k / cols), rows)]);
-    const inside = spots.every(([cx, cy]) => cx >= edge && cx <= size - edge && cy >= edge && cy <= size - edge);
-    const clear = Math.min(...spots.map(([cx, cy]) => Math.hypot(cx - gx, cy - gy)));
-    const score = (inside ? 1e6 : 0) + clear;
-    if (!best || score > best.score) best = { score, spots };
-  }
-  return best.spots.map(([cx, cy]) => [x0 + (cx / size) * (x1 - x0), y1 - (cy / size) * (y1 - y0)]);
-}
+// Before a race the six tokens wait on a little starting grid beside the paw print, so the paw print and
+// every racer show; the map lays the grid out (createLandscape's lineUp, view.js startingGrid()).
 
 // ---------- render ----------
 let lastEnd = null;
@@ -140,12 +119,11 @@ function render() {
   const h = hill(), t = state.t, done = t >= state.end;
   const winner = winnerOf(state.results);
 
-  const waiting = t === 0 ? waitingSpots(state.results.length) : null;
   map.set({
     surface: h, ring: h.ring, gap: h.gap, start: state.start,
     walkers: state.results.map((r, k) => {
       const R = racerOf(r.key), st = statusAt(r, t);
-      return { path: waiting ? [waiting[k]] : r.walk.path.slice(0, t + 1), token: R.token, color: R.color, dash: R.dash, status: st.kind === "home" ? "home" : st.kind === "flew" ? "flew" : "walking" };
+      return { path: r.walk.path.slice(0, t + 1), token: R.token, color: R.color, dash: R.dash, status: st.kind === "home" ? "home" : st.kind === "flew" ? "flew" : "walking" };
     }),
   });
 

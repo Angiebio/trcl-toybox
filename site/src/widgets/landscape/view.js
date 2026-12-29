@@ -1,5 +1,9 @@
 // widgets/landscape/view.js · the map: a hill drawn as a contour map in the lab notebook, with fog,
 // trails, arrows, a paw print where the walk began, and Siggy's face walking downhill.
+// v0.3 · 29DEC2026 · Flame Johnson (polish)
+//   v0.3: `lineUp`, opt-in. Tokens that haven't moved yet wait on a little grid beside the paw print (and
+//   beside a face still standing on it) instead of stacking on top of it. Toys 4.6 and 4.7 each did this
+//   in their own code; now the map does it once, the same way for both. Display only.
 // v0.2 · 23DEC2026 · Flame Johnson
 //   v0.2 (Toys 4.3, 4.6, 4.7): a cushion ring on hills that aren't bowls (traced, and tinted per
 //   pixel); racers drawn as lettered tokens (`token`, `color`, `dash`), so six can share one map;
@@ -14,7 +18,9 @@
 //   map.set({ surface, ring, walkers, ghost, arrows, fog, start }) updates any of those and redraws.
 //   walkers: [{ path, face, status, color }] or [{ path, token: "GD", color, dash, status }]
 //   ghost: an older path, drawn faint  arrows: [{ from, vec, color, dashed }] in weight units
-//   circles: [{ at, r, color }] (r in weight units)  tint: { test(w) -> bool, rgba: [r, g, b, a] }. An optional img.ls__goal sits at the hill's bottom (Siggy's
+//   circles: [{ at, r, color }] (r in weight units)  tint: { test(w) -> bool, rgba: [r, g, b, a] }.
+//   opts.lineUp: tokens still on the start (a one-point path there) line up beside it; see startingGrid().
+//   An optional img.ls__goal sits at the hill's bottom (Siggy's
 //   cushion), or at surface.goal for hills that aren't bowls. Tapping the map (a finger tap or a click, not a scroll)
 //   calls opts.onPick(w); arrow keys on the focused map call opts.onPick with a nudged start.
 //
@@ -45,7 +51,7 @@ export function createLandscape(root, opts = {}) {
   const s = {
     surface: opts.surface, ring: opts.ring ?? null, gap: opts.gap ?? null,
     walkers: [], ghost: null, arrows: [], fog: Boolean(opts.fog), start: opts.start ?? null,
-    circles: [], tint: opts.tint ?? null,
+    circles: [], tint: opts.tint ?? null, lineUp: Boolean(opts.lineUp),
     size: 0, dpr: 1, fogFor: null, fogCount: 0, ringSegs: [],
   };
   const faces = []; // img.ls__walker pool
@@ -226,6 +232,36 @@ export function createLandscape(root, opts = {}) {
     el.classList.toggle("is-instant", instant || reducedMotion());
     el.style.transform = `translate(${(cx - half).toFixed(1)}px, ${(cy - half).toFixed(1)}px)`;
   }
+  // Tokens waiting at the start, laid out beside it rather than stacked on it (opts.lineUp). Stacked, only the top
+  // token showed and it hid the paw print (Toy 4.6's six racers), or it sat on Siggy's face (Toy 4.7's GD).
+  // The grid starts just clear of what's already on the start: the paw print, and a face still standing there.
+  // Of sixteen ways to lay it out (off a corner of the start, or beside it; three by two or two by three), it
+  // takes one that stays on the map and keeps farthest from the goal (on a phone's small map a grid can reach
+  // it). Display only: every walk still starts on the start, its trail is drawn from there, and the first step
+  // moves each token to its real first stride. Returns spots in weight units, one per waiting token.
+  // Philosophical: runners line up on a grid behind the start line, not on top of each other.
+  function startingGrid(n, faceWidths) {
+    const [px, py] = toPx(s.start);
+    const at = s.surface.goal ?? s.surface.best ?? [0, 0], [gx, gy] = toPx(at);
+    const hold = Math.max((paw.offsetWidth || 24) / 2, ...faceWidths.map((w) => w / 2 + 2));
+    const tok = tokens[0]?.offsetWidth || 28, half = tok / 2;
+    // a token is 28 px; on a phone's small map the grid packs a little tighter (they may just touch)
+    const cell = Math.min(tok + 2, s.size / 8), first = hold + half, edge = half;
+    const along = (side, i, count) => (side ? side * (first + cell * i) : (i - (count - 1) / 2) * cell);
+    let best = null;
+    for (const cols of [Math.min(n, 3), Math.ceil(n / 3)]) {
+      const rows = Math.ceil(n / cols);
+      for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const spots = Array.from({ length: n }, (_, k) => [px + along(sx, k % cols, cols), py + along(sy, Math.floor(k / cols), rows)]);
+        const inside = spots.every(([cx, cy]) => cx >= edge && cx <= s.size - edge && cy >= edge && cy <= s.size - edge);
+        const clear = Math.min(...spots.map(([cx, cy]) => Math.hypot(cx - gx, cy - gy)));
+        const score = (inside ? 1e6 : 0) + clear;
+        if (!best || score > best.score) best = { score, spots };
+      }
+    }
+    return best.spots.map(toW);
+  }
+
   function drawMarkers({ instant = false } = {}) {
     paw.hidden = !s.start;
     if (s.start) place(paw, s.start, { instant: true });
@@ -255,6 +291,14 @@ export function createLandscape(root, opts = {}) {
       el.className = "ls__token"; el.setAttribute("aria-hidden", "true");
       plot.append(el); tokens.push(el);
     }
+    // which tokens are still waiting on the start, and where they wait (only with opts.lineUp)
+    const [sx, sy] = s.start ? toPx(s.start) : [NaN, NaN];
+    const atStart = (w) => { const [x, y] = toPx(w); return Math.hypot(x - sx, y - sy) < 1; };
+    const waitIdx = s.lineUp && s.start && s.size ? withToken.map((wk, k) => (wk.path.length === 1 && atStart(wk.path[0]) ? k : -1)).filter((k) => k >= 0) : [];
+    // a face still standing on the start (Toy 4.7's Siggy before a walk) pushes the grid out past her
+    const faceWidths = withFace.map((wk, k) => (atStart(wk.path[wk.path.length - 1]) ? faces[k].offsetWidth : 0)).filter(Boolean);
+    const spots = waitIdx.length ? startingGrid(waitIdx.length, faceWidths) : [];
+    const waitAt = new Map(waitIdx.map((k, j) => [k, spots[j]]));
     tokens.forEach((el, k) => {
       const wk = withToken[k];
       el.hidden = !wk;
@@ -263,7 +307,7 @@ export function createLandscape(root, opts = {}) {
       el.style.setProperty("--tok", wk.color || "#4a0873");
       el.classList.toggle("is-off", wk.status === "flew");
       el.classList.toggle("is-home", wk.status === "home");
-      place(el, wk.path[wk.path.length - 1], { instant });
+      place(el, waitAt.get(k) ?? wk.path[wk.path.length - 1], { instant });
     });
   }
 
