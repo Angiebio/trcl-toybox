@@ -1,0 +1,185 @@
+---
+// teach.astro · /teach/, the instructor's notes: how to run the toys in a class, six suggested
+// 50-minute sessions, a question or two for every toy, and the wrong ideas students bring to each
+// chapter, each one linked to the fact packet where we found it.
+// v0.1 · 29DEC2026 · Flame Johnson
+// Practical: the content lives in src/lib/teach.js (tests/teach.test.js checks it); timings and
+// titles come from src/toys/registry.js, so a renamed toy or a changed play time updates this page.
+// Styles are in styles/teach.css, used only here.
+// Philosophical: Angie teaches pharmacists, nurses, lawyers and policy people who were told CS
+// wasn't for them. This page is the note one teacher leaves another on the lab bench: what to try
+// first, how long it takes, what to ask, and where students usually trip.
+import Base from "../layouts/Base.astro";
+import "../styles/teach.css";
+import { CHAPTERS, TOYS } from "../toys/registry.js";
+import { PATHS, QUESTIONS, MISCONCEPTIONS, SESSION_MINUTES, sourceName, sourceHref } from "../lib/teach.js";
+import { REPO } from "../lib/agents.js";
+
+const live = TOYS.filter((t) => t.status === "live");
+const bySlug = Object.fromEntries(live.map((t) => [t.slug, t]));
+const mins = live.map((t) => t.minutes);
+const shortest = Math.min(...mins);
+const longest = Math.max(...mins);
+const misCount = Object.values(MISCONCEPTIONS).reduce((s, l) => s + l.length, 0);
+const qCount = Object.values(QUESTIONS).reduce((s, l) => s + l.length, 0);
+
+// Each session's run sheet: the toys in order with the registry's minutes, then the time left for
+// opening and talk. A missing slug throws here, at build time, instead of shipping a dead link.
+const sessions = PATHS.map((p) => {
+  const toys = p.toys.map((s) => {
+    if (!bySlug[s]) throw new Error(`teach: session ${p.id} names ${s}, which isn't a live toy`);
+    return bySlug[s];
+  });
+  const play = toys.reduce((sum, t) => sum + t.minutes, 0);
+  return { ...p, toyList: toys, play, talk: SESSION_MINUTES - play, moreList: p.more.map((s) => bySlug[s]) };
+});
+const n = (k) => ["", "one", "two", "three", "four", "five", "six", "seven", "eight"][k] ?? String(k);
+---
+<Base title="For instructors · Siggy's Toy Box" path="/teach/"
+  description="How to teach with Siggy's Toy Box: suggested 50-minute sessions for students outside computer science, discussion questions for every toy, and the misconceptions students bring, chapter by chapter.">
+
+  <section class="teach-hero paper">
+    <div class="wrap teach-hero__in">
+      <div>
+        <p class="k"><b>For instructors</b> · Siggy's Toy Box</p>
+        <h1 class="h1" style="margin-top:10px">Teaching with <em>the toy box.</em></h1>
+        <p class="lead">Notes for running the toys in a class: which ones to use, in what order, for how long, what to ask afterward, and where students usually trip. They're written first for graduate students outside computer science (pharmacy, medicine, nursing, business, law and policy) and for teen and undergraduate seminars.</p>
+        <nav class="teach-toc" aria-label="On this page">
+          <a href="#before">§1 Before class</a>
+          <a href="#sessions">§2 Suggested sessions</a>
+          <a href="#chapters">§3 Chapter by chapter</a>
+          <a href="#checked">§4 How the toys are checked</a>
+        </nav>
+      </div>
+      <p class="label teach-facts">
+        <b>THE TOY BOX AT A GLANCE</b>
+        <span>{live.length} toys in {CHAPTERS.length} chapters</span>
+        <span>{shortest} to {longest} minutes each</span>
+        <span>Free; no accounts; works on phones</span>
+        <span>Open source (MIT)</span>
+        <span>Follows Aggarwal, 2nd ed.</span>
+      </p>
+    </div>
+  </section>
+
+  <section class="band" id="before" aria-labelledby="before-h">
+    <div class="wrap teach-two">
+      <div class="prose">
+        <p class="k"><b>§1</b></p>
+        <h2 class="h2" id="before-h" style="margin-top:6px">Before <em>class.</em></h2>
+        <p style="margin-top:14px">Siggy's Toy Box is {live.length} small interactive toys that follow the chapters of Charu C. Aggarwal's <i>Neural Networks and Deep Learning</i> (2nd edition), from a single artificial neuron to attention and generative networks. Each takes {shortest} to {longest} minutes. Students need no code and no math to play; the math sits one click down for those who want it, and each toy names the book sections it goes with.</p>
+        <p>Every toy has the same shape, which helps a class settle in: a goal in one sentence on the first screen, a short guided tour with Siggy (five to eight steps, each with something to try), free play, a challenge that tells the player in words when they've got it right, a plain recap with the textbook's terms beside the toy's own, and folded sections with the science, the sources and the exact code the toy runs.</p>
+
+        <h3>The instructor view</h3>
+        <p>Every toy has an <b>Instructor view</b> button at the top right. It makes everything bigger for a projector, hides the reading sections, and lets the arrow keys step through the tour. To open a toy that way from a slide or a syllabus, add <code>?view=instructor</code> to its address: <a href="/pounce/?view=instructor">toybox.therealcat.ai/pounce/?view=instructor</a>.</p>
+
+        <h3>For students' AI helpers</h3>
+        <p>Many students will have an AI assistant open beside them. Each toy publishes a guide for that assistant at <code>/&lt;toy&gt;/agents.md</code> (for example <a href="/pounce/agents.md">/pounce/agents.md</a>): the learner's goal, the tour, the toy's data, the exact code, the science with sources, and a request to help the student find the answer rather than hand it over. Each toy page has a button to copy its guide's link, and <a href="/llms.txt">/llms.txt</a> lists every guide.</p>
+
+        <h3>Free, open and private</h3>
+        <p>There's nothing to install and no account to make. Progress stays on each learner's own device. The toy box is free, from The Real Cat Labs, a nonprofit research lab, and its code is open source under the MIT license at <a href={REPO}>github.com/Angiebio/trcl-toybox</a>, along with the fact packets these notes draw on.</p>
+      </div>
+      <div class="teach-rhythm">
+        <img src="/art/siggy-think.webp" width="480" height="589" alt="Siggy sitting with a clipboard, the tip of her tongue out in concentration, her toe beans and whisker tips glowing orange." loading="lazy" />
+        <div class="label teach-slip">
+          <b id="rhythm-h">ONE WAY TO RUN A TOY</b>
+          <ol>
+            <li>Put the toy's goal on the projector in instructor view, and do the tour's first step together.</li>
+            <li>Pairs play the rest of the tour and the challenge on a phone or laptop. Two heads on one screen talk more than one.</li>
+            <li>Bring the room back for one question before the next toy.</li>
+          </ol>
+          <span>A suggestion, not a rule. The sessions below leave room for it.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band alt" id="sessions" aria-labelledby="sessions-h">
+    <div class="wrap">
+      <p class="k"><b>§2</b></p>
+      <h2 class="h2" id="sessions-h" style="margin-top:6px">Suggested <em>sessions.</em></h2>
+      <p class="teach-intro">Six {SESSION_MINUTES}-minute sessions, each built for a particular room. The minutes are each toy's own rough play time; the rest of the hour is for your opening and the talk. Every session ends with a question for the whole room, and lists a toy or two for a class that has time to spare.</p>
+      {sessions.map((p, i) => (
+        <article class="session" id={`session-${p.id}`} aria-labelledby={`session-${p.id}-h`}>
+          <div class="session__words">
+            <p class="k"><b>Session {i + 1}</b> · {p.who}</p>
+            <h3 id={`session-${p.id}-h`}>{p.title} <em>{p.em}</em></h3>
+            <p>{p.why}</p>
+            <p class="session__close"><b>Close with:</b> {p.close}</p>
+            <p class="session__more">More time? {p.moreList.map((t, j) => (
+              <>{j > 0 && " or "}<a href={`/${t.slug}/`}>Toy {t.n}, {t.title}</a> ({t.minutes} min)</>
+            ))}.</p>
+          </div>
+          <div class="label session__sheet">
+            <b>RUN SHEET · {SESSION_MINUTES} MIN</b>
+            <ol>
+              {p.toyList.map((t) => (
+                <li><span class="n">{t.n}</span><a href={`/${t.slug}/`}>{t.title}</a><span class="m">{t.minutes} min</span></li>
+              ))}
+              <li class="talk"><span class="n">+</span><span>Opening and talk</span><span class="m">{p.talk} min</span></li>
+            </ol>
+            <span>{n(p.toyList.length)} toys, {p.play} minutes of play</span>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="band" id="chapters" aria-labelledby="chapters-h">
+    <div class="wrap">
+      <p class="k"><b>§3</b></p>
+      <h2 class="h2" id="chapters-h" style="margin-top:6px">Chapter <em>by chapter.</em></h2>
+      <div class="teach-intro">
+        <p>For each chapter: its toys, with a question or two for each ({qCount} in all), then the wrong ideas students most often bring to it ({misCount} in all).</p>
+        <p>The wrong ideas aren't guesses about students. Before a toy is built, a separate AI research agent reads the primary sources and writes a fact packet, with a source for each fact and a list of what is <i>commonly misstated</i>, so the page avoids it. A few more come from our build guide's list of what outside reviewers kept catching in our own drafts. Each one links to where we found it, and a test checks that the words are really there.</p>
+      </div>
+      <nav class="ch-jump" aria-label="Jump to a chapter">
+        {CHAPTERS.map((c) => <a href={`#ch${c.n}`}>Ch. {c.n}</a>)}
+      </nav>
+      {CHAPTERS.map((c) => (
+        <section class="tch" id={`ch${c.n}`} aria-labelledby={`ch${c.n}-h`}>
+          <p class="k"><b>Chapter {c.n}</b> · {c.title}</p>
+          <h3 class="tch__h" id={`ch${c.n}-h`}>{c.plain}</h3>
+          <div class="tch__in">
+            <ol class="tch__toys">
+              {live.filter((t) => t.chapter === c.n).map((t) => (
+                <li>
+                  <p class="tch__toy"><span class="n">Toy {t.n}</span> <a href={`/${t.slug}/`}>{t.title}</a> <span class="m">{t.minutes} min · {t.book}</span></p>
+                  <ul>{QUESTIONS[t.slug].map((q) => <li>{q}</li>)}</ul>
+                </li>
+              ))}
+            </ol>
+            <div class="label tch__wrong">
+              <b>WRONG IDEAS STUDENTS BRING</b>
+              <ul>
+                {MISCONCEPTIONS[c.n].map((m) => (
+                  <li>
+                    <p class="w"><span class="sr">Wrong idea: </span>&ldquo;{m.wrong}&rdquo;</p>
+                    <p><span class="sr">What the sources say: </span>{m.right}</p>
+                    <p class="src">Source: <a href={sourceHref(REPO, m.src)}>{sourceName(m.src)}</a></p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+      ))}
+    </div>
+  </section>
+
+  <section class="band alt" id="checked" aria-labelledby="checked-h">
+    <div class="wrap prose teach-checked">
+      <p class="k"><b>§4</b></p>
+      <h2 class="h2" id="checked-h" style="margin-top:6px">How the toys <em>are checked.</em></h2>
+      <p style="margin-top:14px">We built these to be used in front of students, so each toy goes through the same checks before it goes live.</p>
+      <ul>
+        <li><b>Facts first.</b> A toy's science and history claims come from its fact packet: each fact with a primary source (a DOI or a stable link), a quotation when the source is online, a note on confidence, and the list of what's commonly misstated.</li>
+        <li><b>A test for every promise.</b> Our rule is that every number a page states is either computed by the toy or checked by a test. Strong claims such as "no setting can do it" come from exhaustive checks (one toy tries all 4,084,101 dial settings), and the build fails if one stops holding.</li>
+        <li><b>Play-throughs.</b> A script plays every toy in a real browser: every tour step, the challenge, and the words the toy says after a wrong attempt, a partial one and the win.</li>
+        <li><b>Outside reviews.</b> GPT and Gemini review each toy's technical content and its framing, and a first-time reader (a model reading the page cold) must say what the goal is from the first screen alone.</li>
+        <li><b>People.</b> A teenager's playtest found that players couldn't tell when they had won, which no model reviewer had caught; every toy now says plainly, in words, whether an attempt is right. Phones get the same care: each toy is checked for layout from 360 pixels wide up, and for accessibility.</li>
+      </ul>
+      <p>The limits are worth saying plainly too. Each toy is a small, simplified model, and what it does is a fact about the toy, not a promise about large systems. The checks catch a great deal, and they can still miss things. If you find a mistake, or a toy that doesn't land with your students, please tell us through <a href={`${REPO}/issues`}>GitHub issues</a>. If you use the toy box with a class, we'd love to hear how it went.</p>
+    </div>
+  </section>
+</Base>

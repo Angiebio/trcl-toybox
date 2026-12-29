@@ -1,0 +1,106 @@
+/* teach.css · /teach/ only: the instructor's notes.
+   v0.1 · 29DEC2026 · Flame Johnson
+
+   Practical: imported by pages/teach.astro and nothing else, so it can't move a toy page. It builds
+   on global.css's notebook pieces (.paper, .label, .k, .h2, .prose, .ch-jump) and adds three things:
+   a session's run sheet (a specimen label with times), the chapter notes (questions on the left,
+   wrong ideas on a label on the right), and print rules, because teachers print.
+   Philosophical: a lesson plan is a page of a lab notebook with a clock on it. Labels hold facts
+   (times, sources); the reading column holds the teaching. */
+
+/* ---------- head ---------- */
+.teach-hero { padding: 48px 0 40px; }
+.teach-hero__in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px; align-items: center; }
+.teach-facts { min-width: 250px; }
+.teach-toc { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 22px; }
+.teach-toc a { font: 700 14px var(--mono); color: var(--purple); text-underline-offset: 3px; }
+
+/* ---------- §1: the reading column and the rhythm slip beside it ---------- */
+.teach-two { display: grid; grid-template-columns: minmax(0, 680px) minmax(0, 360px); gap: 48px; justify-content: space-between; align-items: start; }
+.teach-two .prose h3 { margin-top: 30px; }
+.prose code, .teach-intro code { font: 400 0.92em var(--mono); color: var(--purple); background: #fff; border: 1px solid var(--hair); padding: 1px 5px; overflow-wrap: anywhere; }
+.prose a { overflow-wrap: anywhere; }
+.teach-rhythm { position: sticky; top: 20px; display: grid; gap: 18px; justify-items: center; }
+.teach-rhythm img { width: 200px; }
+.teach-slip { display: block; font: 400 15.5px/1.55 var(--sans); color: var(--ink); }
+.teach-slip > b { display: block; font: 700 13px var(--mono); letter-spacing: .06em; color: var(--purple); margin-bottom: 8px; }
+.teach-slip ol { margin: 0; padding-left: 1.3em; }
+.teach-slip li + li { margin-top: 8px; }
+.teach-slip > span { display: block; margin-top: 10px; font: 400 13px/1.45 var(--mono); }
+
+.teach-intro { max-width: 46rem; margin-top: 12px; }
+.teach-intro p + p { margin-top: 12px; }
+
+/* ---------- §2: sessions, each a notebook entry with its run sheet ---------- */
+.session { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 390px); gap: 36px; align-items: start; padding: 30px 0; border-top: 2px solid var(--purple); margin-top: 30px; }
+.session + .session { margin-top: 0; border-top: 1px solid var(--hair); }
+.session__words h3 { font-size: 26px; font-weight: 850; letter-spacing: -0.02em; line-height: 1.15; margin: 4px 0 10px; }
+.session__words h3 em { font-style: normal; font-weight: 300; color: var(--green-lg); }
+.session__words p + p { margin-top: 10px; }
+.session__close b { color: var(--purple); }
+.session__more { font-size: 15.5px; }
+.session__sheet { display: block; }
+.session__sheet > b { display: block; margin-bottom: 8px; }
+.session__sheet ol { list-style: none; margin: 0 0 8px; padding: 0; }
+.session__sheet li { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px dashed var(--hair); font: 600 15.5px/1.35 var(--sans); }
+.session__sheet li .n, .session__sheet li .m { font: 700 13px var(--mono); color: var(--purple); }
+.session__sheet li .m { white-space: nowrap; }
+.session__sheet li.talk { color: var(--ink-soft); font-weight: 500; border-bottom: 0; }
+.session__sheet li.talk .m { color: var(--green-ink); }
+
+/* ---------- §3: chapter notes ---------- */
+.tch { margin-top: 44px; padding-top: 22px; border-top: 2px solid var(--purple); scroll-margin-top: 12px; }
+.tch__h { font-size: 24px; font-weight: 850; letter-spacing: -0.02em; margin-top: 2px; }
+.tch__in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 36px; align-items: start; margin-top: 16px; }
+.tch__toys { list-style: none; margin: 0; padding: 0; }
+.tch__toys > li { padding: 12px 0; border-bottom: 1px solid var(--hair); }
+.tch__toys > li:first-child { padding-top: 0; }
+.tch__toy { font-size: 18px; line-height: 1.4; }
+.tch__toy a { font-weight: 800; text-decoration: none; }
+.tch__toy a:hover { text-decoration: underline; }
+.tch__toy .n, .tch__toy .m { font: 700 13px var(--mono); color: var(--purple); }
+.tch__toy .m { color: var(--ink-soft); font-weight: 400; white-space: nowrap; }
+.tch__toys ul { margin: 6px 0 0; padding-left: 1.2em; font-size: 16px; }
+.tch__toys ul li + li { margin-top: 4px; }
+.tch__wrong { display: block; font: 400 15px/1.5 var(--sans); color: var(--ink); }
+.tch__wrong > b { display: block; font: 700 13px var(--mono); letter-spacing: .06em; color: var(--purple); margin-bottom: 6px; }
+.tch__wrong ul { list-style: none; margin: 0; padding: 0; }
+.tch__wrong li { padding: 9px 0; border-top: 1px dashed var(--hair); }
+.tch__wrong li:first-child { border-top: 0; }
+.tch__wrong .w { color: var(--purple); font-weight: 700; font-style: italic; }
+.tch__wrong .w + p { margin-top: 2px; }
+.tch__wrong .src { margin-top: 3px; font: 400 12.5px/1.4 var(--mono); color: var(--ink-soft); }
+.tch__wrong .src a { color: var(--green-ink); }
+
+
+/* ---------- §4 ---------- */
+.teach-checked { margin: 0 auto; }
+.teach-checked ul { padding-left: 1.2em; margin: 16px 0; }
+.teach-checked li + li { margin-top: 10px; }
+
+/* ---------- phones and tablets ---------- */
+@media (max-width: 960px) {
+  .teach-hero__in, .teach-two, .session, .tch__in { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .teach-facts { justify-self: start; }
+  .teach-rhythm { position: static; grid-template-columns: 120px minmax(0, 1fr); align-items: start; justify-items: start; }
+  .teach-rhythm img { width: 120px; }
+  .session__sheet { max-width: 440px; }
+}
+@media (max-width: 560px) {
+  .teach-rhythm { grid-template-columns: minmax(0, 1fr); }
+  .teach-rhythm img { width: 110px; }
+  .teach-facts { min-width: 0; }
+  .session__words h3 { font-size: 24px; }  /* green-lg passes 3:1 only at 24px and up */
+  .session__sheet li { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; }
+  .tch__toy { font-size: 17px; }
+}
+
+/* ---------- print: teachers print ---------- */
+@media print {
+  .site-head, .site-foot, .skip, .teach-toc, .ch-jump, .teach-rhythm img { display: none !important; }
+  .paper, .band.alt { background: none !important; }
+  .band { padding: 18px 0; }
+  .teach-rhythm { position: static; }
+  .session, .tch { break-inside: avoid-page; }
+  a { color: inherit; }
+}
