@@ -3,8 +3,8 @@
 # Angie's go, 23 Dec 2026: "create fly app", push to prod as v1 and iterate live, noindex until
 # at least a cursory review. Deploy from this folder after a build:
 #   pnpm build && flyctl deploy --remote-only --ha=false
-# The pages carry <meta name="robots" content="noindex"> unless PUBLIC_PREVIEW=0 at build time;
-# leave it unset until she has reviewed them.
+# Open to search engines since 29 Dec 2026, on Angie's word. Build with PUBLIC_PREVIEW=1 to add
+# <meta name="robots" content="noindex"> again; trcl-toybox.fly.dev stays noindex via the Caddyfile.
 
 app = 'trcl-toybox'
 primary_region = 'ewr'

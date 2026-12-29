@@ -1,15 +1,17 @@
 ---
 // Base.astro · toybox.therealcat.ai's frame: the lab's purple bar, the page, the night footer.
 // v0.1 · 23DEC2026 · Flame Johnson
-// Practical: every page uses this. While PUBLIC_PREVIEW isn't "0", pages ask search engines to
-// stay away (noindex); the deploy sets it to "0" when Angie opens the site.
+// Practical: every page uses this. Pages are open to search engines unless a build sets
+// PUBLIC_PREVIEW=1, which adds noindex (Angie opened the site on 29 Dec 2026).
 // Philosophical: the same bar readers know from therealcat.ai, so a student who arrives from a
 // syllabus link knows straight away whose toy box this is.
 import "../styles/global.css";
 
 interface Props { title: string; description: string; instructor?: boolean; path?: string }
 const { title, description, instructor = false, path = "/" } = Astro.props;
-const preview = import.meta.env.PUBLIC_PREVIEW !== "0";
+// Open to search engines since 29 Dec 2026 (Angie: "I'm good on opening to search engines").
+// Build with PUBLIC_PREVIEW=1 to hide a build again; the fly.dev address stays noindex in the Caddyfile.
+const preview = import.meta.env.PUBLIC_PREVIEW === "1";
 const canonical = new URL(path, "https://toybox.therealcat.ai").href;
 ---
 <!doctype html>
