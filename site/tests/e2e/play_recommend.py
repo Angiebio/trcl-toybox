@@ -1,4 +1,5 @@
 # tests/e2e/play_recommend.py · play Toy 3.4 end to end in Chromium: train, nudge, open, turn, warm up.
+# v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the first argument is a port or a base URL, like play_pounce)
 # v0.3 · 24DEC2026 · Flame Johnson (v0.3: on a phone at the challenge, the verdict after a short turn, a
 #   partial find and one Nova rating; the pinned stage still under half the phone with the challenge line)
 # v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
@@ -13,8 +14,8 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4437"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4437"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 fails = []
 def check(ok, what):
     print(("  ok  " if ok else "  FAIL") + " " + what)

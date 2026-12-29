@@ -1,4 +1,5 @@
 # tests/e2e/play_gan.py · play Toy 12.5 end to end in Chromium, the way a learner would.
+# v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the first argument is a port or a base URL, like play_pounce)
 # v0.3 · 24DEC2026 · Flame Johnson (v0.3: checks the verdict on the tour's own run, a partial find and the page's-settings twenty)
 # v0.2 · 24DEC2026 · Flame Johnson (gan builder) (v0.2: "Neither hump"; the stage's own Play on phones)
 # Run: pnpm build, serve dist/ (python -m http.server 4436 --directory dist), then
@@ -12,8 +13,8 @@ import sys
 import time
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4436"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4436"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 RATES_D = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5]
 fails = []
 

@@ -1,4 +1,5 @@
 # tests/e2e/play_pooling.py · play Toy 9.3 end to end in Chromium, the way a learner would.
+# v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the first argument is a port or a base URL, like play_pounce)
 # v0.3 · 24DEC2026 · Flame Johnson (v0.3: eight steps, the last Your turn; every slide gets an answer: average
 #   doesn't count, ✓ and the next part, a diagonal isn't one of the three, a clipped slide, a blank picture)
 # v0.2 · 24DEC2026 · Flame Johnson (conv builder, batch 3) (v0.2: counted captions; the clipped whole-window slide)
@@ -14,7 +15,7 @@ import json, sys
 from playwright.sync_api import sync_playwright
 
 ARG = sys.argv[1] if len(sys.argv) > 1 else "4421"
-U = f"http://127.0.0.1:{ARG}" if ARG.isdigit() else ARG.rstrip("/")
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 fails = []
 def check(ok, what):
     print(("  ok  " if ok else "  FAIL") + " " + what)

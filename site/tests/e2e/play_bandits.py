@@ -1,4 +1,5 @@
 # tests/e2e/play_bandits.py · play toy 11.1 end to end in Chromium, the way a learner would.
+# v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the first argument is a port or a base URL, like play_pounce)
 # v0.3 · 24DEC2026 · Flame Johnson (v0.3: checks the verdict after a run that isn't a find, a 200-kitten miss and a partial find)
 # v0.2 · 24DEC2026 · Flame Johnson (rl builder) (v0.2: the tour's new order, from the reviews)
 # Run: pnpm build, serve dist/ (python -m http.server 4424 --directory dist), then
@@ -11,8 +12,8 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4424"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4424"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 
 
 def setv(pg, sel, v):

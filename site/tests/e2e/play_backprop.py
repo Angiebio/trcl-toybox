@@ -1,13 +1,15 @@
 # tests/e2e/play_backprop.py · play Toy 2.2 end to end in Chromium, the way a learner would.
+# v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 23DEC2026 · Flame Johnson (v0.2: the step waits for the blanks; mood nudge checks)
 # Run: pnpm build, serve dist/ (python -m http.server 4403 --directory dist), then
-#      PYTHONIOENCODING=utf-8 python tests/e2e/play_backprop.py [base-url]
+#      PYTHONIOENCODING=utf-8 python tests/e2e/play_backprop.py [port or base-url]
 # The lines to read: the eight tour titles, the blame appearing stage by stage, a nudge check that
 # agrees to six digits, the ouch falling after a step, the dog's blame hidden at the challenge,
 # a wrong answer refused, four right answers and the ouch halved, the blep, and "errors: []".
 import sys
 from playwright.sync_api import sync_playwright
-U = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:4403"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4403"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 
 def tc(pg, sel):
     return pg.text_content(sel) or ""

@@ -1,4 +1,5 @@
 # tests/e2e/play_maze.py · play toy 11.2 end to end in Chromium, the way a learner would.
+# v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 24DEC2026 · Flame Johnson (v0.2: checks the verdict after a try that isn't a find and after a partial one)
 # v0.1 · 24DEC2026 · Flame Johnson (rl builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4424 --directory dist), then
@@ -10,8 +11,8 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4424"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4424"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 
 
 def setv(pg, sel, v):

@@ -1,4 +1,5 @@
 # tests/e2e/play_batchnorm.py · play Toy 4.8 end to end in Chromium, the way a learner would.
+# v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the first argument is a port or a base URL, like play_pounce)
 # v0.3 · 24DEC2026 · Flame Johnson (v0.3, verdict fixer vC: the verdict line on arrival, after a
 #   training move without steadying, through the streak, at the undo gap and the win; exits non-zero
 #   if one of those breaks)
@@ -12,8 +13,8 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4427"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4427"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 
 
 def setv(pg, sel, v):

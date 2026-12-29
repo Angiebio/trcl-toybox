@@ -1,4 +1,5 @@
 # tests/e2e/play_ensembles.py · play Toy 5.6 end to end in Chromium, the way a learner would.
+# v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.2: right or not after each tap and New world;
 #   it exits non-zero if a check fails)
 # v0.1 · 24DEC2026 · Flame Johnson (bars-and-plane builder)
@@ -12,8 +13,8 @@ import sys
 import time
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4427"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4427"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 fails = []
 def check(ok, what):
     print(("ok   " if ok else "FAIL ") + what)

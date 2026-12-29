@@ -1,4 +1,5 @@
 # tests/e2e/play_shrink.py · play Toy 5.4 end to end in Chromium, the way a learner would.
+# v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the first argument is a port or a base URL, like play_pounce)
 # v0.3 · 24DEC2026 · Flame Johnson
 #   v0.3 (verdict fixer vC): the verdict line on arrival, after a wrong strength and after a note;
 #   the word under the paper green only when right; full note names on a phone.
@@ -11,8 +12,8 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4415"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4415"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 fails = []
 
 

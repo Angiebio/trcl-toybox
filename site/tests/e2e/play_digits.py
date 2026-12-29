@@ -1,7 +1,8 @@
 # tests/e2e/play_digits.py · play Toy 1.9 end to end in Chromium, drawing digits the way a learner would.
+# v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 23DEC2026 · Flame Johnson (v0.2: the first move earns a tick; the pad's hint; sizing re-judges; no pinning mid-tour)
 # Run: pnpm build, serve dist/ (python -m http.server 4404 --directory dist), then
-#      PYTHONIOENCODING=utf-8 python tests/e2e/play_digits.py [base-url]
+#      PYTHONIOENCODING=utf-8 python tests/e2e/play_digits.py [port or base-url]
 # It draws with the mouse from tests/fixtures/digit-strokes.json, draws with a finger through
 # Chrome's touch events (and checks the page didn't scroll), draws with the keyboard, walks the
 # tour, solves the challenge, pins a mistake, and exits non-zero on any failed check or page error.
@@ -11,7 +12,8 @@ import json, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-U = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:4404").rstrip("/")
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4404"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 STROKES = json.loads((Path(__file__).resolve().parents[1] / "fixtures" / "digit-strokes.json").read_text())["strokes"]
 fails = []
 def check(ok, what):

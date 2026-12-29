@@ -1,4 +1,5 @@
 # tests/e2e/play_augment.py · play Toy 9.4 end to end in Chromium, the way a learner would.
+# v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the first argument is a port or a base URL, like play_pounce)
 # v0.3 · 24DEC2026 · Flame Johnson (v0.3: eight steps, the last Your turn; each Teach gets an answer: the line
 #   it missed and by how much, then ✓ and the next part; the tour's recipe says it doesn't count)
 # v0.2 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4) (v0.2: the up-and-down part, earned by hand)
@@ -18,7 +19,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ARG = sys.argv[1] if len(sys.argv) > 1 else "4432"
-U = f"http://127.0.0.1:{ARG}" if ARG.isdigit() else ARG.rstrip("/")
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 SURVEY = json.loads((Path(__file__).resolve().parents[2] / "src/toys/augment/survey.json").read_text(encoding="utf-8"))
 fails = []
 def check(ok, what):

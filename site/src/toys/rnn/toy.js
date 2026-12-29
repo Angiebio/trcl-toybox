@@ -1,4 +1,6 @@
 // toy.js · the bench for Toy 8.1, "Remember the Last Squeak": a tape of sounds, one unit unrolled under it.
+// v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the shared stage line in tour.js now shows on any step with
+//   id "challenge", so this toy's own copy of it (#rn-verdict) is gone and the line never shows twice)
 // v0.2 · 24DEC2026 · Flame Johnson (v0.2: the plain verdict. Angie's 14-year-old "can't tell when I've won";
 //   here a big "✓ right" judged the one tape in the player while three of five were wrong. Siggy's line now
 //   names its tape, and #challenge-status, mirrored in the stage, judges all five: "Still wrong: tapes 2 and 3.")
@@ -169,11 +171,8 @@ function render() {
       : right === TAPES.length
         ? "All five with the tour's knobs, so it doesn't count: move a knob to make it yours."
         : `Not yet: ${right} of ${TAPES.length} tapes right. Still wrong: ${stillWrong(results.map((x) => x.right))}.`;
-  // The challenge is step 6 of 7 here (learning comes after it), and the shared stage line shows only on the
-  // last step and in free play; so on the challenge step this toy shows the same sentence in its own line.
-  const own = need("#rn-verdict");
-  own.hidden = !(tour.mode === "tour" && step.id === "challenge" && tour.step !== STEPS[STEPS.length - 1]);
-  $("span", own).textContent = st.textContent;
+  // The challenge is step 6 of 7 here (learning comes after it); tour.js mirrors this sentence into the
+  // stage on any step whose id is "challenge", so it shows there too without a copy of our own.
   const saved = tour.load();
   if (state.solved && !saved.solved) tour.save({ solved: true });
   cardNow = { solved: state.solved };

@@ -1,4 +1,5 @@
 # tests/e2e/play_too-good.py · play Toy 5.1 end to end in Chromium, the way a learner would.
+# v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the first argument is a port or a base URL, like play_pounce)
 # v0.3 · 24DEC2026 · Flame Johnson (v0.3: the verdict line after a wrong move, a note earned and the
 #   tour's own setting; full note names on a phone)
 # v0.2 · 24DEC2026 · Flame Johnson (v0.2: the days note is polled for, not waited on)
@@ -10,8 +11,8 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4415"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4415"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 fails = []
 
 

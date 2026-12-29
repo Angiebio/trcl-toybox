@@ -1,5 +1,7 @@
 ---
 // too-good.astro · Toy 5.1, "Too Good to Be True": overfitting, underfitting, bias and variance.
+// v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the goal card's calm curve is solid purple, its own look;
+//   green dashes stay the real rhythm's, on the bench. Its words say purple now.)
 // v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vC: the field notes by their full names on phones (.notes--named))
 // v0.2 · 24DEC2026 · Flame Johnson (facts: research/toy-5.1-5.2-5.4-facts.md)
 //   v0.2 (Gemini's review): the noise term is σ² in squared points, its spread σ; bias² and variance
@@ -60,7 +62,7 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
   bookWords="overfitting · bias and variance"
   together="Playing together? Before each slide, bet whether the curve gets nearer the hollow dots."
   description="A free toy about overfitting: fit a curve to Siggy the lab kitten's busy day, watch a perfect practice score fail on hidden checks, and see bias and variance by refitting on fresh days.">
-  <div slot="goal" class="goal-fit label" aria-label="The goal: a curve that guesses the hollow hidden dots well, not just the filled practice dots. A wild orange curve passes through every filled dot but swoops away from the hollow ones; a calmer green dashed curve follows both.">
+  <div slot="goal" class="goal-fit label" aria-label="The goal: a curve that guesses the hollow hidden dots well, not just the filled practice dots. A wild orange curve passes through every filled dot but swoops away from the hollow ones; a calmer purple curve follows both.">
     <svg viewBox={`0 0 ${GW} ${GH}`} aria-hidden="true">
       <defs><clipPath id="gfclip"><rect x="0" y="0" width={GW} height={GH} /></clipPath></defs>
       <g clip-path="url(#gfclip)">
@@ -70,7 +72,7 @@ const good = fitter({ degree: F.best1, domain: DAY })(day.practice);
         {day.practice.map((p) => <circle class="gf-dot" cx={gx(p.x)} cy={gy(p.y)} r="3" />)}
       </g>
     </svg>
-    <p><b>THE GOAL</b>A curve that guesses the <span class="v">hollow</span> dots, not just the filled ones.<br />You choose one thing: how wiggly it is.<br />Orange: perfect practice, wild between. Green dashes: a calmer curve, near the hollow dots too.</p>
+    <p><b>THE GOAL</b>A curve that guesses the <span class="v">hollow</span> dots, not just the filled ones.<br />You choose one thing: how wiggly it is.<br />Orange: perfect practice, wild between. Purple: a calmer curve, near the hollow dots too.</p>
   </div>
 
   <section class="bench wrap" id="play" data-bench data-mode="tour" aria-label="The toy">

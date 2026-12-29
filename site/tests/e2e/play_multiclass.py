@@ -1,4 +1,5 @@
 # tests/e2e/play_multiclass.py · play Toy 3.2 end to end in Chromium, the way a learner would.
+# v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.2: right or not after each try; a probe
 #   dragged to a tie counts when it's let go)
 # v0.1 · 23DEC2026 · Flame Johnson (plane builder)
@@ -12,7 +13,7 @@ import re, sys
 from playwright.sync_api import sync_playwright
 
 ARG = sys.argv[1] if len(sys.argv) > 1 else "4411"
-U = f"http://127.0.0.1:{ARG}" if ARG.isdigit() else ARG
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 BOX = {"left": 44, "top": 30, "size": 348}
 fails = []
 def check(ok, what):

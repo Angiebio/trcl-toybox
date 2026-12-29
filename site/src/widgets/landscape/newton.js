@@ -30,12 +30,14 @@ export function newtonStep(w, g, curve) {
 // main directions, make both curvatures positive, put it back.
 export function flipDown([[a, b], [, c]]) {
   const mid = (a + c) / 2, half = Math.hypot((a - c) / 2, b);
-  const big = Math.abs(mid + half), small = Math.abs(mid - half);
+  // how sharply it bends along each main direction, made positive
+  // (either one can be the bigger: on a dome, the second is)
+  const bend1 = Math.abs(mid + half), bend2 = Math.abs(mid - half);
   const t = Math.atan2(2 * b, a - c) / 2; // the first main direction
   const co = Math.cos(t), si = Math.sin(t);
-  const ab = (big - small) * co * si;
-  return [[big * co * co + small * si * si, ab],
-    [ab, big * si * si + small * co * co]];
+  const ab = (bend1 - bend2) * co * si;
+  return [[bend1 * co * co + bend2 * si * si, ab],
+    [ab, bend1 * si * si + bend2 * co * co]];
 }
 
 // Packed for the map's walker: hill.curve(w) reads the curve. If

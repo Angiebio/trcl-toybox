@@ -1,4 +1,5 @@
 # tests/e2e/play_activations.py · play toy 1.4 end to end in Chromium, the way a learner would.
+# v0.2 · 29DEC2026 · Flame Johnson (polish) (v0.2: the first argument is a port or a base URL, like play_pounce)
 # v0.1 · 23DEC2026 · Flame Johnson
 # Run: pnpm build, serve dist/ (python -m http.server 4402 --directory dist), then
 #      PYTHONIOENCODING=utf-8 python tests/e2e/play_activations.py [port]
@@ -8,8 +9,8 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4402"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4402"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 
 
 def drag_to(pg, z, lo=-6, hi=6):

@@ -1,4 +1,7 @@
 // ladder.js · the graph widget's deep view: a tall stack laid on its side, and the learning signal at every layer.
+// v0.2 · 29DEC2026 · Flame Johnson (polish) (v0.2: the picked layer's dashed column breaks where it would run
+//   through a value written on the chart, so "1 in 2.87 million" under the clue (Toy 4.5) or "1 in 3.67 billion"
+//   (Toy 4.2) stays readable with layer 2 or 3 picked; nothing else moves)
 // v0.1 · 23DEC2026 · Flame Johnson
 //
 // Practical: createLadder(svg, opts) draws a stack of up to 30 one-neuron layers (chain.js) as a row of beads,
@@ -80,11 +83,8 @@ export function createLadder(svg, opts = {}) {
     const [gPick, gLines, gBeads, gNotes] = ["ld-pick", "ld-lines", "ld-beads", "ld-notes"].map((c) => svg.querySelector(`.${c}`));
     gPick.replaceChildren(); gLines.replaceChildren(); gBeads.replaceChildren(); gNotes.replaceChildren();
 
-    // the picked layer: a faint column from the bead up through the chart
-    if (picked !== null && picked >= 0 && picked <= n) {
-      const x = xOf(picked);
-      el("line", { x1: x, x2: x, y1: S.y0, y2: S.beadY, class: "ld-col" }, gPick);
-    }
+    // the picked layer: a faint column from the bead up through the chart (drawn once the notes are written,
+    // so it can step around them; see the end of draw)
 
     // one line per series, broken where the signal is exactly zero
     series.forEach((s, si) => {
@@ -127,6 +127,21 @@ export function createLadder(svg, opts = {}) {
         tp.textContent = sizeWords(vp);
       }
     });
+
+    // The picked column, broken where it would cross a written value: a value under the clue runs to the right
+    // across the first few layers, and the dashes through its letters made it hard to read. The column stops a
+    // little above the words and starts again below them. A hidden chart measures nothing and draws it whole.
+    if (picked !== null && picked >= 0 && picked <= n) {
+      const x = xOf(picked);
+      let segs = [[S.y0, S.beadY]];
+      for (const t of gNotes.querySelectorAll("text")) {
+        const b = t.getBBox();
+        if (!b.width || x < b.x - 3 || x > b.x + b.width + 3) continue;
+        const [lo, hi] = [b.y - 2, b.y + b.height + 2];
+        segs = segs.flatMap(([a, z]) => [[a, Math.min(z, lo)], [Math.max(a, hi), z]]).filter(([a, z]) => z - a > 1);
+      }
+      for (const [a, z] of segs) el("line", { x1: x, x2: x, y1: a, y2: z, class: "ld-col" }, gPick);
+    }
 
     // the beads: the clue, then each layer; the first series' signal sets how brightly each one glows
     const main = series[0]?.signal || [];

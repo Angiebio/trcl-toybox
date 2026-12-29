@@ -1,4 +1,5 @@
 # tests/e2e/play_hopfield.py · play Toy 7.1 end to end in Chromium: spoil, remember, haunt, overfill.
+# v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 24DEC2026 · Flame Johnson (v0.2: the verdict line: the tour's own cue doesn't count, a
 #   cue too tidy says the rule it missed, a rebuild says ✓ and names the next part)
 # v0.1 · 24DEC2026 · Flame Johnson
@@ -12,8 +13,8 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4422"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4422"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 fails = []
 def check(ok, what):
     print(("  ok  " if ok else "  FAIL") + " " + what)

@@ -1,4 +1,5 @@
 # tests/e2e/play_policy.py · play toy 11.3 end to end in Chromium, the way a learner would.
+# v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 24DEC2026 · Flame Johnson (v0.2: checks the verdict after a kitten that isn't a find, a litter miss and a partial find)
 # v0.1 · 24DEC2026 · Flame Johnson (policy builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4435 --directory dist), then
@@ -12,8 +13,8 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4435"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4435"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 STOP = {"0.15": 2, "0.20": 3, "0.30": 5, "0.40": 6, "0.60": 8, "0.80": 9, "3.00": 15}
 
 

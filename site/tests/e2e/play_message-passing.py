@@ -1,4 +1,5 @@
 # tests/e2e/play_message-passing.py · play Toy 10.1 end to end in Chromium, the way a learner would.
+# v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the first argument is a port or a base URL, like play_pounce)
 # v0.3 · 24DEC2026 · Flame Johnson (v0.3: checks the verdict after a wrong try, a cut with a way around and a partial find)
 # v0.2 · 24DEC2026 · Flame Johnson (graph builder; v0.2: the friendship switch moved under the map)
 # Run: pnpm build, serve dist/ (python -m http.server 4431 --directory dist), then
@@ -10,8 +11,8 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4431"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4431"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 NODE = '#mp-map [data-node="{}"]'
 CAT = {"Siggy": 0, "Mochi": 1, "Pepper": 2, "Biscuit": 3, "Luna": 4, "Tofu": 5, "Nori": 6, "Olive": 7, "June": 8, "Waffle": 9, "Clove": 10, "Pip": 11}
 

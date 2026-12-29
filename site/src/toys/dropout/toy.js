@@ -1,5 +1,8 @@
 // toy.js · the bench for Toy 5.5, "Practice with Missing Whiskers": two networks practice the same
 // slides from the same start, one with dropout; compare them on slides neither has seen.
+// v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: a comment put right. The plot already puts a dot on
+//   every shown curve (curves plot.js, riders: "shown", which this toy uses); the printed guesses stay
+//   because they give the two numbers, which the dots don't, and two near-equal guesses share one spot.)
 // v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA)
 //   v0.3 (Angie's 14-year-old on Toy 1.1: "I can't tell when I've won"): every try gets a plain answer
 //   in #challenge-status, which tour.js mirrors into the pinned stage: keep 1 is no dropout at all;
@@ -234,7 +237,8 @@ function render() {
   }
   need("#verdict").textContent = better === null ? ""
     : `Dropout did ${better ? "better" : "worse"} on the new slides this time: an ouch of ${ouchD} against ${ouchP} (a typical miss of ${missD} against ${missP}).`;
-  // both guesses at the probe, in print (the plot's moving dot marks only one curve)
+  // both guesses at the probe, in print: the plot marks each shown curve with a dot (riders: "shown"),
+  // but a dot carries no number, and when the two guesses nearly agree one dot sits on the other
   const at = (run) => guess(run.net, state.probe, on, run.testScale).y.toFixed(2);
   need("#probe-words").textContent = !plainRun ? ""
     : `At ${state.probe.toFixed(2)}: no dropout ${at(plainRun)}${dropRun && showDrop ? ` · dropout ${at(dropRun)}` : ""}`;
