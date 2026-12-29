@@ -1,4 +1,7 @@
 // tape.js · the tape widget: a sequence laid out left to right, and one recurrent unit unrolled under it.
+// v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: two phone fixes from Toy 8.4 at 390px. A caption under the
+//   pictures (a rustle's value) gets its own band below them instead of sitting on the grass; and the name
+//   column widens to fit its longest label, so "along the belt" no longer clips to "ng the belt".)
 // v0.3 · 24DEC2026 · Flame Johnson (v0.3: stillWrong(), the tapes not yet right by number, for the plain
 //   verdict line 8.1 and 8.4 now write after every turn of a knob; the drawing is unchanged)
 // v0.2 · 24DEC2026 · Flame Johnson (batch 3; Toys 8.1, 8.3, 8.4)
@@ -107,11 +110,15 @@ export function createTape(host, opts = {}) {
   const head = `tp-head-${Math.random().toString(36).slice(2, 8)}`; // one arrowhead per tape on the page
   const arrow = (attrs, parent) => el("line", { ...attrs, "marker-end": `url(#${head})` }, parent);
 
-  // Each row's top y and height, from the state's rows (the sounds row comes first).
-  function layout(rows) {
+  // Each row's top y and height, from the state's rows (the sounds row comes first). When any item has a caption
+  // (sub), the sounds row grows a band under the pictures for it: on a phone the caption used to print across
+  // the bottom of the picture (Toy 8.4's rustle values on the grass).
+  const subBaseline = () => 14 + S.img + S.font - 0.5; // below the picture, measured from the row's top
+  function layout(rows, hasSub) {
     let y = 4;
-    const out = [{ type: "sounds", y, h: S.sounds }];
-    y += S.sounds;
+    const sh = hasSub ? Math.max(S.sounds, subBaseline() + 3) : S.sounds;
+    const out = [{ type: "sounds", y, h: sh }];
+    y += sh;
     for (const r of rows) {
       const gap = r.down ? S.gap : r.type === "log" ? 26 : 8; // a log row's name sits in the band above it
       const h = r.type === "log" ? S.log : r.type === "bars" ? S.bars : S.box + S.val;
@@ -140,7 +147,7 @@ export function createTape(host, opts = {}) {
     const { items = [], rows = [], upTo = null, picked = null, follow = null, aria = "" } = state;
     const n = items.length;
     const seen = (i) => upTo === null || i <= upTo;
-    const L = layout(rows);
+    const L = layout(rows, items.some((it) => it.sub));
     // columns widen to fill a wide screen (up to S.most); a long tape keeps S.col and scrolls
     const avail = scroller.clientWidth || 0;
     lastAvail = avail;
@@ -172,8 +179,8 @@ export function createTape(host, opts = {}) {
       const g = el("g", { class: `tp-row tp-${R.type}` }, gBody);
       // the row's name, in the fixed column
       if (R.type === "sounds") {
-        txt(labels, S.labels - 6, R.y + S.sounds / 2 + 1, "heard", { "text-anchor": "end", class: "tp-name" });
-        txt(labels, S.labels - 6, R.y + S.sounds / 2 + 13, "in order", { "text-anchor": "end", class: "tp-sym" });
+        txt(labels, S.labels - 6, R.y + R.h / 2 + 1, "heard", { "text-anchor": "end", class: "tp-name" });
+        txt(labels, S.labels - 6, R.y + R.h / 2 + 13, "in order", { "text-anchor": "end", class: "tp-sym" });
       } else {
         const mid = R.type === "log" ? R.y - 12 : R.y + (R.h - S.val) / 2;
         txt(labels, S.labels - 6, mid - 1, R.name, { "text-anchor": "end", class: "tp-name" });
@@ -191,7 +198,7 @@ export function createTape(host, opts = {}) {
           if (it.img) el("image", { href: it.img, x: x - S.img / 2, y: cy - S.img / 2, width: S.img, height: S.img }, c);
           else if (it.text) txt(c, x, cy + 6, it.text, { "text-anchor": "middle", class: "tp-glyph" });
           else el("circle", { cx: x, cy, r: 3.2, class: "tp-quiet" }, c);
-          if (it.sub) txt(c, x, R.y + S.sounds - 1, it.sub, { "text-anchor": "middle", class: "tp-sub", "font-size": S.font - 1.5 });
+          if (it.sub) txt(c, x, R.y + subBaseline(), it.sub, { "text-anchor": "middle", class: "tp-sub", "font-size": S.font - 1.5 });
         });
         continue;
       }
@@ -314,6 +321,16 @@ export function createTape(host, opts = {}) {
         });
       }
     }
+
+    // The name column fits its longest label. Every label is right-aligned at the column's edge, so a long one
+    // ("along the belt" in the compact shape) runs off the left; widen the column leftward by just that much.
+    // getBBox needs the strip on screen: a hidden strip measures 0 wide, keeps the default width, and is
+    // measured again when the resize observer redraws it on showing.
+    let left = Infinity;
+    for (const t of labels.querySelectorAll("text")) { const bb = t.getBBox(); if (bb.width > 0) left = Math.min(left, bb.x); }
+    const lw = S.labels + (left < 2 ? Math.ceil(2 - left) : 0);
+    labels.setAttribute("viewBox", `${S.labels - lw} 0 ${lw} ${L.height}`);
+    labels.setAttribute("width", lw);
 
     // a tap anywhere in a column picks that step
     for (let i = 0; i < n; i++) {
