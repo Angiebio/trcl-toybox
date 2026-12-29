@@ -1,4 +1,5 @@
 # tests/e2e/play_som.py · play Toy 12.6 end to end in Chromium: train, step, read, hurry, untwist.
+# v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the first argument is a port or a base URL, like play_pounce)
 # v0.3 · 24DEC2026 · Flame Johnson (v0.3: checks the verdict on a partial find and on a tidy map that isn't the twisted one)
 # v0.2 · 24DEC2026 · Flame Johnson (somrec builder)
 #   v0.2: the challenge keeps the hurried map; the shelf's "again" button; v0.2's words.
@@ -14,8 +15,8 @@ import re
 import sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4437"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4437"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 fails = []
 def check(ok, what):
     print(("  ok  " if ok else "  FAIL") + " " + what)

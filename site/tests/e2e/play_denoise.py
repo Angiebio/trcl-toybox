@@ -1,4 +1,5 @@
 # tests/e2e/play_denoise.py · play Toy 5.8 end to end in Chromium: smudge, clean, rescue, fool, doodle.
+# v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 24DEC2026 · Flame Johnson (v0.2: the verdict line says "Not yet" after a try that earns
 #   nothing and "✓ A rescue!" after one that does, in #challenge-status and the stage's line)
 # v0.1 · 24DEC2026 · Flame Johnson
@@ -11,8 +12,8 @@
 import re, sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4422"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4422"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 fails = []
 def check(ok, what):
     print(("  ok  " if ok else "  FAIL") + " " + what)

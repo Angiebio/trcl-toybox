@@ -1,4 +1,5 @@
 # tests/e2e/play_softmax.py · play toy 1.5 end to end in Chromium, the way a learner would.
+# v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the first argument is a port or a base URL, like play_pounce)
 # v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.3: the challenge line is #challenge-status and
 #   says the nearest miss or the find after each move; it exits non-zero if a check fails)
 # v0.2 · 23DEC2026 · Flame Johnson (v0.2: the temperature slider steps through a list of values)
@@ -10,8 +11,8 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4402"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4402"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 fails = []
 def check(ok, what):
     print(("ok   " if ok else "FAIL ") + what)

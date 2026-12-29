@@ -1,4 +1,5 @@
 # tests/e2e/play_rnn.py · play Toy 8.1 end to end in Chromium, the way a learner would.
+# v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 24DEC2026 · Flame Johnson (v0.2: checks the five-tape verdict: not yet with the tapes still wrong, by
 #   number; Siggy's line names its tape; exits non-zero on a failed check or a page error)
 # v0.1 · 24DEC2026 · Flame Johnson
@@ -10,8 +11,8 @@
 # the tracker; a tap on the tape picking its step; the phone shape, no page overflow, and "errors: []".
 import sys
 from playwright.sync_api import sync_playwright
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4423"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4423"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 
 def slide(pg, sel, v):
     pg.eval_on_selector(sel, f"(el)=>{{el.value='{v}';el.dispatchEvent(new Event('input',{{bubbles:true}}))}}")

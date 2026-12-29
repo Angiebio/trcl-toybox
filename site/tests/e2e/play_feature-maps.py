@@ -1,4 +1,5 @@
 # tests/e2e/play_feature-maps.py · play Toy 9.5 end to end in Chromium, the way a learner would.
+# v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 24DEC2026 · Flame Johnson (v0.2: eight steps, the last Your turn; each cover gets an answer: still a 3,
 #   paper and ink agree, then ✓ and the next part; the answer line says "reads it correctly")
 # v0.1 · 24DEC2026 · Flame Johnson (cnn2 builder, batch 4)
@@ -15,7 +16,7 @@ import json, sys, time
 from playwright.sync_api import sync_playwright
 
 ARG = sys.argv[1] if len(sys.argv) > 1 else "4432"
-U = f"http://127.0.0.1:{ARG}" if ARG.isdigit() else ARG.rstrip("/")
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 fails = []
 def check(ok, what):
     print(("  ok  " if ok else "  FAIL") + " " + what)

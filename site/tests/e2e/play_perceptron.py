@@ -1,17 +1,19 @@
 # tests/e2e/play_perceptron.py · play Toy 1.2 end to end in Chromium, the way a learner would.
+# v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the first argument is a port or a base URL, like play_pounce)
 # v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.3: the challenge line says right or not after
 #   each try, and the stage mirrors it on the last step)
 # v0.2 · 23DEC2026 · Flame Johnson (plane builder) (v0.2: 31 nudges from the new start; the squeeze
 #   halves the street; step 1's map is locked)
 # Run: pnpm build, serve dist/ (python -m http.server 4401 --directory dist), then
-#      PYTHONIOENCODING=utf-8 python tests/e2e/play_perceptron.py [base-url]
+#      PYTHONIOENCODING=utf-8 python tests/e2e/play_perceptron.py [port or base-url]
 # It taps and drags on the map with the mouse (pointer events), so the widget's real input path
 # runs. Lines to read: the tour titles, the nudge after a Step, "settled", the three ticks, the
 # never-settling line, "All three", and "errors: []". It exits non-zero if a check fails.
 import sys
 from playwright.sync_api import sync_playwright
 
-U = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:4401"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4401"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 BOX = {"left": 44, "top": 30, "size": 348}
 fails = []
 def check(ok, what):

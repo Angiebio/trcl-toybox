@@ -1,4 +1,5 @@
 # tests/e2e/play_dropout.py · play Toy 5.5 end to end in Chromium, the way a learner would.
+# v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the first argument is a port or a base URL, like play_pounce)
 # v0.3 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.3: right or not after each practice and whisker
 #   tap; the stage verdict compares the table's own ouch; it exits non-zero if a check fails)
 # v0.2 · 24DEC2026 · Flame Johnson
@@ -12,8 +13,8 @@
 # done by hand (a keep that helps, one that hurts, the fragile whisker); "3 of 3"; "errors: []".
 import sys
 from playwright.sync_api import sync_playwright
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4414"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4414"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 fails = []
 def check(ok, what):
     print(("ok   " if ok else "FAIL ") + what)

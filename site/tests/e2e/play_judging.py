@@ -1,4 +1,5 @@
 # tests/e2e/play_judging.py · play toy 5.3 end to end in Chromium, the way a learner would.
+# v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 24DEC2026 · Flame Johnson (v0.2, verdict fixer vC: the status is #challenge-status, mirrored
 #   under the dots; checks the words on arrival, after a near miss (94% caught) and after a case;
 #   exits non-zero if one of those breaks)
@@ -12,8 +13,8 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4416"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4416"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 
 
 def setv(pg, sel, v):

@@ -1,4 +1,5 @@
 # tests/e2e/play_bumps.py · play Toy 6.1 end to end in Chromium, the way a learner would.
+# v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.2: right or not after each try)
 # v0.1 · 24DEC2026 · Flame Johnson (bumps builder)
 # Run: pnpm build, serve dist/ (python -m http.server 4426 --directory dist), then
@@ -11,8 +12,8 @@ import sys
 import time
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4426"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4426"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 WIDTHS = [0.04, 0.06, 0.08, 0.1, 0.13, 0.16, 0.2, 0.25, 0.3, 0.4, 0.5]
 HEATER, HEATER2, WINDOW = (0.55, 0.45), (0.27, 0.3), (0.73, 0.72)
 fails = []

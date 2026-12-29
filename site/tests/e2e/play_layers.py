@@ -1,14 +1,16 @@
 # tests/e2e/play_layers.py · play Toy 1.7 end to end in Chromium, the way a learner would.
+# v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 24DEC2026 · Flame Johnson (verdict fixer vA) (v0.2: right or not under her decision and in the
 #   challenge line; it exits non-zero if a check fails)
 # v0.1 · 23DEC2026 · Flame Johnson
 # Run: pnpm build, serve dist/ (python -m http.server 4403 --directory dist), then
-#      PYTHONIOENCODING=utf-8 python tests/e2e/play_layers.py [base-url]
+#      PYTHONIOENCODING=utf-8 python tests/e2e/play_layers.py [port or base-url]
 # The lines to read: the seven tour titles, the editor's sum for helper A, "Same answer" with the
 # bend off, "0 of 3" at the challenge's start, "All three parts done", the blep, and "errors: []".
 import sys
 from playwright.sync_api import sync_playwright
-U = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:4403"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4403"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 fails = []
 def check(ok, what):
     print(("ok   " if ok else "FAIL ") + what)

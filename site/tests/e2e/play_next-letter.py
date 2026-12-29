@@ -1,4 +1,5 @@
 # tests/e2e/play_next-letter.py · play Toy 8.2 end to end in Chromium, the way a learner would.
+# v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 24DEC2026 · Flame Johnson (v0.2: checks the plain verdict after a wrong and a partial try, polling;
 #   exits non-zero on a failed check or a page error)
 # v0.2 · 24DEC2026 · Flame Johnson (v0.2: the learner's guesses in their own row; the caption by mode)
@@ -12,8 +13,8 @@
 import sys
 from playwright.sync_api import sync_playwright
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else "4434"
-U = f"http://127.0.0.1:{PORT}"
+ARG = sys.argv[1] if len(sys.argv) > 1 else "4434"
+U = (ARG if ARG.startswith("http") else f"http://127.0.0.1:{ARG}").rstrip("/")
 
 
 def text(pg, sel):
