@@ -1,4 +1,6 @@
 /* toys.therealcat.ai · src/styles/global.css
+   v0.2 · 29DEC2026 · Flame Johnson (v0.2: the phone pass at the end of the file: a one-row header,
+     the goal and Start on the first screen, the lead in an "About this toy" fold, 44px taps)
    v0.1 · 23DEC2026 · Flame Johnson
 
    Practical: the lab notebook from therealcat.ai (tokens, Inter, graph paper, specimen labels,
@@ -113,6 +115,19 @@ button { font: inherit; }
 .toy-head { padding: 34px 0 30px; border-bottom: 1px solid var(--hair); }
 .toy-head__in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px; align-items: end; }
 .toy-head .label { max-width: 330px; }
+/* the head's pieces, named so a phone can rearrange them (these values are the wide look, unchanged) */
+.toy-meta { margin-top: 6px; }
+.toy-title { margin-top: 8px; }
+.go { margin-top: 16px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+/* "About this toy": on a wide screen it's open and its summary hides, so the lead reads as it always
+   did; the summary shows only if the fold is closed (a phone page widened, say), so it can reopen. */
+.about > summary { display: none; list-style: none; cursor: pointer; align-items: center; gap: 10px; min-height: 44px;
+  font: 700 14px/1.3 var(--mono); letter-spacing: .02em; color: var(--purple); }
+.about:not([open]) > summary { display: flex; }
+.about > summary::-webkit-details-marker { display: none; }
+.about > summary::before { content: "\25B8"; font-size: 15px; color: var(--orange-lg); width: 12px; flex: none; }
+.about[open] > summary::before { content: "\25BE"; }
+html.instructor .toy-head .about { display: none; }  /* the projector view already hides the lead; the fold goes with it */
 
 /* ---------- the bench ---------- */
 .bench { padding-top: 28px; padding-bottom: 56px; }  /* top and bottom only: the sides are .wrap's gutters */
@@ -434,3 +449,62 @@ html.instructor .goal-card, html.instructor .together { display: none; }
   font: 650 15px/1.4 var(--sans); color: var(--purple); }
 .stage-say__k { font-weight: 900; color: var(--orange-lg); }
 @media (max-width: 960px) { .stage-say { font-size: 13.5px; line-height: 1.35; padding: 5px 8px; margin-top: 4px; } }
+
+/* ---------- v0.2 (29DEC2026): the phone pass ----------
+   Practical: at 600px and under, every toy's first screen holds the title, the goal and Start. The
+   header fits one row, the lead folds into "About this toy" (the textbook line opens with it), Start
+   sits right under the goal with the together line beneath it, and the things people tap are 44px.
+   Philosophical: every outside reader, model and human, said the same thing: on a phone the page
+   cleared its throat for a whole screen before it let you play. Nothing here is removed; the story
+   waits one tap down, and the button comes up to meet the thumb. */
+@media (max-width: 600px) {
+  :root { --gutter: 16px; }
+  /* the purple bar in one row: smaller marks, nothing wrapping inside a link (if a very narrow phone
+     still can't fit it, the nav drops to a second row rather than spilling sideways) */
+  .site-head__in { min-height: 56px; padding: 0 10px; gap: 6px; }
+  .brand { gap: 8px; min-height: 44px; flex: none; }
+  .brand img { height: 24px; }
+  .brand span { font-size: 14.5px; padding-left: 8px; white-space: nowrap; }
+  .head-nav { gap: 2px; flex: none; }
+  .head-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; font-size: 14px; white-space: nowrap; }
+  .head-nav a.wide { display: none; }
+  .btn-ghost { position: relative; padding: 6px 7px; font-size: 12.5px; white-space: nowrap; }
+  .btn-ghost::after { content: ""; position: absolute; inset: -6px -2px; }  /* a 44px tap around a slimmer box */
+
+  /* the toy's head: the goal, then Start, then the fold */
+  .toy-head { padding: 14px 0 20px; }
+  .toy-head__in { gap: 16px; }
+  .toy-head__text { display: flex; flex-direction: column; }
+  .crumbs, .toy-meta { font-size: 12.5px; line-height: 1.5; }
+  .crumbs a { padding: 6px 0; }  /* a taller tap; inline padding doesn't move the line */
+  .toy-meta { margin-top: 2px; }
+  .toy-title { margin-top: 6px; font-size: clamp(28px, 8.4vw, 34px); }
+  .goal-line { margin-top: 10px; font-size: 18.5px; line-height: 1.35; }
+  .go { order: 1; margin-top: 14px; gap: 8px 14px; }
+  .go .btn { padding: 12px 34px; font-size: 16.5px; }
+  .together { flex-basis: 100%; font-size: 14px; line-height: 1.45; }
+  .about { order: 2; margin-top: 12px; border-top: 1px dashed var(--hair); }
+  .about > summary { display: flex; }
+  .about .lead { margin-top: 2px; font-size: 16.5px; line-height: 1.55; }
+  .book-words { order: 3; margin-top: 10px; font-size: 12.5px; }
+  .about:not([open]) ~ .book-words { display: none; }  /* the textbook line opens with the fold */
+
+  /* home: a tighter hero, chapter jumps you can hit with a thumb, whole contents rows as links */
+  .home-hero { padding: 28px 0 30px; }
+  .home-hero .link-btn { display: inline-flex; align-items: center; min-height: 44px; }
+  .ch-jump a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 52px; padding: 0 10px; }
+  .toc li { position: relative; }
+  .toc h3 a::after { content: ""; position: absolute; inset: 0; }
+
+  /* the helper band and the way on */
+  .helper-band { padding: 36px 0; }
+  .helper__links .btn { min-height: 44px; }
+  .helper__links { gap: 4px 18px; }
+  .helper__links a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }
+  .helper__links .sep { display: none; }  /* the links wrap here, and a dot left dangling reads as a typo */
+  .chapter-nav { padding: 28px 0 40px; }
+  .prevnext > span:empty { display: none; }  /* the first toy has no "previous"; no empty row for it */
+  .ch-list li { position: relative; min-height: 44px; align-items: center; }
+  .ch-list a::after { content: ""; position: absolute; inset: 0; }
+}
+

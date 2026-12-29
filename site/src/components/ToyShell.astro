@@ -1,6 +1,9 @@
 ---
 // ToyShell.astro · the frame every toy page shares: where you are in the book, the goal first, the
 // toy itself (the slot), a guide for your AI helper, and the way to the next toy.
+// v0.3 · 29DEC2026 · Flame Johnson (v0.3: phones get the goal and Start on the first screen. The lead
+//   folds into an "About this toy" disclosure there, Start moves up under the goal, and the textbook
+//   line opens with the disclosure. Every outside reader asked for this; wide screens look the same.)
 // v0.2 · 24DEC2026 · Flame Johnson (v0.2: `bookWords`, the textbook's names for what the toy shows,
 //   on a quiet line under Start, so the lead can stay a plain story; first-time readers named every
 //   goal right but braced at jargon in the lead)
@@ -29,13 +32,24 @@ const [before, after] = toy.em && toy.title.includes(toy.em) ? toy.title.split(t
 <Base title={`${toy.title} · Siggy's Toy Box`} path={`/${slug}/`} instructor description={description}>
   <section class="toy-head paper">
     <div class="wrap toy-head__in">
-      <div>
+      <div class="toy-head__text">
         <nav class="crumbs k" aria-label="Where you are"><a href="/">All toys</a> › <a href={`/#ch${ch.n}`}>Chapter {ch.n}: {ch.plain}</a></nav>
-        <p class="k" style="margin-top:6px"><b>Toy {toy.n}</b>{toy.minutes ? ` · about ${toy.minutes} minutes` : ""} · Aggarwal {toy.book}</p>
-        <h1 class="h1" style="margin-top:8px">{before}{toy.em && <em>{toy.em}</em>}{after}</h1>
+        <p class="k toy-meta"><b>Toy {toy.n}</b>{toy.minutes ? ` · about ${toy.minutes} minutes` : ""} · Aggarwal {toy.book}</p>
+        <h1 class="h1 toy-title">{before}{toy.em && <em>{toy.em}</em>}{after}</h1>
         <p class="goal-line"><b>Your goal:</b> {goal}</p>
-        <p class="lead">{lead}</p>
-        <p style="margin-top:16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap"><a class="btn orange" href="#play">Start</a>
+        {/* The story behind the goal. Open everywhere by default (so it reads exactly as before on a
+            wide screen, and on a phone without scripts); on a phone the line below folds it, so the
+            goal and Start share the first screen. Its summary only shows when there's a fold to open. */}
+        <details class="about" id="toy-about" open>
+          <summary>About this toy</summary>
+          <p class="lead">{lead}</p>
+        </details>
+        <script is:inline>
+          // Phones: fold the story before the first paint. Philosophical: nothing is taken away, it
+          // just waits one tap down, the way a notebook keeps its marginalia beside the main line.
+          if (matchMedia("(max-width: 600px)").matches) document.getElementById("toy-about").removeAttribute("open");
+        </script>
+        <p class="go"><a class="btn orange" href="#play">Start</a>
           <span class="together">{together}</span></p>
         {bookWords && <p class="book-words"><b>In the textbook:</b> {bookWords}</p>}
       </div>
@@ -57,7 +71,7 @@ const [before, after] = toy.em && toy.title.includes(toy.em) ? toy.title.split(t
           <span class="k">Paste this link into your assistant</span>
           <code id="guide-url">{`${SITE}/${slug}/agents.md`}</code>
           <p class="helper__links"><button class="btn" type="button" id="copy-guide">Copy the link</button>
-            <a href={`/${slug}/agents.md`}>Read the guide</a> · <a href={sourceUrl(slug)}>Source on GitHub</a></p>
+            <a href={`/${slug}/agents.md`}>Read the guide</a><span class="sep" aria-hidden="true"> · </span><a href={sourceUrl(slug)}>Source on GitHub</a></p>
           <span class="sr" id="copy-status" aria-live="polite"></span>
         </div>
       </div>
