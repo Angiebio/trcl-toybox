@@ -1,0 +1,6 @@
+# Siggy's Toy Box · toybox.therealcat.ai (The Real Cat Labs). Open to search engines since 29 Dec 2026.
+# The fly.dev address answers with X-Robots-Tag: noindex (Caddyfile); this is the real home.
+User-agent: *
+Allow: /
+
+Sitemap: https://toybox.therealcat.ai/sitemap.xml
