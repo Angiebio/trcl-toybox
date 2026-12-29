@@ -1,4 +1,6 @@
 # tests/e2e/play_rnn.py · play Toy 8.1 end to end in Chromium, the way a learner would.
+# v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the challenge step's verdict is now tour.js's shared .stage-say
+#   line; exactly one on the page, never two)
 # v0.3 · 29DEC2026 · Flame Johnson (polish) (v0.3: the first argument is a port or a base URL, like play_pounce)
 # v0.2 · 24DEC2026 · Flame Johnson (v0.2: checks the five-tape verdict: not yet with the tapes still wrong, by
 #   number; Siggy's line names its tape; exits non-zero on a failed check or a page error)
@@ -64,22 +66,23 @@ with sync_playwright() as p:
     print("step5 u 3:", say(pg))
     nxt(pg)
     print("challenge start:", pg.inner_text("#challenge-status"), "|", pg.inner_text("#tracker-count"))
-    check(pg.is_visible("#rn-verdict") and says(pg, "#rn-verdict", pg.inner_text("#challenge-status")), "the challenge step shows the five-tape verdict in the stage")
+    check(pg.locator(".stage-say").count() == 1, f"exactly one stage line on the page (no copy of our own): {pg.locator('.stage-say').count()}")
+    check(pg.is_visible(".stage-say") and says(pg, ".stage-say", pg.inner_text("#challenge-status")), "the challenge step (6 of 7) shows the five-tape verdict in the stage")
     slide(pg, "#rn-w", 0)
-    check(says(pg, "#rn-verdict", "of 5 tapes right") and "till wrong: " in pg.inner_text("#rn-verdict"), f"wrong: {pg.inner_text('#challenge-status')}")
+    check(says(pg, ".stage-say", "of 5 tapes right") and "till wrong: " in pg.inner_text(".stage-say"), f"wrong: {pg.inner_text('#challenge-status')}")
     part = None
     for w, u in [(0.5, 1), (1, 1), (1.2, 1), (0.8, 2), (1.5, 1), (2, 2)]:
         slide(pg, "#rn-w", w); slide(pg, "#rn-u", u)
         n = int(pg.inner_text("#tracker-count").split()[0])
         if 0 < n < 5: part = (w, u, n); break
-    check(part is not None and says(pg, "#rn-verdict", f"{part[2]} of 5 tapes right") and "till wrong: tape" in pg.inner_text("#rn-verdict"), f"partial {part}: {pg.inner_text('#challenge-status')}")
+    check(part is not None and says(pg, ".stage-say", f"{part[2]} of 5 tapes right") and "till wrong: tape" in pg.inner_text(".stage-say"), f"partial {part}: {pg.inner_text('#challenge-status')}")
     if not pg.is_disabled("#rn-all"): pg.click("#rn-all"); pg.wait_for_timeout(60)
     check(say(pg).startswith("Tape ") and ", at the end:" in say(pg), f"Siggy's line names its tape: {say(pg)[:60]}")
     slide(pg, "#rn-w", 1.5); slide(pg, "#rn-u", 3)
     print("challenge w 1.5 u 3:", pg.inner_text("#challenge-status"), "|", pg.inner_text("#tracker-count"), "| face:", pg.get_attribute("#tour-face", "src"))
     pg.reload(); pg.wait_for_timeout(400)
     print("after reload:", pg.inner_text("#challenge-status"))
-    check(pg.is_hidden("#rn-verdict") or "Solved" in pg.inner_text("#rn-verdict") or "All five" in pg.inner_text("#rn-verdict"), "after a reload the line agrees with the win")
+    check(pg.is_hidden(".stage-say") or "Solved" in pg.inner_text(".stage-say") or "All five" in pg.inner_text(".stage-say"), "after a reload the line agrees with the win")
     nxt(pg)
     print("learn step:", pg.inner_text("#tour-title"), "|", pg.inner_text("#rn-learn-out"))
     pg.click("#rn-learn10"); pg.wait_for_timeout(80)
@@ -89,7 +92,7 @@ with sync_playwright() as p:
     print("shares:", pg.inner_text("#rn-share-out"), "| blame bars:", pg.eval_on_selector_all("#rn-tape .tp-blame", "e=>e.length"))
     pg.locator("#tour-next").click(); pg.wait_for_timeout(120)
     print("free play:", pg.inner_text("#tour-title"))
-    check(pg.is_hidden("#rn-verdict") and pg.is_visible(".stage-say:not(#rn-verdict)"), "in free play the shared stage line takes over (no double)")
+    check(pg.locator(".stage-say").count() == 1 and pg.is_visible(".stage-say"), "in free play the one shared stage line shows (no double)")
     pg.locator('[data-tape="3"]').click(); pg.wait_for_timeout(80)
     pg.locator("#rn-tape .tp-hit").nth(2).click(); pg.wait_for_timeout(80)
     print("tap step 3 of tape 4:", pg.inner_text("#rn-look-out"))

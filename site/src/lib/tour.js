@@ -1,4 +1,7 @@
 // lib/tour.js · the guided tour every toy shares: steps as data, a card Siggy talks from, free play.
+// v0.4 · 29DEC2026 · Flame Johnson (polish) (v0.4: the challenge line also shows on any step whose id is
+//   "challenge", wherever it sits. Toy 8.1's challenge is step 6 of 7 and kept its own copy of the line;
+//   now the tour covers it and the copy is gone, so the line can't appear twice.)
 // v0.3 · 24DEC2026 · Flame Johnson (v0.3: the challenge line. An audit of all 62 toys found each toy's
 //   best "not yet" sentence sitting in #challenge-status, 1000px below the pinned stage on a phone; now
 //   it's mirrored into a line inside the stage on the challenge step and in free play.)
@@ -34,7 +37,8 @@ export function createTour({ steps, storageKey, apply, render, card }) {
 
   // The challenge line: whatever the toy writes in #challenge-status, shown inside the stage too, so a
   // player sees "2 of 5 right" or "Not yet: ..." where they're looking, not a scroll away. Hidden on
-  // the tour's teaching steps; shown on the last step (Your turn) and in free play. It's aria-hidden
+  // the tour's teaching steps; shown on the challenge step (id "challenge", usually the last step, Your
+  // turn; not always: a toy may teach one more thing after it), on the last step and in free play. It's aria-hidden
   // because #challenge-status already speaks for itself (aria-live), and saying it twice is noise.
   const status = document.getElementById("challenge-status");
   const stageCol = $(".stage-col");
@@ -51,7 +55,8 @@ export function createTour({ steps, storageKey, apply, render, card }) {
   function syncLine() {
     if (!line) return;
     const text = (status.textContent || "").trim();
-    line.hidden = !text || !(t.mode === "free" || t.step === steps.length - 1);
+    const onTurn = t.mode === "free" || t.step === steps.length - 1 || steps[t.step]?.id === "challenge";
+    line.hidden = !text || !onTurn;
     const span = line.querySelector(".stage-say__t");
     if (span.textContent !== text) span.textContent = text;
   }
